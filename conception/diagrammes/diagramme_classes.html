@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Diagramme de Classes UML — Gestion Invit&eacute;s Mariage</title>
+  <style>
+    body { font-family: 'Segoe UI', sans-serif; background: #fafaf8; color: #2c2c2a; margin: 2rem; }
+    h1 { font-size: 1.4rem; font-weight: 500; margin-bottom: 0.5rem; }
+    .subtitle { color: #888; font-size: 0.9rem; margin-bottom: 2rem; }
+    #diagram { max-width: 100%; overflow-x: auto; }
+  </style>
+</head>
+<body>
+  <h1>Diagramme de classes UML &mdash; Syst&egrave;me de gestion des invit&eacute;s</h1>
+  <p class="subtitle">Projet mariage &mdash; Option C (hybride online/offline) &mdash; Phase 1 Conception</p>
+  <div id="diagram"></div>
+  <script type="module">
+    import mermaid from 'https://esm.sh/mermaid@11/dist/mermaid.esm.min.mjs';
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    await document.fonts.ready;
+    mermaid.initialize({
+      startOnLoad: false,
+      theme: 'base',
+      fontFamily: '"Segoe UI", sans-serif',
+      themeVariables: {
+        darkMode: dark,
+        fontSize: '13px',
+        lineColor: dark ? '#9c9a92' : '#73726c',
+        textColor: dark ? '#c2c0b6' : '#3d3d3a',
+      },
+    });
+    const { svg } = await mermaid.render('class-svg', `classDiagram
+  direction TB
+
+  class Evenement {
+    +String id
+    +String nom_marie
+    +String nom_mariee
+    +Date date_ceremonie
+    +String heure_ceremonie
+    +String lieu_ceremonie
+    +String lieu_reception
+    +String theme_couleur
+    +String description
+    +ajouter_invite(invite) bool
+    +generer_toutes_invitations() List
+    +obtenir_statistiques() dict
+  }
+
+  class Invite {
+    +String id
+    +String code_unique
+    +String nom
+    +String prenom
+    +String telephone
+    +String email
+    +int nb_accompagnants
+    +String cote_famille
+    +String statut_confirmation
+    +bool est_arrive
+    +DateTime heure_arrivee
+    +generer_code_unique() String
+    +confirmer_presence(nb) void
+    +marquer_arrivee() void
+  }
+
+  class Invitation {
+    +String id
+    +String invite_id
+    +String qr_data_encodee
+    +String chemin_image
+    +String chemin_pdf
+    +DateTime date_generation
+    +bool est_envoyee
+    +String canal_envoi
+    +generer_image() bytes
+    +generer_pdf() bytes
+    +envoyer(canal) bool
+    +regenerer() void
+  }
+
+  class QRCode {
+    +String id
+    +String invite_id
+    +String donnees_json
+    +String signature_hmac
+    +DateTime date_creation
+    +bool est_actif
+    +encoder_donnees(invite, secret) String
+    +decoder_donnees(data, secret) dict
+    +verifier_signature(data, secret) bool
+    +generer_image_qr(taille) bytes
+  }
+
+  class Scan {
+    +String id
+    +String invite_id
+    +String agent_id
+    +DateTime horodatage
+    +String resultat
+    +String mode_connexion
+    +bool est_synchronise
+    +enregistrer() void
+    +synchroniser() bool
+  }
+
+  class AgentAccueil {
+    +String id
+    +String nom
+    +String telephone
+    +bool est_actif
+    +DateTime derniere_synchro
+    +scanner_qr(qr_data) Scan
+    +rechercher_invite(nom) List
+    +ajouter_manuel(nom, nb) Invite
+  }
+
+  class BaseDonneesLocale {
+    +List invites_cache
+    +List scans_en_attente
+    +DateTime derniere_synchro
+    +charger_liste(data) void
+    +sauvegarder_scan(scan) void
+    +synchroniser_scans() int
+    +rechercher(terme) List
+  }
+
+  Evenement "1" --> "*" Invite : contient
+  Invite "1" --> "1" Invitation : possede
+  Invite "1" --> "1" QRCode : identifie par
+  Invite "1" --> "*" Scan : est scanne
+  AgentAccueil "1" --> "*" Scan : effectue
+  AgentAccueil "1" --> "1" BaseDonneesLocale : utilise
+  BaseDonneesLocale --> "*" Invite : cache
+  BaseDonneesLocale --> "*" Scan : stocke hors ligne
+`);
+    document.getElementById('diagram').innerHTML = svg;
+  </script>
+</body>
+</html>

@@ -1,0 +1,293 @@
+"""
+Modeles de donnees multi-tenant.
+
+Hierarchie d'isolation :
+    Compte  1---*  Evenement  1---*  Invite
+                              1---*  Arrivee
+                              1---*  Paiement
+
+Toute donnee metier est rattachee a un evenement, lui-meme rattache
+a un compte. Aucune requete ne doit lire de donnees sans filtrer par
+le compte authentifie (voir security.tenant_required).
+"""
+
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import (
+    String, Integer, Text, DateTime, ForeignKey, UniqueConstraint, Numeric, Index, Boolean,
+)
+from sqlalchemy.orm import Mapped, mapped_column, relationship
+
+from db import Base
+
+
+def _uuid() -> str:
+    return uuid.uuid4().hex
+
+
+def _now() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+def _charger_json(valeur, defaut):
+    """Parse une colonne JSON stockée en texte, en tolérant les valeurs vides/corrompues."""
+    import json as _json
+    try:
+        return _json.loads(valeur) if valeur else defaut
+    except (ValueError, TypeError):
+        return defaut
+
+
+class Compte(Base):
+    __tablename__ = "comptes"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
+    mot_de_passe_hash: Mapped[str] = mapped_column(String(255), nullable=False)
+    nom: Mapped[str] = mapped_column(String(255), default="")
+    type: Mapped[str] = mapped_column(String(20), default="particulier")  # particulier|agence
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    evenements: Mapped[list["Evenement"]] = relationship(
+        back_populates="compte", cascade="all, delete-orphan"
+    )
+
+    def to_dict(self):
+        return {"id": self.id, "email": self.email, "nom": self.nom, "type": self.type}
+
+
+class Evenement(Base):
+    __tablename__ = "evenements"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    compte_id: Mapped[str] = mapped_column(
+        ForeignKey("comptes.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    type: Mapped[str] = mapped_column(String(30), default="mariage")  # type d'événement
+    titre: Mapped[str] = mapped_column(String(160), default="")        # identité générique
+    sous_titre: Mapped[str] = mapped_column(String(200), default="")
+    nom_marie: Mapped[str] = mapped_column(String(120), default="")    # spécifique mariage
+    nom_mariee: Mapped[str] = mapped_column(String(120), default="")
+    date_ceremonie: Mapped[str] = mapped_column(String(20), default="")
+    heure_ceremonie: Mapped[str] = mapped_column(String(10), default="")
+    lieu_ceremonie: Mapped[str] = mapped_column(String(255), default="")
+    lieu_reception: Mapped[str] = mapped_column(String(255), default="")
+    theme_id: Mapped[str] = mapped_column(String(50), default="classique")
+    couleur_primaire: Mapped[str] = mapped_column(String(9), default="")   # accent, ex #C9A96E
+    couleur_secondaire: Mapped[str] = mapped_column(String(9), default="") # fond, ex #23190F
+    # Textes personnalisables par l'organisateur (vides = textes par défaut)
+    texte_intro: Mapped[str] = mapped_column(String(200), default="")      # phrase d'invitation
+    texte_familles: Mapped[str] = mapped_column(String(200), default="")   # ligne des familles
+    message_verso: Mapped[str] = mapped_column(Text, default="")           # message au verso
+    # Recadrage de la photo : position verticale (0-100 %) et zoom (1.0-2.5)
+    photo_offset: Mapped[float] = mapped_column(Numeric(5, 1), default=0)
+    photo_zoom: Mapped[float] = mapped_column(Numeric(4, 2), default=1)
+    # Cle HMAC UNIQUE par evenement : garantit qu'un QR d'un evenement
+    # ne peut jamais etre valide sur un autre.
+    cle_hmac: Mapped[str] = mapped_column(String(64), nullable=False)
+    pin_orga: Mapped[str] = mapped_column(String(10), default="0000")
+    plan: Mapped[str] = mapped_column(String(20), default="gratuit")
+    devise: Mapped[str] = mapped_column(String(10), default="XOF")  # devise des paiements
+    # Questions RSVP personnalisées : JSON [{id, label, type:"texte"|"choix", options:[]}]
+    questions_rsvp: Mapped[str] = mapped_column(Text, default="[]")
+    # Cagnotte (contributions financières des invités)
+    cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
+    cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
+    cagnotte_message: Mapped[str] = mapped_column(Text, default="")
+    cagnotte_objectif: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
+    quota_invites: Mapped[int] = mapped_column(Integer, default=25)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    compte: Mapped["Compte"] = relationship(back_populates="evenements")
+    invites: Mapped[list["Invite"]] = relationship(
+        back_populates="evenement", cascade="all, delete-orphan"
+    )
+    arrivees: Mapped[list["Arrivee"]] = relationship(
+        back_populates="evenement", cascade="all, delete-orphan"
+    )
+    paiements: Mapped[list["Paiement"]] = relationship(
+        back_populates="evenement", cascade="all, delete-orphan"
+    )
+
+    def to_dict(self, avec_secrets=False):
+        d = {
+            "id": self.id,
+            "type": self.type,
+            "titre": self.titre,
+            "sous_titre": self.sous_titre,
+            "nom_marie": self.nom_marie,
+            "nom_mariee": self.nom_mariee,
+            "date_ceremonie": self.date_ceremonie,
+            "heure_ceremonie": self.heure_ceremonie,
+            "lieu_ceremonie": self.lieu_ceremonie,
+            "lieu_reception": self.lieu_reception,
+            "theme_id": self.theme_id,
+            "couleur_primaire": self.couleur_primaire,
+            "couleur_secondaire": self.couleur_secondaire,
+            "texte_intro": self.texte_intro,
+            "texte_familles": self.texte_familles,
+            "message_verso": self.message_verso,
+            "photo_offset": float(self.photo_offset or 0),
+            "photo_zoom": float(self.photo_zoom or 1),
+            "questions_rsvp": _charger_json(self.questions_rsvp, []),
+            "cagnotte_active": bool(self.cagnotte_active),
+            "cagnotte_titre": self.cagnotte_titre,
+            "cagnotte_message": self.cagnotte_message,
+            "cagnotte_objectif": float(self.cagnotte_objectif or 0),
+            "plan": self.plan,
+            "devise": self.devise or "XOF",
+            "statut_paiement": self.statut_paiement,
+            "quota_invites": self.quota_invites,
+        }
+        if avec_secrets:
+            d["pin_orga"] = self.pin_orga
+            d["cle_hmac"] = self.cle_hmac
+        return d
+
+
+class Invite(Base):
+    __tablename__ = "invites"
+    __table_args__ = (
+        UniqueConstraint("evenement_id", "code", name="uq_invite_event_code"),
+        Index("ix_invites_evenement", "evenement_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    code: Mapped[str] = mapped_column(String(40), nullable=False)  # unique PAR evenement
+    nom: Mapped[str] = mapped_column(String(120), nullable=False)
+    prenom: Mapped[str] = mapped_column(String(120), default="")
+    cote: Mapped[str] = mapped_column(String(20), default="")
+    accompagnants: Mapped[str] = mapped_column(Text, default="[]")  # JSON serialise
+    telephone: Mapped[str] = mapped_column(String(40), default="")
+    statut: Mapped[str] = mapped_column(String(20), default="en_attente")
+    # Plan de table : table à laquelle l'invité est affecté (ou None = non placé)
+    table_id: Mapped[str] = mapped_column(
+        ForeignKey("tables.id", ondelete="SET NULL"), nullable=True, index=True
+    )
+    # RSVP en ligne (réponse de l'invité via son lien personnel)
+    rsvp_reponse: Mapped[str] = mapped_column(String(10), default="")   # "present" | "absent" | ""
+    rsvp_nb: Mapped[int] = mapped_column(Integer, default=0)            # accompagnants confirmés
+    rsvp_message: Mapped[str] = mapped_column(Text, default="")
+    rsvp_extra: Mapped[str] = mapped_column(Text, default="{}")  # réponses aux questions perso (JSON)
+    rsvp_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    evenement: Mapped["Evenement"] = relationship(back_populates="invites")
+
+    def to_dict(self):
+        import json
+        return {
+            "id": self.id,
+            "code": self.code,
+            "nom": self.nom,
+            "prenom": self.prenom,
+            "cote": self.cote,
+            "accompagnants": json.loads(self.accompagnants or "[]"),
+            "telephone": self.telephone,
+            "statut": self.statut,
+            "rsvp_reponse": self.rsvp_reponse,
+            "rsvp_nb": self.rsvp_nb,
+            "rsvp_message": self.rsvp_message,
+            "rsvp_extra": _charger_json(self.rsvp_extra, {}),
+            "table_id": self.table_id,
+        }
+
+
+class Table(Base):
+    __tablename__ = "tables"
+    __table_args__ = (Index("ix_tables_evenement", "evenement_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    nom: Mapped[str] = mapped_column(String(80), nullable=False)
+    capacite: Mapped[int] = mapped_column(Integer, default=8)
+    ordre: Mapped[int] = mapped_column(Integer, default=0)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        return {"id": self.id, "nom": self.nom, "capacite": self.capacite, "ordre": self.ordre}
+
+
+class Contribution(Base):
+    """Don d'un invité à la cagnotte de l'événement (via mobile money)."""
+    __tablename__ = "contributions"
+    __table_args__ = (Index("ix_contributions_evenement", "evenement_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    donateur: Mapped[str] = mapped_column(String(120), default="")
+    message: Mapped[str] = mapped_column(Text, default="")
+    montant: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    devise: Mapped[str] = mapped_column(String(10), default="XOF")
+    ref_externe: Mapped[str] = mapped_column(String(120), default="", index=True)
+    statut: Mapped[str] = mapped_column(String(20), default="en_attente")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self, public=False):
+        d = {
+            "id": self.id,
+            "donateur": self.donateur or "Anonyme",
+            "message": self.message,
+            "montant": float(self.montant or 0),
+            "devise": self.devise,
+            "statut": self.statut,
+        }
+        if not public:
+            d["cree_le"] = self.cree_le.isoformat() if self.cree_le else None
+        return d
+
+
+class Arrivee(Base):
+    __tablename__ = "arrivees"
+    __table_args__ = (Index("ix_arrivees_evenement", "evenement_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    invite_id: Mapped[str] = mapped_column(
+        ForeignKey("invites.id", ondelete="CASCADE"), nullable=False
+    )
+    heure_arrivee: Mapped[str] = mapped_column(String(10), default="")
+    horodatage: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    evenement: Mapped["Evenement"] = relationship(back_populates="arrivees")
+
+
+class Paiement(Base):
+    __tablename__ = "paiements"
+    __table_args__ = (Index("ix_paiements_evenement", "evenement_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    montant: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    devise: Mapped[str] = mapped_column(String(10), default="XOF")
+    moyen: Mapped[str] = mapped_column(String(30), default="mobile_money")
+    plan: Mapped[str] = mapped_column(String(20), default="")  # plan acheté
+    ref_externe: Mapped[str] = mapped_column(String(120), default="", index=True)
+    statut: Mapped[str] = mapped_column(String(20), default="en_attente")  # en_attente|reussi|echoue
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    evenement: Mapped["Evenement"] = relationship(back_populates="paiements")
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "evenement_id": self.evenement_id,
+            "montant": float(self.montant),
+            "devise": self.devise,
+            "moyen": self.moyen,
+            "plan": self.plan,
+            "ref_externe": self.ref_externe,
+            "statut": self.statut,
+        }

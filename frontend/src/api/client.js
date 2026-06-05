@@ -1,0 +1,219 @@
+// Client API minimal : ajoute le jeton, gère les erreurs JSON.
+// En Docker, l'API est servie sur la même origine (nginx relaie /api) -> base vide.
+// En dev (npm run dev), VITE_API_URL pointe vers http://localhost:5000.
+// On utilise ?? pour qu'une valeur vide ("") reste vide et ne retombe pas sur le défaut.
+const BASE = import.meta.env.VITE_API_URL ?? "http://localhost:5000";
+
+let _token = localStorage.getItem("jeton") || null;
+
+export function setToken(t) {
+  _token = t;
+  if (t) localStorage.setItem("jeton", t);
+  else localStorage.removeItem("jeton");
+}
+export function getToken() {
+  return _token;
+}
+
+async function req(method, path, body) {
+  const headers = { "Content-Type": "application/json" };
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers,
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) {
+    throw new Error(data.erreur || `Erreur ${res.status}`);
+  }
+  return data;
+}
+
+export const api = {
+  // Auth
+  inscription: (p) => req("POST", "/api/auth/inscription", p),
+  connexion: (p) => req("POST", "/api/auth/connexion", p),
+  motDePasseOublie: (email) => req("POST", "/api/auth/mot-de-passe-oublie", { email }),
+  reinitialiser: (token, mot_de_passe) => req("POST", "/api/auth/reinitialiser", { token, mot_de_passe }),
+  // Événements
+  listerEvenements: () => req("GET", "/api/evenements"),
+  creerEvenement: (p) => req("POST", "/api/evenements", p),
+  voirEvenement: (id) => req("GET", `/api/evenements/${id}`),
+  modifierEvenement: (id, p) => req("PATCH", `/api/evenements/${id}`, p),
+  supprimerEvenement: (id) => req("DELETE", `/api/evenements/${id}`),
+  // Invités
+  listerInvites: (id) => req("GET", `/api/evenements/${id}/invites`),
+  ajouterInvite: (id, p) => req("POST", `/api/evenements/${id}/invites`, p),
+  // Génération des invitations
+  genererInvitations: (id) => req("POST", `/api/evenements/${id}/generer`),
+  // Stats & paiement
+  statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
+  payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),
+};
+
+// URL de base (pour construire les liens images)
+export const API_BASE = BASE;
+
+// Récupère une image protégée (avec jeton) et renvoie une URL objet affichable.
+export async function fetchImageObjectURL(path) {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}${path}`, { headers });
+  if (!res.ok) throw new Error(`Image indisponible (${res.status})`);
+  const blob = await res.blob();
+  return URL.createObjectURL(blob);
+}
+
+// --- Envois multipart (photo, import de fichier) ---
+async function postForm(path, formData) {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}${path}`, { method: "POST", headers, body: formData });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.erreur || `Erreur ${res.status}`);
+  return data;
+}
+
+export function televerserPhoto(eventId, file) {
+  const fd = new FormData();
+  fd.append("photo", file);
+  return postForm(`/api/evenements/${eventId}/photo`, fd);
+}
+
+export function importerApercu(eventId, file) {
+  const fd = new FormData();
+  fd.append("fichier", file);
+  return postForm(`/api/evenements/${eventId}/invites/importer`, fd);
+}
+
+export function importerConfirmer(eventId, invites) {
+  return req("POST", `/api/evenements/${eventId}/invites/importer/confirmer`, { invites });
+}
+
+// --- Scanner jour J ---
+export function verifierQr(eventId, qr) {
+  return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr });
+}
+export function confirmerArrivee(eventId, code, heure) {
+  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure });
+}
+
+// --- Design / personnalisation ---
+export function listerThemes() {
+  return req("GET", "/api/themes");
+}
+export function paletteAuto(eventId) {
+  return req("POST", `/api/evenements/${eventId}/palette`);
+}
+export function listerTypes() {
+  return req("GET", "/api/types");
+}
+
+// --- Export CSV (téléchargement authentifié) ---
+export async function exporterInvitesCsv(eventId) {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}/api/evenements/${eventId}/export-invites.csv`, { headers });
+  if (!res.ok) throw new Error("Export impossible");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `invites_${eventId}.csv`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+export async function telechargerRapportPdf(eventId) {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}/api/evenements/${eventId}/rapport.pdf`, { headers });
+  if (!res.ok) throw new Error("Rapport indisponible");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = `rapport_${eventId}.pdf`;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
+// --- Page publique de l'événement (vitrine partageable) ---
+export function publicEvenement(eventId) {
+  return req("GET", `/api/public/evenement/${eventId}`);
+}
+
+// --- Galerie photo live ---
+export function galerieListe(eventId) {
+  return req("GET", `/api/galerie/${eventId}`);
+}
+export function galerieUpload(eventId, file) {
+  const fd = new FormData();
+  fd.append("photo", file);
+  return postForm(`/api/galerie/${eventId}`, fd);
+}
+export function galerieImageUrl(eventId, nom) {
+  return `${BASE}/api/galerie/${eventId}/${nom}`;
+}
+
+// --- RSVP public (l'invité répond via son lien) ---
+export function rsvpInfo(eventId, code) {
+  return req("GET", `/api/rsvp/${eventId}/${code}`);
+}
+export function rsvpRepondre(eventId, code, payload) {
+  return req("POST", `/api/rsvp/${eventId}/${code}`, payload);
+}
+
+// --- Suppression d'invité ---
+export function supprimerInvite(eventId, inviteId) {
+  return req("DELETE", `/api/evenements/${eventId}/invites/${inviteId}`);
+}
+
+// --- Relances (invités sans réponse) ---
+export function listerRelances(eventId) {
+  return req("GET", `/api/evenements/${eventId}/relances`);
+}
+
+// --- Plan de table ---
+export function listerTables(eventId) {
+  return req("GET", `/api/evenements/${eventId}/tables`);
+}
+export function creerTable(eventId, p) {
+  return req("POST", `/api/evenements/${eventId}/tables`, p);
+}
+export function modifierTable(eventId, tableId, p) {
+  return req("PATCH", `/api/evenements/${eventId}/tables/${tableId}`, p);
+}
+export function supprimerTable(eventId, tableId) {
+  return req("DELETE", `/api/evenements/${eventId}/tables/${tableId}`);
+}
+export function affecterTable(eventId, inviteId, tableId) {
+  return req("POST", `/api/evenements/${eventId}/invites/${inviteId}/table`, { table_id: tableId });
+}
+
+// --- Compte (droits RGPD / loi 25) ---
+export async function exporterMesDonnees() {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}/api/compte/export`, { headers });
+  if (!res.ok) throw new Error("Export impossible");
+  const blob = await res.blob();
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url; a.download = "convivio-mes-donnees.json";
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+export function supprimerMonCompte(mot_de_passe) {
+  return req("DELETE", "/api/compte", { mot_de_passe });
+}
+
+// --- Cagnotte ---
+export function cagnottePublique(eventId) {
+  return req("GET", `/api/cagnotte/${eventId}`);
+}
+export function cagnotteContribuer(eventId, p) {
+  return req("POST", `/api/cagnotte/${eventId}/contribuer`, p);
+}
+export function cagnotteSuivi(eventId) {
+  return req("GET", `/api/evenements/${eventId}/cagnotte`);
+}

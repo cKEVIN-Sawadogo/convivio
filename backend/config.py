@@ -1,0 +1,141 @@
+"""
+Configuration centrale du backend multi-tenant.
+
+PRINCIPE DE SECURITE (Sprint 0) :
+  Aucun secret n'est code en dur ici. Tout vient des variables
+  d'environnement. En developpement, des valeurs de repli sont
+  utilisees UNIQUEMENT si l'environnement ne fournit rien.
+"""
+
+import os
+import secrets
+
+
+def _env(cle: str, defaut: str = None, requis_en_prod: bool = False) -> str:
+    val = os.environ.get(cle, defaut)
+    if requis_en_prod and ENV == "production" and not os.environ.get(cle):
+        raise RuntimeError(
+            f"Variable d'environnement obligatoire manquante en production : {cle}"
+        )
+    return val
+
+
+# Environnement : "development" | "test" | "production"
+ENV = os.environ.get("APP_ENV", "development")
+
+# --- Base de donnees ---
+# En production : URL PostgreSQL fournie par l'hebergeur (Render).
+# En dev/test : repli SQLite local pour pouvoir lancer sans serveur PG.
+DATABASE_URL = _env(
+    "DATABASE_URL",
+    defaut="sqlite:///./dev_multitenant.db",
+    requis_en_prod=True,
+)
+# SQLAlchemy attend "postgresql+psycopg://" pour psycopg v3
+if DATABASE_URL.startswith("postgres://"):
+    DATABASE_URL = DATABASE_URL.replace("postgres://", "postgresql+psycopg://", 1)
+elif DATABASE_URL.startswith("postgresql://"):
+    DATABASE_URL = DATABASE_URL.replace("postgresql://", "postgresql+psycopg://", 1)
+
+# --- Cle de signature des jetons de session (JWT-like) ---
+# A NE PAS confondre avec les cles HMAC des QR (une par evenement, en base).
+SECRET_KEY = _env("APP_SECRET_KEY", defaut=secrets.token_hex(32), requis_en_prod=True)
+
+# Duree de validite d'un jeton d'authentification (secondes)
+TOKEN_TTL = int(os.environ.get("APP_TOKEN_TTL", "86400"))  # 24 h
+# Duree de validite d'un lien de reinitialisation de mot de passe (secondes)
+TOKEN_RESET_TTL = int(os.environ.get("APP_TOKEN_RESET_TTL", "3600"))  # 1 h
+
+# --- E-mail transactionnel ---
+# "console" (dev : affiche dans les logs) ou "smtp" (production).
+MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "console")
+MAIL_FROM = os.environ.get("MAIL_FROM", "no-reply@convivio.app")
+SMTP_HOST = os.environ.get("SMTP_HOST", "")
+SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
+SMTP_USER = os.environ.get("SMTP_USER", "")
+SMTP_PASSWORD = os.environ.get("SMTP_PASSWORD", "")
+SMTP_TLS = os.environ.get("SMTP_TLS", "true").lower() == "true"
+
+# --- Paiement (CinetPay) ---
+CINETPAY_API_KEY = _env("CINETPAY_API_KEY", defaut="")
+CINETPAY_SITE_ID = _env("CINETPAY_SITE_ID", defaut="")
+CINETPAY_BASE_URL = os.environ.get(
+    "CINETPAY_BASE_URL", "https://api-checkout.cinetpay.com/v2"
+)
+# URL publique du backend (pour les callbacks de paiement)
+PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:5000")
+
+# --- Paiement (Stripe : Canada / international, cartes) ---
+STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
+STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+STRIPE_BASE_URL = os.environ.get("STRIPE_BASE_URL", "https://api.stripe.com/v1")
+
+# Devises traitées par Stripe (les autres, ex. XOF, passent par CinetPay).
+DEVISES_STRIPE = set(
+    d.strip().upper() for d in
+    os.environ.get("DEVISES_STRIPE", "CAD,USD,EUR").split(",") if d.strip()
+)
+# Devises « zéro décimale » (le montant est déjà dans la plus petite unité).
+DEVISES_ZERO_DECIMALE = {"XOF", "XAF", "JPY", "KRW", "CLP", "VND", "GNF"}
+
+# --- Securite ---
+# Origines autorisees pour le CORS. En dev : "*" (tout). En prod : la/les
+# URL(s) du front, separees par des virgules (ex. "https://app.mondomaine.com").
+CORS_ORIGINS = os.environ.get("CORS_ORIGINS", "*")
+# Taille maximale des fichiers televerses (photo, import) en octets.
+MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD", str(12 * 1024 * 1024)))  # 12 Mo
+# Limites de debit (rate limiting) configurables.
+RATE_LIMIT_DEFAUT = os.environ.get("RATE_LIMIT_DEFAUT", "1200 per hour")
+RATE_LIMIT_AUTH = os.environ.get("RATE_LIMIT_AUTH", "10 per minute")
+RATE_LIMIT_SCAN = os.environ.get("RATE_LIMIT_SCAN", "120 per minute")
+
+# --- Stockage des invitations generees ---
+# En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).
+STORAGE_DIR = os.environ.get(
+    "STORAGE_DIR", os.path.join(os.path.dirname(os.path.abspath(__file__)), "storage")
+)
+# Backend de stockage : "local" (disque, dev) ou "s3" (S3 / Cloudflare R2, prod).
+STORAGE_BACKEND = os.environ.get("STORAGE_BACKEND", "local")
+S3_BUCKET = os.environ.get("S3_BUCKET", "")
+S3_ENDPOINT_URL = os.environ.get("S3_ENDPOINT_URL", "")   # ex. https://<id>.r2.cloudflarestorage.com
+S3_REGION = os.environ.get("S3_REGION", "auto")
+S3_ACCESS_KEY = os.environ.get("S3_ACCESS_KEY", "")
+S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "")
+# Pas de photo par defaut : chaque evenement televerse la sienne
+# (POST /api/evenements/<id>/photo). La generation fonctionne meme sans photo.
+
+# --- Tarifs ---
+# DEVISE = devise par défaut d'un nouvel événement (l'organisateur peut la changer).
+DEVISE = os.environ.get("DEVISE", "XOF")
+QUOTAS = {"gratuit": 25, "essentiel": 150, "prestige": 100000}
+# Prix des plans par devise. XOF (FCFA) et CAD (dollars) ; étendre au besoin.
+TARIFS_PAR_DEVISE = {
+    "XOF": {
+        "gratuit": 0,
+        "essentiel": int(os.environ.get("PRIX_ESSENTIEL", "20000")),
+        "prestige": int(os.environ.get("PRIX_PRESTIGE", "49000")),
+    },
+    "CAD": {
+        "gratuit": 0,
+        "essentiel": int(os.environ.get("PRIX_ESSENTIEL_CAD", "39")),
+        "prestige": int(os.environ.get("PRIX_PRESTIGE_CAD", "99")),
+    },
+}
+# Compatibilité : TARIFS = tarifs de la devise par défaut.
+TARIFS = {
+    plan: {"prix": TARIFS_PAR_DEVISE.get(DEVISE, TARIFS_PAR_DEVISE["XOF"])[plan],
+           "quota_invites": QUOTAS[plan]}
+    for plan in QUOTAS
+}
+
+
+def tarif(plan: str, devise: str = None) -> int:
+    """Prix d'un plan dans la devise demandée (repli sur la devise par défaut)."""
+    devise = (devise or DEVISE).upper()
+    table = TARIFS_PAR_DEVISE.get(devise) or TARIFS_PAR_DEVISE.get(DEVISE) or TARIFS_PAR_DEVISE["XOF"]
+    return int(table.get(plan, 0))
+
+
+def cle_hmac_nouvelle() -> str:
+    """Genere une cle HMAC unique (256 bits) pour un nouvel evenement."""
+    return secrets.token_hex(32)

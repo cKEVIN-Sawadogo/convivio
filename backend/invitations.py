@@ -1,0 +1,318 @@
+"""
+Generateur d'invitations multi-tenant, multi-gabarits et personnalisable.
+Le QR est signe avec la cle HMAC propre a l'evenement et TOUJOURS pose par
+ce moteur deterministe (jamais par une IA).
+"""
+
+import io
+import textwrap
+
+from PIL import Image, ImageDraw, ImageFont
+
+import qr_signing
+import types_evenement as te
+
+try:
+    import qrcode
+    from qrcode.constants import ERROR_CORRECT_M
+    _QR_LIB = True
+except ImportError:
+    _QR_LIB = False
+
+LARGEUR, HAUTEUR = 1080, 1530
+_FONT_DIR = "/usr/share/fonts/truetype/dejavu"
+
+THEMES = {
+    "classique": {"nom": "Classique", "photo": True, "fond": "#23190F",
+        "primaire": "#C9A96E", "description": "Photo en haut, fond sombre, accent dore."},
+    "clair": {"nom": "Clair", "photo": True, "fond": "#FAF3E9",
+        "primaire": "#8B4513", "description": "Fond creme, texte sombre, accent terracotta."},
+    "bandeau": {"nom": "Bandeau", "photo": True, "fond": "#1C2B2D",
+        "primaire": "#D4A574", "description": "Bandeau de couleur sous la photo, moderne."},
+    "minimal": {"nom": "Minimal", "photo": False, "fond": "#FFFFFF",
+        "primaire": "#222222", "description": "Sans photo, typographie centree, epure."},
+}
+
+
+def liste_themes():
+    return [{"id": k, "nom": v["nom"], "description": v["description"],
+             "primaire": v["primaire"], "fond": v["fond"], "photo": v["photo"]}
+            for k, v in THEMES.items()]
+
+
+def _hex_rgb(h, defaut=(0, 0, 0)):
+    if not h:
+        return defaut
+    h = h.lstrip("#")
+    try:
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    except (ValueError, IndexError):
+        return defaut
+
+
+def _luminance(rgb):
+    r, g, b = rgb
+    return (0.299 * r + 0.587 * g + 0.114 * b) / 255
+
+
+def _texte_sur(fond):
+    return (245, 238, 225) if _luminance(fond) < 0.5 else (40, 30, 20)
+
+
+def _eclaircir(rgb, f=0.5):
+    return tuple(int(c + (255 - c) * f) for c in rgb)
+
+
+def _assombrir(rgb, f=0.4):
+    return tuple(int(c * (1 - f)) for c in rgb)
+
+
+def _hex(rgb):
+    return "#%02X%02X%02X" % tuple(rgb)
+
+
+def extraire_palette(photo_bytes):
+    """Suggere {primaire, secondaire} a partir des couleurs dominantes de la photo (octets)."""
+    img = Image.open(io.BytesIO(photo_bytes)).convert("RGB")
+    img.thumbnail((120, 120))
+    pal = img.convert("P", palette=Image.ADAPTIVE, colors=8)
+    palette = pal.getpalette()
+    couleurs = []
+    for count, index in (pal.getcolors() or []):  # (compte, index)
+        rgb = tuple(palette[index * 3: index * 3 + 3])
+        if len(rgb) == 3:
+            couleurs.append((count, rgb))
+    couleurs.sort(reverse=True)
+    if not couleurs:
+        return {"primaire": "#C9A96E", "secondaire": "#23190F"}
+    sombre = min((c for _, c in couleurs), key=_luminance)
+    def sat(rgb):
+        return max(rgb) - min(rgb)
+    accent = max((c for _, c in couleurs), key=sat)
+    if sat(accent) < 25:
+        accent = (201, 169, 110)
+    return {"primaire": _hex(accent), "secondaire": _hex(_assombrir(sombre, 0.2))}
+
+
+def _font(nom, taille):
+    chemins = {
+        "serif": f"{_FONT_DIR}/DejaVuSerif.ttf",
+        "serif_it": f"{_FONT_DIR}/DejaVuSerif-Italic.ttf",
+        "serif_bold": f"{_FONT_DIR}/DejaVuSerif-Bold.ttf",
+        "sans": f"{_FONT_DIR}/DejaVuSans.ttf",
+        "sans_bold": f"{_FONT_DIR}/DejaVuSans-Bold.ttf",
+    }
+    for p in (chemins.get(nom), chemins["serif"]):
+        try:
+            return ImageFont.truetype(p, taille)
+        except (IOError, OSError):
+            continue
+    return ImageFont.load_default()
+
+
+def _centre(draw, txt, y, font, col, w=LARGEUR, x0=0):
+    bb = draw.textbbox((0, 0), txt, font=font)
+    draw.text((x0 + (w - (bb[2] - bb[0])) // 2, y), txt, fill=col, font=font)
+
+
+def _espacer(txt):
+    return " ".join(txt.upper())
+
+
+def _qr_image(payload, taille, fg=(35, 25, 15)):
+    if _QR_LIB:
+        qr = qrcode.QRCode(error_correction=ERROR_CORRECT_M, box_size=10, border=2)
+        qr.add_data(payload)
+        qr.make(fit=True)
+        return qr.make_image(fill_color=fg, back_color="white").get_image().resize(
+            (taille, taille), Image.NEAREST)
+    import hashlib, random
+    img = Image.new("RGB", (taille, taille), "white")
+    d = ImageDraw.Draw(img)
+    rng = random.Random(int(hashlib.md5(payload.encode()).hexdigest()[:8], 16))
+    cell = taille // 25
+    for i in range(25):
+        for j in range(25):
+            if rng.random() > 0.5:
+                d.rectangle([i*cell, j*cell, i*cell+cell-1, j*cell+cell-1], fill=fg)
+    return img
+
+
+def _filigrane(img, texte="SPECIMEN"):
+    couche = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(couche)
+    f = _font("sans_bold", 110)
+    for k in range(-1, 4):
+        d.text((90, 250 + k * 380), texte, font=f, fill=(180, 60, 40, 90))
+    return Image.alpha_composite(img.convert("RGBA"), couche.rotate(30)).convert("RGB")
+
+
+def _resoudre_couleurs(event, theme):
+    fond = _hex_rgb(event.get("couleur_secondaire"), _hex_rgb(theme["fond"]))
+    accent = _hex_rgb(event.get("couleur_primaire"), _hex_rgb(theme["primaire"]))
+    texte = _texte_sur(fond)
+    return fond, accent, texte
+
+
+def _recto(event, invite, cle, photo_bytes, theme):
+    fond, accent, texte = _resoudre_couleurs(event, theme)
+    img = Image.new("RGB", (LARGEUR, HAUTEUR), fond)
+    draw = ImageDraw.Draw(img)
+
+    y = 60
+    if theme["photo"] and photo_bytes:
+        try:
+            photo = Image.open(io.BytesIO(photo_bytes)).convert("RGB")
+            h = 600
+            try:
+                zoom = max(1.0, min(2.5, float(event.get("photo_zoom") or 1)))
+            except (TypeError, ValueError):
+                zoom = 1.0
+            try:
+                offset = max(0.0, min(100.0, float(event.get("photo_offset") or 0)))
+            except (TypeError, ValueError):
+                offset = 0.0
+            # Largeur cible = pleine largeur x zoom (le zoom agrandit le sujet)
+            cible_w = int(LARGEUR * zoom)
+            ratio = cible_w / photo.width
+            photo = photo.resize((cible_w, int(photo.height * ratio)), Image.LANCZOS)
+            # Recadrage horizontal centré
+            x = max(0, (photo.width - LARGEUR) // 2)
+            # Position verticale du cadre selon l'offset (0 = haut, 100 = bas)
+            fenetre_h = min(h, photo.height)
+            top = int(max(0, photo.height - fenetre_h) * (offset / 100.0))
+            photo = photo.crop((x, top, x + LARGEUR, top + fenetre_h))
+            img.paste(photo, (0, 0))
+            y = photo.height + 40
+            if theme["id"] == "bandeau":
+                draw.rectangle([0, photo.height, LARGEUR, photo.height + 14], fill=accent)
+                y += 14
+        except Exception:
+            pass
+
+    draw.rectangle([25, 25, LARGEUR - 25, HAUTEUR - 25], outline=accent, width=2)
+
+    motif = te.motif(event.get("type"))
+    if motif:
+        fm = _font("sans", 40)
+        bb = draw.textbbox((0, 0), motif, font=fm)
+        if bb[2] - bb[0] > 0:
+            _centre(draw, motif, y, fm, accent); y += 54
+    familles = (event.get("texte_familles") or "").strip()
+    if familles:
+        _centre(draw, familles, y, _font("serif_it", 20), accent); y += 38
+    intro = (event.get("texte_intro") or "").strip() or te.intro_par_defaut(event.get("type"))
+    _centre(draw, intro, y, _font("serif_it", 26), texte); y += 58
+    _centre(draw, te.titre_evenement(event), y, _font("serif_bold", 64), accent); y += 100
+    sous_titre = (event.get("sous_titre") or "").strip()
+    if sous_titre:
+        _centre(draw, sous_titre, y, _font("serif_it", 24), texte); y += 44
+    if event.get("date_ceremonie"):
+        _centre(draw, event["date_ceremonie"], y, _font("serif", 34), texte); y += 50
+    if event.get("heure_ceremonie"):
+        _centre(draw, event["heure_ceremonie"], y, _font("serif", 26), accent); y += 50
+
+    y += 10
+    for libelle, lieu in (("ceremonie", event.get("lieu_ceremonie")),
+                          ("reception", event.get("lieu_reception"))):
+        if lieu:
+            _centre(draw, _espacer(libelle), y, _font("sans", 16), accent); y += 28
+            _centre(draw, lieu, y, _font("serif", 24), texte); y += 50
+
+    y += 14
+    draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
+    _centre(draw, _espacer("invitation pour"), y, _font("sans", 15), accent); y += 30
+    nom_aff = f"{invite.get('prenom','')} {invite.get('nom','')}".strip()
+    acc = invite.get("accompagnants") or []
+    if acc:
+        nom_aff += " & famille"
+    _centre(draw, nom_aff, y, _font("serif_bold", 30), texte); y += 55
+
+    payload = qr_signing.encoder_qr(
+        {"c": invite["code"], "n": invite.get("nom", ""),
+         "p": invite.get("prenom", ""), "acc": acc}, cle)
+    qr = _qr_image(payload, 220)
+    cadre = (LARGEUR - 240) // 2
+    draw.rectangle([cadre, y, cadre + 240, y + 240], fill="white")
+    img.paste(qr, (cadre + 10, y + 10))
+    y += 252
+    _centre(draw, "Presentez ce QR code a l'entree", y, _font("serif_it", 18), texte); y += 26
+    _centre(draw, invite["code"], y, _font("sans", 13), accent)
+    return img
+
+
+def _verso(event, invite, theme):
+    fond, accent, texte = _resoudre_couleurs(event, theme)
+    fond_v = _eclaircir(accent, 0.88) if _luminance(fond) < 0.5 else fond
+    texte_v = (60, 45, 30)
+    img = Image.new("RGB", (LARGEUR, HAUTEUR), fond_v)
+    draw = ImageDraw.Draw(img)
+    draw.rectangle([25, 25, LARGEUR - 25, HAUTEUR - 25], outline=accent, width=2)
+
+    y = 120
+    _centre(draw, _espacer("programme"), y, _font("sans", 18), accent); y += 70
+    if event.get("heure_ceremonie"):
+        _centre(draw, event["heure_ceremonie"], y, _font("serif_bold", 30), texte_v); y += 42
+        _centre(draw, "Ceremonie", y, _font("serif", 24), texte_v); y += 60
+    if event.get("lieu_ceremonie"):
+        _centre(draw, event["lieu_ceremonie"], y, _font("serif", 24), texte_v); y += 50
+    if event.get("lieu_reception"):
+        _centre(draw, "Reception : " + event["lieu_reception"], y, _font("serif", 24), texte_v); y += 60
+
+    y += 40
+    _centre(draw, _espacer("avec joie"), y, _font("sans", 14), accent); y += 40
+    msg = (event.get("message_verso") or "").strip() or (
+        "Votre presence est le plus beau des cadeaux. "
+        "Nous serons honores de partager ce jour avec vous.")
+    for ligne in textwrap.wrap(msg, width=42):
+        _centre(draw, ligne, y, _font("serif_it", 22), texte_v); y += 36
+
+    acc = invite.get("accompagnants") or []
+    if acc:
+        y += 40
+        _centre(draw, _espacer("vos accompagnants"), y, _font("sans", 13), accent); y += 32
+        _centre(draw, " . ".join(str(a) for a in acc), y, _font("serif", 20), texte_v)
+    return img
+
+
+def _theme_de(event):
+    t = dict(THEMES.get(event.get("theme_id") or "classique", THEMES["classique"]))
+    t["id"] = event.get("theme_id") or "classique"
+    return t
+
+
+def construire(event, invite, cle, photo_bytes=None, paye=True):
+    theme = _theme_de(event)
+    recto = _recto(event, invite, cle, photo_bytes, theme)
+    verso = _verso(event, invite, theme)
+    if not paye:
+        recto, verso = _filigrane(recto), _filigrane(verso)
+    return recto, verso
+
+
+def _png(img) -> bytes:
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()
+
+
+def _apercu_bytes(recto, verso) -> bytes:
+    g = 20
+    apercu = Image.new("RGB", (LARGEUR * 2 + g * 3, HAUTEUR + g * 2), (180, 175, 168))
+    apercu.paste(recto, (g, g)); apercu.paste(verso, (LARGEUR + g * 2, g))
+    return _png(apercu)
+
+
+def generer_images(event, invite, cle, photo_bytes=None, paye=True) -> dict:
+    """Retourne les images en octets : {'recto':..., 'verso':..., 'apercu':...}."""
+    recto, verso = construire(event, invite, cle, photo_bytes, paye)
+    return {"recto": _png(recto), "verso": _png(verso),
+            "apercu": _apercu_bytes(recto, verso)}
+
+
+def generer_apercu_demo_bytes(event, cle, photo_bytes=None) -> bytes:
+    """Aperçu d'exemple (octets) pour la prévisualisation live du design."""
+    invite_demo = {"code": "APERCU", "nom": "Exemple", "prenom": "Invite",
+                   "accompagnants": ["Accompagnant 1"]}
+    recto, verso = construire(event, invite_demo, cle, photo_bytes, paye=True)
+    return _apercu_bytes(recto, verso)

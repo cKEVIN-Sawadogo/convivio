@@ -1,0 +1,23 @@
+# Caddy — reverse-proxy avec HTTPS automatique (Let's Encrypt).
+# Le domaine et l'e-mail viennent des variables d'environnement du conteneur.
+
+{
+    email {$ACME_EMAIL}
+}
+
+{$DOMAIN} {
+    encode gzip zstd
+
+    # En-têtes de sécurité.
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains"
+        X-Content-Type-Options "nosniff"
+        X-Frame-Options "SAMEORIGIN"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        -Server
+    }
+
+    # Tout le trafic va vers le conteneur frontend (nginx),
+    # qui sert l'app et relaie /api vers le backend.
+    reverse_proxy frontend:80
+}

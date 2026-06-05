@@ -1,0 +1,92 @@
+# ==========================================================================
+# Convivio — déploiement de PRODUCTION (VPS + Docker + Caddy)
+# Lancer :  docker compose -f docker-compose.prod.yml up -d --build
+# Prérequis : un fichier .env rempli (voir .env.production.example) contenant
+# au minimum DOMAIN, ACME_EMAIL, DB_PASSWORD, APP_SECRET_KEY, et les clés Stripe.
+# ==========================================================================
+services:
+  db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: convivio
+      POSTGRES_USER: convivio
+      POSTGRES_PASSWORD: ${DB_PASSWORD}
+    volumes:
+      - db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U convivio"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build: ./backend
+    restart: unless-stopped
+    environment:
+      APP_ENV: production
+      DATABASE_URL: postgresql://convivio:${DB_PASSWORD}@db:5432/convivio
+      APP_SECRET_KEY: ${APP_SECRET_KEY}
+      PUBLIC_BASE_URL: https://${DOMAIN}
+      CORS_ORIGINS: https://${DOMAIN}
+      # Paiement
+      STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}
+      STRIPE_WEBHOOK_SECRET: ${STRIPE_WEBHOOK_SECRET:-}
+      CINETPAY_API_KEY: ${CINETPAY_API_KEY:-}
+      CINETPAY_SITE_ID: ${CINETPAY_SITE_ID:-}
+      DEVISE: ${DEVISE:-XOF}
+      # E-mail transactionnel
+      MAIL_BACKEND: ${MAIL_BACKEND:-smtp}
+      MAIL_FROM: ${MAIL_FROM:-no-reply@${DOMAIN}}
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Stockage
+      STORAGE_DIR: /data/storage
+      STORAGE_BACKEND: ${STORAGE_BACKEND:-local}
+      S3_BUCKET: ${S3_BUCKET:-}
+      S3_ENDPOINT_URL: ${S3_ENDPOINT_URL:-}
+      S3_REGION: ${S3_REGION:-auto}
+      S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
+      S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+    volumes:
+      - storage_data:/data/storage
+    depends_on:
+      db:
+        condition: service_healthy
+    command: >
+      sh -c "alembic upgrade head &&
+             gunicorn 'app:create_app()' --bind 0.0.0.0:5000 --workers 3 --timeout 120
+             --access-logfile - --error-logfile - --capture-output --log-level info"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        VITE_API_URL: ""   # même origine : Caddy/nginx relaient /api
+    restart: unless-stopped
+    depends_on:
+      - backend
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    environment:
+      DOMAIN: ${DOMAIN}
+      ACME_EMAIL: ${ACME_EMAIL}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - frontend
+
+volumes:
+  db_data:
+  storage_data:
+  caddy_data:
+  caddy_config:

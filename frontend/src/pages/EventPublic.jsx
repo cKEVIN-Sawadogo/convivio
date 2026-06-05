@@ -1,0 +1,348 @@
+import { useEffect, useMemo, useState } from "react";
+import { useParams, useNavigate } from "react-router-dom";
+import {
+  Box, Container, Typography, Button, Stack, Alert, CircularProgress,
+  TextField, Divider, Chip, ImageList, ImageListItem,
+} from "@mui/material";
+import PlaceIcon from "@mui/icons-material/Place";
+import EventIcon from "@mui/icons-material/Event";
+import ScheduleIcon from "@mui/icons-material/Schedule";
+import CollectionsIcon from "@mui/icons-material/Collections";
+import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
+import EventAvailableIcon from "@mui/icons-material/EventAvailable";
+import IosShareIcon from "@mui/icons-material/IosShare";
+import { LinearProgress } from "@mui/material";
+import { ajouterAuCalendrier, partager } from "../utils/agenda";
+import { SkeletonPublic } from "../components/Loaders";
+import {
+  publicEvenement, galerieListe, galerieImageUrl,
+  cagnottePublique, cagnotteContribuer,
+} from "../api/client";
+
+// Compte à rebours simple à partir d'une date "YYYY-MM-DD" (+ heure éventuelle).
+function useCompteARebours(dateStr, heureStr) {
+  const [maintenant, setMaintenant] = useState(Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setMaintenant(Date.now()), 60000);
+    return () => clearInterval(t);
+  }, []);
+  return useMemo(() => {
+    if (!dateStr) return null;
+    const iso = `${dateStr}T${(heureStr || "00:00").slice(0, 5)}:00`;
+    const cible = new Date(iso).getTime();
+    if (Number.isNaN(cible)) return null;
+    const diff = cible - maintenant;
+    if (diff <= 0) return { passe: true };
+    const jours = Math.floor(diff / 86400000);
+    const heures = Math.floor((diff % 86400000) / 3600000);
+    return { passe: false, jours, heures };
+  }, [dateStr, heureStr, maintenant]);
+}
+
+function lienCarte(lieu) {
+  return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lieu)}`;
+}
+
+export default function EventPublic() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const [ev, setEv] = useState(null);
+  const [erreur, setErreur] = useState("");
+  const [photos, setPhotos] = useState([]);
+  const [code, setCode] = useState("");
+  const [cagnotte, setCagnotte] = useState(null);
+
+  useEffect(() => {
+    publicEvenement(id).then(setEv).catch((e) => setErreur(e.message));
+  }, [id]);
+
+  useEffect(() => {
+    if (ev?.galerie_active) {
+      galerieListe(id).then((d) => setPhotos(d.photos || [])).catch(() => {});
+    }
+    if (ev?.cagnotte_active) {
+      cagnottePublique(id).then(setCagnotte).catch(() => {});
+    }
+  }, [ev, id]);
+
+  const rebours = useCompteARebours(ev?.date, ev?.heure);
+
+  if (erreur) {
+    return (
+      <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center", p: 2 }}>
+        <Alert severity="error">{erreur}</Alert>
+      </Box>
+    );
+  }
+  if (!ev) return <SkeletonPublic />;
+
+  const primaire = ev.couleur_primaire || "#2563EB";
+  const secondaire = ev.couleur_secondaire || "#0F172A";
+  const allerRsvp = () => {
+    if (code.trim()) navigate(`/rsvp/${id}/${encodeURIComponent(code.trim())}`);
+  };
+
+  return (
+    <Box sx={{ minHeight: "100vh", bgcolor: "#F6F8FB", pb: 8 }}>
+      {/* Bandeau d'en-tête */}
+      <Box
+        sx={{
+          background: `linear-gradient(135deg, ${secondaire} 0%, ${primaire} 100%)`,
+          color: "#fff", textAlign: "center", py: { xs: 7, md: 10 }, px: 2,
+        }}
+      >
+        <Typography sx={{ fontSize: 54, lineHeight: 1, mb: 1 }}>{ev.motif || "✦"}</Typography>
+        <Typography variant="h3" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
+          {ev.titre}
+        </Typography>
+        {ev.sous_titre && (
+          <Typography variant="h6" sx={{ mt: 1, opacity: 0.92, fontWeight: 400 }}>
+            {ev.sous_titre}
+          </Typography>
+        )}
+        {ev.date && (
+          <Chip
+            icon={<EventIcon sx={{ color: "#fff !important" }} />}
+            label={`${ev.date}${ev.heure ? ` · ${ev.heure}` : ""}`}
+            sx={{ mt: 2.5, color: "#fff", bgcolor: "rgba(255,255,255,0.18)", fontWeight: 600 }}
+          />
+        )}
+        {rebours && !rebours.passe && (
+          <Typography sx={{ mt: 2, opacity: 0.95 }}>
+            Plus que <b>{rebours.jours} jour{rebours.jours > 1 ? "s" : ""}</b>
+            {rebours.jours < 2 ? ` et ${rebours.heures} h` : ""} !
+          </Typography>
+        )}
+        {rebours?.passe && (
+          <Typography sx={{ mt: 2, opacity: 0.9, fontStyle: "italic" }}>
+            Merci d'avoir partagé ce moment avec nous.
+          </Typography>
+        )}
+        <Stack direction="row" spacing={1.5} justifyContent="center" mt={3} flexWrap="wrap">
+          {ev.date && (
+            <Button size="small" startIcon={<EventAvailableIcon />}
+              onClick={() => ajouterAuCalendrier({
+                titre: ev.titre, date: ev.date, heure: ev.heure,
+                lieu: ev.lieu_ceremonie, description: ev.mot_hotes,
+              })}
+              sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.6)" }} variant="outlined">
+              Ajouter à l'agenda
+            </Button>
+          )}
+          <Button size="small" startIcon={<IosShareIcon />} variant="outlined"
+            onClick={() => partager({ titre: ev.titre, texte: ev.titre, url: window.location.href })}
+            sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.6)" }}>
+            Partager
+          </Button>
+        </Stack>
+      </Box>
+
+      <Container maxWidth="sm" sx={{ mt: -4 }}>
+        <Stack spacing={2.5}>
+          {/* Mot des hôtes */}
+          {ev.mot_hotes && (
+            <Carte>
+              <Typography sx={{ fontStyle: "italic", fontSize: 18, lineHeight: 1.6, textAlign: "center" }}>
+                « {ev.mot_hotes} »
+              </Typography>
+            </Carte>
+          )}
+
+          {/* Programme & lieux */}
+          {(ev.lieu_ceremonie || ev.lieu_reception) && (
+            <Carte>
+              <Titre icon={<ScheduleIcon />} couleur={primaire}>Programme</Titre>
+              <Stack spacing={2} mt={1}>
+                {ev.lieu_ceremonie && (
+                  <Lieu nom="Cérémonie" lieu={ev.lieu_ceremonie} heure={ev.heure} couleur={primaire} />
+                )}
+                {ev.lieu_reception && (
+                  <Lieu nom="Réception" lieu={ev.lieu_reception} couleur={primaire} />
+                )}
+              </Stack>
+            </Carte>
+          )}
+
+          {/* RSVP */}
+          <Carte>
+            <Titre couleur={primaire}>Confirmer ma présence</Titre>
+            <Typography variant="body2" color="text.secondary" mt={0.5} mb={2}>
+              Saisissez le code figurant sur votre invitation pour répondre.
+            </Typography>
+            <Stack direction="row" spacing={1}>
+              <TextField
+                size="small" fullWidth placeholder="Code d'invitation" value={code}
+                onChange={(e) => setCode(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && allerRsvp()}
+              />
+              <Button variant="contained" onClick={allerRsvp}
+                sx={{ bgcolor: primaire, "&:hover": { bgcolor: primaire, filter: "brightness(0.92)" } }}>
+                Répondre
+              </Button>
+            </Stack>
+          </Carte>
+
+          {/* Message complémentaire */}
+          {ev.message && (
+            <Carte>
+              <Typography variant="body2" sx={{ whiteSpace: "pre-line", textAlign: "center" }}>
+                {ev.message}
+              </Typography>
+            </Carte>
+          )}
+
+          {/* Cagnotte */}
+          {ev.cagnotte_active && cagnotte && (
+            <Carte>
+              <Titre icon={<VolunteerActivismIcon />} couleur={primaire}>
+                {cagnotte.titre}
+              </Titre>
+              {cagnotte.message && (
+                <Typography variant="body2" color="text.secondary" mt={0.5}>
+                  {cagnotte.message}
+                </Typography>
+              )}
+              <CagnotteContenu id={id} cagnotte={cagnotte} couleur={primaire} />
+            </Carte>
+          )}
+
+          {/* Galerie live */}
+          {ev.galerie_active && photos.length > 0 && (
+            <Carte>
+              <Titre icon={<CollectionsIcon />} couleur={primaire}>Galerie</Titre>
+              <ImageList cols={3} gap={6} sx={{ mt: 1, mb: 0 }}>
+                {photos.slice(0, 12).map((p) => (
+                  <ImageListItem key={p}>
+                    <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
+                      style={{ borderRadius: 8, aspectRatio: "1", objectFit: "cover" }} />
+                  </ImageListItem>
+                ))}
+              </ImageList>
+              <Button fullWidth sx={{ mt: 1, color: primaire }}
+                onClick={() => navigate(`/galerie/${id}`)}>
+                Voir toute la galerie & ajouter mes photos
+              </Button>
+            </Carte>
+          )}
+
+          <Divider sx={{ pt: 1 }} />
+          <Typography variant="caption" color="text.secondary" textAlign="center">
+            Propulsé par Convivio
+          </Typography>
+        </Stack>
+      </Container>
+    </Box>
+  );
+}
+
+function CagnotteContenu({ id, cagnotte, couleur }) {
+  const [donateur, setDonateur] = useState("");
+  const [montant, setMontant] = useState("");
+  const [message, setMessage] = useState("");
+  const [envoi, setEnvoi] = useState(false);
+  const [err, setErr] = useState("");
+
+  const fmt = (n) => `${Math.round(n).toLocaleString("fr-FR")} ${cagnotte.devise}`;
+  const pct = cagnotte.objectif > 0
+    ? Math.min(100, Math.round((cagnotte.total / cagnotte.objectif) * 100)) : null;
+
+  const minimum = ["XOF", "XAF"].includes(cagnotte.devise) ? 100 : 1;
+  const contribuer = async () => {
+    const m = parseInt(montant || "0", 10);
+    if (!m || m < minimum) { setErr(`Montant minimum : ${minimum} ${cagnotte.devise}`); return; }
+    setEnvoi(true); setErr("");
+    try {
+      const r = await cagnotteContribuer(id, { donateur, montant: m, message });
+      if (r.url_paiement) window.location.href = r.url_paiement;
+    } catch (e) { setErr(e.message); setEnvoi(false); }
+  };
+
+  return (
+    <Box mt={2}>
+      <Stack direction="row" justifyContent="space-between" alignItems="baseline">
+        <Typography variant="h5" fontWeight={700} sx={{ color: couleur }}>
+          {fmt(cagnotte.total)}
+        </Typography>
+        {cagnotte.objectif > 0 && (
+          <Typography variant="caption" color="text.secondary">
+            objectif {fmt(cagnotte.objectif)}
+          </Typography>
+        )}
+      </Stack>
+      {pct !== null && (
+        <LinearProgress variant="determinate" value={pct}
+          sx={{ height: 8, borderRadius: 4, my: 1,
+            "& .MuiLinearProgress-bar": { bgcolor: couleur } }} />
+      )}
+      <Typography variant="caption" color="text.secondary">
+        {cagnotte.nb_contributions} contribution{cagnotte.nb_contributions > 1 ? "s" : ""}
+      </Typography>
+
+      {err && <Alert severity="error" sx={{ my: 1 }}>{err}</Alert>}
+
+      <Stack spacing={1.5} mt={2}>
+        <TextField size="small" label="Votre nom (optionnel)" value={donateur}
+          onChange={(e) => setDonateur(e.target.value)} />
+        <TextField size="small" label={`Montant (${cagnotte.devise})`} type="number" value={montant}
+          onChange={(e) => setMontant(e.target.value)} inputProps={{ min: minimum }} />
+        <TextField size="small" label="Un mot (optionnel)" value={message} multiline minRows={2}
+          onChange={(e) => setMessage(e.target.value)} />
+        <Button variant="contained" disabled={envoi} onClick={contribuer}
+          sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
+          {envoi ? "Redirection…" : "Contribuer"}
+        </Button>
+      </Stack>
+
+      {cagnotte.contributions.length > 0 && (
+        <Stack spacing={1} mt={2}>
+          {cagnotte.contributions.slice(0, 8).map((c) => (
+            <Box key={c.id} sx={{ borderTop: "1px solid #eee", pt: 1 }}>
+              <Stack direction="row" justifyContent="space-between">
+                <Typography variant="body2" fontWeight={600}>{c.donateur}</Typography>
+                <Typography variant="body2" sx={{ color: couleur }}>{fmt(c.montant)}</Typography>
+              </Stack>
+              {c.message && (
+                <Typography variant="caption" color="text.secondary">« {c.message} »</Typography>
+              )}
+            </Box>
+          ))}
+        </Stack>
+      )}
+    </Box>
+  );
+}
+
+function Carte({ children }) {
+  return (
+    <Box sx={{ bgcolor: "#fff", borderRadius: 3, p: 3, boxShadow: "0 6px 24px rgba(15,23,42,0.06)" }}>
+      {children}
+    </Box>
+  );
+}
+
+function Titre({ children, icon, couleur }) {
+  return (
+    <Stack direction="row" spacing={1} alignItems="center">
+      {icon && <Box sx={{ color: couleur, display: "flex" }}>{icon}</Box>}
+      <Typography variant="h6" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
+        {children}
+      </Typography>
+    </Stack>
+  );
+}
+
+function Lieu({ nom, lieu, heure, couleur }) {
+  return (
+    <Box>
+      <Typography sx={{ fontWeight: 700 }}>{nom}{heure ? ` · ${heure}` : ""}</Typography>
+      <Stack direction="row" spacing={0.5} alignItems="flex-start" mt={0.3}>
+        <PlaceIcon sx={{ fontSize: 18, color: couleur, mt: "2px" }} />
+        <Typography variant="body2" color="text.secondary">{lieu}</Typography>
+      </Stack>
+      <Button size="small" href={lienCarte(lieu)} target="_blank" rel="noopener"
+        sx={{ mt: 0.5, color: couleur, pl: 0 }}>
+        Itinéraire →
+      </Button>
+    </Box>
+  );
+}

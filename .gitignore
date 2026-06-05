@@ -1,0 +1,20 @@
+# Secrets — ne jamais committer
+.env
+.env.local
+
+# Python
+__pycache__/
+*.pyc
+backend/.venv/
+backend/dev_multitenant.db
+backend/storage/
+backend/storage_design/
+
+# Node / build
+frontend/node_modules/
+frontend/dist/
+
+# Sauvegardes
+backups/
+*.sql.gz
+*.tgz

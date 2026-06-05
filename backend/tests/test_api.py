@@ -1,0 +1,449 @@
+"""
+Tests automatises du backend multi-tenant.
+
+Couvre : inscription/connexion, isolation entre comptes (multi-tenant),
+QR signe par evenement (un QR d'un evenement est rejete par un autre),
+quota du plan gratuit, et flux de paiement (provider factice).
+
+Lancement :  cd backend && APP_ENV=test python -m pytest -q
+"""
+
+import os
+import sys
+import json
+import tempfile
+
+import pytest
+
+# Base SQLite isolee et environnement de test AVANT import de l'app
+_tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+os.environ["APP_ENV"] = "test"
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp.name}"
+os.environ["APP_SECRET_KEY"] = "test-secret"
+
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app import create_app  # noqa: E402
+import qr_signing  # noqa: E402
+
+
+@pytest.fixture()
+def client():
+    app = create_app()
+    app.testing = True
+    with app.test_client() as c:
+        yield c
+
+
+def _inscrire(client, email, mdp="motdepasse123"):
+    r = client.post("/api/auth/inscription", json={"email": email, "mot_de_passe": mdp})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()["jeton"]
+
+
+def _auth(jeton):
+    return {"Authorization": f"Bearer {jeton}"}
+
+
+def test_sante(client):
+    assert client.get("/api/sante").get_json()["statut"] == "ok"
+
+
+def test_inscription_connexion(client):
+    jeton = _inscrire(client, "a@test.com")
+    assert jeton
+    r = client.post("/api/auth/connexion", json={"email": "a@test.com", "mot_de_passe": "motdepasse123"})
+    assert r.status_code == 200
+    # mauvais mot de passe
+    r = client.post("/api/auth/connexion", json={"email": "a@test.com", "mot_de_passe": "faux"})
+    assert r.status_code == 401
+
+
+def test_mot_de_passe_trop_court(client):
+    r = client.post("/api/auth/inscription", json={"email": "b@test.com", "mot_de_passe": "court"})
+    assert r.status_code == 400
+
+
+def test_isolation_multitenant(client):
+    # Compte A cree un evenement
+    ja = _inscrire(client, "owner-a@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja), json={"nom_marie": "A"}).get_json()
+    # Compte B ne doit PAS y acceder
+    jb = _inscrire(client, "owner-b@test.com")
+    r = client.get(f"/api/evenements/{ev['id']}", headers=_auth(jb))
+    assert r.status_code == 404  # ni fuite, ni acces
+    # B ne voit aucun evenement dans sa liste
+    assert client.get("/api/evenements", headers=_auth(jb)).get_json() == []
+    # A y accede normalement
+    assert client.get(f"/api/evenements/{ev['id']}", headers=_auth(ja)).status_code == 200
+
+
+def test_acces_sans_jeton(client):
+    assert client.get("/api/evenements").status_code == 401
+
+
+def test_qr_signe_par_evenement(client):
+    j = _inscrire(client, "qr@test.com")
+    ev1 = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    ev2 = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # invite dans ev1
+    client.post(f"/api/evenements/{ev1['id']}/invites", headers=_auth(j),
+                json={"nom": "Kabore", "prenom": "Moussa", "code": "ABC123"})
+    # Fabrique un QR valide avec la cle HMAC propre a ev1
+    cle1 = client.get(f"/api/evenements/{ev1['id']}", headers=_auth(j)).get_json()["cle_hmac"]
+    qr = qr_signing.encoder_qr({"c": "ABC123", "n": "Kabore", "p": "Moussa", "acc": []}, cle1)
+    # Verifie sur ev1 -> autorise
+    r1 = client.post(f"/api/evenements/{ev1['id']}/verifier-qr", headers=_auth(j), json={"qr": qr})
+    assert r1.get_json()["autorise"] is True
+    # Verifie le MEME QR sur ev2 -> rejete (signature invalide pour la cle de ev2)
+    r2 = client.post(f"/api/evenements/{ev2['id']}/verifier-qr", headers=_auth(j), json={"qr": qr})
+    assert r2.get_json()["autorise"] is False
+
+
+def _cle(client, jeton, ev_id):
+    return client.get(f"/api/evenements/{ev_id}", headers=_auth(jeton)).get_json().get("cle_hmac", "")
+
+
+def test_double_scan(client):
+    j = _inscrire(client, "scan@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "C1"})
+    # premiere arrivee
+    r = client.post(f"/api/evenements/{ev['id']}/confirmer-arrivee", headers=_auth(j), json={"code": "C1"})
+    assert r.get_json().get("confirme") is True
+    # seconde -> deja
+    r = client.post(f"/api/evenements/{ev['id']}/confirmer-arrivee", headers=_auth(j), json={"code": "C1"})
+    assert r.get_json().get("deja") is True
+
+
+def test_quota_plan_gratuit(client):
+    j = _inscrire(client, "quota@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # quota gratuit = 25 ; on en ajoute 25 puis le 26e doit echouer
+    for i in range(25):
+        r = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                        json={"nom": f"N{i}", "code": f"K{i}"})
+        assert r.status_code == 201
+    r = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": "trop", "code": "KTROP"})
+    assert r.status_code == 402
+
+
+def test_paiement_debloque_evenement(client):
+    j = _inscrire(client, "pay@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    assert ev["statut_paiement"] == "impaye"
+    pay = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j),
+                      json={"plan": "essentiel"}).get_json()
+    ref = pay["ref"]
+    # Simule le webhook de l'agregateur (provider factice => reussi)
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
+    ev2 = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
+    assert ev2["statut_paiement"] == "paye"
+    assert ev2["plan"] == "essentiel"
+
+
+def test_webhook_idempotent(client):
+    j = _inscrire(client, "idem@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    ref = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j),
+                      json={"plan": "essentiel"}).get_json()["ref"]
+    r1 = client.post("/api/paiement/webhook", json={"transaction_id": ref}).get_json()
+    r2 = client.post("/api/paiement/webhook", json={"transaction_id": ref}).get_json()
+    assert r1.get("statut") == "reussi"
+    assert r2.get("deja_traite") is True  # deuxième appel ne rejoue pas
+
+
+def test_reset_mot_de_passe(client):
+    import security as sec
+    j = _inscrire(client, "reset@test.com", "ancien123")
+    compte = client.post("/api/auth/connexion",
+                         json={"email": "reset@test.com", "mot_de_passe": "ancien123"}).get_json()["compte"]
+    # Demande (réponse neutre) + réinitialisation via un jeton valide
+    assert client.post("/api/auth/mot-de-passe-oublie", json={"email": "reset@test.com"}).status_code == 200
+    token = sec.generer_jeton_reset(compte["id"])
+    r = client.post("/api/auth/reinitialiser", json={"token": token, "mot_de_passe": "nouveau123"})
+    assert r.status_code == 200
+    # ancien refusé, nouveau accepté
+    assert client.post("/api/auth/connexion",
+                       json={"email": "reset@test.com", "mot_de_passe": "ancien123"}).status_code == 401
+    assert client.post("/api/auth/connexion",
+                       json={"email": "reset@test.com", "mot_de_passe": "nouveau123"}).status_code == 200
+
+
+def test_reset_token_invalide(client):
+    r = client.post("/api/auth/reinitialiser", json={"token": "bidon", "mot_de_passe": "nouveau123"})
+    assert r.status_code == 400
+
+
+def test_rsvp_flux(client):
+    j = _inscrire(client, "rsvp@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Diallo", "prenom": "Awa", "code": "RS1"})
+    # Page publique accessible sans jeton
+    info = client.get(f"/api/rsvp/{ev['id']}/RS1").get_json()
+    assert info["invite"]["prenom"] == "Awa"
+    # Réponse présent
+    client.post(f"/api/rsvp/{ev['id']}/RS1", json={"reponse": "present", "nb": 2})
+    invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
+    assert invs[0]["statut"] == "confirme"
+    assert invs[0]["rsvp_nb"] == 2
+
+
+def test_supprimer_invite(client):
+    j = _inscrire(client, "del@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                      json={"nom": "X", "code": "D1"}).get_json()
+    r = client.delete(f"/api/evenements/{ev['id']}/invites/{inv['id']}", headers=_auth(j))
+    assert r.status_code == 200
+    assert client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json() == []
+
+
+def test_galerie_upload_liste(client):
+    import io as _io
+    from PIL import Image
+    j = _inscrire(client, "gal@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    buf = _io.BytesIO()
+    Image.new("RGB", (10, 10), (200, 100, 50)).save(buf, format="PNG")
+    buf.seek(0)
+    up = client.post(f"/api/galerie/{ev['id']}",
+                     data={"photo": (buf, "p.png")}, content_type="multipart/form-data")
+    assert up.status_code == 200
+    photos = client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]
+    assert len(photos) == 1
+
+
+def test_export_csv(client):
+    j = _inscrire(client, "csv@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Sanou", "prenom": "Ali", "code": "CX1"})
+    r = client.get(f"/api/evenements/{ev['id']}/export-invites.csv", headers=_auth(j))
+    assert r.status_code == 200
+    assert "text/csv" in r.headers["Content-Type"]
+    txt = r.get_data(as_text=True)
+    assert "Nom" in txt and "Sanou" in txt
+
+
+def test_stats_rsvp(client):
+    j = _inscrire(client, "stat@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "B", "code": "SX1"})
+    client.post(f"/api/rsvp/{ev['id']}/SX1", json={"reponse": "present", "nb": 3})
+    st = client.get(f"/api/evenements/{ev['id']}/statistiques", headers=_auth(j)).get_json()
+    assert st["confirmes"] == 1
+    assert st["personnes_attendues"] == 4  # 1 invité + 3 accompagnants
+    assert st["sans_reponse"] == 0
+
+
+def test_page_publique(client):
+    j = _inscrire(client, "pub@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"nom_marie": "Awa", "nom_mariee": "Issa"}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"texte_intro": "Bienvenue"})
+    # Accessible sans jeton
+    r = client.get(f"/api/public/evenement/{ev['id']}")
+    assert r.status_code == 200
+    d = r.get_json()
+    assert d["id"] == ev["id"]
+    assert d["mot_hotes"] == "Bienvenue"
+    assert "titre" in d and "motif" in d
+    # Événement inexistant -> 404
+    assert client.get("/api/public/evenement/inexistant").status_code == 404
+
+
+def test_questions_rsvp_et_extra(client):
+    j = _inscrire(client, "q@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # Définit deux questions (une à choix, une texte)
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"questions_rsvp": [
+        {"label": "Menu", "type": "choix", "options": ["Viande", "Poisson"]},
+        {"label": "Allergies", "type": "texte"},
+    ]})
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "T", "code": "Q1"})
+    # Les questions sont exposées sur la page RSVP publique
+    info = client.get(f"/api/rsvp/{ev['id']}/Q1").get_json()
+    qs = info["evenement"]["questions_rsvp"]
+    assert len(qs) == 2 and qs[0]["options"] == ["Viande", "Poisson"]
+    qid = qs[0]["id"]
+    # L'invité répond avec une réponse extra ; seule une réponse à une question connue est gardée
+    client.post(f"/api/rsvp/{ev['id']}/Q1", json={
+        "reponse": "present", "nb": 0, "extra": {qid: "Poisson", "inconnu": "x"}})
+    invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
+    assert invs[0]["rsvp_extra"] == {qid: "Poisson"}
+
+
+def test_relances(client):
+    j = _inscrire(client, "rel@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "SansRep", "code": "R1", "telephone": "+22670000000"})
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "AReponse", "code": "R2"})
+    client.post(f"/api/rsvp/{ev['id']}/R2", json={"reponse": "present", "nb": 0})
+    d = client.get(f"/api/evenements/{ev['id']}/relances", headers=_auth(j)).get_json()
+    assert d["sans_reponse"] == 1
+    assert d["invites"][0]["code"] == "R1"
+    assert "/rsvp/" in d["invites"][0]["lien_rsvp"]
+
+
+def test_plan_de_table(client):
+    j = _inscrire(client, "table@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                      json={"nom": "Placé", "code": "T1"}).get_json()
+    # Crée une table
+    t = client.post(f"/api/evenements/{ev['id']}/tables", headers=_auth(j),
+                    json={"nom": "Table 1", "capacite": 6}).get_json()
+    assert t["capacite"] == 6
+    # Affecte l'invité à la table
+    r = client.post(f"/api/evenements/{ev['id']}/invites/{inv['id']}/table",
+                    headers=_auth(j), json={"table_id": t["id"]})
+    assert r.status_code == 200
+    plan = client.get(f"/api/evenements/{ev['id']}/tables", headers=_auth(j)).get_json()
+    assert plan["tables"][0]["invites"][0]["id"] == inv["id"]
+    assert plan["non_places"] == []
+    # Supprimer la table doit détacher l'invité (et non le supprimer)
+    client.delete(f"/api/evenements/{ev['id']}/tables/{t['id']}", headers=_auth(j))
+    plan2 = client.get(f"/api/evenements/{ev['id']}/tables", headers=_auth(j)).get_json()
+    assert plan2["tables"] == []
+    assert len(plan2["non_places"]) == 1
+
+
+def test_cagnotte(client):
+    j = _inscrire(client, "cagn@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # Cagnotte inactive -> contribution refusée
+    assert client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                       json={"montant": 5000}).status_code == 404
+    # L'organisateur active la cagnotte
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"cagnotte_active": True, "cagnotte_titre": "Lune de miel",
+                       "cagnotte_objectif": 100000})
+    # Résumé public accessible
+    pub = client.get(f"/api/cagnotte/{ev['id']}").get_json()
+    assert pub["active"] is True and pub["titre"] == "Lune de miel"
+    # Montant trop faible refusé
+    assert client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                       json={"montant": 50}).status_code == 400
+    # Contribution valide -> en attente, puis confirmée par webhook
+    r = client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                    json={"donateur": "Tonton", "montant": 5000, "message": "Félicitations"})
+    assert r.status_code == 200
+    ref = r.get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
+    # Le total reflète la contribution réussie
+    suivi = client.get(f"/api/evenements/{ev['id']}/cagnotte", headers=_auth(j)).get_json()
+    assert suivi["total"] == 5000
+    assert suivi["nb_contributions"] == 1
+    assert suivi["contributions"][0]["donateur"] == "Tonton"
+    # Webhook idempotent sur la contribution
+    r2 = client.post("/api/paiement/webhook", json={"transaction_id": ref}).get_json()
+    assert r2.get("deja_traite") is True
+
+
+def test_devise_par_evenement(client):
+    j = _inscrire(client, "dev@test.com")
+    # Création avec devise CAD
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"devise": "CAD"}).get_json()
+    assert ev["devise"] == "CAD"
+    # La contribution hérite de la devise de l'événement
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"cagnotte_active": True})
+    r = client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                    json={"donateur": "Marc", "montant": 5000})
+    assert r.status_code == 200
+    ref = r.get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
+    suivi = client.get(f"/api/evenements/{ev['id']}/cagnotte", headers=_auth(j)).get_json()
+    assert suivi["devise"] == "CAD"
+    assert suivi["total"] == 5000
+
+
+def test_tarif_par_devise():
+    import config
+    assert config.tarif("essentiel", "XOF") == int(__import__("os").environ.get("PRIX_ESSENTIEL", "20000"))
+    assert config.tarif("essentiel", "CAD") == 39
+    # Devise inconnue -> repli sur la devise par défaut
+    assert config.tarif("prestige", "ZZZ") == config.tarif("prestige", config.DEVISE)
+
+
+def test_signature_stripe():
+    import time, hmac, hashlib
+    import payments
+    secret = "whsec_test"
+    payload = b'{"type":"checkout.session.completed"}'
+    t = str(int(time.time()))
+    sig = hmac.new(secret.encode(), f"{t}.".encode() + payload, hashlib.sha256).hexdigest()
+    entete = f"t={t},v1={sig}"
+    assert payments.verifier_signature_stripe(payload, entete, secret) is True
+    # Signature falsifiée -> rejet
+    assert payments.verifier_signature_stripe(payload, f"t={t},v1=deadbeef", secret) is False
+    # Horodatage trop ancien -> rejet
+    vieux = str(int(time.time()) - 10000)
+    sig2 = hmac.new(secret.encode(), f"{vieux}.".encode() + payload, hashlib.sha256).hexdigest()
+    assert payments.verifier_signature_stripe(payload, f"t={vieux},v1={sig2}", secret) is False
+
+
+def test_stripe_webhook_simule(client):
+    j = _inscrire(client, "sw@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={"devise": "CAD"}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"cagnotte_active": True})
+    r = client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                    json={"donateur": "Léa", "montant": 2500})
+    ref = r.get_json()["ref"]
+    # Sans secret configuré (test), le webhook Stripe accepte la simulation.
+    evt = {"type": "checkout.session.completed",
+           "data": {"object": {"client_reference_id": ref, "payment_status": "paid"}}}
+    w = client.post("/api/paiement/stripe-webhook", json=evt)
+    assert w.status_code == 200
+    suivi = client.get(f"/api/evenements/{ev['id']}/cagnotte", headers=_auth(j)).get_json()
+    assert suivi["total"] == 2500
+
+
+def test_export_compte(client):
+    j = _inscrire(client, "exp@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "EX1"})
+    r = client.get("/api/compte/export", headers=_auth(j))
+    assert r.status_code == 200
+    d = r.get_json()
+    assert d["compte"]["email"] == "exp@test.com"
+    assert len(d["evenements"]) == 1
+    assert d["evenements"][0]["invites"][0]["code"] == "EX1"
+
+
+def test_suppression_compte(client):
+    j = _inscrire(client, "del-compte@test.com", "secret123")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # Mauvais mot de passe -> refus
+    assert client.delete("/api/compte", headers=_auth(j),
+                         json={"mot_de_passe": "faux"}).status_code == 403
+    # Bon mot de passe -> suppression
+    assert client.delete("/api/compte", headers=_auth(j),
+                         json={"mot_de_passe": "secret123"}).status_code == 200
+    # Le compte n'existe plus : reconnexion impossible et événement disparu
+    assert client.post("/api/auth/connexion",
+                       json={"email": "del-compte@test.com", "mot_de_passe": "secret123"}).status_code == 401
+    assert client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).status_code in (401, 404)
+
+
+def test_rapport_pdf(client):
+    j = _inscrire(client, "pdf@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Zébré", "prenom": "Éric", "code": "PX1"})  # accents = test latin-1
+    r = client.get(f"/api/evenements/{ev['id']}/rapport.pdf", headers=_auth(j))
+    assert r.status_code == 200
+    assert r.headers["Content-Type"].startswith("application/pdf")
+    assert r.get_data()[:4] == b"%PDF"

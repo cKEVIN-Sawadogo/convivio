@@ -1,0 +1,1242 @@
+"""
+Application Flask multi-tenant (API REST consommee par le front React).
+
+Lancement dev :   python app.py
+Production :      gunicorn "app:create_app()" -b 0.0.0.0:$PORT
+
+Toutes les routes de donnees sont protegees par tenant_required, qui
+garantit l'isolation entre comptes.
+"""
+
+import json
+import logging
+
+from flask import Flask, request, jsonify, g
+from flask_cors import CORS
+from flask_limiter import Limiter
+from flask_limiter.util import get_remote_address
+from werkzeug.middleware.proxy_fix import ProxyFix
+from sqlalchemy import select, func
+
+import config
+from db import engine, get_session, init_db
+from models import Compte, Evenement, Invite, Arrivee, Paiement, Table, Contribution
+import security as sec
+import payments
+import qr_signing
+import storage
+import types_evenement
+import mailer
+
+
+def create_app():
+    app = Flask(__name__)
+    # Derriere nginx : recuperer la vraie IP client (X-Forwarded-For) pour
+    # que le rate limiting et les logs ne voient pas tous la meme IP proxy.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    # CORS restreint : "*" en dev, domaine(s) du front en prod.
+    origins = [o.strip() for o in config.CORS_ORIGINS.split(",")] if config.CORS_ORIGINS != "*" else "*"
+    CORS(app, origins=origins)
+    # Taille maximale des televersements (photo / import).
+    app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD
+    # Rate limiting (anti-bruteforce / anti-abus). Stockage memoire :
+    # suffisant pour un seul process ; passer a Redis en multi-instances.
+    limiter = Limiter(
+        key_func=get_remote_address, app=app,
+        default_limits=[config.RATE_LIMIT_DEFAUT], storage_uri="memory://",
+    )
+    if config.ENV == "test":
+        limiter.enabled = False  # ne pas gêner la suite de tests
+    # En production, le schéma est piloté UNIQUEMENT par Alembic (migrations).
+    # En dev/test, on crée les tables automatiquement pour simplifier.
+    if config.ENV != "production":
+        init_db()
+
+    @app.teardown_appcontext
+    def _cleanup(exc=None):
+        get_session().remove()
+
+    def db():
+        return get_session()
+
+    # ---------------------------------------------------------------
+    # Sante
+    # ---------------------------------------------------------------
+    @app.get("/api/sante")
+    def sante():
+        return {"statut": "ok", "env": config.ENV}
+
+    # ---------------------------------------------------------------
+    # Authentification
+    # ---------------------------------------------------------------
+    @app.post("/api/auth/inscription")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def inscription():
+        data = request.get_json(force=True, silent=True) or {}
+        email = (data.get("email") or "").strip().lower()
+        mdp = data.get("mot_de_passe") or ""
+        if not email or len(mdp) < 8:
+            return jsonify({"erreur": "Email valide et mot de passe (8+ caracteres) requis"}), 400
+        s = db()
+        if s.scalar(select(Compte).where(Compte.email == email)):
+            return jsonify({"erreur": "Un compte existe deja avec cet email"}), 409
+        compte = Compte(
+            email=email,
+            mot_de_passe_hash=sec.hacher_mot_de_passe(mdp),
+            nom=data.get("nom", ""),
+            type=data.get("type", "particulier"),
+        )
+        s.add(compte)
+        s.commit()
+        return jsonify({"jeton": sec.generer_jeton(compte.id), "compte": compte.to_dict()}), 201
+
+    @app.post("/api/auth/connexion")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def connexion():
+        data = request.get_json(force=True, silent=True) or {}
+        email = (data.get("email") or "").strip().lower()
+        mdp = data.get("mot_de_passe") or ""
+        s = db()
+        compte = s.scalar(select(Compte).where(Compte.email == email))
+        if not compte or not sec.verifier_mot_de_passe(mdp, compte.mot_de_passe_hash):
+            return jsonify({"erreur": "Identifiants invalides"}), 401
+        return jsonify({"jeton": sec.generer_jeton(compte.id), "compte": compte.to_dict()})
+
+    @app.post("/api/auth/mot-de-passe-oublie")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def mot_de_passe_oublie():
+        data = request.get_json(force=True, silent=True) or {}
+        email = (data.get("email") or "").strip().lower()
+        s = db()
+        compte = s.scalar(select(Compte).where(Compte.email == email)) if email else None
+        # On répond toujours pareil pour ne pas révéler si le compte existe.
+        if compte:
+            jeton = sec.generer_jeton_reset(compte.id)
+            lien = f"{config.PUBLIC_BASE_URL}/reinitialiser?token={jeton}"
+            corps = ("Bonjour,\n\nVous avez demandé à réinitialiser votre mot de passe.\n"
+                     f"Cliquez sur ce lien (valable 1 h) :\n{lien}\n\n"
+                     "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.")
+            try:
+                mailer.get_mailer().envoyer(compte.email, "Réinitialisation de votre mot de passe", corps)
+            except Exception:
+                app.logger.exception("Echec envoi e-mail de réinitialisation")
+        return jsonify({"ok": True})
+
+    @app.post("/api/auth/reinitialiser")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def reinitialiser():
+        data = request.get_json(force=True, silent=True) or {}
+        jeton = data.get("token") or ""
+        mdp = data.get("mot_de_passe") or ""
+        if len(mdp) < 8:
+            return jsonify({"erreur": "Mot de passe trop court (8+ caractères)"}), 400
+        compte_id = sec.lire_jeton_reset(jeton)
+        if not compte_id:
+            return jsonify({"erreur": "Lien invalide ou expiré"}), 400
+        s = db()
+        compte = s.get(Compte, compte_id)
+        if not compte:
+            return jsonify({"erreur": "Compte introuvable"}), 404
+        compte.mot_de_passe_hash = sec.hacher_mot_de_passe(mdp)
+        s.commit()
+        return jsonify({"ok": True})
+
+    # ---------------------------------------------------------------
+    # Compte : droits RGPD / loi 25 (export et suppression des données)
+    # ---------------------------------------------------------------
+    @app.get("/api/compte/export")
+    @sec.auth_required
+    def exporter_compte():
+        """Export complet des données personnelles du compte (portabilité)."""
+        s = db()
+        compte = g.compte
+        evs = s.scalars(select(Evenement).where(Evenement.compte_id == compte.id)).all()
+        donnees = {"compte": compte.to_dict(), "evenements": []}
+        for ev in evs:
+            invs = s.scalars(select(Invite).where(Invite.evenement_id == ev.id)).all()
+            tables = s.scalars(select(Table).where(Table.evenement_id == ev.id)).all()
+            paiements = s.scalars(select(Paiement).where(Paiement.evenement_id == ev.id)).all()
+            contribs = s.scalars(select(Contribution).where(Contribution.evenement_id == ev.id)).all()
+            donnees["evenements"].append({
+                **ev.to_dict(),
+                "invites": [i.to_dict() for i in invs],
+                "tables": [t.to_dict() for t in tables],
+                "paiements": [p.to_dict() for p in paiements],
+                "contributions": [c.to_dict(public=False) for c in contribs],
+            })
+        resp = jsonify(donnees)
+        resp.headers["Content-Disposition"] = "attachment; filename=convivio-mes-donnees.json"
+        return resp
+
+    @app.delete("/api/compte")
+    @sec.auth_required
+    def supprimer_compte():
+        """Supprime définitivement le compte et toutes ses données (droit à l'effacement)."""
+        data = request.get_json(force=True, silent=True) or {}
+        mdp = data.get("mot_de_passe") or ""
+        if not sec.verifier_mot_de_passe(mdp, g.compte.mot_de_passe_hash):
+            return jsonify({"erreur": "Mot de passe incorrect"}), 403
+        s = db()
+        evs = s.scalars(select(Evenement).where(Evenement.compte_id == g.compte.id)).all()
+        # Nettoie les fichiers stockés (invitations, photos, galerie) de chaque événement.
+        for ev in evs:
+            try:
+                storage.get_storage().delete_prefix(f"{ev.id}/")
+            except Exception:
+                app.logger.exception("Echec nettoyage stockage à la suppression du compte")
+        s.delete(g.compte)  # cascade ORM -> événements -> invités/tables/paiements/contributions
+        s.commit()
+        return jsonify({"ok": True})
+
+    # ---------------------------------------------------------------
+    # Evenements (rattaches au compte connecte)
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements")
+    @sec.auth_required
+    def lister_evenements():
+        s = db()
+        evs = s.scalars(select(Evenement).where(Evenement.compte_id == g.compte.id)).all()
+        return jsonify([e.to_dict() for e in evs])
+
+    @app.post("/api/evenements")
+    @sec.auth_required
+    def creer_evenement():
+        data = request.get_json(force=True, silent=True) or {}
+        type_ev = data.get("type", "mariage")
+        dsg = types_evenement.design(type_ev)
+        ev = Evenement(
+            compte_id=g.compte.id,
+            type=type_ev,
+            titre=data.get("titre", ""),
+            sous_titre=data.get("sous_titre", ""),
+            nom_marie=data.get("nom_marie", ""),
+            nom_mariee=data.get("nom_mariee", ""),
+            date_ceremonie=data.get("date_ceremonie", ""),
+            heure_ceremonie=data.get("heure_ceremonie", ""),
+            lieu_ceremonie=data.get("lieu_ceremonie", ""),
+            lieu_reception=data.get("lieu_reception", ""),
+            theme_id=data.get("theme_id") or dsg["theme"],
+            couleur_primaire=data.get("couleur_primaire") or dsg["primaire"],
+            couleur_secondaire=data.get("couleur_secondaire") or dsg["secondaire"],
+            pin_orga=data.get("pin_orga", "0000"),
+            devise=(data.get("devise") or config.DEVISE).upper(),
+            cle_hmac=config.cle_hmac_nouvelle(),  # cle UNIQUE par evenement
+            plan="gratuit",
+            quota_invites=config.TARIFS["gratuit"]["quota_invites"],
+        )
+        s = db()
+        s.add(ev)
+        s.commit()
+        return jsonify(ev.to_dict(avec_secrets=True)), 201
+
+    @app.get("/api/evenements/<evenement_id>")
+    @sec.tenant_required
+    def voir_evenement(evenement_id):
+        return jsonify(g.evenement.to_dict(avec_secrets=True))
+
+    @app.patch("/api/evenements/<evenement_id>")
+    @sec.tenant_required
+    def modifier_evenement(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        for champ in ("type", "titre", "sous_titre",
+                     "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
+                     "lieu_ceremonie", "lieu_reception", "theme_id",
+                     "couleur_primaire", "couleur_secondaire", "devise",
+                     "texte_intro", "texte_familles", "message_verso",
+                     "photo_offset", "photo_zoom", "pin_orga",
+                     "cagnotte_active", "cagnotte_titre", "cagnotte_message",
+                     "cagnotte_objectif"):
+            if champ in data:
+                setattr(g.evenement, champ, data[champ])
+        # Questions RSVP personnalisées : on normalise et on stocke en JSON.
+        if "questions_rsvp" in data:
+            g.evenement.questions_rsvp = json.dumps(
+                _normaliser_questions(data["questions_rsvp"]), ensure_ascii=False)
+        db().commit()
+        return jsonify(g.evenement.to_dict(avec_secrets=True))
+
+    @app.delete("/api/evenements/<evenement_id>")
+    @sec.tenant_required
+    def supprimer_evenement(evenement_id):
+        s = db()
+        s.delete(g.evenement)
+        s.commit()
+        # Nettoie aussi les fichiers stockés (invitations, photo).
+        try:
+            storage.get_storage().delete_prefix(f"{evenement_id}/")
+        except Exception:
+            app.logger.warning("Nettoyage stockage incomplet pour %s", evenement_id)
+        return jsonify({"supprime": True})
+
+    # ---------------------------------------------------------------
+    # Invites
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/invites")
+    @sec.tenant_required
+    def lister_invites(evenement_id):
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        return jsonify([i.to_dict() for i in invs])
+
+    @app.post("/api/evenements/<evenement_id>/invites")
+    @sec.tenant_required
+    def ajouter_invite(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        nb = s.scalar(select(func.count()).select_from(Invite)
+                      .where(Invite.evenement_id == evenement_id)) or 0
+        if nb >= g.evenement.quota_invites:
+            return jsonify({"erreur": "Quota d'invites atteint pour ce plan"}), 402
+        code = (data.get("code") or "").strip() or _code_auto(s, evenement_id)
+        inv = Invite(
+            evenement_id=evenement_id,
+            code=code,
+            nom=data.get("nom", ""),
+            prenom=data.get("prenom", ""),
+            cote=data.get("cote", ""),
+            telephone=data.get("telephone", ""),
+            accompagnants=json.dumps(data.get("accompagnants", []), ensure_ascii=False),
+        )
+        s.add(inv)
+        s.commit()
+        return jsonify(inv.to_dict()), 201
+
+    @app.delete("/api/evenements/<evenement_id>/invites/<invite_id>")
+    @sec.tenant_required
+    def supprimer_invite(evenement_id, invite_id):
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.id == invite_id, Invite.evenement_id == evenement_id))
+        if not inv:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        code = inv.code
+        s.delete(inv)
+        s.commit()
+        # Supprime aussi les images générées de cet invité.
+        try:
+            storage.get_storage().delete_prefix(f"{evenement_id}/{code}/")
+        except Exception:
+            pass
+        return jsonify({"supprime": True})
+
+    # ---------------------------------------------------------------
+    # Photo de l'evenement
+    # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/photo")
+    @sec.tenant_required
+    def televerser_photo(evenement_id):
+        import os
+        from PIL import Image
+        fichier = request.files.get("photo")
+        if not fichier:
+            return jsonify({"erreur": "Aucun fichier 'photo' recu"}), 400
+        import io as _io
+        from PIL import Image
+        try:
+            img = Image.open(fichier.stream).convert("RGB")
+        except Exception:
+            return jsonify({"erreur": "Fichier image invalide"}), 400
+        buf = _io.BytesIO()
+        img.save(buf, format="JPEG", quality=90)
+        storage.get_storage().save(f"{evenement_id}/photo.jpg", buf.getvalue(), "image/jpeg")
+        return jsonify({"televersee": True})
+
+    @app.get("/api/evenements/<evenement_id>/photo")
+    @sec.tenant_required
+    def voir_photo(evenement_id):
+        from flask import send_file
+        import io as _io
+        data = storage.get_storage().read(f"{evenement_id}/photo.jpg")
+        if data is None:
+            return jsonify({"erreur": "Aucune photo"}), 404
+        return send_file(_io.BytesIO(data), mimetype="image/jpeg")
+
+    # ---------------------------------------------------------------
+    # Import de liste d'invites (Excel / CSV / PDF) avec confirmation
+    # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/invites/importer")
+    @sec.tenant_required
+    def importer_apercu(evenement_id):
+        """Etape 1 : analyse le fichier et renvoie un APERCU. N'enregistre rien."""
+        import imports
+        fichier = request.files.get("fichier")
+        if not fichier:
+            return jsonify({"erreur": "Aucun fichier 'fichier' recu"}), 400
+        try:
+            invites = imports.parser_fichier(fichier.filename, fichier.read())
+        except ValueError as e:
+            return jsonify({"erreur": str(e)}), 400
+        except Exception:
+            return jsonify({"erreur": "Impossible de lire ce fichier"}), 400
+        return jsonify(imports.valider(invites))
+
+    @app.post("/api/evenements/<evenement_id>/invites/importer/confirmer")
+    @sec.tenant_required
+    def importer_confirmer(evenement_id):
+        """Etape 2 : enregistre les invites valides confirmes par l'organisateur."""
+        data = request.get_json(force=True, silent=True) or {}
+        liste = data.get("invites") or []
+        s = db()
+        deja = s.scalar(select(func.count()).select_from(Invite)
+                        .where(Invite.evenement_id == evenement_id)) or 0
+        quota = g.evenement.quota_invites
+        ajoutes, ignores_quota = 0, 0
+        for inv in liste:
+            if deja + ajoutes >= quota:
+                ignores_quota += 1
+                continue
+            if not (inv.get("nom") or inv.get("prenom")):
+                continue
+            s.add(Invite(
+                evenement_id=evenement_id,
+                code=(inv.get("code") or "").strip() or _code_auto(s, evenement_id),
+                nom=inv.get("nom", ""), prenom=inv.get("prenom", ""),
+                cote=inv.get("cote", ""), telephone=inv.get("telephone", ""),
+                accompagnants=json.dumps(inv.get("accompagnants", []), ensure_ascii=False),
+            ))
+            ajoutes += 1
+        s.commit()
+        return jsonify({"ajoutes": ajoutes, "ignores_quota": ignores_quota})
+
+    # ---------------------------------------------------------------
+    # Design : themes, palette auto, apercu live
+    # ---------------------------------------------------------------
+    @app.get("/api/themes")
+    @sec.auth_required
+    def lister_themes():
+        import invitations
+        return jsonify(invitations.liste_themes())
+
+    @app.get("/api/types")
+    @sec.auth_required
+    def lister_types():
+        return jsonify(types_evenement.liste())
+
+    @app.post("/api/evenements/<evenement_id>/palette")
+    @sec.tenant_required
+    def palette_auto(evenement_id):
+        """Suggere des couleurs a partir de la photo de l'evenement (ne sauve rien)."""
+        import invitations
+        photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
+        if not photo:
+            return jsonify({"erreur": "Aucune photo : televersez d'abord une photo"}), 400
+        return jsonify(invitations.extraire_palette(photo))
+
+    @app.get("/api/evenements/<evenement_id>/apercu-design")
+    @sec.tenant_required
+    def apercu_design(evenement_id):
+        """Genere une invitation d'exemple selon le theme/les couleurs (apercu live)."""
+        import invitations
+        import io as _io
+        from flask import send_file
+        ev = g.evenement.to_dict()
+        ev["id"] = g.evenement.id
+        # Surcharges eventuelles via query (avant enregistrement)
+        if request.args.get("theme"):
+            ev["theme_id"] = request.args["theme"]
+        if request.args.get("c1"):
+            ev["couleur_primaire"] = request.args["c1"]
+        if request.args.get("c2"):
+            ev["couleur_secondaire"] = request.args["c2"]
+        if request.args.get("off") is not None:
+            ev["photo_offset"] = request.args.get("off")
+        if request.args.get("zoom") is not None:
+            ev["photo_zoom"] = request.args.get("zoom")
+        for q, champ in (("intro", "texte_intro"), ("familles", "texte_familles"),
+                         ("verso", "message_verso")):
+            if request.args.get(q) is not None:
+                ev[champ] = request.args.get(q)
+        photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
+        data = invitations.generer_apercu_demo_bytes(ev, g.evenement.cle_hmac, photo_bytes=photo)
+        return send_file(_io.BytesIO(data), mimetype="image/png", max_age=0)
+
+    # ---------------------------------------------------------------
+    # QR : verification (le jour J, par le scanner)
+    # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/verifier-qr")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    @sec.tenant_required
+    def verifier_qr(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        qr = data.get("qr", "")
+        # La cle HMAC est celle de CET evenement : un QR d'un autre evenement est rejete.
+        res = qr_signing.decoder_qr(qr, g.evenement.cle_hmac)
+        if not res["valide"]:
+            return jsonify({"autorise": False, "raison": res["erreur"]}), 200
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id,
+            Invite.code == res["donnees"]["code"],
+        ))
+        if not inv:
+            return jsonify({"autorise": False, "raison": "Invite inconnu"}), 200
+        deja = s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id))
+        table = s.get(Table, inv.table_id) if inv.table_id else None
+        return jsonify({
+            "autorise": deja is None,
+            "raison": "deja_scanne" if deja else "ok",
+            "invite": inv.to_dict(),
+            "table": table.nom if table else None,
+            "accompagnants": inv.rsvp_nb or 0,
+        })
+
+    @app.post("/api/evenements/<evenement_id>/confirmer-arrivee")
+    @sec.tenant_required
+    def confirmer_arrivee(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == data.get("code", "")))
+        if not inv:
+            return jsonify({"erreur": "Invite inconnu"}), 404
+        if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
+            return jsonify({"deja": True})
+        s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
+                      heure_arrivee=data.get("heure", "")))
+        inv.statut = "arrive"
+        s.commit()
+        return jsonify({"confirme": True})
+
+    @app.get("/api/evenements/<evenement_id>/statistiques")
+    @sec.tenant_required
+    def statistiques(evenement_id):
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        total = len(invs)
+        arrives = s.scalar(select(func.count()).select_from(Arrivee)
+                           .where(Arrivee.evenement_id == evenement_id)) or 0
+        confirmes = sum(1 for i in invs if i.rsvp_reponse == "present")
+        absents = sum(1 for i in invs if i.rsvp_reponse == "absent")
+        sans_reponse = total - confirmes - absents
+        # Personnes attendues = invités confirmés + leurs accompagnants confirmés
+        personnes_attendues = sum(1 + (i.rsvp_nb or 0) for i in invs if i.rsvp_reponse == "present")
+        return jsonify({
+            "total_invites": total,
+            "confirmes": confirmes,
+            "absents": absents,
+            "sans_reponse": sans_reponse,
+            "personnes_attendues": personnes_attendues,
+            "arrives": arrives,
+            "taux_presence": (arrives / total) if total else 0,
+            "taux_reponse": ((confirmes + absents) / total) if total else 0,
+        })
+
+    @app.get("/api/evenements/<evenement_id>/export-invites.csv")
+    @sec.tenant_required
+    def export_invites_csv(evenement_id):
+        import csv as _csv
+        import io as _io
+        from flask import Response
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        arrivees = {a.invite_id for a in s.scalars(
+            select(Arrivee).where(Arrivee.evenement_id == evenement_id)).all()}
+        buf = _io.StringIO()
+        w = _csv.writer(buf)
+        w.writerow(["Nom", "Prénom", "Côté", "Téléphone", "Code", "Réponse RSVP",
+                    "Accompagnants confirmés", "Arrivé", "Message"])
+        for i in invs:
+            w.writerow([i.nom, i.prenom, i.cote, i.telephone, i.code,
+                        {"present": "Présent", "absent": "Absent"}.get(i.rsvp_reponse, "En attente"),
+                        i.rsvp_nb or 0, "Oui" if i.id in arrivees else "Non",
+                        (i.rsvp_message or "").replace("\n", " ")])
+        sortie = buf.getvalue()
+        return Response(sortie, mimetype="text/csv", headers={
+            "Content-Disposition": f'attachment; filename="invites_{evenement_id}.csv"'})
+
+    @app.get("/api/evenements/<evenement_id>/rapport.pdf")
+    @sec.tenant_required
+    def rapport_pdf(evenement_id):
+        from fpdf import FPDF
+        from fpdf.enums import XPos, YPos
+        from flask import Response
+        SAUT = {"new_x": XPos.LMARGIN, "new_y": YPos.NEXT}  # remplace l'ancien ln=1
+
+        def lat(t):  # core fonts = latin-1 ; on remplace les caractères hors plage
+            return str(t or "").encode("latin-1", "replace").decode("latin-1")
+
+        s = db()
+        ev = g.evenement
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        arrivees = {a.invite_id for a in s.scalars(
+            select(Arrivee).where(Arrivee.evenement_id == evenement_id)).all()}
+        titre = types_evenement.titre_evenement(ev.to_dict())
+        nb_arrives = len(arrivees)
+
+        pdf = FPDF()
+        pdf.add_page()
+        pdf.set_font("Helvetica", "B", 18)
+        pdf.cell(0, 12, lat(titre), **SAUT)
+        pdf.set_font("Helvetica", "", 11)
+        pdf.cell(0, 7, lat(f"Rapport de présence — {ev.date_ceremonie or ''}  {ev.heure_ceremonie or ''}"), **SAUT)
+        pdf.cell(0, 7, lat(f"Invités : {len(invs)}   |   Arrivés : {nb_arrives}   |   "
+                           f"Taux de présence : {round(100*nb_arrives/len(invs)) if invs else 0}%"), **SAUT)
+        pdf.ln(3)
+
+        pdf.set_font("Helvetica", "B", 10)
+        pdf.cell(70, 8, "Invité", border=1)
+        pdf.cell(45, 8, "RSVP", border=1)
+        pdf.cell(30, 8, "Arrivé", border=1, **SAUT)
+        pdf.set_font("Helvetica", "", 10)
+        for i in invs:
+            rsvp = {"present": "Présent", "absent": "Absent"}.get(i.rsvp_reponse, "En attente")
+            pdf.cell(70, 7, lat(f"{i.prenom} {i.nom}".strip()), border=1)
+            pdf.cell(45, 7, lat(rsvp), border=1)
+            pdf.cell(30, 7, "Oui" if i.id in arrivees else "Non", border=1, **SAUT)
+
+        sortie = bytes(pdf.output())
+        return Response(sortie, mimetype="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="rapport_{evenement_id}.pdf"'})
+
+    # ---------------------------------------------------------------
+    # Generation des invitations (recto/verso + QR signe par evenement)
+    # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/generer")
+    @sec.tenant_required
+    def generer_invitations(evenement_id):
+        import invitations
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        if not invs:
+            return jsonify({"erreur": "Aucun invite a generer"}), 400
+        paye = (g.evenement.statut_paiement == "paye")
+        ev_dict = g.evenement.to_dict()
+        ev_dict["id"] = g.evenement.id
+        store = storage.get_storage()
+        photo = store.read(f"{evenement_id}/photo.jpg")  # octets ou None
+        genere = 0
+        for inv in invs:
+            imgs = invitations.generer_images(
+                ev_dict, inv.to_dict(), g.evenement.cle_hmac, photo_bytes=photo, paye=paye)
+            for nom, data in imgs.items():
+                store.save(f"{evenement_id}/{inv.code}/{nom}.png", data, "image/png")
+            if inv.statut == "en_attente":
+                inv.statut = "genere"
+            genere += 1
+        s.commit()
+        return jsonify({"genere": genere, "filigrane": (not paye)})
+
+    def _servir_image(evenement_id, code, fichier):
+        from flask import send_file
+        import io as _io
+        data = storage.get_storage().read(f"{evenement_id}/{code}/{fichier}")
+        if data is None:
+            return jsonify({"erreur": "Image non generee"}), 404
+        return send_file(_io.BytesIO(data), mimetype="image/png")
+
+    @app.get("/api/evenements/<evenement_id>/invites/<code>/apercu")
+    @sec.tenant_required
+    def img_apercu(evenement_id, code):
+        return _servir_image(evenement_id, code, "apercu.png")
+
+    @app.get("/api/evenements/<evenement_id>/invites/<code>/recto")
+    @sec.tenant_required
+    def img_recto(evenement_id, code):
+        return _servir_image(evenement_id, code, "recto.png")
+
+    @app.get("/api/evenements/<evenement_id>/invites/<code>/verso")
+    @sec.tenant_required
+    def img_verso(evenement_id, code):
+        return _servir_image(evenement_id, code, "verso.png")
+
+    # ---------------------------------------------------------------
+    # Paiement
+    # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/payer")
+    @sec.tenant_required
+    def payer(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        plan = data.get("plan", "essentiel")
+        if plan not in config.QUOTAS or plan == "gratuit":
+            return jsonify({"erreur": "Plan invalide"}), 400
+        devise = (g.evenement.devise or config.DEVISE).upper()
+        montant = config.tarif(plan, devise)
+        ref = payments.nouvelle_reference()
+        s = db()
+        p = Paiement(evenement_id=evenement_id, montant=montant, devise=devise,
+                     moyen="carte_ou_mobile", plan=plan, ref_externe=ref, statut="en_attente")
+        s.add(p)
+        s.commit()
+        try:
+            provider = payments.get_provider(devise)
+            init = provider.creer_paiement(
+                montant=montant, devise=devise, ref=ref,
+                description=f"Plan {plan} - evenement {evenement_id}",
+                return_url=f"{config.PUBLIC_BASE_URL}/paiement/retour",
+                notify_url=f"{config.PUBLIC_BASE_URL}/api/paiement/webhook",
+            )
+        except Exception as e:
+            p.statut = "echoue"
+            s.commit()
+            app.logger.exception("Echec initialisation paiement")
+            return jsonify({"erreur": f"Initialisation du paiement impossible : {e}"}), 502
+        s.commit()
+        return jsonify({"url_paiement": init["url"], "ref": ref})
+
+    @app.post("/api/paiement/webhook")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def webhook_paiement():
+        """
+        Callback de l'agregateur. SOURCE DE VERITE du paiement :
+        on ne fait jamais confiance au retour cote navigateur.
+        """
+        data = request.get_json(force=True, silent=True) or request.form.to_dict() or {}
+        ref = data.get("cpm_trans_id") or data.get("transaction_id") or data.get("ref")
+        if not ref:
+            return jsonify({"erreur": "Reference manquante"}), 400
+        s = db()
+        p = s.scalar(select(Paiement).where(Paiement.ref_externe == ref))
+        if not p:
+            # Peut-être une contribution à la cagnotte plutôt qu'un paiement de plan.
+            c = s.scalar(select(Contribution).where(Contribution.ref_externe == ref))
+            if c:
+                return _webhook_contribution(s, c, ref)
+            return jsonify({"erreur": "Paiement inconnu"}), 404
+        # Idempotence : si déjà traité comme réussi, ne pas rejouer.
+        if p.statut == "reussi":
+            return jsonify({"recu": True, "statut": "reussi", "deja_traite": True})
+        provider = payments.get_provider(p.devise)
+        verif = provider.verifier_paiement(ref)
+        if verif["statut"] == "reussi":
+            _appliquer_paiement_reussi(s, p)
+        else:
+            p.statut = verif["statut"]
+            s.commit()
+        return jsonify({"recu": True, "statut": p.statut})
+
+    @app.post("/api/paiement/stripe-webhook")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def webhook_stripe():
+        """
+        Callback Stripe (événement signé). On vérifie la signature puis on
+        confirme le paiement/contribution à partir de client_reference_id.
+        """
+        payload = request.get_data()
+        sig = request.headers.get("Stripe-Signature", "")
+        # En production, la signature DOIT être valide. En dev/test (pas de
+        # secret configuré), on accepte pour pouvoir simuler localement.
+        if config.STRIPE_WEBHOOK_SECRET:
+            if not payments.verifier_signature_stripe(payload, sig):
+                return jsonify({"erreur": "Signature invalide"}), 400
+        evt = request.get_json(force=True, silent=True) or {}
+        if evt.get("type") != "checkout.session.completed":
+            return jsonify({"recu": True, "ignore": evt.get("type")})
+        session = (evt.get("data") or {}).get("object") or {}
+        ref = session.get("client_reference_id") or (session.get("metadata") or {}).get("ref")
+        paye = session.get("payment_status") == "paid"
+        if not ref:
+            return jsonify({"erreur": "Référence manquante"}), 400
+        s = db()
+        p = s.scalar(select(Paiement).where(Paiement.ref_externe == ref))
+        if p:
+            if p.statut == "reussi":
+                return jsonify({"recu": True, "deja_traite": True})
+            if paye:
+                _appliquer_paiement_reussi(s, p)
+            else:
+                p.statut = "echoue"; s.commit()
+            return jsonify({"recu": True, "statut": p.statut})
+        c = s.scalar(select(Contribution).where(Contribution.ref_externe == ref))
+        if c:
+            if c.statut == "reussi":
+                return jsonify({"recu": True, "deja_traite": True})
+            c.statut = "reussi" if paye else "echoue"
+            s.commit()
+            return jsonify({"recu": True, "statut": c.statut})
+        return jsonify({"erreur": "Paiement inconnu"}), 404
+
+    # ---------------------------------------------------------------
+    # Galerie photo live (public : les invités déposent leurs photos)
+    # ---------------------------------------------------------------
+    @app.post("/api/galerie/<evenement_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_upload(evenement_id):
+        import io as _io, uuid as _uuid
+        from PIL import Image
+        s = db()
+        if not s.get(Evenement, evenement_id):
+            return jsonify({"erreur": "Événement introuvable"}), 404
+        fichier = request.files.get("photo")
+        if not fichier:
+            return jsonify({"erreur": "Aucune photo reçue"}), 400
+        try:
+            img = Image.open(fichier.stream).convert("RGB")
+        except Exception:
+            return jsonify({"erreur": "Fichier image invalide"}), 400
+        img.thumbnail((1600, 1600))  # limite la taille stockée
+        buf = _io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        nom = f"{_uuid.uuid4().hex}.jpg"
+        storage.get_storage().save(f"{evenement_id}/galerie/{nom}", buf.getvalue(), "image/jpeg")
+        return jsonify({"ok": True, "photo": nom})
+
+    @app.get("/api/galerie/<evenement_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_liste(evenement_id):
+        cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
+        noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
+        return jsonify({"photos": noms})
+
+    @app.get("/api/galerie/<evenement_id>/<photo>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_image(evenement_id, photo):
+        from flask import send_file
+        import io as _io
+        if "/" in photo or ".." in photo:
+            return jsonify({"erreur": "Invalide"}), 400
+        data = storage.get_storage().read(f"{evenement_id}/galerie/{photo}")
+        if data is None:
+            return jsonify({"erreur": "Introuvable"}), 404
+        return send_file(_io.BytesIO(data), mimetype="image/jpeg")
+
+    @app.get("/api/evenements/<evenement_id>/galerie-qr")
+    @sec.tenant_required
+    def galerie_qr(evenement_id):
+        from flask import send_file
+        import io as _io, qrcode
+        url = f"{config.PUBLIC_BASE_URL}/galerie/{evenement_id}"
+        img = qrcode.make(url)
+        buf = _io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        return send_file(buf, mimetype="image/png")
+
+    @app.get("/api/evenements/<evenement_id>/page-qr")
+    @sec.tenant_required
+    def page_qr(evenement_id):
+        from flask import send_file
+        import io as _io, qrcode
+        url = f"{config.PUBLIC_BASE_URL}/e/{evenement_id}"
+        img = qrcode.make(url)
+        buf = _io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        return send_file(buf, mimetype="image/png")
+
+    # ---------------------------------------------------------------
+    # RSVP en ligne (public : l'invité répond via son lien personnel)
+    # ---------------------------------------------------------------
+    @app.get("/api/rsvp/<evenement_id>/<code>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def rsvp_info(evenement_id, code):
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        if not ev or not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        evd = ev.to_dict()
+        return jsonify({
+            "evenement": {
+                "type": ev.type,
+                "titre": types_evenement.titre_evenement(evd),
+                "sous_titre": ev.sous_titre,
+                "date": ev.date_ceremonie, "heure": ev.heure_ceremonie,
+                "lieu_ceremonie": ev.lieu_ceremonie, "lieu_reception": ev.lieu_reception,
+                "questions_rsvp": json.loads(ev.questions_rsvp or "[]"),
+            },
+            "invite": {
+                "prenom": inv.prenom, "nom": inv.nom,
+                "nb_accompagnants_prevus": len(json.loads(inv.accompagnants or "[]")),
+                "rsvp_reponse": inv.rsvp_reponse, "rsvp_nb": inv.rsvp_nb,
+                "rsvp_extra": json.loads(inv.rsvp_extra or "{}"),
+            },
+        })
+
+    @app.post("/api/rsvp/<evenement_id>/<code>")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def rsvp_repondre(evenement_id, code):
+        from datetime import datetime, timezone
+        data = request.get_json(force=True, silent=True) or {}
+        reponse = data.get("reponse")
+        if reponse not in ("present", "absent"):
+            return jsonify({"erreur": "Réponse invalide"}), 400
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        if not ev or not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        inv.rsvp_reponse = reponse
+        try:
+            inv.rsvp_nb = max(0, int(data.get("nb", 0) or 0))
+        except (TypeError, ValueError):
+            inv.rsvp_nb = 0
+        inv.rsvp_message = (data.get("message") or "")[:500]
+        questions = json.loads(ev.questions_rsvp or "[]")
+        inv.rsvp_extra = json.dumps(_filtrer_extra(data.get("extra"), questions), ensure_ascii=False)
+        inv.rsvp_le = datetime.now(timezone.utc)
+        inv.statut = "confirme" if reponse == "present" else "decline"
+        s.commit()
+        # Notifie l'organisateur (best effort, ne bloque jamais la réponse).
+        try:
+            proprietaire = s.get(Compte, ev.compte_id)
+            if proprietaire:
+                nom_inv = f"{inv.prenom} {inv.nom}".strip()
+                etat = "sera présent" if reponse == "present" else "ne pourra pas venir"
+                extra = (f" (+{inv.rsvp_nb} accompagnant(s))"
+                         if reponse == "present" and inv.rsvp_nb else "")
+                mailer.get_mailer().envoyer(
+                    proprietaire.email, "Nouvelle réponse à votre invitation",
+                    f"{nom_inv} {etat}.{extra}")
+        except Exception:
+            app.logger.exception("Echec notification RSVP")
+        return jsonify({"ok": True})
+
+    # ---------------------------------------------------------------
+    # Plan de table : tables et affectation des invités
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/tables")
+    @sec.tenant_required
+    def lister_tables(evenement_id):
+        s = db()
+        tables = s.scalars(select(Table).where(Table.evenement_id == evenement_id)
+                           .order_by(Table.ordre, Table.cree_le)).all()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        par_table = {}
+        for i in invs:
+            par_table.setdefault(i.table_id, []).append(
+                {"id": i.id, "nom": i.nom, "prenom": i.prenom, "rsvp_nb": i.rsvp_nb})
+        return jsonify({
+            "tables": [{**t.to_dict(), "invites": par_table.get(t.id, [])} for t in tables],
+            "non_places": par_table.get(None, []),
+        })
+
+    @app.post("/api/evenements/<evenement_id>/tables")
+    @sec.tenant_required
+    def creer_table(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        nom = str(data.get("nom", "")).strip()[:80]
+        if not nom:
+            return jsonify({"erreur": "Nom requis"}), 400
+        try:
+            capacite = max(1, min(50, int(data.get("capacite", 8))))
+        except (TypeError, ValueError):
+            capacite = 8
+        s = db()
+        t = Table(evenement_id=evenement_id, nom=nom, capacite=capacite,
+                  ordre=int(data.get("ordre", 0) or 0))
+        s.add(t)
+        s.commit()
+        return jsonify(t.to_dict()), 201
+
+    @app.patch("/api/evenements/<evenement_id>/tables/<table_id>")
+    @sec.tenant_required
+    def modifier_table(evenement_id, table_id):
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        t = s.scalar(select(Table).where(Table.id == table_id,
+                                         Table.evenement_id == evenement_id))
+        if not t:
+            return jsonify({"erreur": "Table introuvable"}), 404
+        if "nom" in data:
+            nom = str(data["nom"]).strip()[:80]
+            if nom:
+                t.nom = nom
+        if "capacite" in data:
+            try:
+                t.capacite = max(1, min(50, int(data["capacite"])))
+            except (TypeError, ValueError):
+                pass
+        if "ordre" in data:
+            try:
+                t.ordre = int(data["ordre"])
+            except (TypeError, ValueError):
+                pass
+        s.commit()
+        return jsonify(t.to_dict())
+
+    @app.delete("/api/evenements/<evenement_id>/tables/<table_id>")
+    @sec.tenant_required
+    def supprimer_table(evenement_id, table_id):
+        s = db()
+        t = s.scalar(select(Table).where(Table.id == table_id,
+                                         Table.evenement_id == evenement_id))
+        if not t:
+            return jsonify({"erreur": "Table introuvable"}), 404
+        # Détache les invités placés à cette table avant de la supprimer.
+        for i in s.scalars(select(Invite).where(Invite.table_id == table_id)).all():
+            i.table_id = None
+        s.delete(t)
+        s.commit()
+        return jsonify({"ok": True})
+
+    @app.post("/api/evenements/<evenement_id>/invites/<invite_id>/table")
+    @sec.tenant_required
+    def affecter_table(evenement_id, invite_id):
+        data = request.get_json(force=True, silent=True) or {}
+        table_id = data.get("table_id") or None
+        s = db()
+        inv = s.scalar(select(Invite).where(Invite.id == invite_id,
+                                            Invite.evenement_id == evenement_id))
+        if not inv:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        if table_id is not None:
+            t = s.scalar(select(Table).where(Table.id == table_id,
+                                             Table.evenement_id == evenement_id))
+            if not t:
+                return jsonify({"erreur": "Table introuvable"}), 404
+        inv.table_id = table_id
+        s.commit()
+        return jsonify({"ok": True, "table_id": inv.table_id})
+
+    # ---------------------------------------------------------------
+    # Relances : invités sans réponse + lien personnel pour les relancer
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/relances")
+    @sec.tenant_required
+    def relances(evenement_id):
+        s = db()
+        invs = s.scalars(select(Invite).where(
+            Invite.evenement_id == evenement_id,
+            (Invite.rsvp_reponse == "") | (Invite.rsvp_reponse.is_(None)),
+        )).all()
+        base = config.PUBLIC_BASE_URL
+        evd = g.evenement.to_dict()
+        titre = types_evenement.titre_evenement(evd)
+        sortie = []
+        for i in invs:
+            lien = f"{base}/rsvp/{evenement_id}/{i.code}"
+            prenom = i.prenom or i.nom
+            message = (f"Bonjour {prenom}, vous êtes convié(e) à {titre}. "
+                       f"Merci de confirmer votre présence ici : {lien}")
+            sortie.append({
+                "id": i.id, "nom": i.nom, "prenom": i.prenom,
+                "telephone": i.telephone, "code": i.code,
+                "lien_rsvp": lien, "message": message,
+            })
+        return jsonify({"sans_reponse": len(sortie), "invites": sortie})
+
+    # ---------------------------------------------------------------
+    # Page publique de l'événement (vitrine partageable, sans jeton)
+    # Regroupe : identité, programme, lieux, mot des hôtes, galerie.
+    # ---------------------------------------------------------------
+    @app.get("/api/public/evenement/<evenement_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def public_evenement(evenement_id):
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Événement introuvable"}), 404
+        evd = ev.to_dict()
+        # Nombre de photos déjà partagées (pour afficher/masquer la galerie).
+        try:
+            nb_photos = len([
+                k for k in storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
+                if k.lower().endswith(".jpg")
+            ])
+        except Exception:
+            nb_photos = 0
+        return jsonify({
+            "id": ev.id,
+            "type": ev.type,
+            "titre": types_evenement.titre_evenement(evd),
+            "sous_titre": ev.sous_titre,
+            "date": ev.date_ceremonie,
+            "heure": ev.heure_ceremonie,
+            "lieu_ceremonie": ev.lieu_ceremonie,
+            "lieu_reception": ev.lieu_reception,
+            "mot_hotes": ev.texte_intro,
+            "message": ev.message_verso,
+            "couleur_primaire": ev.couleur_primaire,
+            "couleur_secondaire": ev.couleur_secondaire,
+            "theme_id": ev.theme_id,
+            "motif": types_evenement.motif(ev.type),
+            "galerie_active": nb_photos > 0,
+            "nb_photos": nb_photos,
+            "cagnotte_active": bool(ev.cagnotte_active),
+        })
+
+    # ---------------------------------------------------------------
+    # Cagnotte : contributions financières des invités (mobile money)
+    # ---------------------------------------------------------------
+    def _cagnotte_resume(s, ev, public=True):
+        contribs = s.scalars(select(Contribution).where(
+            Contribution.evenement_id == ev.id,
+            Contribution.statut == "reussi").order_by(Contribution.cree_le.desc())).all()
+        total = sum(float(c.montant or 0) for c in contribs)
+        return {
+            "active": bool(ev.cagnotte_active),
+            "titre": ev.cagnotte_titre or "Cagnotte",
+            "message": ev.cagnotte_message,
+            "objectif": float(ev.cagnotte_objectif or 0),
+            "devise": (ev.devise or config.DEVISE).upper(),
+            "total": total,
+            "nb_contributions": len(contribs),
+            "contributions": [c.to_dict(public=public) for c in contribs],
+        }
+
+    @app.get("/api/cagnotte/<evenement_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def cagnotte_publique(evenement_id):
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        if not ev or not ev.cagnotte_active:
+            return jsonify({"erreur": "Cagnotte indisponible"}), 404
+        return jsonify(_cagnotte_resume(s, ev, public=True))
+
+    @app.post("/api/cagnotte/<evenement_id>/contribuer")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def cagnotte_contribuer(evenement_id):
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        if not ev or not ev.cagnotte_active:
+            return jsonify({"erreur": "Cagnotte indisponible"}), 404
+        try:
+            montant = int(data.get("montant", 0))
+        except (TypeError, ValueError):
+            montant = 0
+        devise = (ev.devise or config.DEVISE).upper()
+        # Montant minimal : 100 pour les devises sans décimale (FCFA), 1 sinon (dollars/euros).
+        minimum = 100 if devise in config.DEVISES_ZERO_DECIMALE else 1
+        if montant < minimum:
+            return jsonify({"erreur": f"Montant invalide (minimum {minimum})"}), 400
+        donateur = str(data.get("donateur", "")).strip()[:120]
+        message = str(data.get("message", "")).strip()[:300]
+        ref = payments.nouvelle_reference()
+        c = Contribution(evenement_id=evenement_id, donateur=donateur, message=message,
+                         montant=montant, devise=devise, ref_externe=ref,
+                         statut="en_attente")
+        s.add(c)
+        s.commit()
+        try:
+            init = payments.get_provider(devise).creer_paiement(
+                montant=montant, devise=devise, ref=ref,
+                description=f"Cagnotte - {types_evenement.titre_evenement(ev.to_dict())}",
+                return_url=f"{config.PUBLIC_BASE_URL}/paiement/retour",
+                notify_url=f"{config.PUBLIC_BASE_URL}/api/paiement/webhook",
+            )
+        except Exception as e:
+            c.statut = "echoue"
+            s.commit()
+            app.logger.exception("Echec initialisation contribution")
+            return jsonify({"erreur": f"Initialisation impossible : {e}"}), 502
+        return jsonify({"url_paiement": init["url"], "ref": ref})
+
+    @app.get("/api/evenements/<evenement_id>/cagnotte")
+    @sec.tenant_required
+    def cagnotte_suivi(evenement_id):
+        return jsonify(_cagnotte_resume(db(), g.evenement, public=False))
+
+    # Gestionnaire global : renvoie le message d'erreur réel (diagnostic).
+    from werkzeug.exceptions import HTTPException
+
+    @app.errorhandler(Exception)
+    def _erreur_non_geree(e):
+        if isinstance(e, HTTPException):
+            return e
+        get_session().rollback()
+        app.logger.exception("Erreur non gérée")
+        # En production : message générique (ne pas exposer les détails internes).
+        # En dev/test : on renvoie le détail pour faciliter le débogage.
+        if config.ENV == "production":
+            return jsonify({"erreur": "Une erreur interne est survenue."}), 500
+        return jsonify({"erreur": str(e), "type": type(e).__name__}), 500
+
+    return app
+
+
+def _appliquer_paiement_reussi(s, p):
+    """Marque un paiement de plan comme réussi : débloque l'événement + reçu e-mail."""
+    p.statut = "reussi"
+    ev = s.get(Evenement, p.evenement_id)
+    plan = p.plan if p.plan in config.QUOTAS else "essentiel"
+    if ev:
+        ev.statut_paiement = "paye"
+        ev.plan = plan
+        ev.quota_invites = config.QUOTAS[plan]
+    s.commit()
+    try:
+        proprietaire = s.get(Compte, ev.compte_id) if ev else None
+        if proprietaire:
+            mailer.get_mailer().envoyer(
+                proprietaire.email, "Reçu de paiement — Convivio",
+                f"Votre paiement pour le plan {ev.plan} ({float(p.montant):.0f} {p.devise}) "
+                f"a été confirmé. Votre événement est débloqué. Merci !")
+    except Exception:
+        logging.getLogger(__name__).exception("Echec envoi reçu de paiement")
+
+
+def _webhook_contribution(s, c, ref):
+    """Traite le callback d'agrégateur pour une contribution à la cagnotte."""
+    if c.statut == "reussi":
+        return jsonify({"recu": True, "statut": "reussi", "deja_traite": True})
+    verif = payments.get_provider(c.devise).verifier_paiement(ref)
+    c.statut = verif["statut"]
+    s.commit()
+    if verif["statut"] == "reussi":
+        try:
+            ev = s.get(Evenement, c.evenement_id)
+            proprietaire = s.get(Compte, ev.compte_id) if ev else None
+            if proprietaire:
+                mailer.get_mailer().envoyer(
+                    proprietaire.email, "Nouvelle contribution à votre cagnotte — Convivio",
+                    f"{c.donateur or 'Un invité'} a contribué "
+                    f"{float(c.montant):.0f} {c.devise} à votre cagnotte. Merci !")
+        except Exception:
+            logging.getLogger(__name__).exception("Echec notification contribution")
+    return jsonify({"recu": True, "statut": c.statut})
+
+
+def _normaliser_questions(brut):
+    """Valide/normalise la liste de questions RSVP envoyée par l'organisateur.
+
+    Chaque question : {id, label, type ("texte"|"choix"), options:[...]}.
+    On ignore les entrées sans label et on borne le nombre de questions/options.
+    """
+    import uuid as _uuid
+    if not isinstance(brut, list):
+        return []
+    out = []
+    for q in brut[:10]:  # 10 questions max
+        if not isinstance(q, dict):
+            continue
+        label = str(q.get("label", "")).strip()[:120]
+        if not label:
+            continue
+        typ = q.get("type") if q.get("type") in ("texte", "choix") else "texte"
+        options = []
+        if typ == "choix":
+            options = [str(o).strip()[:80] for o in (q.get("options") or []) if str(o).strip()][:12]
+            if not options:
+                typ = "texte"  # un choix sans option retombe en texte libre
+        out.append({
+            "id": str(q.get("id") or _uuid.uuid4().hex[:8]),
+            "label": label, "type": typ, "options": options,
+        })
+    return out
+
+
+def _filtrer_extra(brut, questions):
+    """Ne conserve que les réponses correspondant à des questions définies."""
+    if not isinstance(brut, dict):
+        return {}
+    ids = {q["id"] for q in questions}
+    return {k: str(v)[:300] for k, v in brut.items() if k in ids}
+
+
+def _chemin_photo(evenement_id):
+    """Chemin de la photo televersee pour l'evenement, ou None."""
+    import os
+    p = os.path.join(config.STORAGE_DIR, evenement_id, "photo.jpg")
+    return p if os.path.exists(p) else None
+
+
+def _code_auto(session, evenement_id):
+    """Genere un code court unique au sein de l'evenement."""
+    import secrets as _s
+    from sqlalchemy import select as _select
+    for _ in range(20):
+        code = _s.token_hex(4)
+        existe = session.scalar(_select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code))
+        if not existe:
+            return code
+    return _s.token_hex(8)
+
+
+app = create_app()
+
+if __name__ == "__main__":
+    app.run(host="0.0.0.0", port=5000, debug=(config.ENV == "development"))

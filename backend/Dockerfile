@@ -1,0 +1,26 @@
+# Backend Flask — image de production
+FROM python:3.11-slim
+
+# Dependances systeme : polices (rendu des invitations), libs Pillow/pdfplumber
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        fonts-dejavu-core \
+        libjpeg62-turbo \
+        zlib1g \
+        libfreetype6 \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /app
+
+COPY requirements.txt .
+RUN pip install --no-cache-dir -r requirements.txt
+
+COPY . .
+
+# Stockage persistant des invitations/photos (monter un volume en prod)
+ENV STORAGE_DIR=/data/storage
+RUN mkdir -p /data/storage
+
+EXPOSE 5000
+
+# create_app() applique les migrations au demarrage via entrypoint (voir compose)
+CMD ["gunicorn", "app:create_app()", "--bind", "0.0.0.0:5000", "--workers", "2", "--timeout", "120"]

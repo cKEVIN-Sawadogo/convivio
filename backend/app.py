@@ -114,10 +114,19 @@ def create_app():
             jeton = sec.generer_jeton_reset(compte.id)
             lien = f"{config.PUBLIC_BASE_URL}/reinitialiser?token={jeton}"
             corps = ("Bonjour,\n\nVous avez demandé à réinitialiser votre mot de passe.\n"
-                     f"Cliquez sur ce lien (valable 1 h) :\n{lien}\n\n"
+                     f"Ouvrez ce lien (valable 1 h) :\n{lien}\n\n"
                      "Si vous n'êtes pas à l'origine de cette demande, ignorez cet e-mail.")
+            html = mailer.gabarit_html(
+                "Réinitialisation de votre mot de passe",
+                ["Bonjour,",
+                 "Vous avez demandé à réinitialiser votre mot de passe Convivio. "
+                 "Cliquez sur le bouton ci-dessous pour en choisir un nouveau."],
+                bouton=("Réinitialiser mon mot de passe", lien),
+                pied="Ce lien est valable 1 heure. Si vous n'êtes pas à l'origine de cette "
+                     "demande, ignorez simplement cet e-mail — votre mot de passe reste inchangé.")
             try:
-                mailer.get_mailer().envoyer(compte.email, "Réinitialisation de votre mot de passe", corps)
+                mailer.get_mailer().envoyer(
+                    compte.email, "Réinitialisation de votre mot de passe", corps, html=html)
             except Exception:
                 app.logger.exception("Echec envoi e-mail de réinitialisation")
         return jsonify({"ok": True})
@@ -879,9 +888,13 @@ def create_app():
                 etat = "sera présent" if reponse == "present" else "ne pourra pas venir"
                 extra = (f" (+{inv.rsvp_nb} accompagnant(s))"
                          if reponse == "present" and inv.rsvp_nb else "")
+                html = mailer.gabarit_html(
+                    "Nouvelle réponse à votre invitation",
+                    [f"<b>{nom_inv}</b> {etat}.{extra}"],
+                    bouton=("Voir mes invités", f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
                 mailer.get_mailer().envoyer(
                     proprietaire.email, "Nouvelle réponse à votre invitation",
-                    f"{nom_inv} {etat}.{extra}")
+                    f"{nom_inv} {etat}.{extra}", html=html)
         except Exception:
             app.logger.exception("Echec notification RSVP")
         return jsonify({"ok": True})
@@ -1153,10 +1166,16 @@ def _appliquer_paiement_reussi(s, p):
     try:
         proprietaire = s.get(Compte, ev.compte_id) if ev else None
         if proprietaire:
+            corps = (f"Votre paiement pour le plan {ev.plan} ({float(p.montant):.0f} {p.devise}) "
+                     f"a été confirmé. Votre événement est débloqué. Merci !")
+            html = mailer.gabarit_html(
+                "Paiement confirmé",
+                [f"Votre paiement pour le plan <b>{ev.plan}</b> "
+                 f"({float(p.montant):.0f} {p.devise}) a bien été confirmé.",
+                 "Votre quota d'invités est augmenté en conséquence. Merci de votre confiance !"],
+                bouton=("Ouvrir mon événement", f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
             mailer.get_mailer().envoyer(
-                proprietaire.email, "Reçu de paiement — Convivio",
-                f"Votre paiement pour le plan {ev.plan} ({float(p.montant):.0f} {p.devise}) "
-                f"a été confirmé. Votre événement est débloqué. Merci !")
+                proprietaire.email, "Reçu de paiement — Convivio", corps, html=html)
     except Exception:
         logging.getLogger(__name__).exception("Echec envoi reçu de paiement")
 
@@ -1173,10 +1192,19 @@ def _webhook_contribution(s, c, ref):
             ev = s.get(Evenement, c.evenement_id)
             proprietaire = s.get(Compte, ev.compte_id) if ev else None
             if proprietaire:
+                don = c.donateur or "Un invité"
+                corps = (f"{don} a contribué {float(c.montant):.0f} {c.devise} "
+                         f"à votre cagnotte. Merci !")
+                html = mailer.gabarit_html(
+                    "Nouvelle contribution à votre cagnotte",
+                    [f"<b>{don}</b> a contribué <b>{float(c.montant):.0f} {c.devise}</b> "
+                     f"à votre cagnotte."]
+                    + ([f"« {c.message} »"] if c.message else [])
+                    + ["Merci !"],
+                    bouton=("Voir ma cagnotte", f"{config.PUBLIC_BASE_URL}/evenements/{c.evenement_id}"))
                 mailer.get_mailer().envoyer(
                     proprietaire.email, "Nouvelle contribution à votre cagnotte — Convivio",
-                    f"{c.donateur or 'Un invité'} a contribué "
-                    f"{float(c.montant):.0f} {c.devise} à votre cagnotte. Merci !")
+                    corps, html=html)
         except Exception:
             logging.getLogger(__name__).exception("Echec notification contribution")
     return jsonify({"recu": True, "statut": c.statut})

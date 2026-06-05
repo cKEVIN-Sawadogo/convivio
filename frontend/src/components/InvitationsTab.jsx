@@ -61,15 +61,12 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [version, setVersion] = useState(0); // force le rechargement des vignettes
-  const paye = ev?.statut_paiement === "paye";
 
   const generer = async () => {
     setErr(""); setMsg(""); setCharge(true);
     try {
       const r = await api.genererInvitations(id);
-      setMsg(r.filigrane
-        ? `${r.genere} invitation(s) générée(s) — filigrane SPECIMEN (événement non payé).`
-        : `${r.genere} invitation(s) générée(s) sans filigrane.`);
+      setMsg(`${r.genere} invitation(s) générée(s).`);
       setVersion((v) => v + 1);
       toast(`${r.genere} invitation(s) générée(s)`);
       onChange && onChange();
@@ -95,10 +92,6 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
           <Typography variant="body2" color="text.secondary">
             Générez les invitations personnalisées (recto/verso + QR sécurisé) pour vos {invites.length} invité(s).
           </Typography>
-          {!paye && (
-            <Chip size="small" color="warning" sx={{ mt: 1 }}
-              label="Événement non payé : les invitations porteront un filigrane SPECIMEN" />
-          )}
         </Box>
         <Button variant="contained" startIcon={<AutoAwesomeIcon />}
           onClick={generer} disabled={charge || invites.length === 0}>

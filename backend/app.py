@@ -599,7 +599,10 @@ def create_app():
         invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
         if not invs:
             return jsonify({"erreur": "Aucun invite a generer"}), 400
-        paye = (g.evenement.statut_paiement == "paye")
+        # Le plan gratuit (≤25 invités) est pleinement utilisable : aucune
+        # invitation n'est filigranée. La monétisation se fait sur le quota
+        # d'invités (au-delà de 25, il faut un plan payant).
+        paye = True
         ev_dict = g.evenement.to_dict()
         ev_dict["id"] = g.evenement.id
         store = storage.get_storage()
@@ -614,7 +617,7 @@ def create_app():
                 inv.statut = "genere"
             genere += 1
         s.commit()
-        return jsonify({"genere": genere, "filigrane": (not paye)})
+        return jsonify({"genere": genere, "filigrane": False})
 
     def _servir_image(evenement_id, code, fichier):
         from flask import send_file

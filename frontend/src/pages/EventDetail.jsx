@@ -654,8 +654,7 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
     return (
       <Box>
         <Alert severity="success">
-          Cet événement est payé (plan {ev.plan}). La génération et la diffusion
-          sans filigrane sont débloquées.
+          Cet événement est sur le plan {ev.plan}. Votre quota d'invités est augmenté en conséquence.
         </Alert>
         <Box sx={{ mt: 3, textAlign: "right" }}>
           <Button variant="text" onClick={onNext}>Continuer vers le suivi →</Button>
@@ -682,7 +681,8 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Choisissez votre formule. Le paiement débloque la génération et la diffusion de vos invitations.
+        Votre plan gratuit couvre jusqu'à 25 invités, tout inclus. Pour inviter plus de monde,
+        choisissez une formule ci-dessous.
       </Typography>
       {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
 

@@ -78,7 +78,7 @@ export default function EventCreate() {
         Retour
       </Button>
       <PageHeader title="Nouvel événement"
-        subtitle="Créé en plan gratuit (jusqu'à 25 invités). Vous pourrez passer à un plan payant ensuite." />
+        subtitle="Plan gratuit : jusqu'à 25 invités, tout inclus (invitations sans filigrane, RSVP, pointage). Au-delà de 25, passez à un plan payant." />
       <Paper elevation={2} sx={{ p: 4, maxWidth: 760 }}>
         {erreur && <Alert severity="error" sx={{ mb: 2 }}>{erreur}</Alert>}
         <form onSubmit={soumettre} noValidate>

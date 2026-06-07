@@ -1096,6 +1096,51 @@ def create_app():
             "cagnotte_active": bool(ev.cagnotte_active),
         })
 
+    @app.get("/api/public/evenement/<evenement_id>/cover")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def public_cover(evenement_id):
+        """Photo de l'événement servie publiquement (pour l'aperçu de partage)."""
+        from flask import send_file
+        import io as _io
+        data = storage.get_storage().read(f"{evenement_id}/photo.jpg")
+        if data is None:
+            return jsonify({"erreur": "Aucune image"}), 404
+        return send_file(_io.BytesIO(data), mimetype="image/jpeg")
+
+    @app.get("/api/og/<evenement_id>")
+    def og_evenement(evenement_id):
+        """Page HTML avec métadonnées Open Graph (servie aux robots des réseaux sociaux)."""
+        from flask import Response
+        import html as _html
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        base = config.PUBLIC_BASE_URL
+        if not ev:
+            return Response(status=404)
+        evd = ev.to_dict()
+        titre = types_evenement.titre_evenement(evd)
+        bouts = [b for b in (ev.date_ceremonie, ev.heure_ceremonie, ev.lieu_ceremonie) if b]
+        desc = " · ".join(bouts) or "Vous êtes convié(e). Confirmez votre présence."
+        a = lambda t: _html.escape(str(t or ""), quote=True)
+        img = ""
+        if storage.get_storage().read(f"{evenement_id}/photo.jpg") is not None:
+            img = (f'<meta property="og:image" content="{base}/api/public/evenement/{evenement_id}/cover">')
+        carte = "summary_large_image" if img else "summary"
+        page = (
+            f'<!doctype html><html lang="fr"><head><meta charset="utf-8">'
+            f'<title>{a(titre)}</title>'
+            f'<meta property="og:type" content="website">'
+            f'<meta property="og:site_name" content="Convivio">'
+            f'<meta property="og:title" content="{a(titre)}">'
+            f'<meta property="og:description" content="{a(desc)}">'
+            f'<meta property="og:url" content="{base}/e/{evenement_id}">'
+            f'{img}'
+            f'<meta name="twitter:card" content="{carte}">'
+            f'<meta http-equiv="refresh" content="0; url=/e/{evenement_id}">'
+            f'</head><body>Redirection…</body></html>'
+        )
+        return Response(page, mimetype="text/html")
+
     # ---------------------------------------------------------------
     # Cagnotte : contributions financières des invités (mobile money)
     # ---------------------------------------------------------------

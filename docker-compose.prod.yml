@@ -20,12 +20,18 @@ services:
       timeout: 5s
       retries: 10
 
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+
   backend:
     build: ./backend
     restart: unless-stopped
     environment:
       APP_ENV: production
       DATABASE_URL: postgresql://convivio:${DB_PASSWORD}@db:5432/convivio
+      RATE_LIMIT_STORAGE_URI: redis://redis:6379
       APP_SECRET_KEY: ${APP_SECRET_KEY}
       PUBLIC_BASE_URL: https://${DOMAIN}
       CORS_ORIGINS: https://${DOMAIN}
@@ -58,6 +64,8 @@ services:
     depends_on:
       db:
         condition: service_healthy
+      redis:
+        condition: service_started
     command: >
       sh -c "alembic upgrade head &&
              gunicorn 'app:create_app()' --bind 0.0.0.0:5000 --workers 3 --timeout 120

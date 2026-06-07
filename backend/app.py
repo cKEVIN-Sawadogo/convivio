@@ -54,11 +54,13 @@ def create_app():
     CORS(app, origins=origins)
     # Taille maximale des televersements (photo / import).
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD
-    # Rate limiting (anti-bruteforce / anti-abus). Stockage memoire :
-    # suffisant pour un seul process ; passer a Redis en multi-instances.
+    # Rate limiting (anti-bruteforce / anti-abus).
+    # Si RATE_LIMIT_STORAGE_URI (ex. redis://redis:6379) est défini, les limites
+    # sont partagées entre tous les workers ; sinon repli mémoire (par worker).
     limiter = Limiter(
         key_func=get_remote_address, app=app,
-        default_limits=[config.RATE_LIMIT_DEFAUT], storage_uri="memory://",
+        default_limits=[config.RATE_LIMIT_DEFAUT],
+        storage_uri=config.RATE_LIMIT_STORAGE_URI or "memory://",
     )
     if config.ENV == "test":
         limiter.enabled = False  # ne pas gêner la suite de tests
@@ -1108,6 +1110,7 @@ def create_app():
         return send_file(_io.BytesIO(data), mimetype="image/jpeg")
 
     @app.get("/api/og/<evenement_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
     def og_evenement(evenement_id):
         """Page HTML avec métadonnées Open Graph (servie aux robots des réseaux sociaux)."""
         from flask import Response

@@ -93,6 +93,8 @@ MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD", str(12 * 1024 * 1024)))  # 12 Mo
 RATE_LIMIT_DEFAUT = os.environ.get("RATE_LIMIT_DEFAUT", "1200 per hour")
 RATE_LIMIT_AUTH = os.environ.get("RATE_LIMIT_AUTH", "10 per minute")
 RATE_LIMIT_SCAN = os.environ.get("RATE_LIMIT_SCAN", "120 per minute")
+# Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
+RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).

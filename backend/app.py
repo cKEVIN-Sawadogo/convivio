@@ -30,6 +30,21 @@ import mailer
 
 
 def create_app():
+    # Observabilité : Sentry (alertes d'erreurs) — activé seulement si un DSN est fourni.
+    if config.SENTRY_DSN:
+        try:
+            import sentry_sdk
+            from sentry_sdk.integrations.flask import FlaskIntegration
+            sentry_sdk.init(
+                dsn=config.SENTRY_DSN,
+                integrations=[FlaskIntegration()],
+                environment=config.ENV,
+                traces_sample_rate=0.0,   # pas de tracing de perf (gratuit, léger)
+                send_default_pii=False,   # ne pas envoyer d'infos personnelles
+            )
+        except Exception:
+            logging.getLogger(__name__).exception("Echec initialisation Sentry")
+
     app = Flask(__name__)
     # Derriere nginx : recuperer la vraie IP client (X-Forwarded-For) pour
     # que le rate limiting et les logs ne voient pas tous la meme IP proxy.

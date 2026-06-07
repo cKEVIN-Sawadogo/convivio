@@ -43,6 +43,8 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      # Observabilité
+      SENTRY_DSN: ${SENTRY_DSN:-}
       # Stockage
       STORAGE_DIR: /data/storage
       STORAGE_BACKEND: ${STORAGE_BACKEND:-local}

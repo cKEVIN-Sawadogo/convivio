@@ -58,6 +58,9 @@ SMTP_TLS = os.environ.get("SMTP_TLS", "true").lower() == "true"
 # Brevo via API HTTP (port 443, non bloqué par les hébergeurs). Prioritaire si défini.
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 
+# --- Observabilité (Sentry) ---
+SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
+
 # --- Paiement (CinetPay) ---
 CINETPAY_API_KEY = _env("CINETPAY_API_KEY", defaut="")
 CINETPAY_SITE_ID = _env("CINETPAY_SITE_ID", defaut="")

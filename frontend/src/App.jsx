@@ -21,10 +21,17 @@ const NotFound = lazy(() => import("./pages/NotFound"));
 const Compte = lazy(() => import("./pages/Compte"));
 const Confidentialite = lazy(() => import("./pages/Confidentialite"));
 const Conditions = lazy(() => import("./pages/Conditions"));
+const Landing = lazy(() => import("./pages/Landing"));
 
 function Protected({ children }) {
   const { estConnecte } = useAuth();
   return estConnecte ? children : <Navigate to="/connexion" replace />;
+}
+
+// Racine : page d'accueil marketing pour les visiteurs, app pour les connectés.
+function Racine() {
+  const { estConnecte } = useAuth();
+  return estConnecte ? <Layout /> : <Landing />;
 }
 
 function Chargement() {
@@ -57,6 +64,10 @@ export default function App() {
             </Protected>
           }
         />
+        {/* Racine : landing pour les visiteurs, tableau de bord pour les connectés */}
+        <Route path="/" element={<Racine />}>
+          <Route index element={<Dashboard />} />
+        </Route>
         <Route
           element={
             <Protected>
@@ -64,7 +75,6 @@ export default function App() {
             </Protected>
           }
         >
-          <Route path="/" element={<Dashboard />} />
           <Route path="/evenements/nouveau" element={<EventCreate />} />
           <Route path="/evenements/:id" element={<EventDetail />} />
           <Route path="/compte" element={<Compte />} />

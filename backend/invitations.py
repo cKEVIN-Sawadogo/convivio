@@ -310,6 +310,68 @@ def generer_images(event, invite, cle, photo_bytes=None, paye=True) -> dict:
             "apercu": _apercu_bytes(recto, verso)}
 
 
+def qr_signe_image(invite, cle, taille):
+    """Image PIL du QR signé d'un invité (réutilisée pour les gabarits importés)."""
+    acc = invite.get("accompagnants") or []
+    payload = qr_signing.encoder_qr(
+        {"c": invite["code"], "n": invite.get("nom", ""),
+         "p": invite.get("prenom", ""), "acc": acc}, cle)
+    return _qr_image(payload, max(40, int(taille)))
+
+
+def _hex_rgb(h, defaut=(0, 0, 0)):
+    h = (h or "").lstrip("#")
+    if len(h) != 6:
+        return defaut
+    try:
+        return tuple(int(h[i:i + 2], 16) for i in (0, 2, 4))
+    except ValueError:
+        return defaut
+
+
+def _composer_face(base_bytes, cfg, face, invite, cle):
+    """Compose une face : colle le QR et/ou le prénom aux positions configurées (en %)."""
+    img = Image.open(io.BytesIO(base_bytes)).convert("RGB")
+    W, H = img.size
+    draw = ImageDraw.Draw(img)
+    qr = cfg.get("qr") or {}
+    if qr.get("actif", True) and qr.get("face", "recto") == face:
+        taille = int((float(qr.get("taille", 20)) / 100.0) * W)
+        qimg = qr_signe_image(invite, cle, taille)
+        cx = int((float(qr.get("x", 80)) / 100.0) * W)
+        cy = int((float(qr.get("y", 80)) / 100.0) * H)
+        # fond blanc léger derrière le QR pour la lisibilité au scan
+        pad = max(6, taille // 12)
+        draw.rectangle([cx - taille // 2 - pad, cy - taille // 2 - pad,
+                        cx + taille // 2 + pad, cy + taille // 2 + pad], fill="white")
+        img.paste(qimg, (cx - taille // 2, cy - taille // 2))
+    nom = cfg.get("nom") or {}
+    if nom.get("actif") and nom.get("face", "recto") == face:
+        prenom = f"{invite.get('prenom', '')} {invite.get('nom', '')}".strip()
+        if prenom:
+            police = _font("serif_bold", max(12, int((float(nom.get("taille", 5)) / 100.0) * H)))
+            col = _hex_rgb(nom.get("couleur", "#000000"))
+            nx = int((float(nom.get("x", 50)) / 100.0) * W)
+            ny = int((float(nom.get("y", 88)) / 100.0) * H)
+            bb = draw.textbbox((0, 0), prenom, font=police)
+            draw.text((nx - (bb[2] - bb[0]) // 2, ny - (bb[3] - bb[1]) // 2),
+                      prenom, fill=col, font=police)
+    return img
+
+
+def generer_depuis_gabarit(recto_bytes, verso_bytes, cfg, invite, cle) -> dict:
+    """Génère une invitation à partir du visuel importé (recto + verso optionnel)."""
+    recto = _composer_face(recto_bytes, cfg, "recto", invite, cle)
+    out = {"recto": _png(recto)}
+    if verso_bytes:
+        verso = _composer_face(verso_bytes, cfg, "verso", invite, cle)
+        out["verso"] = _png(verso)
+        out["apercu"] = _apercu_bytes(recto.resize((LARGEUR, HAUTEUR)), verso.resize((LARGEUR, HAUTEUR)))
+    else:
+        out["apercu"] = _png(recto)
+    return out
+
+
 def generer_apercu_demo_bytes(event, cle, photo_bytes=None) -> bytes:
     """Aperçu d'exemple (octets) pour la prévisualisation live du design."""
     invite_demo = {"code": "APERCU", "nom": "Exemple", "prenom": "Invite",

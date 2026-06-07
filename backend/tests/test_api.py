@@ -410,6 +410,34 @@ def test_stripe_webhook_simule(client):
     assert suivi["total"] == 2500
 
 
+def test_gabarit_perso(client):
+    import io as _io
+    from PIL import Image
+    j = _inscrire(client, "gab-perso@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                      json={"nom": "Lawani", "prenom": "Awa", "code": "GP1"}).get_json()
+    # Téléverse un recto (image factice)
+    buf = _io.BytesIO()
+    Image.new("RGB", (600, 800), (240, 240, 240)).save(buf, format="PNG")
+    buf.seek(0)
+    up = client.post(f"/api/evenements/{ev['id']}/gabarit/recto", headers=_auth(j),
+                     data={"image": (buf, "recto.png")}, content_type="multipart/form-data")
+    assert up.status_code == 200
+    # Active le mode gabarit + placement
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"gabarit_config": {
+        "actif": True,
+        "qr": {"actif": True, "face": "recto", "x": 80, "y": 80, "taille": 22},
+        "nom": {"actif": True, "face": "recto", "x": 50, "y": 90, "taille": 5, "couleur": "#000000"},
+    }})
+    # Génère et vérifie que l'aperçu existe
+    r = client.post(f"/api/evenements/{ev['id']}/generer", headers=_auth(j))
+    assert r.status_code == 200 and r.get_json()["genere"] == 1
+    img = client.get(f"/api/evenements/{ev['id']}/invites/GP1/apercu", headers=_auth(j))
+    assert img.status_code == 200
+    assert img.get_data()[:4] == b"\x89PNG"
+
+
 def test_export_compte(client):
     j = _inscrire(client, "exp@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()

@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Box, Button, Alert, Stack, Grid, Card, CardContent, Typography,
-  CircularProgress, Link, Chip,
+  CircularProgress, Link, Chip, ToggleButton, ToggleButtonGroup,
 } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
@@ -10,6 +10,7 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { api, fetchImageObjectURL } from "../api/client";
 import DesignPanel from "./DesignPanel";
+import GabaritPerso from "./GabaritPerso";
 import FlipCard from "./FlipCard";
 import { useToast } from "./Toast";
 
@@ -61,6 +62,19 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [version, setVersion] = useState(0); // force le rechargement des vignettes
+  const [mode, setMode] = useState(ev?.gabarit?.actif ? "perso" : "auto");
+
+  const changerMode = async (_, m) => {
+    if (!m) return;
+    setMode(m);
+    // Repasser en mode Convivio désactive le gabarit perso côté serveur.
+    if (m === "auto" && ev?.gabarit?.actif) {
+      try {
+        await api.modifierEvenement(id, { gabarit_config: { ...(ev.gabarit || {}), actif: false } });
+        onChange && onChange();
+      } catch { /* ignore */ }
+    }
+  };
 
   const generer = async () => {
     setErr(""); setMsg(""); setCharge(true);
@@ -86,7 +100,14 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
 
   return (
     <Box>
-      <DesignPanel id={id} ev={ev} onChange={onChange} />
+      <ToggleButtonGroup exclusive value={mode} onChange={changerMode} size="small" sx={{ mb: 2 }}>
+        <ToggleButton value="auto">Gabarits Convivio</ToggleButton>
+        <ToggleButton value="perso">Mon visuel</ToggleButton>
+      </ToggleButtonGroup>
+
+      {mode === "auto"
+        ? <DesignPanel id={id} ev={ev} onChange={onChange} />
+        : <GabaritPerso id={id} ev={ev} onChange={onChange} />}
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
         <Box>
           <Typography variant="body2" color="text.secondary">

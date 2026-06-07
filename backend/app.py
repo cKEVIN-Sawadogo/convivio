@@ -292,6 +292,9 @@ def create_app():
                      "cagnotte_objectif"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
+        # Gabarit personnel (placement QR/nom) : stocké en JSON.
+        if "gabarit_config" in data:
+            g.evenement.gabarit_config = json.dumps(data["gabarit_config"], ensure_ascii=False)
         # Questions RSVP personnalisées : on normalise et on stocke en JSON.
         if "questions_rsvp" in data:
             g.evenement.questions_rsvp = json.dumps(
@@ -394,6 +397,42 @@ def create_app():
         if data is None:
             return jsonify({"erreur": "Aucune photo"}), 404
         return send_file(_io.BytesIO(data), mimetype="image/jpeg")
+
+    # ---------------------------------------------------------------
+    # Gabarit personnel : l'organisateur importe son propre visuel
+    # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/gabarit/<face>")
+    @sec.tenant_required
+    def televerser_gabarit(evenement_id, face):
+        import io as _io
+        from PIL import Image
+        if face not in ("recto", "verso"):
+            return jsonify({"erreur": "Face invalide"}), 400
+        fichier = request.files.get("image")
+        if not fichier:
+            return jsonify({"erreur": "Aucune image reçue"}), 400
+        try:
+            img = Image.open(fichier.stream).convert("RGB")
+        except Exception:
+            return jsonify({"erreur": "Fichier image invalide (formats acceptés : JPG, PNG)"}), 400
+        # Borne la taille pour rester raisonnable.
+        img.thumbnail((2000, 2000))
+        buf = _io.BytesIO()
+        img.save(buf, format="PNG")
+        storage.get_storage().save(f"{evenement_id}/gabarit/{face}.png", buf.getvalue(), "image/png")
+        return jsonify({"ok": True, "largeur": img.width, "hauteur": img.height})
+
+    @app.get("/api/evenements/<evenement_id>/gabarit/<face>")
+    @sec.tenant_required
+    def voir_gabarit(evenement_id, face):
+        from flask import send_file
+        import io as _io
+        if face not in ("recto", "verso"):
+            return jsonify({"erreur": "Face invalide"}), 400
+        data = storage.get_storage().read(f"{evenement_id}/gabarit/{face}.png")
+        if data is None:
+            return jsonify({"erreur": "Aucun gabarit"}), 404
+        return send_file(_io.BytesIO(data), mimetype="image/png")
 
     # ---------------------------------------------------------------
     # Import de liste d'invites (Excel / CSV / PDF) avec confirmation
@@ -651,10 +690,23 @@ def create_app():
         ev_dict["id"] = g.evenement.id
         store = storage.get_storage()
         photo = store.read(f"{evenement_id}/photo.jpg")  # octets ou None
+
+        # Mode « gabarit personnel » : si activé et qu'un recto est importé,
+        # on incruste le QR (et le nom) sur le visuel de l'organisateur.
+        gab = ev_dict.get("gabarit") or {}
+        gab_recto = store.read(f"{evenement_id}/gabarit/recto.png") if gab.get("actif") else None
+        gab_verso = store.read(f"{evenement_id}/gabarit/verso.png") if gab.get("actif") else None
+        if gab.get("actif") and not gab_recto:
+            return jsonify({"erreur": "Mode « mon visuel » activé mais aucun recto importé."}), 400
+
         genere = 0
         for inv in invs:
-            imgs = invitations.generer_images(
-                ev_dict, inv.to_dict(), g.evenement.cle_hmac, photo_bytes=photo, paye=paye)
+            if gab.get("actif"):
+                imgs = invitations.generer_depuis_gabarit(
+                    gab_recto, gab_verso, gab, inv.to_dict(), g.evenement.cle_hmac)
+            else:
+                imgs = invitations.generer_images(
+                    ev_dict, inv.to_dict(), g.evenement.cle_hmac, photo_bytes=photo, paye=paye)
             for nom, data in imgs.items():
                 store.save(f"{evenement_id}/{inv.code}/{nom}.png", data, "image/png")
             if inv.statut == "en_attente":

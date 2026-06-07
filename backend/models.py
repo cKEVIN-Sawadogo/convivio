@@ -96,6 +96,8 @@ class Evenement(Base):
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
     cagnotte_message: Mapped[str] = mapped_column(Text, default="")
     cagnotte_objectif: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    # Gabarit personnel importé par l'organisateur (recto/verso + placement QR/nom). JSON.
+    gabarit_config: Mapped[str] = mapped_column(Text, default="")
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -136,6 +138,7 @@ class Evenement(Base):
             "cagnotte_titre": self.cagnotte_titre,
             "cagnotte_message": self.cagnotte_message,
             "cagnotte_objectif": float(self.cagnotte_objectif or 0),
+            "gabarit": _charger_json(self.gabarit_config, {}),
             "plan": self.plan,
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,

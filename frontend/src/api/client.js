@@ -81,6 +81,12 @@ export function televerserPhoto(eventId, file) {
   return postForm(`/api/evenements/${eventId}/photo`, fd);
 }
 
+export function televerserGabarit(eventId, face, file) {
+  const fd = new FormData();
+  fd.append("image", file);
+  return postForm(`/api/evenements/${eventId}/gabarit/${face}`, fd);
+}
+
 export function importerApercu(eventId, file) {
   const fd = new FormData();
   fd.append("fichier", file);

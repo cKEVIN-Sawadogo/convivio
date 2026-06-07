@@ -423,6 +423,27 @@ def test_export_compte(client):
     assert d["evenements"][0]["invites"][0]["code"] == "EX1"
 
 
+def test_changer_email(client):
+    j = _inscrire(client, "vieux@test.com", "secret123")
+    # Mauvais mot de passe -> refus
+    assert client.patch("/api/compte/email", headers=_auth(j),
+                        json={"email": "neuf@test.com", "mot_de_passe": "faux"}).status_code == 403
+    # E-mail invalide -> 400
+    assert client.patch("/api/compte/email", headers=_auth(j),
+                        json={"email": "pasunemail", "mot_de_passe": "secret123"}).status_code == 400
+    # OK
+    r = client.patch("/api/compte/email", headers=_auth(j),
+                     json={"email": "Neuf@Test.com", "mot_de_passe": "secret123"})
+    assert r.status_code == 200 and r.get_json()["email"] == "neuf@test.com"
+    # Connexion avec la nouvelle adresse
+    assert client.post("/api/auth/connexion",
+                       json={"email": "neuf@test.com", "mot_de_passe": "secret123"}).status_code == 200
+    # Unicité : un autre compte ne peut pas prendre cette adresse
+    j2 = _inscrire(client, "autre@test.com", "secret123")
+    assert client.patch("/api/compte/email", headers=_auth(j2),
+                        json={"email": "neuf@test.com", "mot_de_passe": "secret123"}).status_code == 409
+
+
 def test_suppression_compte(client):
     j = _inscrire(client, "del-compte@test.com", "secret123")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()

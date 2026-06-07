@@ -177,6 +177,24 @@ def create_app():
         resp.headers["Content-Disposition"] = "attachment; filename=convivio-mes-donnees.json"
         return resp
 
+    @app.patch("/api/compte/email")
+    @sec.auth_required
+    def changer_email():
+        """Change l'adresse e-mail du compte (confirmée par le mot de passe)."""
+        data = request.get_json(force=True, silent=True) or {}
+        nouvel = (data.get("email") or "").strip().lower()
+        mdp = data.get("mot_de_passe") or ""
+        if "@" not in nouvel or "." not in nouvel:
+            return jsonify({"erreur": "Adresse e-mail invalide"}), 400
+        if not sec.verifier_mot_de_passe(mdp, g.compte.mot_de_passe_hash):
+            return jsonify({"erreur": "Mot de passe incorrect"}), 403
+        s = db()
+        if s.scalar(select(Compte).where(Compte.email == nouvel, Compte.id != g.compte.id)):
+            return jsonify({"erreur": "Cette adresse est déjà utilisée"}), 409
+        g.compte.email = nouvel
+        s.commit()
+        return jsonify(g.compte.to_dict())
+
     @app.delete("/api/compte")
     @sec.auth_required
     def supprimer_compte():

@@ -24,6 +24,11 @@ export function AuthProvider({ children }) {
     _appliquer(await api.inscription({ email, mot_de_passe: mdp, nom }));
   }, [_appliquer]);
 
+  const majCompte = useCallback((nouveau) => {
+    setCompte(nouveau);
+    localStorage.setItem("compte", JSON.stringify(nouveau));
+  }, []);
+
   const deconnexion = useCallback(() => {
     setToken(null);
     setCompte(null);
@@ -33,7 +38,7 @@ export function AuthProvider({ children }) {
   const estConnecte = !!getToken() && !!compte;
 
   return (
-    <AuthContext.Provider value={{ compte, estConnecte, pret, connexion, inscription, deconnexion }}>
+    <AuthContext.Provider value={{ compte, estConnecte, pret, connexion, inscription, deconnexion, majCompte }}>
       {children}
     </AuthContext.Provider>
   );

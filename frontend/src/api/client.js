@@ -206,6 +206,9 @@ export async function exporterMesDonnees() {
 export function supprimerMonCompte(mot_de_passe) {
   return req("DELETE", "/api/compte", { mot_de_passe });
 }
+export function changerEmail(email, mot_de_passe) {
+  return req("PATCH", "/api/compte/email", { email, mot_de_passe });
+}
 
 // --- Cagnotte ---
 export function cagnottePublique(eventId) {

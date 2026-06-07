@@ -7,12 +7,12 @@ import {
 import DownloadIcon from "@mui/icons-material/Download";
 import DeleteForeverIcon from "@mui/icons-material/DeleteForever";
 import { useAuth } from "../auth/AuthContext";
-import { exporterMesDonnees, supprimerMonCompte } from "../api/client";
+import { exporterMesDonnees, supprimerMonCompte, changerEmail } from "../api/client";
 import { useToast } from "../components/Toast";
 import PageHeader from "../components/PageHeader";
 
 export default function Compte() {
-  const { compte, deconnexion } = useAuth();
+  const { compte, deconnexion, majCompte } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
   const [confirm, setConfirm] = useState(false);
@@ -20,6 +20,20 @@ export default function Compte() {
   const [saisie, setSaisie] = useState("");
   const [err, setErr] = useState("");
   const [charge, setCharge] = useState(false);
+  // Changement d'adresse e-mail
+  const [nouvelEmail, setNouvelEmail] = useState("");
+  const [mdpEmail, setMdpEmail] = useState("");
+  const [chargeEmail, setChargeEmail] = useState(false);
+
+  const changer = async () => {
+    setChargeEmail(true);
+    try {
+      const c = await changerEmail(nouvelEmail.trim(), mdpEmail);
+      majCompte(c);
+      setNouvelEmail(""); setMdpEmail("");
+      toast("Adresse e-mail mise à jour");
+    } catch (e) { toast(e.message, "error"); } finally { setChargeEmail(false); }
+  };
 
   const exporter = async () => {
     try { await exporterMesDonnees(); toast("Export téléchargé"); }
@@ -40,8 +54,22 @@ export default function Compte() {
       <PageHeader title="Mon compte" subtitle="Confidentialité et gestion de vos données." />
 
       <Paper variant="outlined" sx={{ p: 3, mb: 2, maxWidth: 680 }}>
-        <Typography variant="subtitle1" fontWeight={700}>Identité</Typography>
-        <Typography variant="body2" color="text.secondary">{compte?.email}</Typography>
+        <Typography variant="subtitle1" fontWeight={700} gutterBottom>Adresse e-mail</Typography>
+        <Typography variant="body2" color="text.secondary" mb={2}>
+          Adresse actuelle : <b>{compte?.email}</b>. C'est là que vous recevez les reçus et notifications.
+        </Typography>
+        <Stack spacing={2} sx={{ maxWidth: 420 }}>
+          <TextField size="small" type="email" label="Nouvelle adresse e-mail"
+            value={nouvelEmail} onChange={(e) => setNouvelEmail(e.target.value)} />
+          <TextField size="small" type="password" label="Votre mot de passe"
+            value={mdpEmail} onChange={(e) => setMdpEmail(e.target.value)} />
+          <Box>
+            <Button variant="contained" onClick={changer}
+              disabled={chargeEmail || !nouvelEmail.trim() || !mdpEmail}>
+              {chargeEmail ? "Mise à jour…" : "Changer l'adresse"}
+            </Button>
+          </Box>
+        </Stack>
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 3, mb: 2, maxWidth: 680 }}>

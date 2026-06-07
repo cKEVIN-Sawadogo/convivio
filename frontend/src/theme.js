@@ -3,7 +3,7 @@ import { createTheme } from "@mui/material/styles";
 // Palette inspirée du template SignatureCrafter : clair et épuré.
 const INK = "#0F172A";        // titres / encre (slate-900)
 const INK2 = "#1E293B";       // primaire (slate-800)
-const SLATE = "#64748B";      // texte secondaire
+const SLATE = "#475569";      // texte secondaire (slate-600, meilleur contraste sur blanc)
 const LINE = "#E2E8F0";       // bordures
 const BG = "#F6F8FB";         // fond de page
 const BLUE = "#2563EB";       // accent

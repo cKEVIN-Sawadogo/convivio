@@ -27,6 +27,10 @@ fi
 # Purge des sauvegardes plus vieilles que la rétention.
 find "$DIR_SAUVEGARDE" -name "convivio-*.sql.gz" -mtime +"$RETENTION_JOURS" -delete
 
-# (Optionnel) Envoi vers un stockage objet hors-site avec rclone, si configuré :
-#   rclone copy "$FICHIER" remote:convivio-backups/
+# Copie hors-site (Backblaze B2, Cloudflare R2…) si RCLONE_DEST est défini.
+# Exemple : RCLONE_DEST="b2backup:mon-bucket/convivio-backups"
+if [ -n "${RCLONE_DEST:-}" ]; then
+  echo "[$(date)] Copie hors-site -> $RCLONE_DEST"
+  rclone copy "$FICHIER" "$RCLONE_DEST" && echo "[$(date)] Copie hors-site OK"
+fi
 echo "[$(date)] Sauvegarde terminée."

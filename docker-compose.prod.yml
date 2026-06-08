@@ -25,6 +25,33 @@ services:
     restart: unless-stopped
     command: ["redis-server", "--save", "", "--appendonly", "no"]
 
+  # --- Analytics respectueux de la vie privée (Umami) ---
+  umami-db:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: umami
+      POSTGRES_USER: umami
+      POSTGRES_PASSWORD: ${UMAMI_DB_PASSWORD}
+    volumes:
+      - umami_db_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U umami"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  umami:
+    image: ghcr.io/umami-software/umami:postgresql-latest
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: postgresql://umami:${UMAMI_DB_PASSWORD}@umami-db:5432/umami
+      DATABASE_TYPE: postgresql
+      APP_SECRET: ${UMAMI_SECRET}
+    depends_on:
+      umami-db:
+        condition: service_healthy
+
   backend:
     build: ./backend
     restart: unless-stopped
@@ -76,6 +103,8 @@ services:
       context: ./frontend
       args:
         VITE_API_URL: ""   # même origine : Caddy/nginx relaient /api
+        VITE_UMAMI_SRC: ${VITE_UMAMI_SRC:-}
+        VITE_UMAMI_WEBSITE_ID: ${VITE_UMAMI_WEBSITE_ID:-}
     restart: unless-stopped
     depends_on:
       - backend
@@ -101,3 +130,4 @@ volumes:
   storage_data:
   caddy_data:
   caddy_config:
+  umami_db_data:

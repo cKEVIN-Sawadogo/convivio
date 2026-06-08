@@ -8,6 +8,11 @@ COPY . .
 # Les chemins du client commencent deja par /api, donc VITE_API_URL doit etre vide.
 ARG VITE_API_URL=
 ENV VITE_API_URL=$VITE_API_URL
+# Analytics (Umami) — optionnel, injecté au build s'il est fourni.
+ARG VITE_UMAMI_SRC=
+ARG VITE_UMAMI_WEBSITE_ID=
+ENV VITE_UMAMI_SRC=$VITE_UMAMI_SRC
+ENV VITE_UMAMI_WEBSITE_ID=$VITE_UMAMI_WEBSITE_ID
 RUN npm run build
 
 FROM nginx:alpine

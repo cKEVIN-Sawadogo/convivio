@@ -3,60 +3,76 @@ import CadreLegal from "../components/CadreLegal";
 
 export default function Conditions() {
   return (
-    <CadreLegal titre="Conditions générales d'utilisation et de vente" maj="[date]">
+    <CadreLegal titre="Conditions générales d'utilisation et de vente" maj="8 juin 2026">
       <Typography variant="h6">1. Objet</Typography>
       <Typography paragraph>
-        Les présentes conditions régissent l'utilisation du service Convivio, plateforme de
-        gestion d'invitations et de contrôle d'accès aux événements, éditée par [Nom de
-        l'entreprise].
+        Les présentes conditions régissent l'utilisation de Convivio, plateforme de gestion
+        d'invitations et de contrôle d'accès aux événements, accessible à l'adresse
+        conviviotech.com, exploitée par Christian Sawadogo, entreprise individuelle établie au
+        Québec (Canada).
       </Typography>
 
       <Typography variant="h6">2. Compte</Typography>
       <Typography paragraph>
         L'utilisateur est responsable de l'exactitude des informations fournies et de la
         confidentialité de ses identifiants. Il s'engage à un usage licite du service et à
-        disposer du consentement nécessaire pour traiter les données de ses invités.
+        disposer du consentement nécessaire pour traiter les données de ses invités. Le service
+        est réservé aux personnes majeures.
       </Typography>
 
       <Typography variant="h6">3. Offres et tarifs</Typography>
       <Typography paragraph>
-        Le service propose une offre gratuite (limitée) et des formules payantes par événement,
-        dont les prix sont indiqués dans l'application. Les paiements sont opérés via Stripe ou
-        CinetPay selon la devise. Les prix s'entendent toutes taxes applicables selon votre
-        juridiction.
+        Le service propose un plan gratuit (jusqu'à 25 invités, toutes fonctionnalités incluses,
+        sans filigrane) et des formules payantes par événement : Essentiel (39 $ CAD, jusqu'à 150
+        invités) et Prestige (99 $ CAD, invités illimités). Les paiements sont opérés via Stripe
+        (carte) ou CinetPay (mobile money) selon la devise. Les prix s'entendent dans la devise
+        affichée, taxes applicables selon votre juridiction. Les tarifs peuvent évoluer ; le prix
+        applicable est celui affiché au moment de l'achat.
       </Typography>
 
       <Typography variant="h6">4. Paiement et accès</Typography>
       <Typography paragraph>
-        Le paiement d'une formule débloque les fonctionnalités correspondantes pour l'événement
-        concerné. Sauf disposition légale impérative, les sommes versées ne sont pas remboursables
-        une fois le service rendu (génération et diffusion des invitations).
+        Le paiement d'une formule augmente le quota d'invités de l'événement concerné et débloque
+        les fonctionnalités associées. La validation du paiement est confirmée par le prestataire
+        de paiement. Sauf disposition légale impérative, les sommes versées pour un service rendu
+        (génération et diffusion des invitations, accès aux fonctionnalités) ne sont pas
+        remboursables.
       </Typography>
 
       <Typography variant="h6">5. Propriété intellectuelle</Typography>
       <Typography paragraph>
-        Le service, sa marque et son code restent la propriété de [Nom de l'entreprise]. Les
-        contenus que vous importez (photos, textes, listes) restent votre propriété ; vous nous
-        accordez une licence limitée pour les héberger et les afficher dans le cadre du service.
+        Le service, sa marque « Convivio » et son code demeurent la propriété de l'éditeur. Les
+        contenus que vous importez (photos, visuels, textes, listes) restent votre propriété ;
+        vous nous accordez une licence limitée, strictement nécessaire à leur hébergement et à
+        leur affichage dans le cadre du service. Vous garantissez détenir les droits sur les
+        visuels que vous importez.
       </Typography>
 
-      <Typography variant="h6">6. Responsabilités</Typography>
+      <Typography variant="h6">6. Disponibilité et responsabilité</Typography>
       <Typography paragraph>
-        Le service est fourni « en l'état ». Nous nous efforçons d'assurer sa disponibilité mais
-        ne garantissons pas une absence totale d'interruption. Notre responsabilité ne saurait
-        être engagée pour les conséquences indirectes liées à l'usage du service.
+        Le service est fourni « en l'état ». Nous mettons tout en œuvre pour assurer sa
+        disponibilité et la fiabilité du contrôle d'accès, sans toutefois garantir une absence
+        totale d'interruption. Notre responsabilité ne saurait être engagée pour les dommages
+        indirects liés à l'usage du service ; en tout état de cause, elle est limitée au montant
+        payé pour l'événement concerné.
       </Typography>
 
       <Typography variant="h6">7. Résiliation</Typography>
       <Typography paragraph>
         Vous pouvez cesser d'utiliser le service et supprimer votre compte à tout moment depuis
-        l'application. Nous pouvons suspendre un compte en cas d'usage abusif ou illicite.
+        l'application. Nous pouvons suspendre ou clôturer un compte en cas d'usage abusif,
+        frauduleux ou illicite.
       </Typography>
 
       <Typography variant="h6">8. Droit applicable</Typography>
       <Typography paragraph>
-        Les présentes conditions sont régies par le droit [du Québec / applicable]. Tout litige
-        relève des tribunaux compétents de [ressort].
+        Les présentes conditions sont régies par le droit applicable au Québec (Canada). Tout
+        litige relève de la compétence des tribunaux du district judiciaire compétent au Québec.
+      </Typography>
+
+      <Typography variant="h6">9. Contact</Typography>
+      <Typography paragraph>
+        Pour toute question relative aux présentes conditions : contact@conviviotech.com.
       </Typography>
     </CadreLegal>
   );

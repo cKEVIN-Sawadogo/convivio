@@ -17,7 +17,7 @@
         # Content-Security-Policy : défense en profondeur contre le XSS.
         # Autorise : app same-origin, polices Google, images (data/blob/https),
         # géocodage Nominatim (connect) et carte OpenStreetMap (iframe).
-        Content-Security-Policy "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+        Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.{$DOMAIN}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://analytics.{$DOMAIN}; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
         # Désactive les fonctionnalités navigateur non utilisées (la caméra reste
         # autorisée en same-origin pour le scanner du jour J).
         Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
@@ -27,4 +27,10 @@
     # Tout le trafic va vers le conteneur frontend (nginx),
     # qui sert l'app et relaie /api vers le backend.
     reverse_proxy frontend:80
+}
+
+# Tableau de bord analytics (Umami) sur un sous-domaine dédié.
+analytics.{$DOMAIN} {
+    encode gzip
+    reverse_proxy umami:3000
 }

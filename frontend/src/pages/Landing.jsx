@@ -137,8 +137,12 @@ export default function Landing() {
         <Typography variant="h4" textAlign="center" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 1 }}>
           Des tarifs simples
         </Typography>
-        <Typography textAlign="center" color="text.secondary" sx={{ mb: 5 }}>
+        <Typography textAlign="center" color="text.secondary" sx={{ mb: 1 }}>
           Commencez gratuitement. Payez seulement quand vous invitez plus de monde.
+        </Typography>
+        <Typography textAlign="center" variant="body2" color="text.secondary" sx={{ mb: 5 }}>
+          Sans frais cachés : le prix affiché est le seul. Paiement unique par événement,
+          sécurisé par Stripe (carte) ou mobile money. Aucun abonnement imposé.
         </Typography>
         <Grid container spacing={3} justifyContent="center">
           {PLANS.map((p) => (

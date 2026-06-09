@@ -47,6 +47,10 @@ class Compte(Base):
     mot_de_passe_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     nom: Mapped[str] = mapped_column(String(255), default="")
     type: Mapped[str] = mapped_column(String(20), default="particulier")  # particulier|agence
+    # Abonnement « Agence » (événements illimités, au niveau du compte)
+    abonnement_actif: Mapped[bool] = mapped_column(Boolean, default=False)
+    stripe_customer_id: Mapped[str] = mapped_column(String(64), default="")
+    stripe_subscription_id: Mapped[str] = mapped_column(String(64), default="", index=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenements: Mapped[list["Evenement"]] = relationship(
@@ -54,7 +58,8 @@ class Compte(Base):
     )
 
     def to_dict(self):
-        return {"id": self.id, "email": self.email, "nom": self.nom, "type": self.type}
+        return {"id": self.id, "email": self.email, "nom": self.nom, "type": self.type,
+                "abonnement_actif": bool(self.abonnement_actif)}
 
 
 class Evenement(Base):

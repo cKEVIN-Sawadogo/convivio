@@ -76,6 +76,9 @@ PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:5000")
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
 STRIPE_BASE_URL = os.environ.get("STRIPE_BASE_URL", "https://api.stripe.com/v1")
+# Abonnement « Agence » : identifiants de prix Stripe (créés dans le dashboard Stripe).
+STRIPE_PRICE_MOIS = os.environ.get("STRIPE_PRICE_MOIS", "")
+STRIPE_PRICE_AN = os.environ.get("STRIPE_PRICE_AN", "")
 
 # Devises traitées par Stripe (les autres, ex. XOF, passent par CinetPay).
 DEVISES_STRIPE = set(

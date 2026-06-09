@@ -242,6 +242,12 @@ export function supprimerMonCompte(mot_de_passe) {
 export function changerEmail(email, mot_de_passe) {
   return req("PATCH", "/api/compte/email", { email, mot_de_passe });
 }
+export function voirCompte() {
+  return req("GET", "/api/compte");
+}
+export function souscrireAbonnement(periode) {
+  return req("POST", "/api/abonnement/souscrire", { periode });
+}
 
 // --- Cagnotte ---
 export function cagnottePublique(eventId) {

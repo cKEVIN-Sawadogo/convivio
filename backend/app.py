@@ -212,6 +212,30 @@ def create_app():
         s.commit()
         return jsonify(g.compte.to_dict())
 
+    @app.get("/api/compte")
+    @sec.auth_required
+    def voir_compte():
+        return jsonify(g.compte.to_dict())
+
+    @app.post("/api/abonnement/souscrire")
+    @sec.auth_required
+    def souscrire():
+        """Démarre un abonnement Agence (Stripe Checkout récurrent)."""
+        data = request.get_json(force=True, silent=True) or {}
+        periode = data.get("periode", "mois")
+        if not config.STRIPE_SECRET_KEY:
+            return jsonify({"erreur": "Abonnement indisponible (paiement non configuré)"}), 503
+        price = config.STRIPE_PRICE_AN if periode == "an" else config.STRIPE_PRICE_MOIS
+        if not price:
+            return jsonify({"erreur": "Tarif d'abonnement non configuré"}), 503
+        try:
+            init = payments.StripeProvider().creer_abonnement(
+                price, g.compte.id, f"{config.PUBLIC_BASE_URL}/compte")
+        except Exception as e:
+            app.logger.exception("Echec création abonnement")
+            return jsonify({"erreur": f"Abonnement impossible : {e}"}), 502
+        return jsonify({"url_paiement": init["url"]})
+
     @app.delete("/api/compte")
     @sec.auth_required
     def supprimer_compte():
@@ -332,7 +356,8 @@ def create_app():
         s = db()
         nb = s.scalar(select(func.count()).select_from(Invite)
                       .where(Invite.evenement_id == evenement_id)) or 0
-        if nb >= g.evenement.quota_invites:
+        # L'abonnement Agence débloque les invités illimités sur tous les événements.
+        if not g.compte.abonnement_actif and nb >= g.evenement.quota_invites:
             return jsonify({"erreur": "Quota d'invites atteint pour ce plan"}), 402
         code = (data.get("code") or "").strip() or _code_auto(s, evenement_id)
         inv = Invite(
@@ -462,7 +487,7 @@ def create_app():
         s = db()
         deja = s.scalar(select(func.count()).select_from(Invite)
                         .where(Invite.evenement_id == evenement_id)) or 0
-        quota = g.evenement.quota_invites
+        quota = float("inf") if g.compte.abonnement_actif else g.evenement.quota_invites
         ajoutes, ignores_quota = 0, 0
         for inv in liste:
             if deja + ajoutes >= quota:
@@ -902,14 +927,38 @@ def create_app():
             if not payments.verifier_signature_stripe(payload, sig):
                 return jsonify({"erreur": "Signature invalide"}), 400
         evt = request.get_json(force=True, silent=True) or {}
-        if evt.get("type") != "checkout.session.completed":
-            return jsonify({"recu": True, "ignore": evt.get("type")})
-        session = (evt.get("data") or {}).get("object") or {}
-        ref = session.get("client_reference_id") or (session.get("metadata") or {}).get("ref")
+        type_evt = evt.get("type")
+        objet = (evt.get("data") or {}).get("object") or {}
+        s = db()
+
+        # Résiliation/échec d'abonnement -> on désactive le compte concerné.
+        if type_evt in ("customer.subscription.deleted", "customer.subscription.paused"):
+            compte = s.scalar(select(Compte).where(
+                Compte.stripe_subscription_id == objet.get("id", "—")))
+            if compte:
+                compte.abonnement_actif = False
+                s.commit()
+            return jsonify({"recu": True, "abonnement": "désactivé"})
+
+        if type_evt != "checkout.session.completed":
+            return jsonify({"recu": True, "ignore": type_evt})
+        session = objet
+
+        # Abonnement « Agence » : client_reference_id = id du compte.
+        meta = session.get("metadata") or {}
+        if session.get("mode") == "subscription" or meta.get("type") == "abonnement":
+            compte = s.get(Compte, session.get("client_reference_id") or "")
+            if compte:
+                compte.abonnement_actif = True
+                compte.stripe_customer_id = session.get("customer", "") or compte.stripe_customer_id
+                compte.stripe_subscription_id = session.get("subscription", "") or compte.stripe_subscription_id
+                s.commit()
+            return jsonify({"recu": True, "abonnement": "actif"})
+
+        ref = session.get("client_reference_id") or meta.get("ref")
         paye = session.get("payment_status") == "paid"
         if not ref:
             return jsonify({"erreur": "Référence manquante"}), 400
-        s = db()
         p = s.scalar(select(Paiement).where(Paiement.ref_externe == ref))
         if p:
             if p.statut == "reussi":

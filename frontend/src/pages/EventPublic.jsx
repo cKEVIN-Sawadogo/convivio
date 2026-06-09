@@ -250,9 +250,14 @@ export default function EventPublic() {
           )}
 
           <Divider sx={{ pt: 1 }} />
-          <Typography variant="caption" color="text.secondary" textAlign="center">
-            Propulsé par Convivio
-          </Typography>
+          <Box sx={{ textAlign: "center", py: 1 }}>
+            <Typography variant="caption" color="text.secondary" display="block">
+              Propulsé par <b>Convivio</b>
+            </Typography>
+            <Button size="small" href="/" sx={{ mt: 0.5 }}>
+              Organisez votre événement gratuitement →
+            </Button>
+          </Box>
         </Stack>
       </Container>
     </Box>

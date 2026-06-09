@@ -108,6 +108,27 @@ class StripeProvider(PaymentProvider):
         # pas utilisée dans le flux nominal mais reste disponible pour diagnostic.
         return {"statut": "en_attente", "brut": {}}
 
+    def creer_abonnement(self, price_id, ref, return_url):
+        """Crée une session Checkout en mode abonnement (récurrent)."""
+        data = {
+            "mode": "subscription",
+            "success_url": f"{return_url}?abonnement=ok",
+            "cancel_url": f"{return_url}?abonnement=annule",
+            "client_reference_id": ref,
+            "metadata[type]": "abonnement",
+            "subscription_data[metadata][type]": "abonnement",
+            "line_items[0][price]": price_id,
+            "line_items[0][quantity]": 1,
+        }
+        resp = requests.post(
+            f"{self.base_url}/checkout/sessions", data=data,
+            auth=(self.secret_key, ""), timeout=20,
+        )
+        out = resp.json()
+        if resp.status_code == 200 and out.get("url"):
+            return {"url": out["url"]}
+        raise RuntimeError(f"Stripe a refusé l'abonnement : {out.get('error', out)}")
+
 
 class FakeProvider(PaymentProvider):
     """Fournisseur factice pour le developpement et les tests (aucun appel reseau)."""

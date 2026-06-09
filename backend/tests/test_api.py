@@ -479,6 +479,28 @@ def test_export_compte(client):
     assert d["evenements"][0]["invites"][0]["code"] == "EX1"
 
 
+def test_abonnement_agence(client):
+    j = _inscrire(client, "agence@test.com")
+    cid = client.get("/api/compte", headers=_auth(j)).get_json()["id"]
+    assert client.get("/api/compte", headers=_auth(j)).get_json()["abonnement_actif"] is False
+    # Simule l'activation de l'abonnement via le webhook Stripe (mode subscription)
+    evt = {"type": "checkout.session.completed", "data": {"object": {
+        "mode": "subscription", "client_reference_id": cid,
+        "customer": "cus_1", "subscription": "sub_1"}}}
+    assert client.post("/api/paiement/stripe-webhook", json=evt).status_code == 200
+    assert client.get("/api/compte", headers=_auth(j)).get_json()["abonnement_actif"] is True
+    # Quota illimité : on dépasse les 25 du plan gratuit sans blocage
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for i in range(30):
+        r = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                        json={"nom": f"N{i}", "code": f"AB{i}"})
+        assert r.status_code == 201
+    # Résiliation -> abonnement désactivé
+    evt2 = {"type": "customer.subscription.deleted", "data": {"object": {"id": "sub_1"}}}
+    client.post("/api/paiement/stripe-webhook", json=evt2)
+    assert client.get("/api/compte", headers=_auth(j)).get_json()["abonnement_actif"] is False
+
+
 def test_changer_email(client):
     j = _inscrire(client, "vieux@test.com", "secret123")
     # Mauvais mot de passe -> refus

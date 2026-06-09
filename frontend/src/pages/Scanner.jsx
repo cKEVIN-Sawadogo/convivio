@@ -12,6 +12,21 @@ import ReportProblemIcon from "@mui/icons-material/ReportProblem";
 import { motion, AnimatePresence } from "framer-motion";
 import { api, verifierQr, confirmerArrivee } from "../api/client";
 
+// Wrapper « organisateur » : scanner accessible depuis le compte connecté.
+export default function Scanner() {
+  const { id } = useParams();
+  const nav = useNavigate();
+  return (
+    <ScanneurUI
+      id={id}
+      onRetour={() => nav(`/evenements/${id}`)}
+      fnCodes={() => api.listerInvites(id)}
+      fnVerifier={(qr) => verifierQr(id, qr)}
+      fnConfirmer={(code, heure) => confirmerArrivee(id, code, heure)}
+    />
+  );
+}
+
 function IconeResultat({ couleur }) {
   const props = { sx: { fontSize: 64, color: "#fff" } };
   if (couleur === "success.main") return <CheckCircleIcon {...props} />;
@@ -51,9 +66,9 @@ function feedback(ok) {
   try { navigator.vibrate?.(ok ? 80 : [60, 50, 60]); } catch { /* vibration indispo */ }
 }
 
-export default function Scanner() {
-  const { id } = useParams();
-  const nav = useNavigate();
+// Composant réutilisable : la logique de scan (caméra, hors-ligne, bip, table)
+// est paramétrée par les fonctions d'accès aux données (compte ou jeton délégué).
+export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
   const [pret, setPret] = useState(false);
   const [codesValides, setCodesValides] = useState(new Set());
   const [resultat, setResultat] = useState(null); // {ok, couleur, titre, detail}
@@ -65,10 +80,13 @@ export default function Scanner() {
   const [manuel, setManuel] = useState("");
   const scannerRef = useRef(null);
   const verrouRef = useRef(false);
+  // Réf stable vers les fonctions d'accès (évite de relancer la caméra à chaque rendu).
+  const fnsRef = useRef({});
+  fnsRef.current = { fnCodes, fnVerifier, fnConfirmer };
 
   // Charge la liste des codes pour le mode hors-ligne
   useEffect(() => {
-    api.listerInvites(id)
+    fnsRef.current.fnCodes()
       .then((invs) => {
         setCodesValides(new Set(invs.map((i) => i.code)));
         setTotal(invs.length);
@@ -112,9 +130,9 @@ export default function Scanner() {
 
     if (navigator.onLine) {
       try {
-        const r = await verifierQr(id, qr);
+        const r = await fnsRef.current.fnVerifier(qr);
         if (r.autorise) {
-          await confirmerArrivee(id, code, heure);
+          await fnsRef.current.fnConfirmer(code, heure);
           const nom = r.invite ? `${r.invite.prenom} ${r.invite.nom}`.trim() : code;
           setResultat({
             couleur: "success.main", titre: "Entrée autorisée", detail: nom,
@@ -197,7 +215,7 @@ export default function Scanner() {
     const q = lire(kQueue(id), []);
     const restants = [];
     for (const item of q) {
-      try { await confirmerArrivee(id, item.code, item.heure); }
+      try { await fnConfirmer(item.code, item.heure); }
       catch { restants.push(item); }
     }
     ecrire(kQueue(id), restants);
@@ -208,7 +226,7 @@ export default function Scanner() {
     <Box sx={{ minHeight: "100vh", bgcolor: "#111" }}>
       <AppBar position="static">
         <Toolbar>
-          <Button color="inherit" startIcon={<ArrowBackIcon />} onClick={() => nav(`/evenements/${id}`)}>
+          <Button color="inherit" startIcon={<ArrowBackIcon />} onClick={onRetour}>
             Retour
           </Button>
           <Typography sx={{ flexGrow: 1, ml: 1, fontWeight: 700 }}>Scanner — pointage</Typography>

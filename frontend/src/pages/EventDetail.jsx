@@ -4,7 +4,7 @@ import {
   Box, Paper, Tabs, Tab, Typography, Button, Grid, TextField, Alert,
   Stack, Chip, Table, TableHead, TableRow, TableCell, TableBody, Dialog,
   DialogTitle, DialogContent, DialogActions, CircularProgress, LinearProgress,
-  Card, CardContent, MenuItem, IconButton, Tooltip,
+  Card, CardContent, MenuItem, IconButton, Tooltip, Divider,
 } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AddIcon from "@mui/icons-material/Add";
@@ -110,7 +110,7 @@ export default function EventDetail() {
           </IconButton>
         </Tooltip>
       </Stack>
-      <PartageDialog id={id} ouvert={partage} onClose={() => setPartage(false)} />
+      <PartageDialog id={id} ev={ev} ouvert={partage} onClose={() => setPartage(false)} />
 
       <DemarrageChecklist id={id} ev={ev} invites={invites} stats={stats}
         onAller={setOnglet} onPartager={() => setPartage(true)} />
@@ -418,10 +418,11 @@ function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
   );
 }
 
-function PartageDialog({ id, ouvert, onClose }) {
+function PartageDialog({ id, ev, ouvert, onClose }) {
   const toast = useToast();
   const [qr, setQr] = useState("");
   const url = `${window.location.origin}/e/${id}`;
+  const urlScan = `${window.location.origin}/scan/${id}`;
 
   useEffect(() => {
     let actif = true;
@@ -451,6 +452,25 @@ function PartageDialog({ id, ouvert, onClose }) {
           <TextField size="small" fullWidth value={url} InputProps={{ readOnly: true }} />
           <BoutonCopier valeur={url} onCopie={() => toast("Lien copié")} />
         </Stack>
+
+        <Divider sx={{ my: 2 }} />
+        <Typography variant="subtitle2" gutterBottom>Scanner délégué (jour J)</Typography>
+        <Typography variant="body2" color="text.secondary" mb={1.5}>
+          Confiez ce lien à la personne qui pointe les entrées. Elle saisira le code PIN ci-dessous —
+          elle n'aura accès qu'au pointage de cet événement, pas à votre compte.
+        </Typography>
+        <Stack direction="row" spacing={1} alignItems="center" mb={1}>
+          <TextField size="small" fullWidth value={urlScan} InputProps={{ readOnly: true }} />
+          <BoutonCopier valeur={urlScan} onCopie={() => toast("Lien scanner copié")} />
+        </Stack>
+        <Typography variant="body2">
+          Code PIN : <b>{ev?.pin_orga || "—"}</b>
+          {(!ev?.pin_orga || ev?.pin_orga === "0000") && (
+            <Typography component="span" variant="caption" color="warning.main" sx={{ ml: 1 }}>
+              (à personnaliser dans l'onglet Informations)
+            </Typography>
+          )}
+        </Typography>
       </DialogContent>
       <DialogActions>
         <Button href={url} target="_blank" rel="noopener" startIcon={<OpenInNewIcon />}>

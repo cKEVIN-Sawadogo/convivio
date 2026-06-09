@@ -45,6 +45,8 @@ SECRET_KEY = _env("APP_SECRET_KEY", defaut=secrets.token_hex(32), requis_en_prod
 TOKEN_TTL = int(os.environ.get("APP_TOKEN_TTL", "86400"))  # 24 h
 # Duree de validite d'un lien de reinitialisation de mot de passe (secondes)
 TOKEN_RESET_TTL = int(os.environ.get("APP_TOKEN_RESET_TTL", "3600"))  # 1 h
+# Jeton de scanner délégué (accès par PIN, limité au pointage d'un événement).
+TOKEN_SCANNER_TTL = int(os.environ.get("APP_TOKEN_SCANNER_TTL", "57600"))  # 16 h (la journée J)
 
 # --- E-mail transactionnel ---
 # "console" (dev : affiche dans les logs) ou "smtp" (production).

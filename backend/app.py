@@ -495,6 +495,90 @@ def create_app():
     def lister_types():
         return jsonify(types_evenement.liste())
 
+    # ---------------------------------------------------------------
+    # Scanner délégué : accès par PIN, limité au pointage d'UN événement
+    # (la personne à l'entrée n'a pas accès au compte organisateur).
+    # ---------------------------------------------------------------
+    def _ev_via_scanner(evenement_id):
+        """Valide le jeton de scanner (corps ou query) et renvoie l'événement, sinon None."""
+        data = request.get_json(force=True, silent=True) or {}
+        token = data.get("token") or request.args.get("token", "")
+        ev_id = sec.lire_jeton_scanner(token) if token else None
+        if ev_id != evenement_id:
+            return None
+        return db().get(Evenement, evenement_id)
+
+    @app.post("/api/scan/<evenement_id>/ouvrir")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def scan_ouvrir(evenement_id):
+        """Échange le code PIN de l'événement contre un jeton de scanner."""
+        data = request.get_json(force=True, silent=True) or {}
+        pin = str(data.get("pin", "")).strip()
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Événement introuvable"}), 404
+        if not ev.pin_orga or pin != str(ev.pin_orga):
+            return jsonify({"erreur": "Code PIN incorrect"}), 403
+        total = s.scalar(select(func.count()).select_from(Invite)
+                         .where(Invite.evenement_id == evenement_id)) or 0
+        return jsonify({"token": sec.generer_jeton_scanner(evenement_id),
+                        "titre": types_evenement.titre_evenement(ev.to_dict()),
+                        "total": total})
+
+    @app.get("/api/scan/<evenement_id>/codes")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def scan_codes(evenement_id):
+        ev = _ev_via_scanner(evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Accès scanner invalide"}), 403
+        invs = db().scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        return jsonify([{"code": i.code} for i in invs])
+
+    @app.post("/api/scan/<evenement_id>/verifier")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def scan_verifier(evenement_id):
+        ev = _ev_via_scanner(evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Accès scanner invalide"}), 403
+        data = request.get_json(force=True, silent=True) or {}
+        res = qr_signing.decoder_qr(data.get("qr", ""), ev.cle_hmac)
+        if not res["valide"]:
+            return jsonify({"autorise": False, "raison": res["erreur"]})
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == res["donnees"]["code"]))
+        if not inv:
+            return jsonify({"autorise": False, "raison": "Invite inconnu"})
+        deja = s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id))
+        table = s.get(Table, inv.table_id) if inv.table_id else None
+        return jsonify({
+            "autorise": deja is None,
+            "raison": "deja_scanne" if deja else "ok",
+            "invite": inv.to_dict(),
+            "table": table.nom if table else None,
+            "accompagnants": inv.rsvp_nb or 0,
+        })
+
+    @app.post("/api/scan/<evenement_id>/confirmer")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def scan_confirmer(evenement_id):
+        ev = _ev_via_scanner(evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Accès scanner invalide"}), 403
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == data.get("code", "")))
+        if not inv:
+            return jsonify({"erreur": "Invite inconnu"}), 404
+        if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
+            return jsonify({"deja": True})
+        s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
+                      heure_arrivee=data.get("heure", "")))
+        s.commit()
+        return jsonify({"confirme": True})
+
     @app.post("/api/evenements/<evenement_id>/palette")
     @sec.tenant_required
     def palette_auto(evenement_id):

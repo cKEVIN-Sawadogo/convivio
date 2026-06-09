@@ -22,6 +22,7 @@ const Compte = lazy(() => import("./pages/Compte"));
 const Confidentialite = lazy(() => import("./pages/Confidentialite"));
 const Conditions = lazy(() => import("./pages/Conditions"));
 const Landing = lazy(() => import("./pages/Landing"));
+const ScannerAcces = lazy(() => import("./pages/ScannerAcces"));
 
 function Protected({ children }) {
   const { estConnecte } = useAuth();
@@ -56,6 +57,7 @@ export default function App() {
         <Route path="/e/:id" element={<EventPublic />} />
         <Route path="/confidentialite" element={<Confidentialite />} />
         <Route path="/conditions" element={<Conditions />} />
+        <Route path="/scan/:id" element={<ScannerAcces />} />
         <Route
           path="/evenements/:id/scanner"
           element={

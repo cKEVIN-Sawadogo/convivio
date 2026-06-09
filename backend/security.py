@@ -20,6 +20,7 @@ from models import Compte, Evenement
 
 _serializer = URLSafeTimedSerializer(config.SECRET_KEY, salt="auth-token")
 _reset_serializer = URLSafeTimedSerializer(config.SECRET_KEY, salt="reset-token")
+_scanner_serializer = URLSafeTimedSerializer(config.SECRET_KEY, salt="scanner-token")
 
 
 # --- Mots de passe ---
@@ -52,6 +53,19 @@ def lire_jeton_reset(jeton: str):
     try:
         data = _reset_serializer.loads(jeton, max_age=config.TOKEN_RESET_TTL)
         return data.get("compte_id")
+    except (BadSignature, SignatureExpired):
+        return None
+
+
+# --- Jeton « scanner délégué » : limité à un événement, fonction pointage ---
+def generer_jeton_scanner(evenement_id: str) -> str:
+    return _scanner_serializer.dumps({"ev": evenement_id})
+
+
+def lire_jeton_scanner(jeton: str):
+    try:
+        data = _scanner_serializer.loads(jeton, max_age=config.TOKEN_SCANNER_TTL)
+        return data.get("ev")
     except (BadSignature, SignatureExpired):
         return None
 

@@ -104,6 +104,30 @@ def _cle(client, jeton, ev_id):
     return client.get(f"/api/evenements/{ev_id}", headers=_auth(jeton)).get_json().get("cle_hmac", "")
 
 
+def test_scanner_delegue(client):
+    j = _inscrire(client, "deleg@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"pin_orga": "4321"})
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "SC1"})
+    cle = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()["cle_hmac"]
+    qr = qr_signing.encoder_qr({"c": "SC1", "n": "X", "p": "", "acc": []}, cle)
+    # Mauvais PIN -> refus (sans aucune authentification)
+    assert client.post(f"/api/scan/{ev['id']}/ouvrir", json={"pin": "0000"}).status_code == 403
+    # Bon PIN -> jeton de scanner
+    r = client.post(f"/api/scan/{ev['id']}/ouvrir", json={"pin": "4321"})
+    assert r.status_code == 200
+    token = r.get_json()["token"]
+    # Vérifier + confirmer via le jeton délégué
+    v = client.post(f"/api/scan/{ev['id']}/verifier", json={"qr": qr, "token": token}).get_json()
+    assert v["autorise"] is True
+    c = client.post(f"/api/scan/{ev['id']}/confirmer", json={"code": "SC1", "token": token}).get_json()
+    assert c.get("confirme") is True
+    # Jeton sans rapport / vide -> accès refusé
+    assert client.post(f"/api/scan/{ev['id']}/verifier",
+                       json={"qr": qr, "token": "bidon"}).status_code == 403
+
+
 def test_double_scan(client):
     j = _inscrire(client, "scan@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()

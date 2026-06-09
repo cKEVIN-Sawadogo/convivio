@@ -97,12 +97,36 @@ export function importerConfirmer(eventId, invites) {
   return req("POST", `/api/evenements/${eventId}/invites/importer/confirmer`, { invites });
 }
 
-// --- Scanner jour J ---
+// --- Scanner jour J (organisateur connecté) ---
 export function verifierQr(eventId, qr) {
   return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr });
 }
 export function confirmerArrivee(eventId, code, heure) {
   return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure });
+}
+
+// --- Scanner délégué (accès par PIN, sans compte) ---
+async function reqPublic(method, path, body) {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: { "Content-Type": "application/json" },
+    body: body !== undefined ? JSON.stringify(body) : undefined,
+  });
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.erreur || `Erreur ${res.status}`);
+  return data;
+}
+export function scanOuvrir(eventId, pin) {
+  return reqPublic("POST", `/api/scan/${eventId}/ouvrir`, { pin });
+}
+export function scanCodes(eventId, token) {
+  return reqPublic("GET", `/api/scan/${eventId}/codes?token=${encodeURIComponent(token)}`);
+}
+export function scanVerifier(eventId, qr, token) {
+  return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr, token });
+}
+export function scanConfirmer(eventId, code, heure, token) {
+  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, token });
 }
 
 // --- Design / personnalisation ---

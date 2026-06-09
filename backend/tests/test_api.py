@@ -315,7 +315,7 @@ def test_relances(client):
     d = client.get(f"/api/evenements/{ev['id']}/relances", headers=_auth(j)).get_json()
     assert d["sans_reponse"] == 1
     assert d["invites"][0]["code"] == "R1"
-    assert "/rsvp/" in d["invites"][0]["lien_rsvp"]
+    assert f"/e/{ev['id']}/R1" in d["invites"][0]["lien_rsvp"]
 
 
 def test_plan_de_table(client):
@@ -460,6 +460,10 @@ def test_gabarit_perso(client):
     img = client.get(f"/api/evenements/{ev['id']}/invites/GP1/apercu", headers=_auth(j))
     assert img.status_code == 200
     assert img.get_data()[:4] == b"\x89PNG"
+    # L'invité accède à SON invitation publiquement via son code (sans authentification)
+    pub = client.get(f"/api/public/evenement/{ev['id']}/invite/GP1/apercu")
+    assert pub.status_code == 200 and pub.get_data()[:4] == b"\x89PNG"
+    assert client.get(f"/api/public/evenement/{ev['id']}/invite/INCONNU/apercu").status_code == 404
 
 
 def test_export_compte(client):

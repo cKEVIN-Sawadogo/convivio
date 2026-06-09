@@ -12,11 +12,13 @@ import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
 import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import IosShareIcon from "@mui/icons-material/IosShare";
 import { LinearProgress } from "@mui/material";
+import { ToggleButton, ToggleButtonGroup, MenuItem } from "@mui/material";
 import { ajouterAuCalendrier, partager } from "../utils/agenda";
 import { SkeletonPublic } from "../components/Loaders";
 import {
   publicEvenement, galerieListe, galerieImageUrl,
   cagnottePublique, cagnotteContribuer,
+  rsvpInfo, rsvpRepondre, publicInviteApercuUrl,
 } from "../api/client";
 
 // Compte à rebours simple à partir d'une date "YYYY-MM-DD" (+ heure éventuelle).
@@ -44,13 +46,23 @@ function lienCarte(lieu) {
 }
 
 export default function EventPublic() {
-  const { id } = useParams();
+  const { id, code: codeInvite } = useParams();
   const navigate = useNavigate();
   const [ev, setEv] = useState(null);
   const [erreur, setErreur] = useState("");
   const [photos, setPhotos] = useState([]);
   const [code, setCode] = useState("");
   const [cagnotte, setCagnotte] = useState(null);
+  const [invite, setInvite] = useState(null); // données de l'invité (mode personnalisé)
+  const [inviteErreur, setInviteErreur] = useState("");
+
+  useEffect(() => {
+    if (codeInvite) {
+      rsvpInfo(id, codeInvite)
+        .then((d) => setInvite(d.invite ? { ...d.invite, questions: d.evenement?.questions_rsvp || [] } : null))
+        .catch(() => setInviteErreur("Cette invitation est introuvable. Vérifiez votre lien."));
+    }
+  }, [id, codeInvite]);
 
   useEffect(() => {
     publicEvenement(id).then(setEv).catch((e) => setErreur(e.message));
@@ -79,7 +91,7 @@ export default function EventPublic() {
   const primaire = ev.couleur_primaire || "#2563EB";
   const secondaire = ev.couleur_secondaire || "#0F172A";
   const allerRsvp = () => {
-    if (code.trim()) navigate(`/rsvp/${id}/${encodeURIComponent(code.trim())}`);
+    if (code.trim()) navigate(`/e/${id}/${encodeURIComponent(code.trim())}`);
   };
 
   return (
@@ -98,6 +110,11 @@ export default function EventPublic() {
         {ev.sous_titre && (
           <Typography variant="h6" sx={{ mt: 1, opacity: 0.92, fontWeight: 400 }}>
             {ev.sous_titre}
+          </Typography>
+        )}
+        {invite && (
+          <Typography sx={{ mt: 1.5, opacity: 0.95 }}>
+            Bonjour {invite.prenom || invite.nom}, vous êtes convié(e).
           </Typography>
         )}
         {ev.date && (
@@ -163,23 +180,30 @@ export default function EventPublic() {
             </Carte>
           )}
 
-          {/* RSVP */}
+          {/* RSVP — personnalisé si on a le code de l'invité, sinon saisie du code */}
           <Carte>
             <Titre couleur={primaire}>Confirmer ma présence</Titre>
-            <Typography variant="body2" color="text.secondary" mt={0.5} mb={2}>
-              Saisissez le code figurant sur votre invitation pour répondre.
-            </Typography>
-            <Stack direction="row" spacing={1}>
-              <TextField
-                size="small" fullWidth placeholder="Code d'invitation" value={code}
-                onChange={(e) => setCode(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && allerRsvp()}
-              />
-              <Button variant="contained" onClick={allerRsvp}
-                sx={{ bgcolor: primaire, "&:hover": { bgcolor: primaire, filter: "brightness(0.92)" } }}>
-                Répondre
-              </Button>
-            </Stack>
+            {codeInvite ? (
+              <RsvpInline id={id} code={codeInvite} invite={invite} erreur={inviteErreur}
+                ev={ev} couleur={primaire} />
+            ) : (
+              <>
+                <Typography variant="body2" color="text.secondary" mt={0.5} mb={2}>
+                  Saisissez le code figurant sur votre invitation pour répondre.
+                </Typography>
+                <Stack direction="row" spacing={1}>
+                  <TextField
+                    size="small" fullWidth placeholder="Code d'invitation" value={code}
+                    onChange={(e) => setCode(e.target.value)}
+                    onKeyDown={(e) => e.key === "Enter" && allerRsvp()}
+                  />
+                  <Button variant="contained" onClick={allerRsvp}
+                    sx={{ bgcolor: primaire, "&:hover": { bgcolor: primaire, filter: "brightness(0.92)" } }}>
+                    Répondre
+                  </Button>
+                </Stack>
+              </>
+            )}
           </Carte>
 
           {/* Message complémentaire */}
@@ -231,6 +255,108 @@ export default function EventPublic() {
           </Typography>
         </Stack>
       </Container>
+    </Box>
+  );
+}
+
+function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
+  const [reponse, setReponse] = useState("");
+  const [nb, setNb] = useState(0);
+  const [message, setMessage] = useState("");
+  const [extra, setExtra] = useState({});
+  const [envoye, setEnvoye] = useState(false);
+  const [charge, setCharge] = useState(false);
+  const [err, setErr] = useState("");
+
+  useEffect(() => {
+    if (invite) {
+      setReponse(invite.rsvp_reponse || "");
+      setNb(invite.rsvp_nb || invite.nb_accompagnants_prevus || 0);
+      setExtra(invite.rsvp_extra || {});
+    }
+  }, [invite]);
+
+  if (erreur) return <Alert severity="error" sx={{ mt: 1 }}>{erreur}</Alert>;
+  if (!invite) return <CircularProgress size={22} sx={{ display: "block", mx: "auto", my: 2 }} />;
+
+  const envoyer = async () => {
+    if (!reponse) return;
+    setCharge(true); setErr("");
+    try {
+      await rsvpRepondre(id, code, { reponse, nb, message, extra });
+      setEnvoye(true);
+    } catch (e) { setErr(e.message); } finally { setCharge(false); }
+  };
+
+  const questions = invite.questions || [];
+
+  if (envoye) {
+    return (
+      <Box textAlign="center" mt={1}>
+        <Typography variant="subtitle1" fontWeight={700} gutterBottom>Merci !</Typography>
+        <Typography variant="body2" color="text.secondary" mb={2}>
+          {reponse === "present"
+            ? "Votre présence est confirmée. À très bientôt !"
+            : "Votre réponse a bien été enregistrée."}
+        </Typography>
+        {reponse === "present" && (
+          <Stack spacing={1.5} alignItems="center">
+            <Box component="img" src={publicInviteApercuUrl(id, code)} alt="Votre invitation"
+              onError={(e) => { e.target.style.display = "none"; }}
+              sx={{ maxWidth: 260, width: "100%", borderRadius: 2, border: "1px solid #eee" }} />
+            <Stack direction="row" spacing={1}>
+              <Button size="small" variant="outlined"
+                onClick={() => window.open(publicInviteApercuUrl(id, code), "_blank")}>
+                Voir mon invitation
+              </Button>
+              {ev?.date && (
+                <Button size="small" startIcon={<EventAvailableIcon />}
+                  onClick={() => ajouterAuCalendrier({
+                    titre: ev.titre, date: ev.date, heure: ev.heure, lieu: ev.lieu_ceremonie })}>
+                  Agenda
+                </Button>
+              )}
+            </Stack>
+            <Button size="small" onClick={() => setEnvoye(false)}>Modifier ma réponse</Button>
+          </Stack>
+        )}
+      </Box>
+    );
+  }
+
+  return (
+    <Box mt={1}>
+      {err && <Alert severity="error" sx={{ mb: 1.5 }}>{err}</Alert>}
+      <ToggleButtonGroup exclusive value={reponse} onChange={(_, v) => v && setReponse(v)}
+        fullWidth sx={{ mb: 2 }}>
+        <ToggleButton value="present" color="success">Oui, je viens</ToggleButton>
+        <ToggleButton value="absent" color="error">Non, désolé</ToggleButton>
+      </ToggleButtonGroup>
+
+      {reponse === "present" && (
+        <Stack spacing={2}>
+          <TextField label="Nombre d'accompagnants" type="number" value={nb} size="small"
+            onChange={(e) => setNb(Math.max(0, parseInt(e.target.value || "0", 10)))}
+            inputProps={{ min: 0 }} />
+          {questions.map((q) => (
+            <TextField key={q.id} label={q.label} size="small"
+              select={q.type === "choix"} value={extra[q.id] || ""}
+              onChange={(e) => setExtra((x) => ({ ...x, [q.id]: e.target.value }))}>
+              {q.type === "choix" && (q.options || []).map((o) => (
+                <MenuItem key={o} value={o}>{o}</MenuItem>
+              ))}
+            </TextField>
+          ))}
+        </Stack>
+      )}
+
+      <TextField label="Un mot pour les organisateurs (optionnel)" value={message} size="small"
+        onChange={(e) => setMessage(e.target.value)} fullWidth multiline minRows={2} sx={{ my: 2 }} />
+
+      <Button variant="contained" fullWidth disabled={!reponse || charge} onClick={envoyer}
+        sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
+        {charge ? "Envoi…" : "Envoyer ma réponse"}
+      </Button>
     </Box>
   );
 }

@@ -1183,10 +1183,10 @@ def create_app():
         titre = types_evenement.titre_evenement(evd)
         sortie = []
         for i in invs:
-            lien = f"{base}/rsvp/{evenement_id}/{i.code}"
+            lien = f"{base}/e/{evenement_id}/{i.code}"
             prenom = i.prenom or i.nom
             message = (f"Bonjour {prenom}, vous êtes convié(e) à {titre}. "
-                       f"Merci de confirmer votre présence ici : {lien}")
+                       f"Ouvrez votre invitation et confirmez votre présence ici : {lien}")
             sortie.append({
                 "id": i.id, "nom": i.nom, "prenom": i.prenom,
                 "telephone": i.telephone, "code": i.code,
@@ -1233,6 +1233,22 @@ def create_app():
             "nb_photos": nb_photos,
             "cagnotte_active": bool(ev.cagnotte_active),
         })
+
+    @app.get("/api/public/evenement/<evenement_id>/invite/<code>/apercu")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def public_invite_apercu(evenement_id, code):
+        """Invitation/QR d'un invité, servie publiquement (capability = connaître le code)."""
+        from flask import send_file
+        import io as _io
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code))
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        data = storage.get_storage().read(f"{evenement_id}/{code}/apercu.png")
+        if data is None:
+            return jsonify({"erreur": "Invitation pas encore générée"}), 404
+        return send_file(_io.BytesIO(data), mimetype="image/png")
 
     @app.get("/api/public/evenement/<evenement_id>/cover")
     @limiter.limit(config.RATE_LIMIT_SCAN)

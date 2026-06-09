@@ -171,6 +171,9 @@ export async function telechargerRapportPdf(eventId) {
 export function publicEvenement(eventId) {
   return req("GET", `/api/public/evenement/${eventId}`);
 }
+export function publicInviteApercuUrl(eventId, code) {
+  return `${BASE}/api/public/evenement/${eventId}/invite/${encodeURIComponent(code)}/apercu`;
+}
 
 // --- Galerie photo live ---
 export function galerieListe(eventId) {

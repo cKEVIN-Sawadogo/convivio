@@ -55,6 +55,7 @@ export default function App() {
         <Route path="/rsvp/:id/:code" element={<Rsvp />} />
         <Route path="/galerie/:id" element={<Galerie />} />
         <Route path="/e/:id" element={<EventPublic />} />
+        <Route path="/e/:id/:code" element={<EventPublic />} />
         <Route path="/confidentialite" element={<Confidentialite />} />
         <Route path="/conditions" element={<Conditions />} />
         <Route path="/scan/:id" element={<ScannerAcces />} />

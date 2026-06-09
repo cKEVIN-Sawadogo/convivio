@@ -54,8 +54,8 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   };
   const copierRsvp = async (inv) => {
     try {
-      await navigator.clipboard.writeText(`${window.location.origin}/rsvp/${id}/${inv.code}`);
-      toast("Lien RSVP copié");
+      await navigator.clipboard.writeText(`${window.location.origin}/e/${id}/${inv.code}`);
+      toast("Lien invité copié");
     } catch { /* ignore */ }
   };
   const [charge, setCharge] = useState(false);
@@ -90,10 +90,10 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
 
   const lienWhatsApp = (inv) => {
     const titre = ev.titre || [ev.nom_marie, ev.nom_mariee].filter(Boolean).join(" & ") || "notre événement";
-    const rsvp = `${window.location.origin}/rsvp/${id}/${inv.code}`;
+    const lien = `${window.location.origin}/e/${id}/${inv.code}`;
     const texte = encodeURIComponent(
       `Bonjour ${inv.prenom || inv.nom}, vous êtes convié à ${titre}. ` +
-      `Merci de confirmer votre présence ici : ${rsvp} — et présentez votre QR code à l'entrée.`);
+      `Ouvrez votre invitation, confirmez votre présence et retrouvez votre QR ici : ${lien}`);
     const tel = (inv.telephone || "").replace(/[^0-9]/g, "");
     return tel ? `https://wa.me/${tel}?text=${texte}` : `https://wa.me/?text=${texte}`;
   };

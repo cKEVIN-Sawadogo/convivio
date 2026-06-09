@@ -11,6 +11,9 @@ import AddIcon from "@mui/icons-material/Add";
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import CheckIcon from "@mui/icons-material/Check";
+import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
+import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
@@ -108,6 +111,9 @@ export default function EventDetail() {
         </Tooltip>
       </Stack>
       <PartageDialog id={id} ouvert={partage} onClose={() => setPartage(false)} />
+
+      <DemarrageChecklist id={id} ev={ev} invites={invites} stats={stats}
+        onAller={setOnglet} onPartager={() => setPartage(true)} />
 
       <Dialog open={confirmSuppr} onClose={() => !suppression && setConfirmSuppr(false)} maxWidth="xs" fullWidth>
         <DialogTitle>Supprimer cet événement ?</DialogTitle>
@@ -357,6 +363,58 @@ function CagnotteOrga({ id, ev, onChange }) {
         </Box>
       )}
     </Box>
+  );
+}
+
+function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
+  const cle = `demarrage_masque_${id}`;
+  const [masque, setMasque] = useState(() => localStorage.getItem(cle) === "1");
+
+  const estMariage = (ev?.type || "mariage") === "mariage";
+  const identiteOk = estMariage
+    ? !!(ev?.nom_marie || ev?.nom_mariee)
+    : !!ev?.titre;
+  const etapes = [
+    { fait: identiteOk, label: "Renseigner l'identité de l'événement", onglet: 0 },
+    { fait: !!(ev?.date_ceremonie && ev?.lieu_ceremonie), label: "Ajouter la date et le lieu", onglet: 0 },
+    { fait: (invites?.length || 0) > 0, label: "Ajouter vos invités", onglet: 1 },
+    { fait: (invites || []).some((i) => i.statut && i.statut !== "en_attente"), label: "Générer les invitations", onglet: 2 },
+    { fait: (stats?.taux_reponse || 0) > 0, label: "Diffuser et recueillir les réponses", onglet: null },
+  ];
+  const faits = etapes.filter((e) => e.fait).length;
+  const pct = Math.round((faits / etapes.length) * 100);
+
+  if (masque || faits === etapes.length) return null;
+
+  const masquer = () => { localStorage.setItem(cle, "1"); setMasque(true); };
+
+  return (
+    <Paper variant="outlined" sx={{ p: 2.5, mb: 2, borderColor: "secondary.light",
+      bgcolor: "rgba(37,99,235,0.04)" }}>
+      <Stack direction="row" alignItems="center" mb={1}>
+        <Typography variant="subtitle1" fontWeight={700} sx={{ flexGrow: 1 }}>
+          Bien démarrer — {faits}/{etapes.length}
+        </Typography>
+        <IconButton size="small" onClick={masquer} aria-label="Masquer"><CloseIcon fontSize="small" /></IconButton>
+      </Stack>
+      <LinearProgress variant="determinate" value={pct} sx={{ height: 8, borderRadius: 4, mb: 1.5 }} />
+      <Stack spacing={0.5}>
+        {etapes.map((e, i) => (
+          <Stack key={i} direction="row" spacing={1} alignItems="center"
+            sx={{ cursor: e.onglet != null ? "pointer" : "default", py: 0.3 }}
+            onClick={() => e.onglet != null ? onAller(e.onglet) : onPartager()}>
+            {e.fait
+              ? <CheckCircleIcon fontSize="small" color="success" />
+              : <RadioButtonUncheckedIcon fontSize="small" color="disabled" />}
+            <Typography variant="body2"
+              sx={{ textDecoration: e.fait ? "line-through" : "none",
+                color: e.fait ? "text.disabled" : "text.primary" }}>
+              {e.label}
+            </Typography>
+          </Stack>
+        ))}
+      </Stack>
+    </Paper>
   );
 }
 

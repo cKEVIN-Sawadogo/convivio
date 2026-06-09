@@ -9,9 +9,11 @@ import DownloadIcon from "@mui/icons-material/Download";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { api, fetchImageObjectURL } from "../api/client";
+import SendIcon from "@mui/icons-material/Send";
 import DesignPanel from "./DesignPanel";
 import GabaritPerso from "./GabaritPerso";
 import FlipCard from "./FlipCard";
+import EnvoiGroupe from "./EnvoiGroupe";
 import { useToast } from "./Toast";
 
 // Vignette d'aperçu : charge l'image protégée via le jeton.
@@ -62,6 +64,7 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [version, setVersion] = useState(0); // force le rechargement des vignettes
+  const [envoiOuvert, setEnvoiOuvert] = useState(false);
   const [mode, setMode] = useState(ev?.gabarit?.actif ? "perso" : "auto");
 
   const changerMode = async (_, m) => {
@@ -114,11 +117,20 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
             Générez les invitations personnalisées (recto/verso + QR sécurisé) pour vos {invites.length} invité(s).
           </Typography>
         </Box>
-        <Button variant="contained" startIcon={<AutoAwesomeIcon />}
-          onClick={generer} disabled={charge || invites.length === 0}>
-          {charge ? "Génération…" : "Générer les invitations"}
-        </Button>
+        <Stack direction="row" spacing={1}>
+          <Button variant="outlined" startIcon={<SendIcon />}
+            onClick={() => setEnvoiOuvert(true)} disabled={invites.length === 0}>
+            Envoyer à tous
+          </Button>
+          <Button variant="contained" startIcon={<AutoAwesomeIcon />}
+            onClick={generer} disabled={charge || invites.length === 0}>
+            {charge ? "Génération…" : "Générer les invitations"}
+          </Button>
+        </Stack>
       </Stack>
+
+      <EnvoiGroupe id={id} ev={ev} invites={invites}
+        ouvert={envoiOuvert} onClose={() => setEnvoiOuvert(false)} />
 
       {msg && <Alert severity="success" sx={{ mb: 2 }}>{msg}</Alert>}
       {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}

@@ -94,14 +94,23 @@ def extraire_palette(photo_bytes):
     return {"primaire": _hex(accent), "secondaire": _hex(_assombrir(sombre, 0.2))}
 
 
+# Famille de police active pour le rendu (choisie par l'organisateur).
+# "serif" (élégant, par défaut) ou "sans" (moderne). Mis à jour dans construire().
+_POLICE_ACTIVE = "serif"
+
+
 def _font(nom, taille):
     chemins = {
         "serif": f"{_FONT_DIR}/DejaVuSerif.ttf",
         "serif_it": f"{_FONT_DIR}/DejaVuSerif-Italic.ttf",
         "serif_bold": f"{_FONT_DIR}/DejaVuSerif-Bold.ttf",
         "sans": f"{_FONT_DIR}/DejaVuSans.ttf",
+        "sans_it": f"{_FONT_DIR}/DejaVuSans-Oblique.ttf",
         "sans_bold": f"{_FONT_DIR}/DejaVuSans-Bold.ttf",
     }
+    # Si l'organisateur a choisi "sans", on remappe les styles serif vers sans.
+    if _POLICE_ACTIVE == "sans" and nom.startswith("serif"):
+        nom = "sans" + nom[len("serif"):]
     for p in (chemins.get(nom), chemins["serif"]):
         try:
             return ImageFont.truetype(p, taille)
@@ -117,6 +126,34 @@ def _centre(draw, txt, y, font, col, w=LARGEUR, x0=0):
 
 def _espacer(txt):
     return " ".join(txt.upper())
+
+
+def _fmt_heure(h):
+    """'10:30' -> '10h30' ; '18:00' -> '18h'. Format français."""
+    h = (h or "").strip()
+    if not h:
+        return ""
+    p = h.split(":")
+    if len(p) == 2:
+        hh, mm = p[0], p[1]
+        return f"{hh}h{mm}" if mm not in ("", "00") else f"{hh}h"
+    return h
+
+
+def _lieu_court(s, maxlen=46):
+    """Garde l'essentiel d'une adresse longue pour la carte (1er segment + ville).
+    L'adresse complète reste affichée sur la page publique."""
+    s = (s or "").strip()
+    if not s:
+        return ""
+    bouts = [b.strip() for b in s.split(",") if b.strip()]
+    if not bouts:
+        return s[:maxlen]
+    court = bouts[0]
+    # Ajoute la ville (souvent vers la fin) si ça tient.
+    if len(bouts) > 1 and len(court) + len(bouts[-1]) + 3 <= maxlen and bouts[-1] != court:
+        court = f"{court}, {bouts[-1]}"
+    return court[:maxlen]
 
 
 def _qr_image(payload, taille, fg=(35, 25, 15)):
@@ -210,14 +247,19 @@ def _recto(event, invite, cle, photo_bytes, theme):
     if event.get("date_ceremonie"):
         _centre(draw, event["date_ceremonie"], y, _font("serif", 34), texte); y += 50
     if event.get("heure_ceremonie"):
-        _centre(draw, event["heure_ceremonie"], y, _font("serif", 26), accent); y += 50
+        _centre(draw, _fmt_heure(event["heure_ceremonie"]), y, _font("serif", 26), accent); y += 50
 
     y += 10
-    for libelle, lieu in (("ceremonie", event.get("lieu_ceremonie")),
-                          ("reception", event.get("lieu_reception"))):
-        if lieu:
-            _centre(draw, _espacer(libelle), y, _font("sans", 16), accent); y += 28
-            _centre(draw, lieu, y, _font("serif", 24), texte); y += 50
+    if event.get("lieu_ceremonie"):
+        _centre(draw, _espacer("cérémonie"), y, _font("sans", 16), accent); y += 28
+        _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 24), texte); y += 50
+    if event.get("lieu_reception") or event.get("heure_reception"):
+        label = "réception"
+        if event.get("heure_reception"):
+            label = f"réception · {_fmt_heure(event['heure_reception'])}"
+        _centre(draw, _espacer(label), y, _font("sans", 16), accent); y += 28
+        if event.get("lieu_reception"):
+            _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 24), texte); y += 50
 
     y += 14
     draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
@@ -236,7 +278,7 @@ def _recto(event, invite, cle, photo_bytes, theme):
     draw.rectangle([cadre, y, cadre + 240, y + 240], fill="white")
     img.paste(qr, (cadre + 10, y + 10))
     y += 252
-    _centre(draw, "Presentez ce QR code a l'entree", y, _font("serif_it", 18), texte); y += 26
+    _centre(draw, "Présentez ce QR code à l'entrée", y, _font("serif_it", 18), texte); y += 26
     _centre(draw, invite["code"], y, _font("sans", 13), accent)
     return img
 
@@ -251,19 +293,26 @@ def _verso(event, invite, theme):
 
     y = 120
     _centre(draw, _espacer("programme"), y, _font("sans", 18), accent); y += 70
+    # Cérémonie
     if event.get("heure_ceremonie"):
-        _centre(draw, event["heure_ceremonie"], y, _font("serif_bold", 30), texte_v); y += 42
-        _centre(draw, "Ceremonie", y, _font("serif", 24), texte_v); y += 60
+        _centre(draw, _fmt_heure(event["heure_ceremonie"]), y, _font("serif_bold", 30), texte_v); y += 42
+    if event.get("heure_ceremonie") or event.get("lieu_ceremonie"):
+        _centre(draw, "Cérémonie", y, _font("serif", 24), texte_v); y += 44
     if event.get("lieu_ceremonie"):
-        _centre(draw, event["lieu_ceremonie"], y, _font("serif", 24), texte_v); y += 50
+        _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 22), texte_v); y += 56
+    # Réception (heure juste avant)
+    if event.get("heure_reception"):
+        _centre(draw, _fmt_heure(event["heure_reception"]), y, _font("serif_bold", 30), texte_v); y += 42
+    if event.get("heure_reception") or event.get("lieu_reception"):
+        _centre(draw, "Réception", y, _font("serif", 24), texte_v); y += 44
     if event.get("lieu_reception"):
-        _centre(draw, "Reception : " + event["lieu_reception"], y, _font("serif", 24), texte_v); y += 60
+        _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 22), texte_v); y += 56
 
-    y += 40
+    y += 30
     _centre(draw, _espacer("avec joie"), y, _font("sans", 14), accent); y += 40
     msg = (event.get("message_verso") or "").strip() or (
-        "Votre presence est le plus beau des cadeaux. "
-        "Nous serons honores de partager ce jour avec vous.")
+        "Votre présence est le plus beau des cadeaux. "
+        "Nous serons honorés de partager ce jour avec vous.")
     for ligne in textwrap.wrap(msg, width=42):
         _centre(draw, ligne, y, _font("serif_it", 22), texte_v); y += 36
 
@@ -282,12 +331,17 @@ def _theme_de(event):
 
 
 def construire(event, invite, cle, photo_bytes=None, paye=True):
-    theme = _theme_de(event)
-    recto = _recto(event, invite, cle, photo_bytes, theme)
-    verso = _verso(event, invite, theme)
-    if not paye:
-        recto, verso = _filigrane(recto), _filigrane(verso)
-    return recto, verso
+    global _POLICE_ACTIVE
+    _POLICE_ACTIVE = "sans" if (event.get("police") == "sans") else "serif"
+    try:
+        theme = _theme_de(event)
+        recto = _recto(event, invite, cle, photo_bytes, theme)
+        verso = _verso(event, invite, theme)
+        if not paye:
+            recto, verso = _filigrane(recto), _filigrane(verso)
+        return recto, verso
+    finally:
+        _POLICE_ACTIVE = "serif"
 
 
 def _png(img) -> bytes:

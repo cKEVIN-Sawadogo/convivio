@@ -80,6 +80,7 @@ class Evenement(Base):
     heure_reception: Mapped[str] = mapped_column(String(10), default="")
     lieu_reception: Mapped[str] = mapped_column(String(255), default="")
     theme_id: Mapped[str] = mapped_column(String(50), default="classique")
+    police: Mapped[str] = mapped_column(String(20), default="serif")  # serif | sans
     couleur_primaire: Mapped[str] = mapped_column(String(9), default="")   # accent, ex #C9A96E
     couleur_secondaire: Mapped[str] = mapped_column(String(9), default="") # fond, ex #23190F
     # Textes personnalisables par l'organisateur (vides = textes par défaut)
@@ -133,6 +134,7 @@ class Evenement(Base):
             "heure_reception": self.heure_reception,
             "lieu_reception": self.lieu_reception,
             "theme_id": self.theme_id,
+            "police": self.police or "serif",
             "couleur_primaire": self.couleur_primaire,
             "couleur_secondaire": self.couleur_secondaire,
             "texte_intro": self.texte_intro,

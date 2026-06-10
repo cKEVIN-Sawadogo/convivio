@@ -309,7 +309,7 @@ def create_app():
         data = request.get_json(force=True, silent=True) or {}
         for champ in ("type", "titre", "sous_titre",
                      "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
-                     "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id",
+                     "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id", "police",
                      "couleur_primaire", "couleur_secondaire", "devise",
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
@@ -627,6 +627,8 @@ def create_app():
         # Surcharges eventuelles via query (avant enregistrement)
         if request.args.get("theme"):
             ev["theme_id"] = request.args["theme"]
+        if request.args.get("police"):
+            ev["police"] = request.args["police"]
         if request.args.get("c1"):
             ev["couleur_primaire"] = request.args["c1"]
         if request.args.get("c2"):

@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Box, Typography, Grid, Card, CardActionArea, Stack, Button,
   TextField, Alert, CircularProgress, Chip, Slider, Divider,
+  ToggleButton, ToggleButtonGroup,
 } from "@mui/material";
 import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
 import PaletteIcon from "@mui/icons-material/Palette";
@@ -48,6 +49,7 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
   const [etape, setEtape] = useState("modele");
   const [themes, setThemes] = useState([]);
   const [themeId, setThemeId] = useState(ev?.theme_id || "classique");
+  const [police, setPolice] = useState(ev?.police || "serif");
   const [c1, setC1] = useState(ev?.couleur_primaire || "#C9A96E");
   const [c2, setC2] = useState(ev?.couleur_secondaire || "#23190F");
   const [off, setOff] = useState(Number(ev?.photo_offset) || 0);
@@ -67,14 +69,14 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
     setChargeApercu(true); setErr("");
     try {
       const p = new URLSearchParams({
-        theme: themeId, c1, c2, off, zoom,
+        theme: themeId, police, c1, c2, off, zoom,
         intro, familles, verso,
       });
       const url = await fetchImageObjectURL(`/api/evenements/${id}/apercu-design?${p.toString()}`);
       setApercu((prev) => { if (prev) URL.revokeObjectURL(prev); return url; });
     } catch (e) { setErr(e.message); }
     finally { setChargeApercu(false); }
-  }, [id, themeId, c1, c2, off, zoom, intro, familles, verso]);
+  }, [id, themeId, police, c1, c2, off, zoom, intro, familles, verso]);
 
   // Aperçu live : recalcule 600 ms après le dernier changement.
   useEffect(() => {
@@ -96,7 +98,7 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
     setErr(""); setMsg("");
     try {
       await api.modifierEvenement(id, {
-        theme_id: themeId, couleur_primaire: c1, couleur_secondaire: c2,
+        theme_id: themeId, police, couleur_primaire: c1, couleur_secondaire: c2,
         photo_offset: off, photo_zoom: zoom,
         texte_intro: intro, texte_familles: familles, message_verso: verso,
       });
@@ -156,6 +158,20 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
                       </Card>
                     </Grid>
                   ))}
+                  <Grid item xs={12}>
+                    <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1, mb: 0.5 }}>
+                      Police d'écriture
+                    </Typography>
+                    <ToggleButtonGroup exclusive size="small" value={police}
+                      onChange={(_, v) => v && setPolice(v)}>
+                      <ToggleButton value="serif" sx={{ textTransform: "none", fontFamily: "Georgia, 'Times New Roman', serif" }}>
+                        Serif élégant
+                      </ToggleButton>
+                      <ToggleButton value="sans" sx={{ textTransform: "none", fontFamily: "Arial, Helvetica, sans-serif" }}>
+                        Sans moderne
+                      </ToggleButton>
+                    </ToggleButtonGroup>
+                  </Grid>
                 </Grid>
               )}
 

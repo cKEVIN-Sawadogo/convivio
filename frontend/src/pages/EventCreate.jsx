@@ -19,9 +19,16 @@ export default function EventCreate() {
     nom_marie: "", nom_mariee: "", titre: "", sous_titre: "",
     lieu_ceremonie: "", lieu_reception: "", pin_orga: "0000",
   });
-  // Devise devinée d'après la langue du navigateur (fr-CA → CAD), modifiable.
-  const [devise, setDevise] = useState(
-    /(-CA|_CA)\b/i.test(navigator.language || "") ? "CAD" : "XOF");
+  // Devise détectée automatiquement d'après le fuseau horaire de l'organisateur :
+  // Afrique → FCFA (XOF), ailleurs (Canada/diaspora) → CAD. Modifiable ensuite
+  // dans l'onglet Informations de l'événement.
+  const deviseAuto = () => {
+    try {
+      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
+      return tz.startsWith("Africa/") ? "XOF" : "CAD";
+    } catch { return "CAD"; }
+  };
+  const devise = deviseAuto();
   const [date, setDate] = useState(null);
   const [heure, setHeure] = useState(null);
   const [erreurs, setErreurs] = useState({});
@@ -91,14 +98,7 @@ export default function EventCreate() {
                 ))}
               </TextField>
             </Grid>
-            <Grid item xs={12} sm={6}>
-              <TextField select label="Devise des paiements" value={devise} fullWidth
-                onChange={(e) => setDevise(e.target.value)}
-                helperText="XOF → mobile money · CAD → carte (Stripe)">
-                <MenuItem value="XOF">FCFA (XOF) — Afrique</MenuItem>
-                <MenuItem value="CAD">Dollar canadien (CAD) — Canada</MenuItem>
-              </TextField>
-            </Grid>
+            <Grid item xs={12} sm={6} />
 
             {estMariage ? (
               <>

@@ -309,10 +309,16 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
             <Box component="img" src={publicInviteApercuUrl(id, code)} alt="Votre invitation"
               onError={(e) => { e.target.style.display = "none"; }}
               sx={{ maxWidth: 260, width: "100%", borderRadius: 2, border: "1px solid #eee" }} />
-            <Stack direction="row" spacing={1}>
+            <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center" useFlexGap>
               <Button size="small" variant="outlined"
                 onClick={() => window.open(publicInviteApercuUrl(id, code), "_blank")}>
                 Voir mon invitation
+              </Button>
+              <Button size="small" variant="contained"
+                component="a" href={publicInviteApercuUrl(id, code)}
+                download={`invitation_${code}.png`}
+                sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
+                Télécharger
               </Button>
               {ev?.date && (
                 <Button size="small" startIcon={<EventAvailableIcon />}

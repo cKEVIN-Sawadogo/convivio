@@ -9,6 +9,10 @@ import VolunteerActivismIcon from "@mui/icons-material/VolunteerActivism";
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import CollectionsIcon from "@mui/icons-material/Collections";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
+import FormatQuoteIcon from "@mui/icons-material/FormatQuote";
+import LockIcon from "@mui/icons-material/Lock";
+import PublicIcon from "@mui/icons-material/Public";
+import PriceCheckIcon from "@mui/icons-material/PriceCheck";
 
 const INK = "#0F172A";
 const BLUE = "#2563EB";
@@ -26,6 +30,21 @@ const ETAPES = [
   { n: "1", titre: "Créez votre événement", desc: "Mariage, anniversaire, gala, conférence ou concert — en quelques minutes." },
   { n: "2", titre: "Invitez & suivez", desc: "Générez les invitations, partagez par WhatsApp, suivez les réponses en direct." },
   { n: "3", titre: "Gérez le jour J", desc: "Contrôlez les entrées au QR, placez les invités, collectez les photos." },
+];
+
+// Témoignages clients — à remplir au fur et à mesure (rien ne s'affiche tant que vide).
+// Format : { texte, auteur, role }
+const TEMOIGNAGES = [
+  // { texte: "Le scan à l'entrée a tout changé : zéro resquilleur, tout est allé vite.",
+  //   auteur: "Awa D.", role: "Mariage, 350 invités — Montréal" },
+];
+
+// Réassurance (toujours affichée, faits réels).
+const REASSURANCE = [
+  { icon: <LockIcon />, texte: "Paiement sécurisé (Stripe)" },
+  { icon: <PublicIcon />, texte: "Données hébergées au Canada" },
+  { icon: <PriceCheckIcon />, texte: "Sans frais cachés" },
+  { icon: <CheckCircleIcon />, texte: "Conforme Loi 25 / RGPD" },
 ];
 
 const PLANS = [
@@ -87,6 +106,23 @@ export default function Landing() {
         </Container>
       </Box>
 
+      {/* Réassurance */}
+      <Box sx={{ borderBottom: "1px solid #e2e8f0", bgcolor: "#fff" }}>
+        <Container maxWidth="lg" sx={{ py: 2.5 }}>
+          <Grid container spacing={2} justifyContent="center">
+            {REASSURANCE.map((r) => (
+              <Grid item xs={6} sm={3} key={r.texte}>
+                <Stack direction="row" spacing={1} alignItems="center" justifyContent="center"
+                  sx={{ color: "text.secondary" }}>
+                  <Box sx={{ color: BLUE, display: "flex" }}>{r.icon}</Box>
+                  <Typography variant="body2" fontWeight={600}>{r.texte}</Typography>
+                </Stack>
+              </Grid>
+            ))}
+          </Grid>
+        </Container>
+      </Box>
+
       {/* Fonctionnalités */}
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
         <Typography variant="h4" textAlign="center" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 1 }}>
@@ -131,6 +167,31 @@ export default function Landing() {
           </Grid>
         </Container>
       </Box>
+
+      {/* Témoignages (affichés seulement quand il y en a) */}
+      {TEMOIGNAGES.length > 0 && (
+        <Box sx={{ bgcolor: "#F6F8FB", py: { xs: 6, md: 10 } }}>
+          <Container maxWidth="lg">
+            <Typography variant="h4" textAlign="center"
+              sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 5 }}>
+              Ils nous font confiance
+            </Typography>
+            <Grid container spacing={3}>
+              {TEMOIGNAGES.map((t, i) => (
+                <Grid item xs={12} md={4} key={i}>
+                  <Box sx={{ height: "100%", p: 3, bgcolor: "#fff", borderRadius: 3,
+                    border: "1px solid #e2e8f0" }}>
+                    <FormatQuoteIcon sx={{ color: BLUE, fontSize: 32 }} />
+                    <Typography sx={{ fontStyle: "italic", my: 1 }}>« {t.texte} »</Typography>
+                    <Typography variant="body2" fontWeight={700}>{t.auteur}</Typography>
+                    <Typography variant="caption" color="text.secondary">{t.role}</Typography>
+                  </Box>
+                </Grid>
+              ))}
+            </Grid>
+          </Container>
+        </Box>
+      )}
 
       {/* Tarifs */}
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>

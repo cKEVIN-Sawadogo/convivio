@@ -1,30 +1,38 @@
-import { useState } from "react";
-import { Box, TextField, Button, Typography, CircularProgress } from "@mui/material";
+import { useState, useEffect, useRef } from "react";
+import {
+  Box, TextField, Typography, Autocomplete, CircularProgress, InputAdornment,
+} from "@mui/material";
 import PlaceIcon from "@mui/icons-material/Place";
 
-// Champ lieu : saisie manuelle + localisation sur une carte OpenStreetMap.
-// Géocodage via Nominatim (gratuit, sans clé). Pour un usage intensif en
-// production, prévoir un géocodeur dédié (limite ~1 req/s côté Nominatim).
+// Champ lieu avec autocomplétion d'adresses (Nominatim / OpenStreetMap, gratuit,
+// sans clé) + aperçu carte. Saisie libre possible (free-solo).
+// Limite Nominatim ~1 req/s : on débounce les requêtes.
 export default function LieuPicker({ label, value, onChange }) {
-  const [coords, setCoords] = useState(null);
+  const [options, setOptions] = useState([]);
   const [charge, setCharge] = useState(false);
-  const [err, setErr] = useState("");
+  const [coords, setCoords] = useState(null);
+  const debounce = useRef(null);
+  const dernier = useRef("");
 
-  const localiser = async () => {
-    if (!value || !value.trim()) return;
-    setErr(""); setCharge(true); setCoords(null);
-    try {
-      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=1&q=${encodeURIComponent(value)}`;
-      const res = await fetch(url, { headers: { "Accept-Language": "fr" } });
-      const data = await res.json();
-      if (data && data.length) setCoords({ lat: +data[0].lat, lon: +data[0].lon });
-      else setErr("Adresse introuvable — précisez (ville, pays).");
-    } catch {
-      setErr("Localisation indisponible pour le moment.");
-    } finally {
-      setCharge(false);
-    }
-  };
+  // Recherche débouncée à chaque frappe.
+  useEffect(() => {
+    const q = (value || "").trim();
+    if (q.length < 3 || q === dernier.current) return;
+    if (debounce.current) clearTimeout(debounce.current);
+    debounce.current = setTimeout(async () => {
+      setCharge(true);
+      try {
+        const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=0&limit=5&q=${encodeURIComponent(q)}`;
+        const res = await fetch(url, { headers: { "Accept-Language": "fr" } });
+        const data = await res.json();
+        setOptions((data || []).map((d) => ({
+          label: d.display_name, lat: +d.lat, lon: +d.lon,
+        })));
+      } catch { setOptions([]); }
+      finally { setCharge(false); }
+    }, 450);
+    return () => clearTimeout(debounce.current);
+  }, [value]);
 
   const d = 0.008;
   const bbox = coords
@@ -33,21 +41,45 @@ export default function LieuPicker({ label, value, onChange }) {
 
   return (
     <Box>
-      <Box sx={{ display: "flex", gap: 1 }}>
-        <TextField label={label} value={value || ""} onChange={(e) => onChange(e.target.value)} fullWidth />
-        <Button variant="outlined" onClick={localiser} disabled={charge || !value}
-          startIcon={charge ? <CircularProgress size={16} /> : <PlaceIcon />}
-          sx={{ whiteSpace: "nowrap" }}>
-          Carte
-        </Button>
-      </Box>
-      {err && <Typography variant="caption" color="error">{err}</Typography>}
+      <Autocomplete
+        freeSolo
+        options={options}
+        filterOptions={(x) => x}            // on n'altère pas les résultats du serveur
+        getOptionLabel={(o) => (typeof o === "string" ? o : o.label)}
+        inputValue={value || ""}
+        onInputChange={(_, v) => onChange(v)}
+        onChange={(_, sel) => {
+          if (sel && typeof sel !== "string") {
+            dernier.current = sel.label;
+            onChange(sel.label);
+            setCoords({ lat: sel.lat, lon: sel.lon });
+          }
+        }}
+        loading={charge}
+        renderInput={(params) => (
+          <TextField {...params} label={label} fullWidth
+            InputProps={{
+              ...params.InputProps,
+              startAdornment: (
+                <InputAdornment position="start"><PlaceIcon color="action" fontSize="small" /></InputAdornment>
+              ),
+              endAdornment: (
+                <>
+                  {charge ? <CircularProgress size={16} /> : null}
+                  {params.InputProps.endAdornment}
+                </>
+              ),
+            }} />
+        )}
+      />
+      <Typography variant="caption" color="text.secondary">
+        Commencez à taper l'adresse, puis choisissez une suggestion.
+      </Typography>
       {coords && (
         <Box sx={{ mt: 1, borderRadius: 2, overflow: "hidden", border: "1px solid #eee" }}>
           <iframe
             title={`Carte ${label}`}
-            width="100%"
-            height="200"
+            width="100%" height="200"
             style={{ border: 0, display: "block" }}
             loading="lazy"
             src={`https://www.openstreetmap.org/export/embed.html?bbox=${bbox}&layer=mapnik&marker=${coords.lat}%2C${coords.lon}`}

@@ -1,28 +1,31 @@
-import { lazy, Suspense } from "react";
+import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
+import { importeurs, prechargerToutesLesRoutes, installerPrefetchAuSurvol } from "./routes/prefetch";
 
-// Chargement à la demande (code-splitting) : allège le bundle initial.
-const Login = lazy(() => import("./pages/Login"));
-const Register = lazy(() => import("./pages/Register"));
-const ForgotPassword = lazy(() => import("./pages/ForgotPassword"));
-const ResetPassword = lazy(() => import("./pages/ResetPassword"));
-const Dashboard = lazy(() => import("./pages/Dashboard"));
-const EventCreate = lazy(() => import("./pages/EventCreate"));
-const EventDetail = lazy(() => import("./pages/EventDetail"));
-const Scanner = lazy(() => import("./pages/Scanner"));
-const PaiementRetour = lazy(() => import("./pages/PaiementRetour"));
-const Rsvp = lazy(() => import("./pages/Rsvp"));
-const Galerie = lazy(() => import("./pages/Galerie"));
-const EventPublic = lazy(() => import("./pages/EventPublic"));
-const NotFound = lazy(() => import("./pages/NotFound"));
-const Compte = lazy(() => import("./pages/Compte"));
-const Confidentialite = lazy(() => import("./pages/Confidentialite"));
-const Conditions = lazy(() => import("./pages/Conditions"));
-const Landing = lazy(() => import("./pages/Landing"));
-const ScannerAcces = lazy(() => import("./pages/ScannerAcces"));
+// Chargement à la demande (code-splitting). Les fonctions d'import vivent dans
+// ./routes/prefetch.js (source unique), ce qui permet aussi de précharger les chunks.
+const Login = lazy(importeurs.Login);
+const Register = lazy(importeurs.Register);
+const ForgotPassword = lazy(importeurs.ForgotPassword);
+const ResetPassword = lazy(importeurs.ResetPassword);
+const Dashboard = lazy(importeurs.Dashboard);
+const EventCreate = lazy(importeurs.EventCreate);
+const EventDetail = lazy(importeurs.EventDetail);
+const Scanner = lazy(importeurs.Scanner);
+const PaiementRetour = lazy(importeurs.PaiementRetour);
+const Rsvp = lazy(importeurs.Rsvp);
+const Galerie = lazy(importeurs.Galerie);
+const EventPublic = lazy(importeurs.EventPublic);
+const NotFound = lazy(importeurs.NotFound);
+const Compte = lazy(importeurs.Compte);
+const Confidentialite = lazy(importeurs.Confidentialite);
+const Conditions = lazy(importeurs.Conditions);
+const Landing = lazy(importeurs.Landing);
+const ScannerAcces = lazy(importeurs.ScannerAcces);
+
 
 function Protected({ children }) {
   const { estConnecte } = useAuth();
@@ -44,6 +47,12 @@ function Chargement() {
 }
 
 export default function App() {
+  // Navigation instantanée : warm-up de tous les chunks à l'inactivité,
+  // + préchargement au survol des liens (filet de sécurité).
+  useEffect(() => {
+    prechargerToutesLesRoutes();
+    return installerPrefetchAuSurvol();
+  }, []);
   return (
     <Suspense fallback={<Chargement />}>
       <Routes>

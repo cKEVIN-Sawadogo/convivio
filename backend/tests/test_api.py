@@ -347,14 +347,14 @@ def test_cagnotte(client):
     # Cagnotte inactive -> contribution refusée
     assert client.post(f"/api/cagnotte/{ev['id']}/contribuer",
                        json={"montant": 5000}).status_code == 404
-    # L'organisateur active la cagnotte
+    # L'organisateur active la cagnotte (devise XOF : minimum de contribution = 100)
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
                  json={"cagnotte_active": True, "cagnotte_titre": "Lune de miel",
-                       "cagnotte_objectif": 100000})
+                       "cagnotte_objectif": 100000, "devise": "XOF"})
     # Résumé public accessible
     pub = client.get(f"/api/cagnotte/{ev['id']}").get_json()
     assert pub["active"] is True and pub["titre"] == "Lune de miel"
-    # Montant trop faible refusé
+    # Montant trop faible refusé (50 < minimum 100 en XOF)
     assert client.post(f"/api/cagnotte/{ev['id']}/contribuer",
                        json={"montant": 50}).status_code == 400
     # Contribution valide -> en attente, puis confirmée par webhook

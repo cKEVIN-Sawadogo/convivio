@@ -261,23 +261,33 @@ def _recto(event, invite, cle, photo_bytes, theme):
         if event.get("lieu_reception"):
             _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 24), texte); y += 50
 
-    y += 14
-    draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
-    _centre(draw, _espacer("invitation pour"), y, _font("sans", 15), accent); y += 30
+    # --- Bloc de clôture ancré en BAS de la carte ---
+    # Le QR est l'élément fonctionnel critique : on le positionne à partir de la
+    # bordure inférieure pour qu'il reste TOUJOURS dans le cadre, quelle que soit
+    # la longueur des textes du haut ou la présence d'une photo.
     nom_aff = f"{invite.get('prenom','')} {invite.get('nom','')}".strip()
     acc = invite.get("accompagnants") or []
     if acc:
         nom_aff += " & famille"
-    _centre(draw, nom_aff, y, _font("serif_bold", 30), texte); y += 55
 
     payload = qr_signing.encoder_qr(
         {"c": invite["code"], "n": invite.get("nom", ""),
          "p": invite.get("prenom", ""), "acc": acc}, cle)
-    qr = _qr_image(payload, 220)
-    cadre = (LARGEUR - 240) // 2
-    draw.rectangle([cadre, y, cadre + 240, y + 240], fill="white")
+    QR_BOX = 240
+    qr = _qr_image(payload, QR_BOX - 20)
+
+    # Hauteur totale du bloc bas (séparateur → code), pour l'ancrer depuis le bas.
+    bloc_h = 22 + 30 + 55 + QR_BOX + 12 + 26 + 22
+    # Ancrage strict en bas : le bloc (et donc le QR) reste toujours dans le cadre.
+    y = HAUTEUR - 45 - bloc_h
+
+    draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
+    _centre(draw, _espacer("invitation pour"), y, _font("sans", 15), accent); y += 30
+    _centre(draw, nom_aff, y, _font("serif_bold", 30), texte); y += 55
+    cadre = (LARGEUR - QR_BOX) // 2
+    draw.rectangle([cadre, y, cadre + QR_BOX, y + QR_BOX], fill="white")
     img.paste(qr, (cadre + 10, y + 10))
-    y += 252
+    y += QR_BOX + 12
     _centre(draw, "Présentez ce QR code à l'entrée", y, _font("serif_it", 18), texte); y += 26
     _centre(draw, invite["code"], y, _font("sans", 13), accent)
     return img

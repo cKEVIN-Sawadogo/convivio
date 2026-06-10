@@ -33,7 +33,7 @@ export default function ScannerAcces() {
         onRetour={() => { setToken(null); setPin(""); }}
         fnCodes={() => scanCodes(id, token)}
         fnVerifier={(qr) => scanVerifier(id, qr, token)}
-        fnConfirmer={(code, heure) => scanConfirmer(id, code, heure, token)}
+        fnConfirmer={(code, heure, presents) => scanConfirmer(id, code, heure, token, presents)}
       />
     );
   }

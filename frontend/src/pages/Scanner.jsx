@@ -22,7 +22,7 @@ export default function Scanner() {
       onRetour={() => nav(`/evenements/${id}`)}
       fnCodes={() => api.listerInvites(id)}
       fnVerifier={(qr) => verifierQr(id, qr)}
-      fnConfirmer={(code, heure) => confirmerArrivee(id, code, heure)}
+      fnConfirmer={(code, heure, presents) => confirmerArrivee(id, code, heure, presents)}
     />
   );
 }
@@ -70,7 +70,8 @@ function feedback(ok) {
 // est paramétrée par les fonctions d'accès aux données (compte ou jeton délégué).
 export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
   const [pret, setPret] = useState(false);
-  const [codesValides, setCodesValides] = useState(new Set());
+  const [invMap, setInvMap] = useState(new Map()); // code -> { nb, nom }
+  const [enAttente, setEnAttente] = useState(null); // {code, heure, nom, table, max, offline}
   const [resultat, setResultat] = useState(null); // {ok, couleur, titre, detail}
   const [enLigne, setEnLigne] = useState(navigator.onLine);
   const [aSync, setASync] = useState(lire(kQueue(id), []).length);
@@ -80,6 +81,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
   const [manuel, setManuel] = useState("");
   const scannerRef = useRef(null);
   const verrouRef = useRef(false);
+  const enAttenteRef = useRef(false); // bloque le scan pendant la confirmation accompagnants
   // Réf stable vers les fonctions d'accès (évite de relancer la caméra à chaque rendu).
   const fnsRef = useRef({});
   fnsRef.current = { fnCodes, fnVerifier, fnConfirmer };
@@ -88,7 +90,12 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
   useEffect(() => {
     fnsRef.current.fnCodes()
       .then((invs) => {
-        setCodesValides(new Set(invs.map((i) => i.code)));
+        const m = new Map();
+        invs.forEach((i) => m.set(i.code, {
+          nb: i.rsvp_nb || 0,
+          nom: `${i.prenom || ""} ${i.nom || ""}`.trim(),
+        }));
+        setInvMap(m);
         setTotal(invs.length);
         // Reprend le compteur d'arrivées déjà enregistrées localement.
         setCompteur(Object.keys(lire(kDone(id), {})).length);
@@ -119,10 +126,32 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
 
+  // Enregistre l'arrivée pour de bon (en ligne ou hors-ligne), avec le nombre réel de présents.
+  const finaliser = useCallback(async ({ code, heure, presents, offline, nom }) => {
+    if (offline) {
+      const done = lire(kDone(id), {});
+      done[code] = heure; ecrire(kDone(id), done);
+      const q = lire(kQueue(id), []); q.push({ code, heure, presents }); ecrire(kQueue(id), q);
+      setASync(q.length);
+      setResultat({
+        couleur: "success.main", titre: "Autorisé (hors-ligne)",
+        detail: nom || code, presents, async: true,
+      });
+    } else {
+      await fnsRef.current.fnConfirmer(code, heure, presents);
+      setResultat({
+        couleur: "success.main", titre: "Entrée autorisée",
+        detail: nom || code, presents,
+      });
+    }
+    setCompteur((c) => c + 1);
+    feedback(true);
+  }, [id]);
+
   const traiter = useCallback(async (qr) => {
-    if (verrouRef.current) return;
+    if (verrouRef.current || enAttenteRef.current) return;
     verrouRef.current = true;
-    setTimeout(() => { verrouRef.current = false; }, 1500); // anti-rebond
+    setTimeout(() => { verrouRef.current = false; }, 1200); // anti-rebond
     setSeq((s) => s + 1);
 
     const code = codeDepuisQr(qr);
@@ -131,17 +160,19 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     if (navigator.onLine) {
       try {
         const r = await fnsRef.current.fnVerifier(qr);
+        const nom = r.invite ? `${r.invite.prenom} ${r.invite.nom}`.trim() : code;
         if (r.autorise) {
-          await fnsRef.current.fnConfirmer(code, heure);
-          const nom = r.invite ? `${r.invite.prenom} ${r.invite.nom}`.trim() : code;
-          setResultat({
-            couleur: "success.main", titre: "Entrée autorisée", detail: nom,
-            table: r.table, accompagnants: r.accompagnants,
-          });
-          setCompteur((c) => c + 1);
-          feedback(true);
+          const nb = r.accompagnants || 0;
+          if (nb > 0) {
+            // On demande à l'agent combien de personnes entrent réellement.
+            enAttenteRef.current = true;
+            setEnAttente({ code, heure, nom, table: r.table, max: nb + 1, offline: false });
+            feedback(true);
+          } else {
+            await finaliser({ code, heure, presents: 1, offline: false, nom });
+          }
         } else if (r.raison === "deja_scanne") {
-          setResultat({ couleur: "warning.main", titre: "Déjà pointé", detail: code });
+          setResultat({ couleur: "warning.main", titre: "Déjà pointé", detail: nom });
           feedback(false);
         } else {
           setResultat({ couleur: "error.main", titre: "Refusé", detail: r.raison || "QR invalide" });
@@ -154,23 +185,34 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     }
     // --- Mode hors-ligne : verification par liste cachee + file d'attente ---
     const done = lire(kDone(id), {});
-    if (!codesValides.has(code)) {
+    const info = invMap.get(code);
+    if (!info) {
       setResultat({ couleur: "error.main", titre: "Inconnu (hors-ligne)", detail: code });
       feedback(false);
       return;
     }
     if (done[code]) {
-      setResultat({ couleur: "warning.main", titre: "Déjà pointé (hors-ligne)", detail: code });
+      setResultat({ couleur: "warning.main", titre: "Déjà pointé (hors-ligne)", detail: info.nom || code });
       feedback(false);
       return;
     }
-    done[code] = heure; ecrire(kDone(id), done);
-    const q = lire(kQueue(id), []); q.push({ code, heure }); ecrire(kQueue(id), q);
-    setASync(q.length);
-    setResultat({ couleur: "success.main", titre: "Autorisé (hors-ligne)", detail: `${code} — à synchroniser` });
-    setCompteur((c) => c + 1);
-    feedback(true);
-  }, [id, codesValides]);
+    if ((info.nb || 0) > 0) {
+      enAttenteRef.current = true;
+      setEnAttente({ code, heure, nom: info.nom, table: null, max: info.nb + 1, offline: true });
+      feedback(true);
+    } else {
+      await finaliser({ code, heure, presents: 1, offline: true, nom: info.nom });
+    }
+  }, [id, invMap, finaliser]);
+
+  // L'agent choisit le nombre réel de personnes entrées sous ce QR.
+  const choisirPresents = async (n) => {
+    const e = enAttente;
+    setEnAttente(null);
+    enAttenteRef.current = false;
+    if (!e) return;
+    await finaliser({ code: e.code, heure: e.heure, presents: n, offline: e.offline, nom: e.nom });
+  };
 
   // Demarre la camera
   useEffect(() => {
@@ -184,11 +226,27 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
         detail: "La caméra nécessite une connexion sécurisée (https) lorsqu'on n'est pas sur localhost." });
       return;
     }
-    import("html5-qrcode").then(async ({ Html5Qrcode }) => {
+    import("html5-qrcode").then(async ({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
       if (!actif) return;
-      const sc = new Html5Qrcode("lecteur-qr");
+      // On ne décode QUE les QR codes (pas les autres codes-barres) → bien plus rapide.
+      const sc = new Html5Qrcode("lecteur-qr", {
+        formatsToSupport: [Html5QrcodeSupportedFormats.QR_CODE],
+        // Utilise le décodeur natif du navigateur (BarcodeDetector) s'il existe :
+        // décodage quasi instantané sur Chrome/Android, sinon repli JS automatique.
+        experimentalFeatures: { useBarCodeDetectorIfSupported: true },
+      });
       scannerRef.current = sc;
-      const cfg = { fps: 10, qrbox: 250 };
+      const cfg = {
+        fps: 24,                       // plus d'images analysées par seconde
+        // Zone de visée large (70 % du côté le plus court) : pas besoin de viser précisément.
+        qrbox: (w, h) => { const m = Math.floor(Math.min(w, h) * 0.7); return { width: m, height: m }; },
+        aspectRatio: 1.0,
+        disableFlip: true,             // on n'essaie pas l'image miroir → 2× moins de calcul
+        videoConstraints: {
+          facingMode: "environment",
+          width: { ideal: 1280 }, height: { ideal: 720 },
+        },
+      };
       try {
         // 1) caméra arrière de préférence
         await sc.start({ facingMode: "environment" }, cfg, (txt) => traiter(txt), () => {});
@@ -215,7 +273,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     const q = lire(kQueue(id), []);
     const restants = [];
     for (const item of q) {
-      try { await fnConfirmer(item.code, item.heure); }
+      try { await fnConfirmer(item.code, item.heure, item.presents || 1); }
       catch { restants.push(item); }
     }
     ecrire(kQueue(id), restants);
@@ -261,11 +319,50 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
                   <Chip label={`Table : ${resultat.table}`}
                     sx={{ mt: 1.2, bgcolor: "rgba(255,255,255,0.25)", color: "#fff", fontWeight: 700 }} />
                 )}
-                {resultat.accompagnants > 0 && (
+                {resultat.presents > 1 && (
                   <Typography variant="body2" sx={{ mt: 0.5, opacity: 0.9 }}>
-                    +{resultat.accompagnants} accompagnant(s)
+                    {resultat.presents} personnes entrées
                   </Typography>
                 )}
+              </Paper>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Confirmation du nombre réel de personnes présentes sous ce QR */}
+        <AnimatePresence>
+          {enAttente && (
+            <motion.div
+              initial={{ opacity: 0, y: 12 }}
+              animate={{ opacity: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.97 }}
+              transition={{ type: "spring", stiffness: 320, damping: 24 }}
+            >
+              <Paper sx={{ mt: 2, p: 2.5, textAlign: "center", bgcolor: "#1e293b", color: "#fff",
+                border: "2px solid", borderColor: "success.main", borderRadius: 3 }}>
+                <Typography variant="h6" fontWeight={800}>{enAttente.nom}</Typography>
+                {enAttente.table && (
+                  <Chip label={`Table : ${enAttente.table}`} size="small"
+                    sx={{ mt: 0.5, bgcolor: "rgba(255,255,255,0.18)", color: "#fff", fontWeight: 700 }} />
+                )}
+                <Typography variant="body2" sx={{ mt: 1.2, opacity: 0.9 }}>
+                  A annoncé <b>{enAttente.max - 1}</b> accompagnant(s).
+                  Combien de personnes entrent ?
+                </Typography>
+                <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap mt={1.5}>
+                  {Array.from({ length: enAttente.max }, (_, i) => i + 1).map((n) => (
+                    <Button key={n} variant={n === enAttente.max ? "contained" : "outlined"}
+                      color="success" onClick={() => choisirPresents(n)}
+                      sx={{ minWidth: 52, fontWeight: 800,
+                        color: n === enAttente.max ? undefined : "#fff",
+                        borderColor: "rgba(255,255,255,0.5)" }}>
+                      {n}
+                    </Button>
+                  ))}
+                </Stack>
+                <Typography variant="caption" sx={{ display: "block", mt: 1, opacity: 0.6 }}>
+                  Touchez le nombre total de personnes (invité inclus).
+                </Typography>
               </Paper>
             </motion.div>
           )}

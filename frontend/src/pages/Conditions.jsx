@@ -24,10 +24,11 @@ export default function Conditions() {
       <Typography paragraph>
         Le service propose un plan gratuit (jusqu'à 25 invités, toutes fonctionnalités incluses,
         sans filigrane) et des formules payantes par événement : Essentiel (39 $ CAD, jusqu'à 150
-        invités) et Prestige (99 $ CAD, invités illimités). Les paiements sont opérés via Stripe
-        (carte) ou CinetPay (mobile money) selon la devise. Les prix s'entendent dans la devise
-        affichée, taxes applicables selon votre juridiction. Les tarifs peuvent évoluer ; le prix
-        applicable est celui affiché au moment de l'achat.
+        invités) et Prestige (99 $ CAD, invités illimités). Les paiements sont opérés par carte
+        bancaire via Stripe (Visa, Mastercard, American Express, ainsi qu'Apple Pay et Google Pay).
+        Les prix sont libellés en dollars canadiens (CAD) ; selon votre pays, le montant peut vous
+        être présenté dans votre devise locale au moment du paiement. Taxes applicables selon votre
+        juridiction. Les tarifs peuvent évoluer ; le prix applicable est celui affiché au moment de l'achat.
       </Typography>
 
       <Typography variant="h6">4. Paiement et accès</Typography>

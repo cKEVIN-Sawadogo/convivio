@@ -259,7 +259,12 @@ class Contribution(Base):
 
 class Arrivee(Base):
     __tablename__ = "arrivees"
-    __table_args__ = (Index("ix_arrivees_evenement", "evenement_id"),)
+    __table_args__ = (
+        Index("ix_arrivees_evenement", "evenement_id"),
+        # Une seule arrivée par invité : empêche le double-pointage (race au scan)
+        # ET indexe invite_id (lookup O(log n) au lieu d'un balayage à chaque scan).
+        UniqueConstraint("invite_id", name="uq_arrivee_invite"),
+    )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
     evenement_id: Mapped[str] = mapped_column(
@@ -269,6 +274,9 @@ class Arrivee(Base):
         ForeignKey("invites.id", ondelete="CASCADE"), nullable=False
     )
     heure_arrivee: Mapped[str] = mapped_column(String(10), default="")
+    # Nombre de personnes réellement entrées sous ce QR (invité principal inclus).
+    # Permet à l'agent de porte de confirmer combien d'accompagnants sont vraiment là.
+    nb_presents: Mapped[int] = mapped_column(Integer, default=1)
     horodatage: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenement: Mapped["Evenement"] = relationship(back_populates="arrivees")

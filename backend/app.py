@@ -17,6 +17,7 @@ from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
 from werkzeug.middleware.proxy_fix import ProxyFix
 from sqlalchemy import select, func
+from sqlalchemy.exc import IntegrityError
 
 import config
 from db import engine, get_session, init_db
@@ -600,9 +601,18 @@ def create_app():
             return jsonify({"erreur": "Invite inconnu"}), 404
         if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
             return jsonify({"deja": True})
+        try:
+            presents = max(1, int(data.get("presents") or 1))
+        except (TypeError, ValueError):
+            presents = 1
         s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
-                      heure_arrivee=data.get("heure", "")))
-        s.commit()
+                      heure_arrivee=data.get("heure", ""), nb_presents=presents))
+        try:
+            s.commit()
+        except IntegrityError:
+            # Course entre deux scans quasi simultanés du même QR : déjà pointé.
+            s.rollback()
+            return jsonify({"deja": True})
         return jsonify({"confirme": True})
 
     @app.post("/api/evenements/<evenement_id>/palette")
@@ -686,10 +696,18 @@ def create_app():
             return jsonify({"erreur": "Invite inconnu"}), 404
         if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
             return jsonify({"deja": True})
+        try:
+            presents = max(1, int(data.get("presents") or 1))
+        except (TypeError, ValueError):
+            presents = 1
         s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
-                      heure_arrivee=data.get("heure", "")))
+                      heure_arrivee=data.get("heure", ""), nb_presents=presents))
         inv.statut = "arrive"
-        s.commit()
+        try:
+            s.commit()
+        except IntegrityError:
+            s.rollback()
+            return jsonify({"deja": True})
         return jsonify({"confirme": True})
 
     @app.get("/api/evenements/<evenement_id>/statistiques")

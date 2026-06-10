@@ -10,12 +10,22 @@ export function setToken(t) {
   _token = t;
   if (t) localStorage.setItem("jeton", t);
   else localStorage.removeItem("jeton");
+  _viderCache(); // un changement de compte ne doit jamais réutiliser le cache précédent
 }
 export function getToken() {
   return _token;
 }
 
-async function req(method, path, body) {
+// --- Cache mémoire des lectures (stale-while-revalidate) ---
+// Navigation « instantanée » : un GET déjà vu récemment est rendu depuis le cache
+// (O(1)), puis rafraîchi en silence. Toute écriture (POST/PATCH/DELETE) vide le
+// cache pour éviter d'afficher des données périmées.
+const _cache = new Map(); // path -> { data, ts }
+const CACHE_TTL = 20000;  // 20 s
+
+function _viderCache() { _cache.clear(); }
+
+async function _fetchJson(method, path, body) {
   const headers = { "Content-Type": "application/json" };
   if (_token) headers["Authorization"] = `Bearer ${_token}`;
   const res = await fetch(`${BASE}${path}`, {
@@ -29,6 +39,28 @@ async function req(method, path, body) {
   }
   return data;
 }
+
+async function req(method, path, body) {
+  if (method !== "GET") {
+    // Une mutation peut changer n'importe quelle vue → on invalide tout le cache.
+    const data = await _fetchJson(method, path, body);
+    _viderCache();
+    return data;
+  }
+  const hit = _cache.get(path);
+  if (hit && Date.now() - hit.ts < CACHE_TTL) {
+    // Rafraîchissement silencieux pour la prochaine visite (ne bloque pas le rendu).
+    _fetchJson("GET", path).then((d) => _cache.set(path, { data: d, ts: Date.now() }))
+      .catch(() => {});
+    return hit.data;
+  }
+  const data = await _fetchJson("GET", path);
+  _cache.set(path, { data, ts: Date.now() });
+  return data;
+}
+
+// Permet d'invalider explicitement le cache (ex. après déconnexion).
+export function viderCacheApi() { _viderCache(); }
 
 export const api = {
   // Auth
@@ -101,8 +133,8 @@ export function importerConfirmer(eventId, invites) {
 export function verifierQr(eventId, qr) {
   return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr });
 }
-export function confirmerArrivee(eventId, code, heure) {
-  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure });
+export function confirmerArrivee(eventId, code, heure, presents = 1) {
+  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure, presents });
 }
 
 // --- Scanner délégué (accès par PIN, sans compte) ---
@@ -125,8 +157,8 @@ export function scanCodes(eventId, token) {
 export function scanVerifier(eventId, qr, token) {
   return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr, token });
 }
-export function scanConfirmer(eventId, code, heure, token) {
-  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, token });
+export function scanConfirmer(eventId, code, heure, token, presents = 1) {
+  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, token, presents });
 }
 
 // --- Design / personnalisation ---

@@ -118,7 +118,7 @@ S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "")
 
 # --- Tarifs ---
 # DEVISE = devise par défaut d'un nouvel événement (l'organisateur peut la changer).
-DEVISE = os.environ.get("DEVISE", "XOF")
+DEVISE = os.environ.get("DEVISE", "CAD")
 QUOTAS = {"gratuit": 25, "essentiel": 150, "prestige": 100000}
 # Prix des plans par devise. XOF (FCFA) et CAD (dollars) ; étendre au besoin.
 TARIFS_PAR_DEVISE = {

@@ -552,14 +552,6 @@ function OngletInfos({ ev, onSave, onNext }) {
         <Grid item xs={12} sm={6}>
           <TextField label="Code PIN organisateur" value={form.pin_orga || ""} onChange={maj("pin_orga")} fullWidth />
         </Grid>
-        <Grid item xs={12} sm={6}>
-          <TextField select label="Devise des paiements" value={form.devise || "XOF"}
-            onChange={maj("devise")} fullWidth
-            helperText="XOF → mobile money (CinetPay) · CAD → carte (Stripe)">
-            <MenuItem value="XOF">FCFA (XOF) — Afrique</MenuItem>
-            <MenuItem value="CAD">Dollar canadien (CAD) — Canada</MenuItem>
-          </TextField>
-        </Grid>
       </Grid>
 
       <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: "block" }}>
@@ -756,12 +748,12 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
     } catch (e) { setErr(e.message); setCharge(""); }
   };
 
-  const devise = ev?.devise || "XOF";
+  const devise = ev?.devise || "CAD";
   const PRIX = {
     XOF: { essentiel: "20 000 FCFA", prestige: "49 000 FCFA" },
     CAD: { essentiel: "39 $CA", prestige: "99 $CA" },
   };
-  const prixAffiche = (planId) => (PRIX[devise] || PRIX.XOF)[planId];
+  const prixAffiche = (planId) => (PRIX[devise] || PRIX.CAD)[planId];
 
   return (
     <Box>

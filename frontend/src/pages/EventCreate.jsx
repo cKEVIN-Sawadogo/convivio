@@ -19,16 +19,10 @@ export default function EventCreate() {
     nom_marie: "", nom_mariee: "", titre: "", sous_titre: "",
     lieu_ceremonie: "", lieu_reception: "", pin_orga: "0000",
   });
-  // Devise détectée automatiquement d'après le fuseau horaire de l'organisateur :
-  // Afrique → FCFA (XOF), ailleurs (Canada/diaspora) → CAD. Modifiable ensuite
-  // dans l'onglet Informations de l'événement.
-  const deviseAuto = () => {
-    try {
-      const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || "";
-      return tz.startsWith("Africa/") ? "XOF" : "CAD";
-    } catch { return "CAD"; }
-  };
-  const devise = deviseAuto();
+  // Paiements traités par Stripe : devise fixée à CAD (carte, tout réseau).
+  // Plus de choix de devise demandé à l'organisateur. Le jour où CinetPay
+  // (mobile money XOF) est activé, on pourra réintroduire une détection.
+  const devise = "CAD";
   const [date, setDate] = useState(null);
   const [heure, setHeure] = useState(null);
   const [heureReception, setHeureReception] = useState(null);

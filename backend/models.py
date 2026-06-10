@@ -95,7 +95,7 @@ class Evenement(Base):
     cle_hmac: Mapped[str] = mapped_column(String(64), nullable=False)
     pin_orga: Mapped[str] = mapped_column(String(10), default="0000")
     plan: Mapped[str] = mapped_column(String(20), default="gratuit")
-    devise: Mapped[str] = mapped_column(String(10), default="XOF")  # devise des paiements
+    devise: Mapped[str] = mapped_column(String(10), default="CAD")  # devise des paiements
     # Questions RSVP personnalisées : JSON [{id, label, type:"texte"|"choix", options:[]}]
     questions_rsvp: Mapped[str] = mapped_column(Text, default="[]")
     # Cagnotte (contributions financières des invités)

@@ -7,8 +7,8 @@ export default function Confidentialite() {
       <Typography variant="h6">1. Responsable du traitement</Typography>
       <Typography paragraph>
         Convivio est un service exploité par Christian Sawadogo, entreprise individuelle
-        établie au Québec (Canada) [NEQ et adresse à compléter à l'immatriculation]. Pour toute
-        question relative à vos données : contact@conviviotech.com.
+        établie au Québec (Canada). Pour toute question relative à vos données ou pour exercer
+        vos droits : contact@conviviotech.com.
       </Typography>
 
       <Typography variant="h6">2. Données collectées</Typography>
@@ -16,7 +16,7 @@ export default function Confidentialite() {
         Nous collectons : les données de compte (adresse e-mail, nom, mot de passe — stocké
         uniquement sous forme chiffrée) ; les données d'événement que vous saisissez (titre, dates,
         lieux, listes d'invités avec noms, téléphones et réponses RSVP) ; les données de paiement,
-        traitées directement par nos prestataires (Stripe, CinetPay) — nous ne stockons jamais vos
+        traitées directement par notre prestataire (Stripe) — nous ne stockons jamais vos
         numéros de carte ; et des données techniques minimales nécessaires au fonctionnement et à
         la sécurité (journaux d'erreurs, limitation de débit).
       </Typography>
@@ -33,7 +33,7 @@ export default function Confidentialite() {
       <Typography paragraph>
         Vos données sont traitées par des prestataires soigneusement choisis : DigitalOcean
         (hébergement, région de Toronto, Canada — vos données sont hébergées au Canada) ; Stripe
-        et CinetPay (traitement des paiements) ; Brevo (envoi des e-mails transactionnels). Notre
+        (traitement des paiements par carte) ; Brevo (envoi des e-mails transactionnels). Notre
         outil de statistiques (Umami) est auto-hébergé sur notre serveur : aucune donnée
         d'audience n'est transmise à un tiers. Nous ne vendons jamais vos données.
       </Typography>

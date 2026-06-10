@@ -1,5 +1,5 @@
 import { useNavigate } from "react-router-dom";
-import { Box, Container, Typography, Button, Alert, Divider } from "@mui/material";
+import { Box, Container, Typography, Button, Divider } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 
 // Cadre de présentation commun aux pages légales (public, lisible).
@@ -19,11 +19,7 @@ export default function CadreLegal({ titre, maj, children }) {
           {maj && (
             <Typography variant="caption" color="text.secondary">Dernière mise à jour : {maj}</Typography>
           )}
-          <Alert severity="info" sx={{ my: 2 }}>
-            Modèle fourni à titre indicatif — à faire relire par un juriste avant usage commercial.
-            Les mentions entre crochets [ ] sont à compléter.
-          </Alert>
-          <Divider sx={{ mb: 2 }} />
+          <Divider sx={{ mt: 2, mb: 2 }} />
           <Box sx={{ "& h6": { mt: 3, mb: 1 }, "& p": { color: "text.secondary", lineHeight: 1.7 } }}>
             {children}
           </Box>

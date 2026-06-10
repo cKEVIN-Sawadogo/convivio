@@ -77,6 +77,7 @@ class Evenement(Base):
     date_ceremonie: Mapped[str] = mapped_column(String(20), default="")
     heure_ceremonie: Mapped[str] = mapped_column(String(10), default="")
     lieu_ceremonie: Mapped[str] = mapped_column(String(255), default="")
+    heure_reception: Mapped[str] = mapped_column(String(10), default="")
     lieu_reception: Mapped[str] = mapped_column(String(255), default="")
     theme_id: Mapped[str] = mapped_column(String(50), default="classique")
     couleur_primaire: Mapped[str] = mapped_column(String(9), default="")   # accent, ex #C9A96E
@@ -129,6 +130,7 @@ class Evenement(Base):
             "date_ceremonie": self.date_ceremonie,
             "heure_ceremonie": self.heure_ceremonie,
             "lieu_ceremonie": self.lieu_ceremonie,
+            "heure_reception": self.heure_reception,
             "lieu_reception": self.lieu_reception,
             "theme_id": self.theme_id,
             "couleur_primaire": self.couleur_primaire,

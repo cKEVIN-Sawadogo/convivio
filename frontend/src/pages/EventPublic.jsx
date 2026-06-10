@@ -174,7 +174,7 @@ export default function EventPublic() {
                   <Lieu nom="Cérémonie" lieu={ev.lieu_ceremonie} heure={ev.heure} couleur={primaire} />
                 )}
                 {ev.lieu_reception && (
-                  <Lieu nom="Réception" lieu={ev.lieu_reception} couleur={primaire} />
+                  <Lieu nom="Réception" lieu={ev.lieu_reception} heure={ev.heure_reception} couleur={primaire} />
                 )}
               </Stack>
             </Carte>

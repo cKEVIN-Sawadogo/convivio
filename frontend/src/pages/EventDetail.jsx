@@ -487,6 +487,7 @@ function OngletInfos({ ev, onSave, onNext }) {
   const [form, setForm] = useState(ev);
   const [date, setDate] = useState(ev.date_ceremonie ? dayjs(ev.date_ceremonie) : null);
   const [heure, setHeure] = useState(ev.heure_ceremonie ? dayjs(`1970-01-01T${ev.heure_ceremonie}`) : null);
+  const [heureRec, setHeureRec] = useState(ev.heure_reception ? dayjs(`1970-01-01T${ev.heure_reception}`) : null);
   const [err, setErr] = useState("");
   const maj = (k) => (e) => setForm({ ...form, [k]: e.target.value });
 
@@ -497,6 +498,7 @@ function OngletInfos({ ev, onSave, onNext }) {
         ...form,
         date_ceremonie: date && date.isValid() ? date.format("YYYY-MM-DD") : "",
         heure_ceremonie: heure && heure.isValid() ? heure.format("HH:mm") : "",
+        heure_reception: heureRec && heureRec.isValid() ? heureRec.format("HH:mm") : "",
       });
       toast("Modifications enregistrées");
       onSave();
@@ -531,13 +533,18 @@ function OngletInfos({ ev, onSave, onNext }) {
             format="DD/MM/YYYY" slotProps={{ textField: { fullWidth: true } }} />
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TimePicker label="Heure" value={heure} onChange={setHeure} ampm={false}
+          <TimePicker label="Heure (cérémonie)" value={heure} onChange={setHeure} ampm={false}
             slotProps={{ textField: { fullWidth: true } }} />
         </Grid>
         <Grid item xs={12}>
           <LieuPicker label="Lieu de la cérémonie" value={form.lieu_ceremonie || ""}
             onChange={(v) => setForm({ ...form, lieu_ceremonie: v })} />
         </Grid>
+        <Grid item xs={12} sm={6}>
+          <TimePicker label="Heure (réception)" value={heureRec} onChange={setHeureRec} ampm={false}
+            slotProps={{ textField: { fullWidth: true } }} />
+        </Grid>
+        <Grid item xs={12} sm={6} />
         <Grid item xs={12}>
           <LieuPicker label="Lieu de la réception" value={form.lieu_reception || ""}
             onChange={(v) => setForm({ ...form, lieu_reception: v })} />

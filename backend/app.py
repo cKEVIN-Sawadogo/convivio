@@ -282,6 +282,7 @@ def create_app():
             date_ceremonie=data.get("date_ceremonie", ""),
             heure_ceremonie=data.get("heure_ceremonie", ""),
             lieu_ceremonie=data.get("lieu_ceremonie", ""),
+            heure_reception=data.get("heure_reception", ""),
             lieu_reception=data.get("lieu_reception", ""),
             theme_id=data.get("theme_id") or dsg["theme"],
             couleur_primaire=data.get("couleur_primaire") or dsg["primaire"],
@@ -308,7 +309,7 @@ def create_app():
         data = request.get_json(force=True, silent=True) or {}
         for champ in ("type", "titre", "sous_titre",
                      "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
-                     "lieu_ceremonie", "lieu_reception", "theme_id",
+                     "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id",
                      "couleur_primaire", "couleur_secondaire", "devise",
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",

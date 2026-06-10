@@ -31,6 +31,7 @@ export default function EventCreate() {
   const devise = deviseAuto();
   const [date, setDate] = useState(null);
   const [heure, setHeure] = useState(null);
+  const [heureReception, setHeureReception] = useState(null);
   const [erreurs, setErreurs] = useState({});
   const [erreur, setErreur] = useState("");
   const [charge, setCharge] = useState(false);
@@ -74,6 +75,7 @@ export default function EventCreate() {
         devise,
         date_ceremonie: date.format("YYYY-MM-DD"),
         heure_ceremonie: heure ? heure.format("HH:mm") : "",
+        heure_reception: heureReception ? heureReception.format("HH:mm") : "",
       });
       nav(`/evenements/${ev.id}`);
     } catch (err) { setErreur(err.message); } finally { setCharge(false); }
@@ -132,13 +134,19 @@ export default function EventCreate() {
                   error: !!erreurs.date, helperText: erreurs.date } }} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TimePicker label="Heure" value={heure} onChange={setHeure} ampm={false}
+              <TimePicker label="Heure (cérémonie)" value={heure} onChange={setHeure} ampm={false}
                 slotProps={{ textField: { fullWidth: true } }} />
             </Grid>
             <Grid item xs={12}>
-              <LieuPicker label="Lieu principal" value={form.lieu_ceremonie}
+              <LieuPicker label="Lieu principal (cérémonie)" value={form.lieu_ceremonie}
                 onChange={(v) => setForm({ ...form, lieu_ceremonie: v })} />
             </Grid>
+            <Grid item xs={12} sm={6}>
+              <TimePicker label="Heure (réception, optionnel)" value={heureReception}
+                onChange={setHeureReception} ampm={false}
+                slotProps={{ textField: { fullWidth: true } }} />
+            </Grid>
+            <Grid item xs={12} sm={6} />
             <Grid item xs={12}>
               <LieuPicker label="Lieu secondaire (réception, optionnel)" value={form.lieu_reception}
                 onChange={(v) => setForm({ ...form, lieu_reception: v })} />

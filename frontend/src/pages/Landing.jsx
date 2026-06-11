@@ -22,7 +22,7 @@ const FONCTIONS = [
   { icon: <MailOutlineIcon />, titre: "RSVP en ligne", desc: "Vos invités confirment leur présence en un clic, avec questions personnalisées (menu, accompagnants…)." },
   { icon: <QrCodeScannerIcon />, titre: "Pointage le jour J", desc: "Scannez les QR à l'entrée, même hors-ligne. Numéro de table affiché à l'accueil." },
   { icon: <EventSeatIcon />, titre: "Plan de table", desc: "Placez vos invités visuellement, avec jauge d'occupation par table." },
-  { icon: <VolunteerActivismIcon />, titre: "Cagnotte", desc: "Recevez les contributions de vos invités directement par carte ou mobile money." },
+  { icon: <VolunteerActivismIcon />, titre: "Cagnotte", desc: "Recevez les contributions de vos invités directement par carte bancaire." },
   { icon: <CollectionsIcon />, titre: "Galerie live", desc: "Une galerie partagée où chacun dépose ses photos pendant l'événement." },
 ];
 
@@ -203,7 +203,7 @@ export default function Landing() {
         </Typography>
         <Typography textAlign="center" variant="body2" color="text.secondary" sx={{ mb: 5 }}>
           Sans frais cachés : le prix affiché est le seul. Paiement unique par événement,
-          sécurisé par Stripe (carte) ou mobile money. Aucun abonnement imposé.
+          sécurisé par Stripe (carte bancaire). Aucun abonnement imposé.
         </Typography>
         <Grid container spacing={3} justifyContent="center">
           {PLANS.map((p) => (

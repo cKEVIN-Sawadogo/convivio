@@ -312,7 +312,7 @@ function CagnotteOrga({ id, ev, onChange }) {
     <Box>
       <Typography variant="h6" gutterBottom>Cagnotte</Typography>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Permettez à vos invités de contribuer financièrement (mobile money) depuis la page publique.
+        Permettez à vos invités de contribuer financièrement (par carte) depuis la page publique.
       </Typography>
       <Stack spacing={2} sx={{ maxWidth: 520 }}>
         <TextField select size="small" label="État" value={active ? "1" : "0"}
@@ -324,7 +324,7 @@ function CagnotteOrga({ id, ev, onChange }) {
           onChange={(e) => setTitre(e.target.value)} />
         <TextField size="small" label="Message aux invités" value={message} multiline minRows={2}
           onChange={(e) => setMessage(e.target.value)} />
-        <TextField size="small" label="Objectif (FCFA, 0 = aucun)" type="number" value={objectif}
+        <TextField size="small" label={`Objectif (${ev?.devise || "CAD"}, 0 = aucun)`} type="number" value={objectif}
           onChange={(e) => setObjectif(e.target.value)} inputProps={{ min: 0 }} />
         <Box>
           <Button variant="contained" onClick={enregistrer} disabled={enreg}>
@@ -799,13 +799,13 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
       <Box sx={{ mt: 3 }}>
         <Typography variant="caption" color="text.secondary">Moyens de paiement acceptés</Typography>
         <Stack direction="row" spacing={1} flexWrap="wrap" gap={1} sx={{ mt: 0.5 }}>
-          {["Carte bancaire", "Orange Money", "Wave", "Moov Money"].map((m) => (
+          {["Carte bancaire", "Apple Pay", "Google Pay"].map((m) => (
             <Chip key={m} label={m} size="small" variant="outlined" />
           ))}
         </Stack>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-          Vous choisirez le moyen exact sur la page de paiement sécurisée. Le paiement n'est
-          validé qu'après confirmation de l'opérateur.
+          Paiement par carte via Stripe (page sécurisée). Selon votre pays, le montant peut
+          s'afficher dans votre devise locale au moment du paiement.
         </Typography>
       </Box>
     </Box>

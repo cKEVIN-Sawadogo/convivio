@@ -260,13 +260,14 @@ def _recto(event, invite, cle, photo_bytes, theme):
         _centre(draw, sous_titre, y, _font("serif_it", 24), texte); y += 44
     if event.get("date_ceremonie"):
         _centre(draw, event["date_ceremonie"], y, _font("serif", 34), texte); y += 50
-    if event.get("heure_ceremonie"):
-        _centre(draw, _fmt_heure(event["heure_ceremonie"]), y, _font("serif", 26), accent); y += 50
-
     y += 10
-    if event.get("lieu_ceremonie"):
-        _centre(draw, _espacer("cérémonie"), y, _font("sans", 16), accent); y += 28
-        _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 24), texte); y += 50
+    if event.get("lieu_ceremonie") or event.get("heure_ceremonie"):
+        label = "cérémonie"
+        if event.get("heure_ceremonie"):
+            label = f"cérémonie · {_fmt_heure(event['heure_ceremonie'])}"
+        _centre(draw, _espacer(label), y, _font("sans", 16), accent); y += 28
+        if event.get("lieu_ceremonie"):
+            _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 24), texte); y += 50
     if event.get("lieu_reception") or event.get("heure_reception"):
         label = "réception"
         if event.get("heure_reception"):
@@ -319,18 +320,20 @@ def _verso(event, invite, theme):
 
     y = 120
     _centre(draw, _espacer("programme"), y, _font("sans", 18), accent); y += 70
-    # Cérémonie
-    if event.get("heure_ceremonie"):
-        _centre(draw, _fmt_heure(event["heure_ceremonie"]), y, _font("serif_bold", 30), texte_v); y += 42
+    # Cérémonie (heure en ligne avec le label, comme au recto)
     if event.get("heure_ceremonie") or event.get("lieu_ceremonie"):
-        _centre(draw, "Cérémonie", y, _font("serif", 24), texte_v); y += 44
+        label = "Cérémonie"
+        if event.get("heure_ceremonie"):
+            label = f"Cérémonie · {_fmt_heure(event['heure_ceremonie'])}"
+        _centre(draw, label, y, _font("serif_bold", 26), texte_v); y += 44
     if event.get("lieu_ceremonie"):
         _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 22), texte_v); y += 56
-    # Réception (heure juste avant)
-    if event.get("heure_reception"):
-        _centre(draw, _fmt_heure(event["heure_reception"]), y, _font("serif_bold", 30), texte_v); y += 42
+    # Réception (heure en ligne avec le label)
     if event.get("heure_reception") or event.get("lieu_reception"):
-        _centre(draw, "Réception", y, _font("serif", 24), texte_v); y += 44
+        label = "Réception"
+        if event.get("heure_reception"):
+            label = f"Réception · {_fmt_heure(event['heure_reception'])}"
+        _centre(draw, label, y, _font("serif_bold", 26), texte_v); y += 44
     if event.get("lieu_reception"):
         _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 22), texte_v); y += 56
 

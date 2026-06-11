@@ -191,6 +191,19 @@ def _resoudre_couleurs(event, theme):
     return fond, accent, texte
 
 
+def _font_ajuste(draw, texte, nom, taille_max, largeur_max):
+    """Renvoie la plus grande police (<= taille_max) pour que `texte` tienne
+    dans `largeur_max`. Évite que les longs titres débordent du cadre."""
+    t = taille_max
+    while t > 24:
+        f = _font(nom, t)
+        bb = draw.textbbox((0, 0), texte, font=f)
+        if bb[2] - bb[0] <= largeur_max:
+            return f
+        t -= 2
+    return _font(nom, 24)
+
+
 def _recto(event, invite, cle, photo_bytes, theme):
     fond, accent, texte = _resoudre_couleurs(event, theme)
     img = Image.new("RGB", (LARGEUR, HAUTEUR), fond)
@@ -240,7 +253,8 @@ def _recto(event, invite, cle, photo_bytes, theme):
         _centre(draw, familles, y, _font("serif_it", 20), accent); y += 38
     intro = (event.get("texte_intro") or "").strip() or te.intro_par_defaut(event.get("type"))
     _centre(draw, intro, y, _font("serif_it", 26), texte); y += 58
-    _centre(draw, te.titre_evenement(event), y, _font("serif_bold", 64), accent); y += 100
+    titre = te.titre_evenement(event)
+    _centre(draw, titre, y, _font_ajuste(draw, titre, "serif_bold", 64, LARGEUR - 130), accent); y += 100
     sous_titre = (event.get("sous_titre") or "").strip()
     if sous_titre:
         _centre(draw, sous_titre, y, _font("serif_it", 24), texte); y += 44
@@ -276,10 +290,12 @@ def _recto(event, invite, cle, photo_bytes, theme):
     QR_BOX = 240
     qr = _qr_image(payload, QR_BOX - 20)
 
-    # Hauteur totale du bloc bas (séparateur → code), pour l'ancrer depuis le bas.
+    # Hauteur totale du bloc bas (séparateur → code).
     bloc_h = 22 + 30 + 55 + QR_BOX + 12 + 26 + 22
-    # Ancrage strict en bas : le bloc (et donc le QR) reste toujours dans le cadre.
-    y = HAUTEUR - 45 - bloc_h
+    # Placement : toujours APRÈS le contenu du haut (marge de 24 px → aucun
+    # chevauchement), ancré vers le bas s'il reste de la place, et borné en bas
+    # pour que le QR ne sorte jamais du cadre.
+    y = min(max(y + 24, HAUTEUR - 45 - bloc_h), HAUTEUR - 30 - bloc_h)
 
     draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
     _centre(draw, _espacer("invitation pour"), y, _font("sans", 15), accent); y += 30

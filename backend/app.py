@@ -1293,7 +1293,7 @@ def create_app():
             "heure": ev.heure_ceremonie,
             "lieu_ceremonie": ev.lieu_ceremonie,
             "lieu_reception": ev.lieu_reception,
-            "mot_hotes": ev.texte_intro,
+            "mot_hotes": types_evenement.phrase_publique(ev.type),
             "message": ev.message_verso,
             "couleur_primaire": ev.couleur_primaire,
             "couleur_secondaire": ev.couleur_secondaire,

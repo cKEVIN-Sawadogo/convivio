@@ -276,7 +276,8 @@ def test_page_publique(client):
     assert r.status_code == 200
     d = r.get_json()
     assert d["id"] == ev["id"]
-    assert d["mot_hotes"] == "Bienvenue"
+    # La phrase publique est universelle, indépendante de la phrase de la carte (texte_intro)
+    assert d["mot_hotes"] and d["mot_hotes"] != "Bienvenue"
     assert "titre" in d and "motif" in d
     # Événement inexistant -> 404
     assert client.get("/api/public/evenement/inexistant").status_code == 404

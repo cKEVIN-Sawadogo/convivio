@@ -82,7 +82,15 @@ def create_app():
     # ---------------------------------------------------------------
     @app.get("/api/sante")
     def sante():
-        return {"statut": "ok", "env": config.ENV}
+        # Sonde de santé pour la surveillance (UptimeRobot, etc.) : vérifie aussi
+        # que la base répond. Renvoie 503 si la base est inaccessible, pour
+        # déclencher une alerte même quand le serveur web, lui, répond encore.
+        from sqlalchemy import text
+        try:
+            db().execute(text("SELECT 1"))
+        except Exception:
+            return jsonify({"statut": "degrade", "base": "ko", "env": config.ENV}), 503
+        return {"statut": "ok", "base": "ok", "env": config.ENV}
 
     # ---------------------------------------------------------------
     # Authentification

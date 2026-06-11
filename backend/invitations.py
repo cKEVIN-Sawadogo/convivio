@@ -268,11 +268,10 @@ def _recto(event, invite, cle, photo_bytes, theme):
         _centre(draw, _espacer(label), y, _font("sans", 16), accent); y += 28
         if event.get("lieu_ceremonie"):
             _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 24), texte); y += 50
-    if event.get("lieu_reception") or event.get("heure_reception"):
-        label = "réception"
-        if event.get("heure_reception"):
-            label = f"réception · {_fmt_heure(event['heure_reception'])}"
-        _centre(draw, _espacer(label), y, _font("sans", 16), accent); y += 28
+    # La réception ne s'affiche QUE si une heure de réception est définie.
+    if event.get("heure_reception"):
+        _centre(draw, _espacer(f"réception · {_fmt_heure(event['heure_reception'])}"),
+                y, _font("sans", 16), accent); y += 28
         if event.get("lieu_reception"):
             _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 24), texte); y += 50
 
@@ -328,14 +327,12 @@ def _verso(event, invite, theme):
         _centre(draw, label, y, _font("serif_bold", 26), texte_v); y += 44
     if event.get("lieu_ceremonie"):
         _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 22), texte_v); y += 56
-    # Réception (heure en ligne avec le label)
-    if event.get("heure_reception") or event.get("lieu_reception"):
-        label = "Réception"
-        if event.get("heure_reception"):
-            label = f"Réception · {_fmt_heure(event['heure_reception'])}"
-        _centre(draw, label, y, _font("serif_bold", 26), texte_v); y += 44
-    if event.get("lieu_reception"):
-        _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 22), texte_v); y += 56
+    # Réception : affichée uniquement si une heure de réception est définie.
+    if event.get("heure_reception"):
+        _centre(draw, f"Réception · {_fmt_heure(event['heure_reception'])}",
+                y, _font("serif_bold", 26), texte_v); y += 44
+        if event.get("lieu_reception"):
+            _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 22), texte_v); y += 56
 
     y += 30
     _centre(draw, _espacer("avec joie"), y, _font("sans", 14), accent); y += 40

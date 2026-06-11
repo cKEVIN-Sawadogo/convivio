@@ -293,10 +293,10 @@ def _recto(event, invite, cle, photo_bytes, theme):
 
     # Hauteur totale du bloc bas (séparateur → code).
     bloc_h = 22 + 30 + 55 + QR_BOX + 12 + 26 + 22
-    # Placement : toujours APRÈS le contenu du haut (marge de 24 px → aucun
-    # chevauchement), ancré vers le bas s'il reste de la place, et borné en bas
-    # pour que le QR ne sorte jamais du cadre.
-    y = min(max(y + 24, HAUTEUR - 45 - bloc_h), HAUTEUR - 30 - bloc_h)
+    # Le bloc suit DIRECTEMENT le contenu du haut (marge de respiration) : pas
+    # d'ancrage en bas, donc aucun grand vide au milieu quand il n'y a pas de photo.
+    # Borné en bas pour que le QR reste toujours dans le cadre (cas photo + texte long).
+    y = min(y + 48, HAUTEUR - 30 - bloc_h)
 
     draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
     _centre(draw, _espacer("invitation pour"), y, _font("sans", 15), accent); y += 30

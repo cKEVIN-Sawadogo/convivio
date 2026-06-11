@@ -88,11 +88,14 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
       while (securite < 1000) {
         securite += 1;
         const r = await api.genererInvitations(id, offset, 12);
-        total = r.total || 0;
-        fait += r.genere || 0;
-        offset = r.offset;
+        total = r.total || total;
+        const n = r.genere || 0;
+        fait += n;
+        // Avance de façon sûre (compat si le backend ne renvoie pas d'offset).
+        offset = typeof r.offset === "number" ? r.offset : offset + n;
         setMsg(total ? `Génération en cours… ${Math.min(fait, total)} / ${total}` : "Génération…");
-        if (r.fini) break;
+        // Arrêt : terminé, plus rien à générer, ou tout l'effectif est couvert.
+        if (r.fini || n === 0 || (total && offset >= total)) break;
       }
       setMsg(`${fait} invitation(s) générée(s).`);
       setVersion((v) => v + 1);

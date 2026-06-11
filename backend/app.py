@@ -824,17 +824,23 @@ def create_app():
             offset = max(0, int(request.args.get("offset", 0)))
         except (TypeError, ValueError):
             offset = 0
-        try:
-            limite = min(40, max(1, int(request.args.get("limite", 12))))
-        except (TypeError, ValueError):
-            limite = 12
         total = s.scalar(select(func.count()).select_from(Invite)
                          .where(Invite.evenement_id == evenement_id)) or 0
         if total == 0:
             return jsonify({"erreur": "Aucun invite a generer"}), 400
-        invs = s.scalars(
-            select(Invite).where(Invite.evenement_id == evenement_id)
-            .order_by(Invite.id).offset(offset).limit(limite)).all()
+        q = (select(Invite).where(Invite.evenement_id == evenement_id)
+             .order_by(Invite.id))
+        # Si `limite` est fourni → génération PAR LOTS (le front boucle). Sinon
+        # (ancien front, ou appel simple) → on génère TOUT en une fois, pour ne
+        # jamais s'arrêter à un lot partiel.
+        limite_param = request.args.get("limite")
+        if limite_param is not None:
+            try:
+                limite = min(40, max(1, int(limite_param)))
+            except (TypeError, ValueError):
+                limite = 12
+            q = q.offset(offset).limit(limite)
+        invs = s.scalars(q).all()
         # Le plan gratuit (≤25 invités) est pleinement utilisable : aucune
         # invitation n'est filigranée. La monétisation se fait sur le quota
         # d'invités (au-delà de 25, il faut un plan payant).

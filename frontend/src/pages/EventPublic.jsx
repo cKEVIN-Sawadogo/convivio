@@ -2,8 +2,9 @@ import { useEffect, useMemo, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Box, Container, Typography, Button, Stack, Alert, CircularProgress,
-  TextField, Divider, Chip, ImageList, ImageListItem,
+  TextField, Divider, Chip, ImageList, ImageListItem, ThemeProvider, CssBaseline,
 } from "@mui/material";
+import { makeTheme } from "../theme.js";
 import PlaceIcon from "@mui/icons-material/Place";
 import EventIcon from "@mui/icons-material/Event";
 import ScheduleIcon from "@mui/icons-material/Schedule";
@@ -45,7 +46,19 @@ function lienCarte(lieu) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lieu)}`;
 }
 
+// Page publique invité : thème clair forcé (lisible même en mode sombre du téléphone).
+const themeClair = makeTheme("light");
+
 export default function EventPublic() {
+  return (
+    <ThemeProvider theme={themeClair}>
+      <CssBaseline />
+      <EventPublicInner />
+    </ThemeProvider>
+  );
+}
+
+function EventPublicInner() {
   const { id, code: codeInvite } = useParams();
   const navigate = useNavigate();
   const [ev, setEv] = useState(null);
@@ -99,7 +112,8 @@ export default function EventPublic() {
       {/* Bandeau d'en-tête */}
       <Box
         sx={{
-          background: `linear-gradient(135deg, ${secondaire} 0%, ${primaire} 100%)`,
+          backgroundColor: secondaire,
+          backgroundImage: `linear-gradient(135deg, ${secondaire} 0%, ${primaire} 100%)`,
           color: "#fff", textAlign: "center", py: { xs: 7, md: 10 }, px: 2,
         }}
       >

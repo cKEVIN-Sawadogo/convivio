@@ -317,36 +317,59 @@ def _verso(event, invite, theme):
     draw = ImageDraw.Draw(img)
     draw.rectangle([25, 25, LARGEUR - 25, HAUTEUR - 25], outline=accent, width=2)
 
-    y = 120
-    _centre(draw, _espacer("programme"), y, _font("sans", 18), accent); y += 70
+    # --- Mise en page justifiée : le contenu occupe toute la hauteur de la carte ---
+    # On regroupe le contenu en blocs, puis on répartit l'espace libre entre eux
+    # (espaces souples) pour que le verso soit aéré et remplisse toute la page.
+    HAUT, BAS = 95, HAUTEUR - 75
+    groupes = []  # chaque groupe = liste de (texte, police, couleur, hauteur_ligne)
+
+    groupes.append([(_espacer("programme"), _font("sans", 18), accent, 30)])
+
     # Cérémonie (heure en ligne avec le label, comme au recto)
+    g = []
     if event.get("heure_ceremonie") or event.get("lieu_ceremonie"):
         label = "Cérémonie"
         if event.get("heure_ceremonie"):
             label = f"Cérémonie · {_fmt_heure(event['heure_ceremonie'])}"
-        _centre(draw, label, y, _font("serif_bold", 26), texte_v); y += 44
-    if event.get("lieu_ceremonie"):
-        _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 22), texte_v); y += 56
+        g.append((label, _font("serif_bold", 28), texte_v, 42))
+        if event.get("lieu_ceremonie"):
+            g.append((_lieu_court(event["lieu_ceremonie"]), _font("serif", 22), texte_v, 36))
+    if g:
+        groupes.append(g)
+
     # Réception : affichée uniquement si une heure de réception est définie.
     if event.get("heure_reception"):
-        _centre(draw, f"Réception · {_fmt_heure(event['heure_reception'])}",
-                y, _font("serif_bold", 26), texte_v); y += 44
+        g = [(f"Réception · {_fmt_heure(event['heure_reception'])}", _font("serif_bold", 28), texte_v, 42)]
         if event.get("lieu_reception"):
-            _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 22), texte_v); y += 56
+            g.append((_lieu_court(event["lieu_reception"]), _font("serif", 22), texte_v, 36))
+        groupes.append(g)
 
-    y += 30
-    _centre(draw, _espacer("avec joie"), y, _font("sans", 14), accent); y += 40
     msg = (event.get("message_verso") or "").strip() or (
         "Votre présence est le plus beau des cadeaux. "
         "Nous serons honorés de partager ce jour avec vous.")
-    for ligne in textwrap.wrap(msg, width=42):
-        _centre(draw, ligne, y, _font("serif_it", 22), texte_v); y += 36
+    gmsg = [(_espacer("avec joie"), _font("sans", 14), accent, 36)]
+    for ligne in textwrap.wrap(msg, width=38):
+        gmsg.append((ligne, _font("serif_it", 23), texte_v, 44))
+    groupes.append(gmsg)
 
     acc = invite.get("accompagnants") or []
     if acc:
-        y += 40
-        _centre(draw, _espacer("vos accompagnants"), y, _font("sans", 13), accent); y += 32
-        _centre(draw, " . ".join(str(a) for a in acc), y, _font("serif", 20), texte_v)
+        groupes.append([
+            (_espacer("vos accompagnants"), _font("sans", 13), accent, 32),
+            (" · ".join(str(a) for a in acc), _font("serif", 20), texte_v, 32),
+        ])
+
+    contenu_h = sum(h for grp in groupes for (_, _, _, h) in grp)
+    n_gaps = max(1, len(groupes) - 1)
+    espace = (BAS - HAUT) - contenu_h
+    gap = int(max(30, espace / n_gaps)) if espace > 0 else 30
+
+    y = HAUT
+    for i, grp in enumerate(groupes):
+        for (txt, police, couleur, h) in grp:
+            _centre(draw, txt, int(y), police, couleur); y += h
+        if i < len(groupes) - 1:
+            y += gap
     return img
 
 

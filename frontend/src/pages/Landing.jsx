@@ -1,7 +1,9 @@
 import { Link as RouterLink } from "react-router-dom";
 import {
   Box, Container, Typography, Button, Grid, Stack, Chip, Link, Divider,
+  ThemeProvider, CssBaseline,
 } from "@mui/material";
+import { makeTheme } from "../theme.js";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import EventSeatIcon from "@mui/icons-material/EventSeat";
@@ -16,6 +18,11 @@ import PriceCheckIcon from "@mui/icons-material/PriceCheck";
 
 const INK = "#0F172A";
 const BLUE = "#2563EB";
+
+// Page publique : on force le thème CLAIR, quelle que soit la préférence
+// (mode sombre) du téléphone. Sinon, le texte hérité du thème devient clair
+// et disparaît sur les fonds blancs de la page.
+const themeClair = makeTheme("light");
 
 const FONCTIONS = [
   { icon: <QrCode2Icon />, titre: "Invitations + QR sécurisé", desc: "Des faire-part personnalisés avec un QR signé, infalsifiable, propre à chaque événement." },
@@ -58,6 +65,8 @@ const PLANS = [
 
 export default function Landing() {
   return (
+    <ThemeProvider theme={themeClair}>
+    <CssBaseline />
     <Box sx={{ bgcolor: "#fff" }}>
       {/* Barre simple */}
       <Box sx={{ position: "sticky", top: 0, zIndex: 10, bgcolor: "rgba(255,255,255,0.9)",
@@ -77,7 +86,8 @@ export default function Landing() {
       </Box>
 
       {/* Héros */}
-      <Box sx={{ background: `linear-gradient(160deg, ${INK} 0%, #1e293b 60%, ${BLUE} 160%)`,
+      <Box sx={{ backgroundColor: INK,
+        backgroundImage: `linear-gradient(160deg, ${INK} 0%, #1e293b 60%, ${BLUE} 140%)`,
         color: "#fff", py: { xs: 7, md: 12 } }}>
         <Container maxWidth="md" sx={{ textAlign: "center" }}>
           <Chip label="Mariages · Anniversaires · Galas · Conférences · Concerts"
@@ -266,5 +276,6 @@ export default function Landing() {
         </Stack>
       </Container>
     </Box>
+    </ThemeProvider>
   );
 }

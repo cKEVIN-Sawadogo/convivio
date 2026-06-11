@@ -78,7 +78,8 @@ export const api = {
   listerInvites: (id) => req("GET", `/api/evenements/${id}/invites`),
   ajouterInvite: (id, p) => req("POST", `/api/evenements/${id}/invites`, p),
   // Génération des invitations
-  genererInvitations: (id) => req("POST", `/api/evenements/${id}/generer`),
+  genererInvitations: (id, offset = 0, limite = 12) =>
+    req("POST", `/api/evenements/${id}/generer?offset=${offset}&limite=${limite}`),
   // Stats & paiement
   statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
   payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),

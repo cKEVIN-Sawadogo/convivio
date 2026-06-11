@@ -1,11 +1,17 @@
 import { useNavigate } from "react-router-dom";
-import { Box, Container, Typography, Button, Divider } from "@mui/material";
+import { Box, Container, Typography, Button, Divider, ThemeProvider, CssBaseline } from "@mui/material";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
+import { makeTheme } from "../theme.js";
+
+// Pages légales publiques : thème clair forcé (lisibles même si le téléphone est en mode sombre).
+const themeClair = makeTheme("light");
 
 // Cadre de présentation commun aux pages légales (public, lisible).
 export default function CadreLegal({ titre, maj, children }) {
   const nav = useNavigate();
   return (
+    <ThemeProvider theme={themeClair}>
+    <CssBaseline />
     <Box sx={{ minHeight: "100vh", bgcolor: "#F6F8FB", py: { xs: 3, md: 5 } }}>
       <Container maxWidth="md">
         <Button startIcon={<ArrowBackIcon />} onClick={() => nav(-1)} sx={{ mb: 2 }}>
@@ -26,5 +32,6 @@ export default function CadreLegal({ titre, maj, children }) {
         </Box>
       </Container>
     </Box>
+    </ThemeProvider>
   );
 }

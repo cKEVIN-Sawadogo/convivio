@@ -82,10 +82,21 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   const generer = async () => {
     setErr(""); setMsg(""); setCharge(true);
     try {
-      const r = await api.genererInvitations(id);
-      setMsg(`${r.genere} invitation(s) générée(s).`);
+      // Génération par lots : chaque requête traite ~12 invités (courte → pas de
+      // timeout/504). On boucle jusqu'à `fini` en affichant la progression.
+      let offset = 0, fait = 0, total = 0, securite = 0;
+      while (securite < 1000) {
+        securite += 1;
+        const r = await api.genererInvitations(id, offset, 12);
+        total = r.total || 0;
+        fait += r.genere || 0;
+        offset = r.offset;
+        setMsg(total ? `Génération en cours… ${Math.min(fait, total)} / ${total}` : "Génération…");
+        if (r.fini) break;
+      }
+      setMsg(`${fait} invitation(s) générée(s).`);
       setVersion((v) => v + 1);
-      toast(`${r.genere} invitation(s) générée(s)`);
+      toast(`${fait} invitation(s) générée(s)`);
       onChange && onChange();
     } catch (e) { setErr(e.message); }
     finally { setCharge(false); }

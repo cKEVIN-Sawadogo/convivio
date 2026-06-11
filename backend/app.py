@@ -817,9 +817,24 @@ def create_app():
     def generer_invitations(evenement_id):
         import invitations
         s = db()
-        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
-        if not invs:
+        # Génération PAR LOTS : on traite une tranche d'invités par requête pour
+        # éviter qu'un gros événement dépasse le délai d'un proxy (erreur 504).
+        # Le front rappelle l'endpoint avec un offset croissant jusqu'à `fini`.
+        try:
+            offset = max(0, int(request.args.get("offset", 0)))
+        except (TypeError, ValueError):
+            offset = 0
+        try:
+            limite = min(40, max(1, int(request.args.get("limite", 12))))
+        except (TypeError, ValueError):
+            limite = 12
+        total = s.scalar(select(func.count()).select_from(Invite)
+                         .where(Invite.evenement_id == evenement_id)) or 0
+        if total == 0:
             return jsonify({"erreur": "Aucun invite a generer"}), 400
+        invs = s.scalars(
+            select(Invite).where(Invite.evenement_id == evenement_id)
+            .order_by(Invite.id).offset(offset).limit(limite)).all()
         # Le plan gratuit (≤25 invités) est pleinement utilisable : aucune
         # invitation n'est filigranée. La monétisation se fait sur le quota
         # d'invités (au-delà de 25, il faut un plan payant).
@@ -851,7 +866,14 @@ def create_app():
                 inv.statut = "genere"
             genere += 1
         s.commit()
-        return jsonify({"genere": genere, "filigrane": False})
+        offset_suivant = offset + len(invs)
+        return jsonify({
+            "genere": genere,
+            "offset": offset_suivant,
+            "total": total,
+            "fini": offset_suivant >= total,
+            "filigrane": False,
+        })
 
     def _servir_image(evenement_id, code, fichier):
         from flask import send_file

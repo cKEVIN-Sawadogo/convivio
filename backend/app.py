@@ -1115,6 +1115,7 @@ def create_app():
         if not ev or not inv:
             return jsonify({"erreur": "Invitation introuvable"}), 404
         evd = ev.to_dict()
+        tbl = s.get(Table, inv.table_id) if inv.table_id else None
         return jsonify({
             "evenement": {
                 "type": ev.type,
@@ -1129,6 +1130,7 @@ def create_app():
                 "nb_accompagnants_prevus": len(json.loads(inv.accompagnants or "[]")),
                 "rsvp_reponse": inv.rsvp_reponse, "rsvp_nb": inv.rsvp_nb,
                 "rsvp_extra": json.loads(inv.rsvp_extra or "{}"),
+                "table": tbl.nom if tbl else None,
             },
         })
 
@@ -1174,7 +1176,10 @@ def create_app():
                     f"{nom_inv} {etat}.{extra}", html=html)
         except Exception:
             app.logger.exception("Echec notification RSVP")
-        return jsonify({"ok": True})
+        # Renvoie la table assignée (le cas échéant) pour l'afficher à l'invité
+        # juste après qu'il a confirmé sa présence.
+        tbl = s.get(Table, inv.table_id) if inv.table_id else None
+        return jsonify({"ok": True, "table": tbl.nom if tbl else None})
 
     # ---------------------------------------------------------------
     # Plan de table : tables et affectation des invités

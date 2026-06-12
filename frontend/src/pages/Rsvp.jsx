@@ -21,6 +21,7 @@ export default function Rsvp() {
   const [extra, setExtra] = useState({});
   const [envoye, setEnvoye] = useState(false);
   const [charge, setCharge] = useState(false);
+  const [table, setTable] = useState(null);
 
   useEffect(() => {
     rsvpInfo(id, code)
@@ -29,6 +30,7 @@ export default function Rsvp() {
         setReponse(d.invite.rsvp_reponse || "");
         setNb(d.invite.rsvp_nb || d.invite.nb_accompagnants_prevus || 0);
         setExtra(d.invite.rsvp_extra || {});
+        setTable(d.invite.table || null);
       })
       .catch((e) => setErreur(e.message));
   }, [id, code]);
@@ -37,7 +39,8 @@ export default function Rsvp() {
     if (!reponse) return;
     setCharge(true); setErreur("");
     try {
-      await rsvpRepondre(id, code, { reponse, nb, message, extra });
+      const r = await rsvpRepondre(id, code, { reponse, nb, message, extra });
+      setTable(r?.table || null);
       setEnvoye(true);
     } catch (e) { setErreur(e.message); } finally { setCharge(false); }
   };
@@ -61,11 +64,18 @@ export default function Rsvp() {
       <Cadre>
         <CheckCircleIcon sx={{ fontSize: 56, color: "success.main" }} />
         <Typography variant="h5" mt={1} gutterBottom>Merci !</Typography>
-        <Typography color="text.secondary" mb={3}>
+        <Typography color="text.secondary" mb={reponse === "present" && table ? 2 : 3}>
           {reponse === "present"
             ? "Votre présence est confirmée. À très bientôt !"
             : "Votre réponse a bien été enregistrée."}
         </Typography>
+        {reponse === "present" && table && (
+          <Box sx={{ mb: 3, p: 1.5, borderRadius: 2, display: "inline-block",
+            bgcolor: "action.hover", border: "1px solid", borderColor: "divider" }}>
+            <Typography variant="caption" color="text.secondary" display="block">Votre place</Typography>
+            <Typography variant="h6" fontWeight={800} color="primary.dark">{table}</Typography>
+          </Box>
+        )}
         <Stack spacing={1}>
           {reponse === "present" && ev.date && (
             <Button variant="contained" startIcon={<EventAvailableIcon />}

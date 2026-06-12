@@ -286,12 +286,14 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
   const [envoye, setEnvoye] = useState(false);
   const [charge, setCharge] = useState(false);
   const [err, setErr] = useState("");
+  const [table, setTable] = useState(null);
 
   useEffect(() => {
     if (invite) {
       setReponse(invite.rsvp_reponse || "");
       setNb(invite.rsvp_nb || invite.nb_accompagnants_prevus || 0);
       setExtra(invite.rsvp_extra || {});
+      setTable(invite.table || null);
     }
   }, [invite]);
 
@@ -302,7 +304,8 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
     if (!reponse) return;
     setCharge(true); setErr("");
     try {
-      await rsvpRepondre(id, code, { reponse, nb, message, extra });
+      const r = await rsvpRepondre(id, code, { reponse, nb, message, extra });
+      setTable(r?.table || null);
       setEnvoye(true);
     } catch (e) { setErr(e.message); } finally { setCharge(false); }
   };
@@ -318,6 +321,15 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
             ? "Votre présence est confirmée. À très bientôt !"
             : "Votre réponse a bien été enregistrée."}
         </Typography>
+        {reponse === "present" && table && (
+          <Box sx={{ mb: 2, p: 1.5, borderRadius: 2, display: "inline-block",
+            bgcolor: "rgba(0,0,0,0.04)", border: "1px solid", borderColor: "divider" }}>
+            <Typography variant="caption" color="text.secondary" display="block">Votre place</Typography>
+            <Typography variant="h6" fontWeight={800} sx={{ color: couleur }}>
+              {table}
+            </Typography>
+          </Box>
+        )}
         {reponse === "present" && (
           <Stack spacing={1.5} alignItems="center">
             <Box component="img" src={publicInviteApercuUrl(id, code)} alt="Votre invitation"

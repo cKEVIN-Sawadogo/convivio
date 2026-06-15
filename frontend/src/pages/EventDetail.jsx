@@ -596,7 +596,7 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
     try {
       await api.ajouterInvite(id, {
         nom: form.nom, prenom: form.prenom, cote: form.cote,
-        telephone: form.telephone,
+        telephone: form.telephone, accompagnants_max: form.accompagnants_max || 0,
       });
       setOuvert(false); setForm({}); onChange();
     } catch (e) { setErr(e.message); }
@@ -692,6 +692,11 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
             )}
             <TextField label="Téléphone" value={form.telephone || ""}
               onChange={(e) => setForm({ ...form, telephone: e.target.value })} />
+            <TextField label="Accompagnants autorisés" type="number"
+              value={form.accompagnants_max ?? 0}
+              helperText="Nombre de personnes que cet invité peut amener (0 = il vient seul)."
+              onChange={(e) => setForm({ ...form, accompagnants_max: Math.max(0, parseInt(e.target.value || "0", 10)) })}
+              inputProps={{ min: 0 }} />
           </Stack>
         </DialogContent>
         <DialogActions>

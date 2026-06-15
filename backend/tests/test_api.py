@@ -205,7 +205,7 @@ def test_rsvp_flux(client):
     j = _inscrire(client, "rsvp@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                json={"nom": "Diallo", "prenom": "Awa", "code": "RS1"})
+                json={"nom": "Diallo", "prenom": "Awa", "code": "RS1", "accompagnants_max": 2})
     # Page publique accessible sans jeton
     info = client.get(f"/api/rsvp/{ev['id']}/RS1").get_json()
     assert info["invite"]["prenom"] == "Awa"
@@ -213,6 +213,10 @@ def test_rsvp_flux(client):
     client.post(f"/api/rsvp/{ev['id']}/RS1", json={"reponse": "present", "nb": 2})
     invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
     assert invs[0]["statut"] == "confirme"
+    assert invs[0]["rsvp_nb"] == 2
+    # Modèle A : l'invité ne peut pas dépasser l'allocation (max 2) → plafonné.
+    client.post(f"/api/rsvp/{ev['id']}/RS1", json={"reponse": "present", "nb": 9})
+    invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
     assert invs[0]["rsvp_nb"] == 2
 
 
@@ -257,7 +261,7 @@ def test_stats_rsvp(client):
     j = _inscrire(client, "stat@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                json={"nom": "B", "code": "SX1"})
+                json={"nom": "B", "code": "SX1", "accompagnants_max": 3})
     client.post(f"/api/rsvp/{ev['id']}/SX1", json={"reponse": "present", "nb": 3})
     st = client.get(f"/api/evenements/{ev['id']}/statistiques", headers=_auth(j)).get_json()
     assert st["confirmes"] == 1

@@ -174,7 +174,10 @@ class Invite(Base):
     nom: Mapped[str] = mapped_column(String(120), nullable=False)
     prenom: Mapped[str] = mapped_column(String(120), default="")
     cote: Mapped[str] = mapped_column(String(20), default="")
-    accompagnants: Mapped[str] = mapped_column(Text, default="[]")  # JSON serialise
+    accompagnants: Mapped[str] = mapped_column(Text, default="[]")  # JSON : noms (optionnel)
+    # Allocation : nombre d'accompagnants AUTORISÉS par l'organisateur (modèle A).
+    # Source unique : la carte l'affiche, le RSVP le plafonne, la porte s'y conforme.
+    accompagnants_max: Mapped[int] = mapped_column(Integer, default=0)
     telephone: Mapped[str] = mapped_column(String(40), default="")
     statut: Mapped[str] = mapped_column(String(20), default="en_attente")
     # Plan de table : table à laquelle l'invité est affecté (ou None = non placé)
@@ -199,6 +202,8 @@ class Invite(Base):
             "prenom": self.prenom,
             "cote": self.cote,
             "accompagnants": json.loads(self.accompagnants or "[]"),
+            # Allocation effective : valeur explicite, sinon longueur de la liste de noms.
+            "accompagnants_max": self.accompagnants_max or len(json.loads(self.accompagnants or "[]")),
             "telephone": self.telephone,
             "statut": self.statut,
             "rsvp_reponse": self.rsvp_reponse,

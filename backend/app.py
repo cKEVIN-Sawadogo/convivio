@@ -370,6 +370,10 @@ def create_app():
         if not g.compte.abonnement_actif and nb >= g.evenement.quota_invites:
             return jsonify({"erreur": "Quota d'invites atteint pour ce plan"}), 402
         code = (data.get("code") or "").strip() or _code_auto(s, evenement_id)
+        try:
+            acc_max = max(0, int(data.get("accompagnants_max", 0) or 0))
+        except (TypeError, ValueError):
+            acc_max = 0
         inv = Invite(
             evenement_id=evenement_id,
             code=code,
@@ -378,6 +382,7 @@ def create_app():
             cote=data.get("cote", ""),
             telephone=data.get("telephone", ""),
             accompagnants=json.dumps(data.get("accompagnants", []), ensure_ascii=False),
+            accompagnants_max=acc_max,
         )
         s.add(inv)
         s.commit()
@@ -1127,7 +1132,8 @@ def create_app():
             },
             "invite": {
                 "prenom": inv.prenom, "nom": inv.nom,
-                "nb_accompagnants_prevus": len(json.loads(inv.accompagnants or "[]")),
+                # Allocation : nombre d'accompagnants autorisés (plafond du RSVP).
+                "accompagnants_max": inv.accompagnants_max or len(json.loads(inv.accompagnants or "[]")),
                 "rsvp_reponse": inv.rsvp_reponse, "rsvp_nb": inv.rsvp_nb,
                 "rsvp_extra": json.loads(inv.rsvp_extra or "{}"),
                 "table": tbl.nom if tbl else None,
@@ -1149,10 +1155,14 @@ def create_app():
         if not ev or not inv:
             return jsonify({"erreur": "Invitation introuvable"}), 404
         inv.rsvp_reponse = reponse
+        # Plafond = allocation décidée par l'organisateur (modèle A) : l'invité ne
+        # peut jamais confirmer plus d'accompagnants que ce qui lui est autorisé.
+        alloc = inv.accompagnants_max or len(json.loads(inv.accompagnants or "[]"))
         try:
-            inv.rsvp_nb = max(0, int(data.get("nb", 0) or 0))
+            demande = max(0, int(data.get("nb", 0) or 0))
         except (TypeError, ValueError):
-            inv.rsvp_nb = 0
+            demande = 0
+        inv.rsvp_nb = min(demande, alloc) if reponse == "present" else 0
         inv.rsvp_message = (data.get("message") or "")[:500]
         questions = json.loads(ev.questions_rsvp or "[]")
         inv.rsvp_extra = json.dumps(_filtrer_extra(data.get("extra"), questions), ensure_ascii=False)

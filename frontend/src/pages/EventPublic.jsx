@@ -291,7 +291,7 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
   useEffect(() => {
     if (invite) {
       setReponse(invite.rsvp_reponse || "");
-      setNb(invite.rsvp_nb || invite.nb_accompagnants_prevus || 0);
+      setNb(invite.rsvp_nb || 0);
       setExtra(invite.rsvp_extra || {});
       setTable(invite.table || null);
     }
@@ -372,9 +372,13 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
 
       {reponse === "present" && (
         <Stack spacing={2}>
-          <TextField label="Nombre d'accompagnants" type="number" value={nb} size="small"
-            onChange={(e) => setNb(Math.max(0, parseInt(e.target.value || "0", 10)))}
-            inputProps={{ min: 0 }} />
+          {(invite.accompagnants_max || 0) > 0 && (
+            <TextField label={`Accompagnants (max ${invite.accompagnants_max})`} type="number"
+              value={nb} size="small" helperText={`Vous pouvez venir avec jusqu'à ${invite.accompagnants_max} personne(s).`}
+              onChange={(e) => setNb(Math.min(invite.accompagnants_max,
+                Math.max(0, parseInt(e.target.value || "0", 10))))}
+              inputProps={{ min: 0, max: invite.accompagnants_max }} />
+          )}
           {questions.map((q) => (
             <TextField key={q.id} label={q.label} size="small"
               select={q.type === "choix"} value={extra[q.id] || ""}

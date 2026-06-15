@@ -28,7 +28,7 @@ export default function Rsvp() {
       .then((d) => {
         setData(d);
         setReponse(d.invite.rsvp_reponse || "");
-        setNb(d.invite.rsvp_nb || d.invite.nb_accompagnants_prevus || 0);
+        setNb(d.invite.rsvp_nb || 0);
         setExtra(d.invite.rsvp_extra || {});
         setTable(d.invite.table || null);
       })
@@ -120,10 +120,12 @@ export default function Rsvp() {
         <ToggleButton value="absent" color="error">Non, désolé</ToggleButton>
       </ToggleButtonGroup>
 
-      {reponse === "present" && (
-        <TextField label="Nombre d'accompagnants" type="number" value={nb}
-          onChange={(e) => setNb(Math.max(0, parseInt(e.target.value || "0", 10)))}
-          fullWidth sx={{ mb: 2 }} inputProps={{ min: 0 }} />
+      {reponse === "present" && (data.invite.accompagnants_max || 0) > 0 && (
+        <TextField label={`Accompagnants (max ${data.invite.accompagnants_max})`} type="number" value={nb}
+          helperText={`Vous pouvez venir avec jusqu'à ${data.invite.accompagnants_max} personne(s).`}
+          onChange={(e) => setNb(Math.min(data.invite.accompagnants_max,
+            Math.max(0, parseInt(e.target.value || "0", 10))))}
+          fullWidth sx={{ mb: 2 }} inputProps={{ min: 0, max: data.invite.accompagnants_max }} />
       )}
 
       {reponse === "present" && (data.evenement.questions_rsvp || []).map((q) => (

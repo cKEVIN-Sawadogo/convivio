@@ -281,12 +281,14 @@ def _recto(event, invite, cle, photo_bytes, theme):
     # la longueur des textes du haut ou la présence d'une photo.
     nom_aff = f"{invite.get('prenom','')} {invite.get('nom','')}".strip()
     acc = invite.get("accompagnants") or []
-    if acc:
+    # Modèle A : l'allocation (accompagnants_max) est la source unique.
+    nb_places = int(invite.get("accompagnants_max") or len(acc) or 0)
+    if nb_places > 0:
         nom_aff += " & famille"
 
     payload = qr_signing.encoder_qr(
         {"c": invite["code"], "n": invite.get("nom", ""),
-         "p": invite.get("prenom", ""), "acc": acc}, cle)
+         "p": invite.get("prenom", ""), "acc": nb_places}, cle)
     QR_BOX = 240
     qr = _qr_image(payload, QR_BOX - 20)
 
@@ -353,10 +355,14 @@ def _verso(event, invite, theme):
     groupes.append(gmsg)
 
     acc = invite.get("accompagnants") or []
-    if acc:
+    nb_places = int(invite.get("accompagnants_max") or len(acc) or 0)
+    if nb_places > 0:
+        # Si des noms sont fournis on les liste, sinon on indique le nombre autorisé.
+        detail = (" · ".join(str(a) for a in acc) if acc
+                  else f"avec {nb_places} accompagnant(s)")
         groupes.append([
             (_espacer("vos accompagnants"), _font("sans", 13), accent, 32),
-            (" · ".join(str(a) for a in acc), _font("serif", 20), texte_v, 32),
+            (detail, _font("serif", 20), texte_v, 32),
         ])
 
     contenu_h = sum(h for grp in groupes for (_, _, _, h) in grp)

@@ -136,6 +136,10 @@ def _fmt_heure(h):
     p = h.split(":")
     if len(p) == 2:
         hh, mm = p[0], p[1]
+        try:                       # retire le zéro initial de l'heure : '09' -> '9'
+            hh = str(int(hh))
+        except ValueError:
+            pass
         return f"{hh}h{mm}" if mm not in ("", "00") else f"{hh}h"
     return h
 

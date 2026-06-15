@@ -102,9 +102,11 @@ def phrase_publique(type_id) -> str:
     (`intro` / `texte_intro`) : elle s'affiche pour tout événement, sans
     dépendre de ce que l'organisateur a saisi sur sa carte.
     """
-    return config(type_id).get(
-        "phrase_publique",
-        "Nous serions honorés de partager ce moment avec vous.")
+    defaut = "Nous serions honorés de partager ce moment avec vous."
+    # Type inconnu -> phrase générique (et non la phrase du type par défaut).
+    if type_id not in TYPES:
+        return defaut
+    return TYPES[type_id].get("phrase_publique", defaut)
 
 
 def design(type_id) -> dict:

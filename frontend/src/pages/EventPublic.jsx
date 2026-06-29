@@ -15,6 +15,8 @@ import IosShareIcon from "@mui/icons-material/IosShare";
 import { LinearProgress } from "@mui/material";
 import { ToggleButton, ToggleButtonGroup, MenuItem } from "@mui/material";
 import { ajouterAuCalendrier, partager } from "../utils/agenda";
+import { useT } from "../i18n";
+import LangSwitcher from "../components/LangSwitcher";
 import { SkeletonPublic } from "../components/Loaders";
 import {
   publicEvenement, galerieListe, galerieImageUrl,
@@ -46,10 +48,11 @@ function lienCarte(lieu) {
   return `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(lieu)}`;
 }
 
-// Page publique invité : thème clair forcé (lisible même en mode sombre du téléphone).
-const themeClair = makeTheme("light");
-
+// Page publique invité : thème clair forcé (lisible même en mode sombre),
+// avec la direction d'écriture courante (RTL pour l'arabe).
 export default function EventPublic() {
+  const { dir } = useT();
+  const themeClair = useMemo(() => makeTheme("light", dir), [dir]);
   return (
     <ThemeProvider theme={themeClair}>
       <CssBaseline />
@@ -59,6 +62,7 @@ export default function EventPublic() {
 }
 
 function EventPublicInner() {
+  const { t } = useT();
   const { id, code: codeInvite } = useParams();
   const navigate = useNavigate();
   const [ev, setEv] = useState(null);
@@ -73,7 +77,7 @@ function EventPublicInner() {
     if (codeInvite) {
       rsvpInfo(id, codeInvite)
         .then((d) => setInvite(d.invite ? { ...d.invite, questions: d.evenement?.questions_rsvp || [] } : null))
-        .catch(() => setInviteErreur("Cette invitation est introuvable. Vérifiez votre lien."));
+        .catch(() => setInviteErreur(t("pub.inviteNotFound")));
     }
   }, [id, codeInvite]);
 
@@ -112,11 +116,15 @@ function EventPublicInner() {
       {/* Bandeau d'en-tête */}
       <Box
         sx={{
+          position: "relative",
           backgroundColor: secondaire,
           backgroundImage: `linear-gradient(135deg, ${secondaire} 0%, ${primaire} 100%)`,
           color: "#fff", textAlign: "center", py: { xs: 7, md: 10 }, px: 2,
         }}
       >
+        <Box sx={{ position: "absolute", top: 8, insetInlineEnd: 8 }}>
+          <LangSwitcher couleur="#fff" />
+        </Box>
         <Typography sx={{ fontSize: 54, lineHeight: 1, mb: 1 }}>{ev.motif || "✦"}</Typography>
         <Typography variant="h3" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
           {ev.titre}
@@ -128,7 +136,7 @@ function EventPublicInner() {
         )}
         {invite && (
           <Typography sx={{ mt: 1.5, opacity: 0.95 }}>
-            Bonjour {invite.prenom || invite.nom}, vous êtes convié(e).
+            {t("pub.hello", { name: invite.prenom || invite.nom })}
           </Typography>
         )}
         {ev.date && (
@@ -140,13 +148,14 @@ function EventPublicInner() {
         )}
         {rebours && !rebours.passe && (
           <Typography sx={{ mt: 2, opacity: 0.95 }}>
-            Plus que <b>{rebours.jours} jour{rebours.jours > 1 ? "s" : ""}</b>
-            {rebours.jours < 2 ? ` et ${rebours.heures} h` : ""} !
+            {rebours.jours < 2
+              ? t("pub.countdownSoon", { d: rebours.jours, h: rebours.heures })
+              : t("pub.countdownDays", { d: rebours.jours })}
           </Typography>
         )}
         {rebours?.passe && (
           <Typography sx={{ mt: 2, opacity: 0.9, fontStyle: "italic" }}>
-            Merci d'avoir partagé ce moment avec nous.
+            {t("pub.passed")}
           </Typography>
         )}
         <Stack direction="row" spacing={1.5} justifyContent="center" mt={3} flexWrap="wrap">
@@ -157,13 +166,13 @@ function EventPublicInner() {
                 lieu: ev.lieu_ceremonie, description: ev.mot_hotes,
               })}
               sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.6)" }} variant="outlined">
-              Ajouter à l'agenda
+              {t("pub.addCalendar")}
             </Button>
           )}
           <Button size="small" startIcon={<IosShareIcon />} variant="outlined"
             onClick={() => partager({ titre: ev.titre, texte: ev.titre, url: window.location.href })}
             sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.6)" }}>
-            Partager
+            {t("pub.share")}
           </Button>
         </Stack>
       </Box>
@@ -182,13 +191,13 @@ function EventPublicInner() {
           {/* Programme & lieux */}
           {(ev.lieu_ceremonie || ev.lieu_reception) && (
             <Carte>
-              <Titre icon={<ScheduleIcon />} couleur={primaire}>Programme</Titre>
+              <Titre icon={<ScheduleIcon />} couleur={primaire}>{t("pub.program")}</Titre>
               <Stack spacing={2} mt={1}>
                 {ev.lieu_ceremonie && (
-                  <Lieu nom="Cérémonie" lieu={ev.lieu_ceremonie} heure={ev.heure} couleur={primaire} />
+                  <Lieu nom={t("pub.ceremony")} lieu={ev.lieu_ceremonie} heure={ev.heure} couleur={primaire} />
                 )}
                 {ev.lieu_reception && (
-                  <Lieu nom="Réception" lieu={ev.lieu_reception} heure={ev.heure_reception} couleur={primaire} />
+                  <Lieu nom={t("pub.reception")} lieu={ev.lieu_reception} heure={ev.heure_reception} couleur={primaire} />
                 )}
               </Stack>
             </Carte>
@@ -196,24 +205,24 @@ function EventPublicInner() {
 
           {/* RSVP — personnalisé si on a le code de l'invité, sinon saisie du code */}
           <Carte>
-            <Titre couleur={primaire}>Confirmer ma présence</Titre>
+            <Titre couleur={primaire}>{t("pub.rsvpTitle")}</Titre>
             {codeInvite ? (
               <RsvpInline id={id} code={codeInvite} invite={invite} erreur={inviteErreur}
                 ev={ev} couleur={primaire} />
             ) : (
               <>
                 <Typography variant="body2" color="text.secondary" mt={0.5} mb={2}>
-                  Saisissez le code figurant sur votre invitation pour répondre.
+                  {t("pub.enterCodePrompt")}
                 </Typography>
                 <Stack direction="row" spacing={1}>
                   <TextField
-                    size="small" fullWidth placeholder="Code d'invitation" value={code}
+                    size="small" fullWidth placeholder={t("pub.codePlaceholder")} value={code}
                     onChange={(e) => setCode(e.target.value)}
                     onKeyDown={(e) => e.key === "Enter" && allerRsvp()}
                   />
                   <Button variant="contained" onClick={allerRsvp}
                     sx={{ bgcolor: primaire, "&:hover": { bgcolor: primaire, filter: "brightness(0.92)" } }}>
-                    Répondre
+                    {t("pub.respond")}
                   </Button>
                 </Stack>
               </>
@@ -247,7 +256,7 @@ function EventPublicInner() {
           {/* Galerie live */}
           {ev.galerie_active && photos.length > 0 && (
             <Carte>
-              <Titre icon={<CollectionsIcon />} couleur={primaire}>Galerie</Titre>
+              <Titre icon={<CollectionsIcon />} couleur={primaire}>{t("pub.gallery")}</Titre>
               <ImageList cols={3} gap={6} sx={{ mt: 1, mb: 0 }}>
                 {photos.slice(0, 12).map((p) => (
                   <ImageListItem key={p}>
@@ -258,7 +267,7 @@ function EventPublicInner() {
               </ImageList>
               <Button fullWidth sx={{ mt: 1, color: primaire }}
                 onClick={() => navigate(`/galerie/${id}`)}>
-                Voir toute la galerie & ajouter mes photos
+                {t("pub.viewGallery")}
               </Button>
             </Carte>
           )}
@@ -266,10 +275,10 @@ function EventPublicInner() {
           <Divider sx={{ pt: 1 }} />
           <Box sx={{ textAlign: "center", py: 1 }}>
             <Typography variant="caption" color="text.secondary" display="block">
-              Propulsé par <b>Convivio</b>
+              {t("pub.poweredBy")} <b>Convivio</b>
             </Typography>
             <Button size="small" href="/" sx={{ mt: 0.5 }}>
-              Organisez votre événement gratuitement →
+              {t("pub.viralCta")}
             </Button>
           </Box>
         </Stack>
@@ -279,6 +288,7 @@ function EventPublicInner() {
 }
 
 function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
+  const { t } = useT();
   const [reponse, setReponse] = useState("");
   const [nb, setNb] = useState(0);
   const [message, setMessage] = useState("");
@@ -315,16 +325,14 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
   if (envoye) {
     return (
       <Box textAlign="center" mt={1}>
-        <Typography variant="subtitle1" fontWeight={700} gutterBottom>Merci !</Typography>
+        <Typography variant="subtitle1" fontWeight={700} gutterBottom>{t("rsvp.thanks")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          {reponse === "present"
-            ? "Votre présence est confirmée. À très bientôt !"
-            : "Votre réponse a bien été enregistrée."}
+          {reponse === "present" ? t("rsvp.confirmedMsg") : t("rsvp.savedMsg")}
         </Typography>
         {reponse === "present" && table && (
           <Box sx={{ mb: 2, p: 1.5, borderRadius: 2, display: "inline-block",
             bgcolor: "rgba(0,0,0,0.04)", border: "1px solid", borderColor: "divider" }}>
-            <Typography variant="caption" color="text.secondary" display="block">Votre place</Typography>
+            <Typography variant="caption" color="text.secondary" display="block">{t("rsvp.yourSeat")}</Typography>
             <Typography variant="h6" fontWeight={800} sx={{ color: couleur }}>
               {table}
             </Typography>
@@ -338,23 +346,23 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
             <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center" useFlexGap>
               <Button size="small" variant="outlined"
                 onClick={() => window.open(publicInviteApercuUrl(id, code), "_blank")}>
-                Voir mon invitation
+                {t("rsvp.viewInvitation")}
               </Button>
               <Button size="small" variant="contained"
                 component="a" href={publicInviteApercuUrl(id, code)}
                 download={`invitation_${code}.png`}
                 sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
-                Télécharger
+                {t("rsvp.download")}
               </Button>
               {ev?.date && (
                 <Button size="small" startIcon={<EventAvailableIcon />}
                   onClick={() => ajouterAuCalendrier({
                     titre: ev.titre, date: ev.date, heure: ev.heure, lieu: ev.lieu_ceremonie })}>
-                  Agenda
+                  {t("rsvp.calendarShort")}
                 </Button>
               )}
             </Stack>
-            <Button size="small" onClick={() => setEnvoye(false)}>Modifier ma réponse</Button>
+            <Button size="small" onClick={() => setEnvoye(false)}>{t("rsvp.edit")}</Button>
           </Stack>
         )}
       </Box>
@@ -366,15 +374,15 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
       {err && <Alert severity="error" sx={{ mb: 1.5 }}>{err}</Alert>}
       <ToggleButtonGroup exclusive value={reponse} onChange={(_, v) => v && setReponse(v)}
         fullWidth sx={{ mb: 2 }}>
-        <ToggleButton value="present" color="success">Oui, je viens</ToggleButton>
-        <ToggleButton value="absent" color="error">Non, désolé</ToggleButton>
+        <ToggleButton value="present" color="success">{t("rsvp.yes")}</ToggleButton>
+        <ToggleButton value="absent" color="error">{t("rsvp.no")}</ToggleButton>
       </ToggleButtonGroup>
 
       {reponse === "present" && (
         <Stack spacing={2}>
           {(invite.accompagnants_max || 0) > 0 && (
-            <TextField label={`Accompagnants (max ${invite.accompagnants_max})`} type="number"
-              value={nb} size="small" helperText={`Vous pouvez venir avec jusqu'à ${invite.accompagnants_max} personne(s).`}
+            <TextField label={t("rsvp.companions", { n: invite.accompagnants_max })} type="number"
+              value={nb} size="small" helperText={t("rsvp.companionsHelp", { n: invite.accompagnants_max })}
               onChange={(e) => setNb(Math.min(invite.accompagnants_max,
                 Math.max(0, parseInt(e.target.value || "0", 10))))}
               inputProps={{ min: 0, max: invite.accompagnants_max }} />
@@ -391,18 +399,19 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
         </Stack>
       )}
 
-      <TextField label="Un mot pour les organisateurs (optionnel)" value={message} size="small"
+      <TextField label={t("rsvp.messageLabel")} value={message} size="small"
         onChange={(e) => setMessage(e.target.value)} fullWidth multiline minRows={2} sx={{ my: 2 }} />
 
       <Button variant="contained" fullWidth disabled={!reponse || charge} onClick={envoyer}
         sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
-        {charge ? "Envoi…" : "Envoyer ma réponse"}
+        {charge ? t("rsvp.sending") : t("rsvp.send")}
       </Button>
     </Box>
   );
 }
 
 function CagnotteContenu({ id, cagnotte, couleur }) {
+  const { t } = useT();
   const [donateur, setDonateur] = useState("");
   const [montant, setMontant] = useState("");
   const [message, setMessage] = useState("");
@@ -416,7 +425,7 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
   const minimum = ["XOF", "XAF"].includes(cagnotte.devise) ? 100 : 1;
   const contribuer = async () => {
     const m = parseInt(montant || "0", 10);
-    if (!m || m < minimum) { setErr(`Montant minimum : ${minimum} ${cagnotte.devise}`); return; }
+    if (!m || m < minimum) { setErr(t("cagnotte.minError", { min: minimum, devise: cagnotte.devise })); return; }
     setEnvoi(true); setErr("");
     try {
       const r = await cagnotteContribuer(id, { donateur, montant: m, message });
@@ -432,7 +441,7 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
         </Typography>
         {cagnotte.objectif > 0 && (
           <Typography variant="caption" color="text.secondary">
-            objectif {fmt(cagnotte.objectif)}
+            {t("cagnotte.goal", { x: fmt(cagnotte.objectif) })}
           </Typography>
         )}
       </Stack>
@@ -442,21 +451,21 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
             "& .MuiLinearProgress-bar": { bgcolor: couleur } }} />
       )}
       <Typography variant="caption" color="text.secondary">
-        {cagnotte.nb_contributions} contribution{cagnotte.nb_contributions > 1 ? "s" : ""}
+        {t("cagnotte.contributions", { n: cagnotte.nb_contributions })}
       </Typography>
 
       {err && <Alert severity="error" sx={{ my: 1 }}>{err}</Alert>}
 
       <Stack spacing={1.5} mt={2}>
-        <TextField size="small" label="Votre nom (optionnel)" value={donateur}
+        <TextField size="small" label={t("cagnotte.name")} value={donateur}
           onChange={(e) => setDonateur(e.target.value)} />
-        <TextField size="small" label={`Montant (${cagnotte.devise})`} type="number" value={montant}
+        <TextField size="small" label={t("cagnotte.amount", { devise: cagnotte.devise })} type="number" value={montant}
           onChange={(e) => setMontant(e.target.value)} inputProps={{ min: minimum }} />
-        <TextField size="small" label="Un mot (optionnel)" value={message} multiline minRows={2}
+        <TextField size="small" label={t("cagnotte.note")} value={message} multiline minRows={2}
           onChange={(e) => setMessage(e.target.value)} />
         <Button variant="contained" disabled={envoi} onClick={contribuer}
           sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
-          {envoi ? "Redirection…" : "Contribuer"}
+          {envoi ? t("cagnotte.redirecting") : t("cagnotte.contribute")}
         </Button>
       </Stack>
 
@@ -499,6 +508,7 @@ function Titre({ children, icon, couleur }) {
 }
 
 function Lieu({ nom, lieu, heure, couleur }) {
+  const { t } = useT();
   return (
     <Box>
       <Typography sx={{ fontWeight: 700 }}>{nom}{heure ? ` · ${heure}` : ""}</Typography>
@@ -508,7 +518,7 @@ function Lieu({ nom, lieu, heure, couleur }) {
       </Stack>
       <Button size="small" href={lienCarte(lieu)} target="_blank" rel="noopener"
         sx={{ mt: 0.5, color: couleur, pl: 0 }}>
-        Itinéraire →
+        {t("pub.directions")}
       </Button>
     </Box>
   );

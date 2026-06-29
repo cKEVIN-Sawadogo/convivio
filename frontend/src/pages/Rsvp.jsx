@@ -10,8 +10,10 @@ import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { rsvpInfo, rsvpRepondre } from "../api/client";
 import { ajouterAuCalendrier } from "../utils/agenda";
+import { useT } from "../i18n";
 
 export default function Rsvp() {
+  const { t } = useT();
   const { id, code } = useParams();
   const [data, setData] = useState(null);
   const [erreur, setErreur] = useState("");
@@ -63,16 +65,14 @@ export default function Rsvp() {
     return (
       <Cadre>
         <CheckCircleIcon sx={{ fontSize: 56, color: "success.main" }} />
-        <Typography variant="h5" mt={1} gutterBottom>Merci !</Typography>
+        <Typography variant="h5" mt={1} gutterBottom>{t("rsvp.thanks")}</Typography>
         <Typography color="text.secondary" mb={reponse === "present" && table ? 2 : 3}>
-          {reponse === "present"
-            ? "Votre présence est confirmée. À très bientôt !"
-            : "Votre réponse a bien été enregistrée."}
+          {reponse === "present" ? t("rsvp.confirmedMsg") : t("rsvp.savedMsg")}
         </Typography>
         {reponse === "present" && table && (
           <Box sx={{ mb: 3, p: 1.5, borderRadius: 2, display: "inline-block",
             bgcolor: "action.hover", border: "1px solid", borderColor: "divider" }}>
-            <Typography variant="caption" color="text.secondary" display="block">Votre place</Typography>
+            <Typography variant="caption" color="text.secondary" display="block">{t("rsvp.yourSeat")}</Typography>
             <Typography variant="h6" fontWeight={800} color="primary.dark">{table}</Typography>
           </Box>
         )}
@@ -80,18 +80,17 @@ export default function Rsvp() {
           {reponse === "present" && ev.date && (
             <Button variant="contained" startIcon={<EventAvailableIcon />}
               onClick={() => ajouterAuCalendrier({
-                titre: ev.titre, date: ev.date, heure: ev.heure,
-                lieu: ev.lieu_ceremonie, description: "Vous êtes attendu(e) !",
+                titre: ev.titre, date: ev.date, heure: ev.heure, lieu: ev.lieu_ceremonie,
               })}>
-              Ajouter à mon agenda
+              {t("pub.addCalendar")}
             </Button>
           )}
           <Button variant="outlined" startIcon={<OpenInNewIcon />}
             onClick={() => window.open(`/e/${id}`, "_blank")}>
-            Voir le programme
+            {t("rsvp.viewProgram")}
           </Button>
           <Button variant="text" size="small" onClick={() => setEnvoye(false)}>
-            Modifier ma réponse
+            {t("rsvp.edit")}
           </Button>
         </Stack>
       </Cadre>
@@ -105,7 +104,7 @@ export default function Rsvp() {
       </Avatar>
       <Typography variant="caption" color="text.secondary">{ev.titre}</Typography>
       <Typography variant="h5" sx={{ mb: 0.5 }}>
-        Bonjour {data.invite.prenom || data.invite.nom}
+        {t("rsvp.greeting", { name: data.invite.prenom || data.invite.nom })}
       </Typography>
       <Typography variant="body2" color="text.secondary" mb={2}>
         {ev.date}{ev.heure ? ` · ${ev.heure}` : ""}{ev.lieu_ceremonie ? ` · ${ev.lieu_ceremonie}` : ""}
@@ -113,16 +112,16 @@ export default function Rsvp() {
 
       {erreur && <Alert severity="error" sx={{ mb: 2 }}>{erreur}</Alert>}
 
-      <Typography variant="subtitle2" gutterBottom>Serez-vous présent ?</Typography>
+      <Typography variant="subtitle2" gutterBottom>{t("rsvp.question")}</Typography>
       <ToggleButtonGroup exclusive value={reponse} onChange={(_, v) => v && setReponse(v)}
         fullWidth sx={{ mb: 2 }}>
-        <ToggleButton value="present" color="success">Oui, je viens</ToggleButton>
-        <ToggleButton value="absent" color="error">Non, désolé</ToggleButton>
+        <ToggleButton value="present" color="success">{t("rsvp.yes")}</ToggleButton>
+        <ToggleButton value="absent" color="error">{t("rsvp.no")}</ToggleButton>
       </ToggleButtonGroup>
 
       {reponse === "present" && (data.invite.accompagnants_max || 0) > 0 && (
-        <TextField label={`Accompagnants (max ${data.invite.accompagnants_max})`} type="number" value={nb}
-          helperText={`Vous pouvez venir avec jusqu'à ${data.invite.accompagnants_max} personne(s).`}
+        <TextField label={t("rsvp.companions", { n: data.invite.accompagnants_max })} type="number" value={nb}
+          helperText={t("rsvp.companionsHelp", { n: data.invite.accompagnants_max })}
           onChange={(e) => setNb(Math.min(data.invite.accompagnants_max,
             Math.max(0, parseInt(e.target.value || "0", 10))))}
           fullWidth sx={{ mb: 2 }} inputProps={{ min: 0, max: data.invite.accompagnants_max }} />
@@ -143,11 +142,11 @@ export default function Rsvp() {
         </TextField>
       ))}
 
-      <TextField label="Un mot pour les organisateurs (optionnel)" value={message}
+      <TextField label={t("rsvp.messageLabel")} value={message}
         onChange={(e) => setMessage(e.target.value)} fullWidth multiline minRows={2} sx={{ mb: 2 }} />
 
       <Button variant="contained" size="large" fullWidth disabled={!reponse || charge} onClick={envoyer}>
-        {charge ? "Envoi…" : "Envoyer ma réponse"}
+        {charge ? t("rsvp.sending") : t("rsvp.send")}
       </Button>
     </Cadre>
   );

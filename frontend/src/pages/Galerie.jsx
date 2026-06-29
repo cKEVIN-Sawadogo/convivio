@@ -1,13 +1,16 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import {
-  Box, Typography, Button, Alert, ImageList, ImageListItem,
+  Box, Typography, Button, Alert, ImageList, ImageListItem, Stack,
 } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { galerieListe, galerieUpload, galerieImageUrl } from "../api/client";
 import Lightbox from "../components/Lightbox";
+import { useT } from "../i18n";
+import LangSwitcher from "../components/LangSwitcher";
 
 export default function Galerie() {
+  const { t } = useT();
   const { id } = useParams();
   const inputRef = useRef(null);
   const [photos, setPhotos] = useState([]);
@@ -36,7 +39,7 @@ export default function Galerie() {
       try { await galerieUpload(id, f); ok++; } catch (x) { setErr(x.message); }
     }
     setCharge(false);
-    if (ok) { setMsg(`${ok} photo(s) ajoutée(s). Merci !`); rafraichir(); }
+    if (ok) { setMsg(t("gal.added", { n: ok })); rafraichir(); }
   };
 
   return (
@@ -45,17 +48,20 @@ export default function Galerie() {
         backdropFilter: "blur(8px)", borderBottom: "1px solid", borderColor: "divider",
         p: 2, display: "flex", alignItems: "center", justifyContent: "space-between", gap: 1 }}>
         <Box>
-          <Typography variant="h6">Galerie de l'événement</Typography>
+          <Typography variant="h6">{t("gal.title")}</Typography>
           {photos.length > 0 && (
             <Typography variant="caption" color="text.secondary">
-              {photos.length} photo{photos.length > 1 ? "s" : ""} partagée{photos.length > 1 ? "s" : ""}
+              {t("gal.count", { n: photos.length })}
             </Typography>
           )}
         </Box>
-        <Button variant="contained" startIcon={<PhotoCameraIcon />}
-          onClick={() => inputRef.current?.click()} disabled={charge}>
-          {charge ? "Envoi…" : "Ajouter mes photos"}
-        </Button>
+        <Stack direction="row" spacing={1} alignItems="center">
+          <LangSwitcher />
+          <Button variant="contained" startIcon={<PhotoCameraIcon />}
+            onClick={() => inputRef.current?.click()} disabled={charge}>
+            {charge ? t("gal.uploading") : t("gal.add")}
+          </Button>
+        </Stack>
         <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={onFichiers} />
       </Box>
 
@@ -65,7 +71,7 @@ export default function Galerie() {
         {photos.length === 0 ? (
           <Box sx={{ textAlign: "center", py: 8, color: "text.secondary" }}>
             <PhotoCameraIcon sx={{ fontSize: 48, opacity: 0.4 }} />
-            <Typography mt={1}>Soyez le premier à partager une photo !</Typography>
+            <Typography mt={1}>{t("gal.empty")}</Typography>
           </Box>
         ) : (
           <ImageList variant="masonry" cols={3} gap={8}>

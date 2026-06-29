@@ -2,8 +2,10 @@ import { useNavigate } from "react-router-dom";
 import { Box, Typography, Button, Stack } from "@mui/material";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
 import HomeIcon from "@mui/icons-material/Home";
+import { useT } from "../i18n";
 
 export default function NotFound() {
+  const { t } = useT();
   const nav = useNavigate();
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center",
@@ -16,13 +18,13 @@ export default function NotFound() {
         <Typography variant="h2" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
           404
         </Typography>
-        <Typography variant="h6" gutterBottom>Page introuvable</Typography>
+        <Typography variant="h6" gutterBottom>{t("nf.title")}</Typography>
         <Typography color="text.secondary" sx={{ maxWidth: 420, mx: "auto", mb: 3 }}>
-          Le lien est peut-être expiré ou incorrect. Vérifiez l'adresse, ou revenez à l'accueil.
+          {t("nf.desc")}
         </Typography>
         <Stack direction="row" spacing={1.5} justifyContent="center">
           <Button variant="contained" startIcon={<HomeIcon />} onClick={() => nav("/")}>
-            Retour à l'accueil
+            {t("nf.home")}
           </Button>
         </Stack>
       </Box>

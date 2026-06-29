@@ -29,9 +29,10 @@ const TOKENS = {
   },
 };
 
-export function makeTheme(mode = "light") {
+export function makeTheme(mode = "light", dir = "ltr") {
   const t = TOKENS[mode] || TOKENS.light;
   return createTheme({
+    direction: dir,
     palette: {
       mode,
       primary: t.primary,

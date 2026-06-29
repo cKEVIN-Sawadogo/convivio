@@ -1,9 +1,12 @@
+import { useMemo } from "react";
 import { Link as RouterLink } from "react-router-dom";
 import {
   Box, Container, Typography, Button, Grid, Stack, Chip, Link, Divider,
   ThemeProvider, CssBaseline,
 } from "@mui/material";
 import { makeTheme } from "../theme.js";
+import { useT } from "../i18n";
+import LangSwitcher from "../components/LangSwitcher";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
 import MailOutlineIcon from "@mui/icons-material/MailOutline";
 import EventSeatIcon from "@mui/icons-material/EventSeat";
@@ -19,51 +22,40 @@ import PriceCheckIcon from "@mui/icons-material/PriceCheck";
 const INK = "#0F172A";
 const BLUE = "#2563EB";
 
-// Page publique : on force le thème CLAIR, quelle que soit la préférence
-// (mode sombre) du téléphone. Sinon, le texte hérité du thème devient clair
-// et disparaît sur les fonds blancs de la page.
-const themeClair = makeTheme("light");
-
-const FONCTIONS = [
-  { icon: <QrCode2Icon />, titre: "Invitations + QR sécurisé", desc: "Des faire-part personnalisés avec un QR signé, infalsifiable, propre à chaque événement." },
-  { icon: <MailOutlineIcon />, titre: "RSVP en ligne", desc: "Vos invités confirment leur présence en un clic, avec questions personnalisées (menu, accompagnants…)." },
-  { icon: <QrCodeScannerIcon />, titre: "Pointage le jour J", desc: "Scannez les QR à l'entrée, même hors-ligne. Numéro de table affiché à l'accueil." },
-  { icon: <EventSeatIcon />, titre: "Plan de table", desc: "Placez vos invités visuellement, avec jauge d'occupation par table." },
-  { icon: <VolunteerActivismIcon />, titre: "Cagnotte", desc: "Recevez les contributions de vos invités directement par carte bancaire." },
-  { icon: <CollectionsIcon />, titre: "Galerie live", desc: "Une galerie partagée où chacun dépose ses photos pendant l'événement." },
-];
-
-const ETAPES = [
-  { n: "1", titre: "Créez votre événement", desc: "Mariage, anniversaire, gala, conférence ou concert — en quelques minutes." },
-  { n: "2", titre: "Invitez & suivez", desc: "Générez les invitations, partagez par WhatsApp, suivez les réponses en direct." },
-  { n: "3", titre: "Gérez le jour J", desc: "Contrôlez les entrées au QR, placez les invités, collectez les photos." },
-];
-
-// Témoignages clients — à remplir au fur et à mesure (rien ne s'affiche tant que vide).
-// Format : { texte, auteur, role }
-const TEMOIGNAGES = [
-  // { texte: "Le scan à l'entrée a tout changé : zéro resquilleur, tout est allé vite.",
-  //   auteur: "Awa D.", role: "Mariage, 350 invités — Montréal" },
-];
-
-// Réassurance (toujours affichée, faits réels).
-const REASSURANCE = [
-  { icon: <LockIcon />, texte: "Paiement sécurisé (Stripe)" },
-  { icon: <PublicIcon />, texte: "Données hébergées au Canada" },
-  { icon: <PriceCheckIcon />, texte: "Sans frais cachés" },
-  { icon: <CheckCircleIcon />, texte: "Conforme Loi 25 / RGPD" },
-];
-
-const PLANS = [
-  { nom: "Gratuit", prix: "0", detail: "jusqu'à 25 invités", reco: false,
-    pts: ["Invitations sans filigrane", "RSVP en ligne", "Pointage QR", "Galerie & plan de table"] },
-  { nom: "Essentiel", prix: "39 $", detail: "jusqu'à 150 invités", reco: true,
-    pts: ["Tout le plan gratuit", "Jusqu'à 150 invités", "Cagnotte", "Support"] },
-  { nom: "Prestige", prix: "99 $", detail: "invités illimités", reco: false,
-    pts: ["Tout le plan Essentiel", "Invités illimités", "Priorité support"] },
-];
+// Témoignages clients — dormant tant que vide (rien ne s'affiche).
+const TEMOIGNAGES = [];
 
 export default function Landing() {
+  const { t, dir } = useT();
+  // Page publique : thème clair forcé (lisible même en mode sombre), avec la
+  // direction d'écriture courante (RTL pour l'arabe).
+  const themeClair = useMemo(() => makeTheme("light", dir), [dir]);
+
+  const FONCTIONS = [
+    { icon: <QrCode2Icon />, titre: t("feat.invitations.t"), desc: t("feat.invitations.d") },
+    { icon: <MailOutlineIcon />, titre: t("feat.rsvp.t"), desc: t("feat.rsvp.d") },
+    { icon: <QrCodeScannerIcon />, titre: t("feat.scan.t"), desc: t("feat.scan.d") },
+    { icon: <EventSeatIcon />, titre: t("feat.table.t"), desc: t("feat.table.d") },
+    { icon: <VolunteerActivismIcon />, titre: t("feat.cagnotte.t"), desc: t("feat.cagnotte.d") },
+    { icon: <CollectionsIcon />, titre: t("feat.galerie.t"), desc: t("feat.galerie.d") },
+  ];
+  const ETAPES = [
+    { n: "1", titre: t("step.1.t"), desc: t("step.1.d") },
+    { n: "2", titre: t("step.2.t"), desc: t("step.2.d") },
+    { n: "3", titre: t("step.3.t"), desc: t("step.3.d") },
+  ];
+  const REASSURANCE = [
+    { icon: <LockIcon />, texte: t("landing.reassure.pay") },
+    { icon: <PublicIcon />, texte: t("landing.reassure.data") },
+    { icon: <PriceCheckIcon />, texte: t("landing.reassure.nofees") },
+    { icon: <CheckCircleIcon />, texte: t("landing.reassure.law") },
+  ];
+  const PLANS = [
+    { nom: t("plan.free.name"), prix: "0", detail: t("plan.free.detail"), reco: false, pts: t("plan.free.pts") },
+    { nom: t("plan.essential.name"), prix: "39 $", detail: t("plan.essential.detail"), reco: true, pts: t("plan.essential.pts") },
+    { nom: t("plan.prestige.name"), prix: "99 $", detail: t("plan.prestige.detail"), reco: false, pts: t("plan.prestige.pts") },
+  ];
+
   return (
     <ThemeProvider theme={themeClair}>
     <CssBaseline />
@@ -77,10 +69,11 @@ export default function Landing() {
           <Typography sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, fontSize: 20, flexGrow: 1 }}>
             Convivio
           </Typography>
-          <Button component={RouterLink} to="/connexion" size="small">Se connecter</Button>
+          <LangSwitcher />
+          <Button component={RouterLink} to="/connexion" size="small">{t("nav.login")}</Button>
           <Button component={RouterLink} to="/inscription" size="small" variant="contained"
             sx={{ bgcolor: INK, "&:hover": { bgcolor: "#1e293b" } }}>
-            Commencer
+            {t("nav.start")}
           </Button>
         </Container>
       </Box>
@@ -90,28 +83,28 @@ export default function Landing() {
         backgroundImage: `linear-gradient(160deg, ${INK} 0%, #1e293b 60%, ${BLUE} 140%)`,
         color: "#fff", py: { xs: 7, md: 12 } }}>
         <Container maxWidth="md" sx={{ textAlign: "center" }}>
-          <Chip label="Mariages · Anniversaires · Galas · Conférences · Concerts"
-            sx={{ mb: 3, color: "#fff", bgcolor: "rgba(255,255,255,0.14)" }} />
+          <Chip label={t("landing.hero.chip")}
+            sx={{ mb: 3, color: "#fff", bgcolor: "rgba(255,255,255,0.14)", height: "auto", py: 0.5,
+              "& .MuiChip-label": { whiteSpace: "normal" } }} />
           <Typography sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700,
             fontSize: { xs: 34, sm: 46, md: 56 }, lineHeight: 1.1, mb: 2 }}>
-            Vos événements, de l'invitation à l'entrée.
+            {t("landing.hero.title")}
           </Typography>
           <Typography sx={{ fontSize: { xs: 16, md: 20 }, opacity: 0.9, maxWidth: 680, mx: "auto", mb: 4 }}>
-            Convivio réunit invitations personnalisées, RSVP en ligne, QR sécurisé, plan de table,
-            cagnotte et pointage des arrivées — le tout au même endroit.
+            {t("landing.hero.subtitle")}
           </Typography>
           <Stack direction={{ xs: "column", sm: "row" }} spacing={2} justifyContent="center">
             <Button component={RouterLink} to="/inscription" size="large" variant="contained"
               sx={{ bgcolor: "#fff", color: INK, px: 4, "&:hover": { bgcolor: "#f1f5f9" } }}>
-              Créer mon événement gratuitement
+              {t("landing.hero.cta")}
             </Button>
             <Button component={RouterLink} to="/connexion" size="large"
               sx={{ color: "#fff", borderColor: "rgba(255,255,255,0.5)" }} variant="outlined">
-              J'ai déjà un compte
+              {t("landing.hero.haveAccount")}
             </Button>
           </Stack>
           <Typography variant="caption" sx={{ display: "block", mt: 2, opacity: 0.7 }}>
-            Gratuit jusqu'à 25 invités. Sans carte bancaire.
+            {t("landing.hero.note")}
           </Typography>
         </Container>
       </Box>
@@ -136,10 +129,10 @@ export default function Landing() {
       {/* Fonctionnalités */}
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
         <Typography variant="h4" textAlign="center" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 1 }}>
-          Tout ce qu'il faut pour un événement réussi
+          {t("landing.features.title")}
         </Typography>
         <Typography textAlign="center" color="text.secondary" sx={{ mb: 5, maxWidth: 620, mx: "auto" }}>
-          Une seule plateforme, du premier faire-part au dernier invité pointé à l'entrée.
+          {t("landing.features.subtitle")}
         </Typography>
         <Grid container spacing={3}>
           {FONCTIONS.map((f) => (
@@ -161,7 +154,7 @@ export default function Landing() {
       <Box sx={{ bgcolor: "#F6F8FB", py: { xs: 6, md: 10 } }}>
         <Container maxWidth="lg">
           <Typography variant="h4" textAlign="center" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 5 }}>
-            Comment ça marche
+            {t("landing.how.title")}
           </Typography>
           <Grid container spacing={3}>
             {ETAPES.map((e) => (
@@ -178,23 +171,18 @@ export default function Landing() {
         </Container>
       </Box>
 
-      {/* Témoignages (affichés seulement quand il y en a) */}
+      {/* Témoignages (dormant) */}
       {TEMOIGNAGES.length > 0 && (
         <Box sx={{ bgcolor: "#F6F8FB", py: { xs: 6, md: 10 } }}>
           <Container maxWidth="lg">
-            <Typography variant="h4" textAlign="center"
-              sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 5 }}>
-              Ils nous font confiance
-            </Typography>
             <Grid container spacing={3}>
-              {TEMOIGNAGES.map((t, i) => (
+              {TEMOIGNAGES.map((tm, i) => (
                 <Grid item xs={12} md={4} key={i}>
-                  <Box sx={{ height: "100%", p: 3, bgcolor: "#fff", borderRadius: 3,
-                    border: "1px solid #e2e8f0" }}>
+                  <Box sx={{ height: "100%", p: 3, bgcolor: "#fff", borderRadius: 3, border: "1px solid #e2e8f0" }}>
                     <FormatQuoteIcon sx={{ color: BLUE, fontSize: 32 }} />
-                    <Typography sx={{ fontStyle: "italic", my: 1 }}>« {t.texte} »</Typography>
-                    <Typography variant="body2" fontWeight={700}>{t.auteur}</Typography>
-                    <Typography variant="caption" color="text.secondary">{t.role}</Typography>
+                    <Typography sx={{ fontStyle: "italic", my: 1 }}>« {tm.texte} »</Typography>
+                    <Typography variant="body2" fontWeight={700}>{tm.auteur}</Typography>
+                    <Typography variant="caption" color="text.secondary">{tm.role}</Typography>
                   </Box>
                 </Grid>
               ))}
@@ -206,14 +194,13 @@ export default function Landing() {
       {/* Tarifs */}
       <Container maxWidth="lg" sx={{ py: { xs: 6, md: 10 } }}>
         <Typography variant="h4" textAlign="center" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 1 }}>
-          Des tarifs simples
+          {t("landing.pricing.title")}
         </Typography>
         <Typography textAlign="center" color="text.secondary" sx={{ mb: 1 }}>
-          Commencez gratuitement. Payez seulement quand vous invitez plus de monde.
+          {t("landing.pricing.subtitle")}
         </Typography>
         <Typography textAlign="center" variant="body2" color="text.secondary" sx={{ mb: 5 }}>
-          Sans frais cachés : le prix affiché est le seul. Paiement unique par événement,
-          sécurisé par Stripe (carte bancaire). Aucun abonnement imposé.
+          {t("landing.pricing.note")}
         </Typography>
         <Grid container spacing={3} justifyContent="center">
           {PLANS.map((p) => (
@@ -221,16 +208,16 @@ export default function Landing() {
               <Box sx={{ height: "100%", p: 3, borderRadius: 3,
                 border: p.reco ? `2px solid ${BLUE}` : "1px solid #e2e8f0",
                 position: "relative", boxShadow: p.reco ? "0 12px 32px rgba(37,99,235,0.15)" : "none" }}>
-                {p.reco && <Chip label="Populaire" size="small" color="secondary"
-                  sx={{ position: "absolute", top: -12, left: 24 }} />}
+                {p.reco && <Chip label={t("landing.pricing.popular")} size="small" color="secondary"
+                  sx={{ position: "absolute", top: -12, insetInlineStart: 24 }} />}
                 <Typography variant="h6" fontWeight={700}>{p.nom}</Typography>
                 <Stack direction="row" alignItems="baseline" spacing={0.5} sx={{ my: 1 }}>
                   <Typography variant="h4" fontWeight={800}>{p.prix}</Typography>
-                  <Typography variant="body2" color="text.secondary">CAD</Typography>
+                  <Typography variant="body2" color="text.secondary">{t("landing.pricing.currency")}</Typography>
                 </Stack>
                 <Typography variant="caption" color="text.secondary">{p.detail}</Typography>
                 <Stack spacing={1} sx={{ my: 2 }}>
-                  {p.pts.map((pt) => (
+                  {(p.pts || []).map((pt) => (
                     <Stack key={pt} direction="row" spacing={1} alignItems="center">
                       <CheckCircleIcon sx={{ fontSize: 18, color: "success.main" }} />
                       <Typography variant="body2">{pt}</Typography>
@@ -239,7 +226,7 @@ export default function Landing() {
                 </Stack>
                 <Button component={RouterLink} to="/inscription" fullWidth
                   variant={p.reco ? "contained" : "outlined"}>
-                  Commencer
+                  {t("plan.cta")}
                 </Button>
               </Box>
             </Grid>
@@ -251,14 +238,14 @@ export default function Landing() {
       <Box sx={{ bgcolor: INK, color: "#fff", py: { xs: 6, md: 9 } }}>
         <Container maxWidth="sm" sx={{ textAlign: "center" }}>
           <Typography variant="h4" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700, mb: 2 }}>
-            Prêt à organiser votre événement ?
+            {t("landing.cta.title")}
           </Typography>
           <Typography sx={{ opacity: 0.85, mb: 3 }}>
-            Créez votre premier événement en quelques minutes, gratuitement.
+            {t("landing.cta.subtitle")}
           </Typography>
           <Button component={RouterLink} to="/inscription" size="large" variant="contained"
             sx={{ bgcolor: "#fff", color: INK, px: 4, "&:hover": { bgcolor: "#f1f5f9" } }}>
-            Commencer maintenant
+            {t("landing.cta.button")}
           </Button>
         </Container>
       </Box>
@@ -269,9 +256,9 @@ export default function Landing() {
         <Stack direction={{ xs: "column", sm: "row" }} justifyContent="space-between" alignItems="center" spacing={1}>
           <Typography variant="body2" color="text.secondary">© {new Date().getFullYear()} Convivio</Typography>
           <Stack direction="row" spacing={2}>
-            <Link component={RouterLink} to="/confidentialite" variant="body2">Confidentialité</Link>
-            <Link component={RouterLink} to="/conditions" variant="body2">Conditions</Link>
-            <Link component={RouterLink} to="/connexion" variant="body2">Connexion</Link>
+            <Link component={RouterLink} to="/confidentialite" variant="body2">{t("footer.privacy")}</Link>
+            <Link component={RouterLink} to="/conditions" variant="body2">{t("footer.terms")}</Link>
+            <Link component={RouterLink} to="/connexion" variant="body2">{t("footer.login")}</Link>
           </Stack>
         </Stack>
       </Container>

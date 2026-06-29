@@ -22,22 +22,25 @@ if (_umamiSrc && _umamiId) {
 import { AuthProvider } from "./auth/AuthContext";
 import { ToastProvider } from "./components/Toast";
 import ErrorBoundary from "./components/ErrorBoundary";
+import { I18nProvider } from "./i18n";
 import App from "./App";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>
-    <ColorModeProvider>
-      <ErrorBoundary>
-        <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="fr">
-          <BrowserRouter>
-            <AuthProvider>
-              <ToastProvider>
-                <App />
-              </ToastProvider>
-            </AuthProvider>
-          </BrowserRouter>
-        </LocalizationProvider>
-      </ErrorBoundary>
-    </ColorModeProvider>
+    <I18nProvider>
+      <ColorModeProvider>
+        <ErrorBoundary>
+          <LocalizationProvider dateAdapter={AdapterDayjs} adapterLocale="fr">
+            <BrowserRouter>
+              <AuthProvider>
+                <ToastProvider>
+                  <App />
+                </ToastProvider>
+              </AuthProvider>
+            </BrowserRouter>
+          </LocalizationProvider>
+        </ErrorBoundary>
+      </ColorModeProvider>
+    </I18nProvider>
   </React.StrictMode>
 );

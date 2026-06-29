@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useState, useCallback } from "react";
 import { ThemeProvider, CssBaseline } from "@mui/material";
 import { makeTheme } from "../theme.js";
+import { useT } from "../i18n";
 
 const ColorModeContext = createContext({ mode: "light", basculer: () => {} });
 export const useColorMode = () => useContext(ColorModeContext);
@@ -25,7 +26,8 @@ export default function ColorModeProvider({ children }) {
     });
   }, []);
 
-  const theme = useMemo(() => makeTheme(mode), [mode]);
+  const { dir } = useT();
+  const theme = useMemo(() => makeTheme(mode, dir), [mode, dir]);
   const valeur = useMemo(() => ({ mode, basculer }), [mode, basculer]);
 
   return (

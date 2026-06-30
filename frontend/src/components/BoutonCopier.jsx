@@ -3,6 +3,7 @@ import { Button, IconButton, Tooltip } from "@mui/material";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import CheckIcon from "@mui/icons-material/Check";
 import { motion, AnimatePresence } from "framer-motion";
+import { useT } from "../i18n";
 
 /**
  * Bouton « copier » avec confirmation animée (icône qui devient une coche verte).
@@ -12,6 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
  *   onCopie  : callback optionnel après copie
  */
 export default function BoutonCopier({ valeur, label, onCopie, size = "small", ...rest }) {
+  const { t } = useT();
   const [copie, setCopie] = useState(false);
   const timer = useRef(null);
 
@@ -42,8 +44,8 @@ export default function BoutonCopier({ valeur, label, onCopie, size = "small", .
 
   if (!label) {
     return (
-      <Tooltip title={copie ? "Copié !" : "Copier"}>
-        <IconButton onClick={copier} size={size} aria-label="Copier" {...rest}>
+      <Tooltip title={copie ? t("cp.copied") : t("cp.copy")}>
+        <IconButton onClick={copier} size={size} aria-label={t("cp.copy")} {...rest}>
           {Icone}
         </IconButton>
       </Tooltip>
@@ -53,7 +55,7 @@ export default function BoutonCopier({ valeur, label, onCopie, size = "small", .
   return (
     <Button onClick={copier} size={size} startIcon={Icone}
       color={copie ? "success" : "primary"} {...rest}>
-      {copie ? "Copié !" : label}
+      {copie ? t("cp.copied") : label}
     </Button>
   );
 }

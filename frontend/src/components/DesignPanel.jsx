@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback, useRef } from "react";
 import {
   Box, Typography, Grid, Card, CardActionArea, Stack, Button,
   TextField, Alert, CircularProgress, Chip, Slider, Divider,
-  ToggleButton, ToggleButtonGroup,
+  ToggleButton, ToggleButtonGroup, MenuItem,
 } from "@mui/material";
 import ViewQuiltIcon from "@mui/icons-material/ViewQuilt";
 import PaletteIcon from "@mui/icons-material/Palette";
@@ -11,22 +11,16 @@ import TextFieldsIcon from "@mui/icons-material/TextFields";
 import AutoFixHighIcon from "@mui/icons-material/AutoFixHigh";
 import { api, listerThemes, paletteAuto, fetchImageObjectURL } from "../api/client";
 import { useToast } from "./Toast";
+import { useT, LANGUES } from "../i18n";
 
-const ETAPES = [
-  { key: "modele", label: "Modèle", icon: <ViewQuiltIcon /> },
-  { key: "couleurs", label: "Couleurs", icon: <PaletteIcon /> },
-  { key: "photo", label: "Photo", icon: <PhotoCameraIcon /> },
-  { key: "textes", label: "Textes", icon: <TextFieldsIcon /> },
-];
-
-// Palettes harmonieuses prêtes à l'emploi (accent + fond).
-const PALETTES = [
-  { nom: "Or & nuit", c1: "#C9A96E", c2: "#23190F" },
-  { nom: "Émeraude", c1: "#D4AF37", c2: "#0B3D2E" },
-  { nom: "Bordeaux", c1: "#E8C9A0", c2: "#4A0E1E" },
-  { nom: "Océan", c1: "#9CC3D5", c2: "#0F2A43" },
-  { nom: "Rose poudré", c1: "#9C6B5C", c2: "#F3E3DC" },
-  { nom: "Minuit & argent", c1: "#C0C7D1", c2: "#10131A" },
+// Couleurs des palettes (le nom est traduit via i18n).
+const PALETTES_COULEURS = [
+  { cle: "dp.palGoldNight", c1: "#C9A96E", c2: "#23190F" },
+  { cle: "dp.palEmerald", c1: "#D4AF37", c2: "#0B3D2E" },
+  { cle: "dp.palBordeaux", c1: "#E8C9A0", c2: "#4A0E1E" },
+  { cle: "dp.palOcean", c1: "#9CC3D5", c2: "#0F2A43" },
+  { cle: "dp.palRose", c1: "#9C6B5C", c2: "#F3E3DC" },
+  { cle: "dp.palMidnight", c1: "#C0C7D1", c2: "#10131A" },
 ];
 
 // Luminance relative (WCAG) pour estimer le contraste accent / fond.
@@ -45,7 +39,15 @@ function ratioContraste(a, b) {
 }
 
 export default function DesignPanel({ id, ev, onChange, onNext }) {
+  const { t } = useT();
   const toast = useToast();
+  const ETAPES = [
+    { key: "modele", label: t("dp.stepModel"), icon: <ViewQuiltIcon /> },
+    { key: "couleurs", label: t("dp.stepColors"), icon: <PaletteIcon /> },
+    { key: "photo", label: t("dp.stepPhoto"), icon: <PhotoCameraIcon /> },
+    { key: "textes", label: t("dp.stepTexts"), icon: <TextFieldsIcon /> },
+  ];
+  const PALETTES = PALETTES_COULEURS.map((p) => ({ ...p, nom: t(p.cle) }));
   const [etape, setEtape] = useState("modele");
   const [themes, setThemes] = useState([]);
   const [themeId, setThemeId] = useState(ev?.theme_id || "classique");
@@ -57,6 +59,7 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
   const [intro, setIntro] = useState(ev?.texte_intro || "");
   const [familles, setFamilles] = useState(ev?.texte_familles || "");
   const [verso, setVerso] = useState(ev?.message_verso || "");
+  const [cardLangue, setCardLangue] = useState(ev?.langue || "fr");
   const [apercu, setApercu] = useState(null);
   const [chargeApercu, setChargeApercu] = useState(false);
   const [msg, setMsg] = useState("");
@@ -70,13 +73,13 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
     try {
       const p = new URLSearchParams({
         theme: themeId, police, c1, c2, off, zoom,
-        intro, familles, verso,
+        intro, familles, verso, langue: cardLangue,
       });
       const url = await fetchImageObjectURL(`/api/evenements/${id}/apercu-design?${p.toString()}`);
       setApercu((prev) => { if (prev) URL.revokeObjectURL(prev); return url; });
     } catch (e) { setErr(e.message); }
     finally { setChargeApercu(false); }
-  }, [id, themeId, police, c1, c2, off, zoom, intro, familles, verso]);
+  }, [id, themeId, police, c1, c2, off, zoom, intro, familles, verso, cardLangue]);
 
   // Aperçu live : recalcule 600 ms après le dernier changement.
   useEffect(() => {
@@ -90,7 +93,7 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
     try {
       const pal = await paletteAuto(id);
       setC1(pal.primaire); setC2(pal.secondaire);
-      toast("Couleurs suggérées depuis la photo");
+      toast(t("dp.colorsSuggested"));
     } catch (e) { setErr(e.message); }
   };
 
@@ -98,11 +101,12 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
     setErr(""); setMsg("");
     try {
       await api.modifierEvenement(id, {
-        theme_id: themeId, police, couleur_primaire: c1, couleur_secondaire: c2,
+        theme_id: themeId, police, langue: cardLangue,
+        couleur_primaire: c1, couleur_secondaire: c2,
         photo_offset: off, photo_zoom: zoom,
         texte_intro: intro, texte_familles: familles, message_verso: verso,
       });
-      toast("Design enregistré ✨");
+      toast(t("dp.designSaved"));
       onChange && onChange();
     } catch (e) { setErr(e.message); }
   };
@@ -143,16 +147,16 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
             <Box sx={{ flex: 1, minWidth: 0 }}>
               {etape === "modele" && (
                 <Grid container spacing={1}>
-                  {themes.map((t) => (
-                    <Grid item xs={6} key={t.id}>
+                  {themes.map((th) => (
+                    <Grid item xs={6} key={th.id}>
                       <Card variant="outlined"
-                        sx={{ borderColor: themeId === t.id ? "primary.main" : undefined,
-                              borderWidth: themeId === t.id ? 2 : 1 }}>
-                        <CardActionArea onClick={() => setThemeId(t.id)}>
-                          <Box sx={{ height: 44, bgcolor: t.fond, borderBottom: `4px solid ${t.primaire}` }} />
+                        sx={{ borderColor: themeId === th.id ? "primary.main" : undefined,
+                              borderWidth: themeId === th.id ? 2 : 1 }}>
+                        <CardActionArea onClick={() => setThemeId(th.id)}>
+                          <Box sx={{ height: 44, bgcolor: th.fond, borderBottom: `4px solid ${th.primaire}` }} />
                           <Box sx={{ p: 1 }}>
-                            <Typography variant="body2" fontWeight={700}>{t.nom}</Typography>
-                            <Typography variant="caption" color="text.secondary">{t.description}</Typography>
+                            <Typography variant="body2" fontWeight={700}>{th.nom}</Typography>
+                            <Typography variant="caption" color="text.secondary">{th.description}</Typography>
                           </Box>
                         </CardActionArea>
                       </Card>
@@ -160,15 +164,15 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
                   ))}
                   <Grid item xs={12}>
                     <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1, mb: 0.5 }}>
-                      Police d'écriture
+                      {t("dp.font")}
                     </Typography>
                     <ToggleButtonGroup exclusive size="small" value={police}
                       onChange={(_, v) => v && setPolice(v)}>
                       <ToggleButton value="serif" sx={{ textTransform: "none", fontFamily: "Georgia, 'Times New Roman', serif" }}>
-                        Serif élégant
+                        {t("dp.serif")}
                       </ToggleButton>
                       <ToggleButton value="sans" sx={{ textTransform: "none", fontFamily: "Arial, Helvetica, sans-serif" }}>
-                        Sans moderne
+                        {t("dp.sans")}
                       </ToggleButton>
                     </ToggleButtonGroup>
                   </Grid>
@@ -178,14 +182,14 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
               {etape === "couleurs" && (
                 <Stack spacing={2}>
                   <Stack direction="row" spacing={2} alignItems="center">
-                    <TextField type="color" label="Accent" value={c1}
+                    <TextField type="color" label={t("dp.accent")} value={c1}
                       onChange={(e) => setC1(e.target.value)} sx={{ width: 110 }} InputLabelProps={{ shrink: true }} />
-                    <TextField type="color" label="Fond" value={c2}
+                    <TextField type="color" label={t("dp.background")} value={c2}
                       onChange={(e) => setC2(e.target.value)} sx={{ width: 110 }} InputLabelProps={{ shrink: true }} />
                   </Stack>
 
                   <Box>
-                    <Typography variant="caption" color="text.secondary">Palettes suggérées</Typography>
+                    <Typography variant="caption" color="text.secondary">{t("dp.palettes")}</Typography>
                     <Stack direction="row" spacing={1} mt={0.5} flexWrap="wrap" useFlexGap>
                       {PALETTES.map((p) => (
                         <Box key={p.nom} role="button" tabIndex={0}
@@ -205,13 +209,13 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
 
                   {ratioContraste(c1, c2) < 2.5 && (
                     <Alert severity="warning" sx={{ py: 0 }}>
-                      Contraste faible entre l'accent et le fond : le texte risque d'être peu lisible.
+                      {t("dp.contrastWarn")}
                     </Alert>
                   )}
 
                   <Button variant="outlined" startIcon={<AutoFixHighIcon />} onClick={palette}
                     sx={{ alignSelf: "flex-start" }}>
-                    Couleurs depuis la photo
+                    {t("dp.colorsFromPhoto")}
                   </Button>
                 </Stack>
               )}
@@ -219,12 +223,12 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
               {etape === "photo" && (
                 <Box sx={{ maxWidth: 380 }}>
                   <Typography variant="body2" color="text.secondary" gutterBottom>
-                    Ajustez le cadrage si les visages sont mal positionnés.
+                    {t("dp.photoHint")}
                   </Typography>
-                  <Typography variant="caption" color="text.secondary">Position verticale</Typography>
+                  <Typography variant="caption" color="text.secondary">{t("dp.vPosition")}</Typography>
                   <Slider value={off} min={0} max={100} size="small" color="secondary"
                     onChange={(_, v) => setOff(v)} />
-                  <Typography variant="caption" color="text.secondary">Zoom</Typography>
+                  <Typography variant="caption" color="text.secondary">{t("dp.zoom")}</Typography>
                   <Slider value={zoom} min={1} max={2.5} step={0.05} size="small" color="secondary"
                     onChange={(_, v) => setZoom(v)} />
                 </Box>
@@ -232,12 +236,19 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
 
               {etape === "textes" && (
                 <Stack spacing={2}>
-                  <TextField label="Ligne des familles" placeholder="Familles Sawadogo & Toguyeni"
+                  <TextField select label={t("dp.cardLang")} value={cardLangue}
+                    onChange={(e) => setCardLangue(e.target.value)} fullWidth
+                    helperText={t("dp.cardLangHint")}>
+                    {LANGUES.map((l) => (
+                      <MenuItem key={l.code} value={l.code}>{l.nom}</MenuItem>
+                    ))}
+                  </TextField>
+                  <TextField label={t("dp.familiesLine")} placeholder={t("dp.familiesPlaceholder")}
                     value={familles} onChange={(e) => setFamilles(e.target.value)} fullWidth />
-                  <TextField label="Phrase d'invitation" placeholder="Vous êtes convié au mariage de"
+                  <TextField label={t("dp.introLine")} placeholder={t("dp.introPlaceholder")}
                     value={intro} onChange={(e) => setIntro(e.target.value)} fullWidth />
-                  <TextField label="Message au verso" multiline minRows={2}
-                    placeholder="Votre présence est le plus beau des cadeaux…"
+                  <TextField label={t("dp.versoLine")} multiline minRows={2}
+                    placeholder={t("dp.versoPlaceholder")}
                     value={verso} onChange={(e) => setVerso(e.target.value)} fullWidth />
                 </Stack>
               )}
@@ -246,8 +257,8 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
 
           <Divider sx={{ my: 2 }} />
           <Stack direction="row" spacing={2}>
-            <Button variant="contained" onClick={enregistrer}>Enregistrer le design</Button>
-            {onNext && <Button variant="text" onClick={onNext}>Continuer →</Button>}
+            <Button variant="contained" onClick={enregistrer}>{t("dp.saveDesign")}</Button>
+            {onNext && <Button variant="text" onClick={onNext}>{t("dp.continue")}</Button>}
           </Stack>
         </Grid>
 
@@ -255,16 +266,16 @@ export default function DesignPanel({ id, ev, onChange, onNext }) {
         <Grid item xs={12} md={5}>
           <Box sx={{ position: { md: "sticky" }, top: 16 }}>
             <Stack direction="row" justifyContent="space-between" alignItems="center" mb={1}>
-              <Typography variant="subtitle2">Aperçu en direct</Typography>
-              <Chip size="small" label="exemple" />
+              <Typography variant="subtitle2">{t("dp.livePreview")}</Typography>
+              <Chip size="small" label={t("dp.sample")} />
             </Stack>
             <Box sx={{ border: "1px solid", borderColor: "divider", borderRadius: 2, p: 1,
               minHeight: 240, bgcolor: "#F8FAFC",
               display: "flex", alignItems: "center", justifyContent: "center" }}>
               {chargeApercu && !apercu ? <CircularProgress /> :
-                apercu ? <Box component="img" src={apercu} alt="Aperçu"
+                apercu ? <Box component="img" src={apercu} alt={t("dp.previewAlt")}
                   sx={{ width: "100%", borderRadius: 1, opacity: chargeApercu ? 0.6 : 1, transition: "opacity .2s" }} /> :
-                <Typography variant="caption" color="text.secondary">Préparation…</Typography>}
+                <Typography variant="caption" color="text.secondary">{t("dp.preparing")}</Typography>}
             </Box>
           </Box>
         </Grid>

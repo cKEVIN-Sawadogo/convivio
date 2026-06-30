@@ -33,6 +33,7 @@ import GaleriePanel from "../components/GaleriePanel";
 import PlanTable from "../components/PlanTable";
 import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
+import { useT } from "../i18n";
 
 const PLANS = [
   { id: "essentiel", nom: "Essentiel", prix: "20 000 FCFA", reco: false,
@@ -42,6 +43,10 @@ const PLANS = [
 ];
 
 export default function EventDetail() {
+  const { t } = useT();
+  const planLabel = (p) => ({ gratuit: "dash.planGratuit", essentiel: "dash.planEssentiel",
+    prestige: "dash.planPrestige" }[p] ? t({ gratuit: "dash.planGratuit", essentiel: "dash.planEssentiel",
+    prestige: "dash.planPrestige" }[p]) : (p ? p.charAt(0).toUpperCase() + p.slice(1) : ""));
   const { id } = useParams();
   const nav = useNavigate();
   const [onglet, setOnglet] = useState(0);
@@ -84,27 +89,27 @@ export default function EventDetail() {
   return (
     <Box>
       <Button startIcon={<ArrowBackIcon />} onClick={() => nav("/")} sx={{ mb: 2 }}>
-        Retour
+        {t("create.back")}
       </Button>
       <Stack direction="row" spacing={2} alignItems="center" mb={2} flexWrap="wrap">
         <Typography variant="h4" fontWeight={700}>
-          {ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || "Événement"}
+          {ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || t("type.event")}
         </Typography>
-        <Chip label={ev?.plan ? ev.plan.charAt(0).toUpperCase() + ev.plan.slice(1) : ""}
+        <Chip label={planLabel(ev?.plan)}
           color={ev?.plan === "gratuit" ? "default" : "secondary"} />
-        <Chip label={ev?.statut_paiement === "paye" ? "Payé" : "Impayé"}
+        <Chip label={ev?.statut_paiement === "paye" ? t("dash.paid") : t("dash.unpaid")}
           color={ev?.statut_paiement === "paye" ? "success" : "warning"} />
         {ev?.devise && <Chip label={ev.devise} variant="outlined" size="small" />}
         <Box sx={{ flexGrow: 1 }} />
         <Button variant="outlined" startIcon={<ShareIcon />} onClick={() => setPartage(true)}>
-          Page publique
+          {t("dash.publicPage")}
         </Button>
         <Button variant="outlined" startIcon={<QrCodeScannerIcon />}
           onClick={() => nav(`/evenements/${id}/scanner`)}>
-          Mode scanner (jour J)
+          {t("ed.scannerMode")}
         </Button>
-        <Tooltip title="Supprimer l'événement">
-          <IconButton color="error" aria-label="Supprimer l'événement"
+        <Tooltip title={t("ed.deleteEvent")}>
+          <IconButton color="error" aria-label={t("ed.deleteEvent")}
             onClick={() => setConfirmSuppr(true)}>
             <DeleteOutlineIcon />
           </IconButton>
@@ -116,18 +121,16 @@ export default function EventDetail() {
         onAller={setOnglet} onPartager={() => setPartage(true)} />
 
       <Dialog open={confirmSuppr} onClose={() => !suppression && setConfirmSuppr(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Supprimer cet événement ?</DialogTitle>
+        <DialogTitle>{t("ed.deleteEventQ")}</DialogTitle>
         <DialogContent>
           <Typography>
-            <b>{ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || "Cet événement"}</b> sera
-            définitivement supprimé, avec ses invités, invitations, photos et paiements associés.
-            Cette action est <b>irréversible</b>.
+            {t("ed.deleteEventBody", { name: ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || t("ed.thisEvent") })}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirmSuppr(false)} disabled={suppression}>Annuler</Button>
+          <Button onClick={() => setConfirmSuppr(false)} disabled={suppression}>{t("ed.cancel")}</Button>
           <Button color="error" variant="contained" onClick={supprimerEvenement} disabled={suppression}>
-            {suppression ? "Suppression…" : "Supprimer définitivement"}
+            {suppression ? t("ed.deleting") : t("ed.deletePermanent")}
           </Button>
         </DialogActions>
       </Dialog>
@@ -136,14 +139,14 @@ export default function EventDetail() {
         <Tabs value={onglet} onChange={(_, v) => setOnglet(v)} variant="scrollable"
           scrollButtons="auto" allowScrollButtonsMobile
           sx={{ borderBottom: 1, borderColor: "divider" }}>
-          <Tab label="Informations" />
-          <Tab label={`Invités (${invites.length})`} />
-          <Tab label="Invitations" />
-          <Tab label="Paiement" />
-          <Tab label="Statistiques" />
-          <Tab label="RSVP & relances" />
-          <Tab label="Plan de table" />
-          <Tab label="Galerie" />
+          <Tab label={t("ed.tabInfo")} />
+          <Tab label={t("ed.tabGuests", { n: invites.length })} />
+          <Tab label={t("ed.tabInvitations")} />
+          <Tab label={t("ed.tabPayment")} />
+          <Tab label={t("ed.tabStats")} />
+          <Tab label={t("ed.tabRsvp")} />
+          <Tab label={t("ed.tabSeating")} />
+          <Tab label={t("ed.tabGallery")} />
         </Tabs>
         <Box p={3}>
           {onglet === 0 && <OngletInfos ev={ev} onSave={recharger} onNext={() => setOnglet(1)} />}
@@ -161,6 +164,7 @@ export default function EventDetail() {
 }
 
 function OngletRsvp({ id, ev, onChange }) {
+  const { t } = useT();
   const toast = useToast();
   const [questions, setQuestions] = useState(ev?.questions_rsvp || []);
   const [relances, setRelances] = useState(null);
@@ -189,7 +193,7 @@ function OngletRsvp({ id, ev, onChange }) {
             : [],
         }));
       await api.modifierEvenement(id, { questions_rsvp: nettoyees });
-      toast("Questions enregistrées");
+      toast(t("ed.questionsSaved"));
       onChange?.();
     } catch (e) { toast(e.message, "error"); } finally { setEnreg(false); }
   };
@@ -203,22 +207,22 @@ function OngletRsvp({ id, ev, onChange }) {
     <Stack spacing={4}>
       {/* Éditeur de questions */}
       <Box>
-        <Typography variant="h6" gutterBottom>Questions personnalisées</Typography>
+        <Typography variant="h6" gutterBottom>{t("ed.customQuestions")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Posées à l'invité lorsqu'il confirme sa présence (menu, allergies, présence aux différents moments…).
+          {t("ed.customQuestionsDesc")}
         </Typography>
         <Stack spacing={2}>
           {questions.map((q, i) => (
             <Stack key={q.id || i} direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="flex-start">
-              <TextField label="Question" value={q.label} size="small" sx={{ flex: 2 }}
+              <TextField label={t("ed.qQuestion")} value={q.label} size="small" sx={{ flex: 2 }}
                 onChange={(e) => maj(i, "label", e.target.value)} />
-              <TextField label="Type" select value={q.type} size="small" sx={{ width: 140 }}
+              <TextField label={t("ed.qType")} select value={q.type} size="small" sx={{ width: 140 }}
                 onChange={(e) => maj(i, "type", e.target.value)}>
-                <MenuItem value="texte">Texte libre</MenuItem>
-                <MenuItem value="choix">Choix</MenuItem>
+                <MenuItem value="texte">{t("ed.qTypeText")}</MenuItem>
+                <MenuItem value="choix">{t("ed.qTypeChoice")}</MenuItem>
               </TextField>
               {q.type === "choix" && (
-                <TextField label="Options (séparées par des virgules)" size="small" sx={{ flex: 2 }}
+                <TextField label={t("ed.qOptions")} size="small" sx={{ flex: 2 }}
                   value={Array.isArray(q.options) ? q.options.join(", ") : q.options || ""}
                   onChange={(e) => maj(i, "options", e.target.value.split(",").map((s) => s.trim()))} />
               )}
@@ -227,9 +231,9 @@ function OngletRsvp({ id, ev, onChange }) {
           ))}
         </Stack>
         <Stack direction="row" spacing={1} mt={2}>
-          <Button startIcon={<AddIcon />} onClick={ajouter}>Ajouter une question</Button>
+          <Button startIcon={<AddIcon />} onClick={ajouter}>{t("ed.addQuestion")}</Button>
           <Button variant="contained" onClick={enregistrer} disabled={enreg}>
-            {enreg ? "Enregistrement…" : "Enregistrer"}
+            {enreg ? t("ed.saving") : t("ed.save")}
           </Button>
         </Stack>
       </Box>
@@ -240,19 +244,19 @@ function OngletRsvp({ id, ev, onChange }) {
       {/* Relances */}
       <Box>
         <Typography variant="h6" gutterBottom>
-          Relances {relances ? `(${relances.sans_reponse} sans réponse)` : ""}
+          {relances ? t("ed.remindersCount", { n: relances.sans_reponse }) : t("ed.reminders")}
         </Typography>
         {!relances && <CircularProgress size={22} />}
         {relances && relances.invites.length === 0 && (
-          <Alert severity="success">Tous les invités ont répondu. 🎉</Alert>
+          <Alert severity="success">{t("ed.allReplied")}</Alert>
         )}
         {relances && relances.invites.length > 0 && (
           <Table size="small">
             <TableHead>
               <TableRow>
-                <TableCell>Invité</TableCell>
-                <TableCell>Téléphone</TableCell>
-                <TableCell align="right">Relancer</TableCell>
+                <TableCell>{t("ed.guest")}</TableCell>
+                <TableCell>{t("ed.phone")}</TableCell>
+                <TableCell align="right">{t("ed.remind")}</TableCell>
               </TableRow>
             </TableHead>
             <TableBody>
@@ -278,6 +282,7 @@ function OngletRsvp({ id, ev, onChange }) {
 }
 
 function CagnotteOrga({ id, ev, onChange }) {
+  const { t } = useT();
   const toast = useToast();
   const [active, setActive] = useState(!!ev?.cagnotte_active);
   const [titre, setTitre] = useState(ev?.cagnotte_titre || "");
@@ -302,7 +307,7 @@ function CagnotteOrga({ id, ev, onChange }) {
         cagnotte_active: active, cagnotte_titre: titre,
         cagnotte_message: message, cagnotte_objectif: Number(objectif) || 0,
       });
-      toast("Cagnotte enregistrée");
+      toast(t("ed.cagnotteSaved"));
       onChange?.();
       cagnotteSuivi(id).then(setSuivi).catch(() => {});
     } catch (e) { toast(e.message, "error"); } finally { setEnreg(false); }
@@ -310,25 +315,25 @@ function CagnotteOrga({ id, ev, onChange }) {
 
   return (
     <Box>
-      <Typography variant="h6" gutterBottom>Cagnotte</Typography>
+      <Typography variant="h6" gutterBottom>{t("ed.cagnotte")}</Typography>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Permettez à vos invités de contribuer financièrement (par carte) depuis la page publique.
+        {t("ed.cagnotteDesc")}
       </Typography>
       <Stack spacing={2} sx={{ maxWidth: 520 }}>
-        <TextField select size="small" label="État" value={active ? "1" : "0"}
+        <TextField select size="small" label={t("ed.state")} value={active ? "1" : "0"}
           onChange={(e) => setActive(e.target.value === "1")}>
-          <MenuItem value="0">Désactivée</MenuItem>
-          <MenuItem value="1">Activée</MenuItem>
+          <MenuItem value="0">{t("ed.disabled")}</MenuItem>
+          <MenuItem value="1">{t("ed.enabled")}</MenuItem>
         </TextField>
-        <TextField size="small" label="Titre (ex : Lune de miel)" value={titre}
+        <TextField size="small" label={t("ed.cagnotteTitle")} value={titre}
           onChange={(e) => setTitre(e.target.value)} />
-        <TextField size="small" label="Message aux invités" value={message} multiline minRows={2}
+        <TextField size="small" label={t("ed.cagnotteMsg")} value={message} multiline minRows={2}
           onChange={(e) => setMessage(e.target.value)} />
-        <TextField size="small" label={`Objectif (${ev?.devise || "CAD"}, 0 = aucun)`} type="number" value={objectif}
+        <TextField size="small" label={t("ed.cagnotteGoal", { devise: ev?.devise || "CAD" })} type="number" value={objectif}
           onChange={(e) => setObjectif(e.target.value)} inputProps={{ min: 0 }} />
         <Box>
           <Button variant="contained" onClick={enregistrer} disabled={enreg}>
-            {enreg ? "Enregistrement…" : "Enregistrer"}
+            {enreg ? t("ed.saving") : t("ed.save")}
           </Button>
         </Box>
       </Stack>
@@ -336,15 +341,14 @@ function CagnotteOrga({ id, ev, onChange }) {
       {suivi && (
         <Box mt={2}>
           <Alert severity="info" sx={{ mb: 1 }}>
-            Total reçu : <b>{Math.round(suivi.total).toLocaleString("fr-FR")} {suivi.devise}</b>
-            {" "}sur {suivi.nb_contributions} contribution{suivi.nb_contributions > 1 ? "s" : ""}.
+            {t("ed.totalReceived", { total: Math.round(suivi.total).toLocaleString(), devise: suivi.devise, n: suivi.nb_contributions })}
           </Alert>
           {suivi.contributions.length > 0 && (
             <Table size="small">
               <TableHead>
                 <TableRow>
-                  <TableCell>Donateur</TableCell><TableCell>Message</TableCell>
-                  <TableCell align="right">Montant</TableCell>
+                  <TableCell>{t("ed.donor")}</TableCell><TableCell>{t("ed.message")}</TableCell>
+                  <TableCell align="right">{t("ed.amount")}</TableCell>
                 </TableRow>
               </TableHead>
               <TableBody>
@@ -367,6 +371,7 @@ function CagnotteOrga({ id, ev, onChange }) {
 }
 
 function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
+  const { t } = useT();
   const cle = `demarrage_masque_${id}`;
   const [masque, setMasque] = useState(() => localStorage.getItem(cle) === "1");
 
@@ -375,11 +380,11 @@ function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
     ? !!(ev?.nom_marie || ev?.nom_mariee)
     : !!ev?.titre;
   const etapes = [
-    { fait: identiteOk, label: "Renseigner l'identité de l'événement", onglet: 0 },
-    { fait: !!(ev?.date_ceremonie && ev?.lieu_ceremonie), label: "Ajouter la date et le lieu", onglet: 0 },
-    { fait: (invites?.length || 0) > 0, label: "Ajouter vos invités", onglet: 1 },
-    { fait: (invites || []).some((i) => i.statut && i.statut !== "en_attente"), label: "Générer les invitations", onglet: 2 },
-    { fait: (stats?.taux_reponse || 0) > 0, label: "Diffuser et recueillir les réponses", onglet: null },
+    { fait: identiteOk, label: t("ed.stepIdentity"), onglet: 0 },
+    { fait: !!(ev?.date_ceremonie && ev?.lieu_ceremonie), label: t("ed.stepDatePlace"), onglet: 0 },
+    { fait: (invites?.length || 0) > 0, label: t("ed.stepGuests"), onglet: 1 },
+    { fait: (invites || []).some((i) => i.statut && i.statut !== "en_attente"), label: t("ed.stepGenerate"), onglet: 2 },
+    { fait: (stats?.taux_reponse || 0) > 0, label: t("ed.stepBroadcast"), onglet: null },
   ];
   const faits = etapes.filter((e) => e.fait).length;
   const pct = Math.round((faits / etapes.length) * 100);
@@ -393,9 +398,9 @@ function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
       bgcolor: "rgba(37,99,235,0.04)" }}>
       <Stack direction="row" alignItems="center" mb={1}>
         <Typography variant="subtitle1" fontWeight={700} sx={{ flexGrow: 1 }}>
-          Bien démarrer — {faits}/{etapes.length}
+          {t("ed.getStarted", { n: faits, total: etapes.length })}
         </Typography>
-        <IconButton size="small" onClick={masquer} aria-label="Masquer"><CloseIcon fontSize="small" /></IconButton>
+        <IconButton size="small" onClick={masquer} aria-label={t("ed.hide")}><CloseIcon fontSize="small" /></IconButton>
       </Stack>
       <LinearProgress variant="determinate" value={pct} sx={{ height: 8, borderRadius: 4, mb: 1.5 }} />
       <Stack spacing={0.5}>
@@ -419,6 +424,7 @@ function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
 }
 
 function PartageDialog({ id, ev, ouvert, onClose }) {
+  const { t } = useT();
   const toast = useToast();
   const [qr, setQr] = useState("");
   const url = `${window.location.origin}/e/${id}`;
@@ -436,53 +442,52 @@ function PartageDialog({ id, ev, ouvert, onClose }) {
 
   return (
     <Dialog open={ouvert} onClose={onClose} maxWidth="xs" fullWidth>
-      <DialogTitle>Page publique de l'événement</DialogTitle>
+      <DialogTitle>{t("ed.publicPageTitle")}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Partagez ce lien (ou le QR) avec vos invités : il regroupe le programme,
-          le plan d'accès, le RSVP et la galerie photo.
+          {t("ed.publicPageDesc")}
         </Typography>
         {qr && (
           <Box textAlign="center" mb={2}>
-            <img src={qr} alt="QR de la page publique" width={180} height={180}
+            <img src={qr} alt={t("ed.qrAlt")} width={180} height={180}
               style={{ borderRadius: 8 }} />
           </Box>
         )}
         <Stack direction="row" spacing={1} alignItems="center">
           <TextField size="small" fullWidth value={url} InputProps={{ readOnly: true }} />
-          <BoutonCopier valeur={url} onCopie={() => toast("Lien copié")} />
+          <BoutonCopier valeur={url} onCopie={() => toast(t("ed.linkCopied"))} />
         </Stack>
 
         <Divider sx={{ my: 2 }} />
-        <Typography variant="subtitle2" gutterBottom>Scanner délégué (jour J)</Typography>
+        <Typography variant="subtitle2" gutterBottom>{t("ed.delegateScanner")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={1.5}>
-          Confiez ce lien à la personne qui pointe les entrées. Elle saisira le code PIN ci-dessous —
-          elle n'aura accès qu'au pointage de cet événement, pas à votre compte.
+          {t("ed.delegateDesc")}
         </Typography>
         <Stack direction="row" spacing={1} alignItems="center" mb={1}>
           <TextField size="small" fullWidth value={urlScan} InputProps={{ readOnly: true }} />
-          <BoutonCopier valeur={urlScan} onCopie={() => toast("Lien scanner copié")} />
+          <BoutonCopier valeur={urlScan} onCopie={() => toast(t("ed.scanLinkCopied"))} />
         </Stack>
         <Typography variant="body2">
-          Code PIN : <b>{ev?.pin_orga || "—"}</b>
+          {t("ed.pinLabel")} <b>{ev?.pin_orga || "—"}</b>
           {(!ev?.pin_orga || ev?.pin_orga === "0000") && (
             <Typography component="span" variant="caption" color="warning.main" sx={{ ml: 1 }}>
-              (à personnaliser dans l'onglet Informations)
+              {t("ed.pinCustomize")}
             </Typography>
           )}
         </Typography>
       </DialogContent>
       <DialogActions>
         <Button href={url} target="_blank" rel="noopener" startIcon={<OpenInNewIcon />}>
-          Ouvrir
+          {t("ed.open")}
         </Button>
-        <Button onClick={onClose}>Fermer</Button>
+        <Button onClick={onClose}>{t("ed.close")}</Button>
       </DialogActions>
     </Dialog>
   );
 }
 
 function OngletInfos({ ev, onSave, onNext }) {
+  const { t } = useT();
   const toast = useToast();
   const [form, setForm] = useState(ev);
   const [date, setDate] = useState(ev.date_ceremonie ? dayjs(ev.date_ceremonie) : null);
@@ -500,7 +505,7 @@ function OngletInfos({ ev, onSave, onNext }) {
         heure_ceremonie: heure && heure.isValid() ? heure.format("HH:mm") : "",
         heure_reception: heureRec && heureRec.isValid() ? heureRec.format("HH:mm") : "",
       });
-      toast("Modifications enregistrées");
+      toast(t("ed.saved"));
       onSave();
     } catch (e) { setErr(e.message); }
   };
@@ -512,64 +517,65 @@ function OngletInfos({ ev, onSave, onNext }) {
         {(ev.type || "mariage") === "mariage" ? (
           <>
             <Grid item xs={12} sm={6}>
-              <TextField label="Prénom du marié" value={form.nom_marie || ""} onChange={maj("nom_marie")} fullWidth />
+              <TextField label={t("create.groomFirst")} value={form.nom_marie || ""} onChange={maj("nom_marie")} fullWidth />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField label="Prénom de la mariée" value={form.nom_mariee || ""} onChange={maj("nom_mariee")} fullWidth />
+              <TextField label={t("create.brideFirst")} value={form.nom_mariee || ""} onChange={maj("nom_mariee")} fullWidth />
             </Grid>
           </>
         ) : (
           <>
             <Grid item xs={12} sm={6}>
-              <TextField label="Intitulé de l'événement" value={form.titre || ""} onChange={maj("titre")} fullWidth />
+              <TextField label={t("create.titleLabel")} value={form.titre || ""} onChange={maj("titre")} fullWidth />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField label="Sous-titre (optionnel)" value={form.sous_titre || ""} onChange={maj("sous_titre")} fullWidth />
+              <TextField label={t("create.subtitleOptional")} value={form.sous_titre || ""} onChange={maj("sous_titre")} fullWidth />
             </Grid>
           </>
         )}
         <Grid item xs={12} sm={6}>
-          <DatePicker label="Date de la cérémonie" value={date} onChange={setDate}
+          <DatePicker label={t("ed.dateCeremony")} value={date} onChange={setDate}
             format="DD/MM/YYYY" slotProps={{ textField: { fullWidth: true } }} />
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TimePicker label="Heure (cérémonie)" value={heure} onChange={setHeure} ampm={false}
+          <TimePicker label={t("create.timeCeremony")} value={heure} onChange={setHeure} ampm={false}
             slotProps={{ textField: { fullWidth: true } }} />
         </Grid>
         <Grid item xs={12}>
-          <LieuPicker label="Lieu de la cérémonie" value={form.lieu_ceremonie || ""}
+          <LieuPicker label={t("ed.venueCeremony")} value={form.lieu_ceremonie || ""}
             onChange={(v) => setForm({ ...form, lieu_ceremonie: v })} />
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TimePicker label="Heure (réception)" value={heureRec} onChange={setHeureRec} ampm={false}
+          <TimePicker label={t("ed.timeReceptionShort")} value={heureRec} onChange={setHeureRec} ampm={false}
             slotProps={{ textField: { fullWidth: true } }} />
         </Grid>
         <Grid item xs={12} sm={6} />
         <Grid item xs={12}>
-          <LieuPicker label="Lieu de la réception" value={form.lieu_reception || ""}
+          <LieuPicker label={t("ed.venueReception")} value={form.lieu_reception || ""}
             onChange={(v) => setForm({ ...form, lieu_reception: v })} />
         </Grid>
         <Grid item xs={12} sm={6}>
-          <TextField label="Code PIN organisateur" value={form.pin_orga || ""} onChange={maj("pin_orga")} fullWidth />
+          <TextField label={t("ed.pinSimple")} value={form.pin_orga || ""} onChange={maj("pin_orga")} fullWidth />
         </Grid>
       </Grid>
 
       <Typography variant="caption" color="text.secondary" sx={{ mt: 2, display: "block" }}>
-        Les textes de l'invitation (familles, phrase, message) se personnalisent dans l'onglet « Invitations ».
+        {t("ed.infoHint")}
       </Typography>
 
-      <Button variant="contained" sx={{ mt: 3 }} onClick={sauver}>Enregistrer</Button>
+      <Button variant="contained" sx={{ mt: 3 }} onClick={sauver}>{t("ed.save")}</Button>
       <Box sx={{ mt: 4, pt: 3, borderTop: "1px solid #eee" }}>
         <PhotoUpload eventId={ev.id} />
       </Box>
       <Box sx={{ mt: 4, pt: 2, borderTop: "1px solid #eee", textAlign: "right" }}>
-        <Button variant="text" onClick={onNext}>Continuer vers les invités →</Button>
+        <Button variant="text" onClick={onNext}>{t("ed.continueGuests")}</Button>
       </Box>
     </Box>
   );
 }
 
 function OngletInvites({ id, ev, invites, onChange, onNext }) {
+  const { t } = useT();
   const toast = useToast();
   const [ouvert, setOuvert] = useState(false);
   const [form, setForm] = useState({});
@@ -586,7 +592,7 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
     setASupprimer(null);
     try {
       await supprimerInvite(id, inv.id);
-      toast(`${inv.prenom || ""} ${inv.nom} supprimé`.trim());
+      toast(t("ed.guestDeleted", { name: `${inv.prenom || ""} ${inv.nom}`.trim() }));
       onChange();
     } catch (e) { toast(e.message, "error"); }
   };
@@ -606,36 +612,36 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
     <Box>
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
         <Typography variant="body2" color="text.secondary">
-          {invites.length} / {ev?.quota_invites} invités (plan {ev?.plan})
+          {t("ed.guestsCount", { n: invites.length, quota: ev?.quota_invites, plan: ev?.plan })}
         </Typography>
         <Stack direction="row" spacing={1}>
           <Button variant="text" startIcon={<DownloadIcon />} disabled={invites.length === 0}
             onClick={async () => { try { await exporterInvitesCsv(id); } catch (e) { toast(e.message, "error"); } }}>
-            CSV
+            {t("ed.csv")}
           </Button>
           <ImportInvites id={id} onChange={onChange} />
           <Button variant="contained" startIcon={<AddIcon />} disabled={quotaAtteint}
             onClick={() => setOuvert(true)}>
-            Ajouter un invité
+            {t("ed.addGuest")}
           </Button>
         </Stack>
       </Stack>
       {quotaAtteint && (
         <Alert severity="warning" sx={{ mb: 2 }}>
-          Quota atteint. Passez à un plan payant (onglet Paiement) pour ajouter plus d'invités.
+          {t("ed.quotaReached")}
         </Alert>
       )}
       {invites.length > 5 && (
-        <TextField size="small" fullWidth placeholder="Rechercher un invité (nom, prénom, code)…"
+        <TextField size="small" fullWidth placeholder={t("ed.searchGuest")}
           value={recherche} onChange={(e) => setRecherche(e.target.value)} sx={{ mb: 1.5 }} />
       )}
       <Box sx={{ overflowX: "auto" }}>
       <Table size="small">
         <TableHead>
           <TableRow>
-            <TableCell>Nom</TableCell><TableCell>Prénom</TableCell>
-            {estMariage && <TableCell>Côté</TableCell>}<TableCell>Téléphone</TableCell>
-            <TableCell>Code</TableCell><TableCell>Statut</TableCell>
+            <TableCell>{t("ed.colName")}</TableCell><TableCell>{t("ed.colFirst")}</TableCell>
+            {estMariage && <TableCell>{t("ed.colSide")}</TableCell>}<TableCell>{t("ed.phone")}</TableCell>
+            <TableCell>{t("ed.colCode")}</TableCell><TableCell>{t("ed.colStatus")}</TableCell>
             <TableCell align="right"></TableCell>
           </TableRow>
         </TableHead>
@@ -648,11 +654,11 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
               <TableCell>
                 {(() => {
                   const map = {
-                    arrive: { label: "Arrivé", color: "success" },
-                    confirme: { label: `Confirmé${i.rsvp_nb ? ` +${i.rsvp_nb}` : ""}`, color: "secondary" },
-                    decline: { label: "Absent", color: "default" },
-                    genere: { label: "Généré", color: "default" },
-                    en_attente: { label: "En attente", color: "warning" },
+                    arrive: { label: t("ed.stArrived"), color: "success" },
+                    confirme: { label: `${t("ed.stConfirmed")}${i.rsvp_nb ? ` +${i.rsvp_nb}` : ""}`, color: "secondary" },
+                    decline: { label: t("ed.stAbsent"), color: "default" },
+                    genere: { label: t("ed.stGenerated"), color: "default" },
+                    en_attente: { label: t("ed.stPending"), color: "warning" },
                   };
                   const st = map[i.statut] || { label: i.statut, color: "default" };
                   return <Chip size="small" label={st.label} color={st.color} variant="outlined" />;
@@ -669,7 +675,7 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
           {liste.length === 0 && (
             <TableRow><TableCell colSpan={estMariage ? 7 : 6} align="center">
               <Typography color="text.secondary" py={2}>
-                {invites.length === 0 ? "Aucun invité." : "Aucun résultat."}
+                {invites.length === 0 ? t("ed.noGuests") : t("dash.noResults")}
               </Typography>
             </TableCell></TableRow>
           )}
@@ -678,50 +684,49 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
       </Box>
 
       <Dialog open={ouvert} onClose={() => setOuvert(false)} fullWidth maxWidth="sm">
-        <DialogTitle>Ajouter un invité</DialogTitle>
+        <DialogTitle>{t("ed.addGuest")}</DialogTitle>
         <DialogContent>
           {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
           <Stack spacing={2} mt={1}>
-            <TextField label="Nom" value={form.nom || ""}
+            <TextField label={t("ed.colName")} value={form.nom || ""}
               onChange={(e) => setForm({ ...form, nom: e.target.value })} required />
-            <TextField label="Prénom" value={form.prenom || ""}
+            <TextField label={t("ed.colFirst")} value={form.prenom || ""}
               onChange={(e) => setForm({ ...form, prenom: e.target.value })} />
             {estMariage && (
-              <TextField label="Côté (marié / mariée)" value={form.cote || ""}
+              <TextField label={t("ed.fSide")} value={form.cote || ""}
                 onChange={(e) => setForm({ ...form, cote: e.target.value })} />
             )}
-            <TextField label="Téléphone" value={form.telephone || ""}
+            <TextField label={t("ed.phone")} value={form.telephone || ""}
               onChange={(e) => setForm({ ...form, telephone: e.target.value })} />
-            <TextField label="Accompagnants autorisés" type="number"
+            <TextField label={t("ed.fCompanions")} type="number"
               value={form.accompagnants_max ?? 0}
-              helperText="Nombre de personnes que cet invité peut amener (0 = il vient seul)."
+              helperText={t("ed.fCompanionsHelp")}
               onChange={(e) => setForm({ ...form, accompagnants_max: Math.max(0, parseInt(e.target.value || "0", 10)) })}
               inputProps={{ min: 0 }} />
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setOuvert(false)}>Annuler</Button>
-          <Button variant="contained" onClick={ajouter}>Ajouter</Button>
+          <Button onClick={() => setOuvert(false)}>{t("ed.cancel")}</Button>
+          <Button variant="contained" onClick={ajouter}>{t("ed.add")}</Button>
         </DialogActions>
       </Dialog>
 
       <Dialog open={!!aSupprimer} onClose={() => setASupprimer(null)}>
-        <DialogTitle>Supprimer cet invité ?</DialogTitle>
+        <DialogTitle>{t("ed.deleteGuestQ")}</DialogTitle>
         <DialogContent>
           <Typography>
-            {aSupprimer ? `${aSupprimer.prenom || ""} ${aSupprimer.nom}`.trim() : ""} sera retiré
-            de la liste. Cette action est définitive.
+            {t("ed.deleteGuestBody", { name: aSupprimer ? `${aSupprimer.prenom || ""} ${aSupprimer.nom}`.trim() : "" })}
           </Typography>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setASupprimer(null)}>Annuler</Button>
-          <Button color="error" variant="contained" onClick={confirmerSuppression}>Supprimer</Button>
+          <Button onClick={() => setASupprimer(null)}>{t("ed.cancel")}</Button>
+          <Button color="error" variant="contained" onClick={confirmerSuppression}>{t("ed.delete")}</Button>
         </DialogActions>
       </Dialog>
 
       <Box sx={{ mt: 3, pt: 2, borderTop: "1px solid #eee", textAlign: "right" }}>
         <Button variant="text" disabled={invites.length === 0} onClick={onNext}>
-          Continuer vers les invitations →
+          {t("ed.continueInvitations")}
         </Button>
       </Box>
     </Box>
@@ -729,6 +734,7 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
 }
 
 function OngletPaiement({ id, ev, onChange, onNext }) {
+  const { t } = useT();
   const [err, setErr] = useState("");
   const [charge, setCharge] = useState("");
 
@@ -736,10 +742,10 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
     return (
       <Box>
         <Alert severity="success">
-          Cet événement est sur le plan {ev.plan}. Votre quota d'invités est augmenté en conséquence.
+          {t("ed.onPlan", { plan: ev.plan })}
         </Alert>
         <Box sx={{ mt: 3, textAlign: "right" }}>
-          <Button variant="text" onClick={onNext}>Continuer vers le suivi →</Button>
+          <Button variant="text" onClick={onNext}>{t("ed.continueTracking")}</Button>
         </Box>
       </Box>
     );
@@ -760,29 +766,35 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
   };
   const prixAffiche = (planId) => (PRIX[devise] || PRIX.CAD)[planId];
 
+  const plansI18n = [
+    { id: "essentiel", nom: t("dash.planEssentiel"), reco: false,
+      features: [t("ed.featEss1"), t("ed.featEss2"), t("ed.featEss3"), t("ed.featEss4")] },
+    { id: "prestige", nom: t("dash.planPrestige"), reco: true,
+      features: [t("ed.featPres1"), t("ed.featPres2"), t("ed.featPres3"), t("ed.featPres4")] },
+  ];
+
   return (
     <Box>
       <Typography variant="body2" color="text.secondary" mb={2}>
-        Votre plan gratuit couvre jusqu'à 25 invités, tout inclus. Pour inviter plus de monde,
-        choisissez une formule ci-dessous.
+        {t("ed.freeCovers")}
       </Typography>
       {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
 
       <Grid container spacing={2}>
-        {PLANS.map((p) => (
+        {plansI18n.map((p) => (
           <Grid item xs={12} sm={6} md={5} key={p.id}>
             <Card variant="outlined"
               sx={{ height: "100%", position: "relative",
                 borderColor: p.reco ? "secondary.main" : "divider",
                 borderWidth: p.reco ? 2 : 1 }}>
               {p.reco && (
-                <Chip size="small" color="secondary" label="Recommandé"
-                  sx={{ position: "absolute", top: 12, right: 12 }} />
+                <Chip size="small" color="secondary" label={t("ed.recommended")}
+                  sx={{ position: "absolute", top: 12, insetInlineEnd: 12 }} />
               )}
               <CardContent>
                 <Typography variant="h6">{p.nom}</Typography>
                 <Typography variant="h4" color="primary.dark" sx={{ my: 1 }}>{prixAffiche(p.id)}</Typography>
-                <Typography variant="caption" color="text.secondary">par événement</Typography>
+                <Typography variant="caption" color="text.secondary">{t("ed.perEvent")}</Typography>
                 <Stack spacing={0.8} sx={{ my: 2 }}>
                   {p.features.map((f) => (
                     <Stack key={f} direction="row" spacing={1} alignItems="center">
@@ -793,7 +805,7 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
                 </Stack>
                 <Button fullWidth variant={p.reco ? "contained" : "outlined"}
                   onClick={() => payer(p.id)} disabled={!!charge}>
-                  {charge === p.id ? "Redirection…" : "Choisir cette formule"}
+                  {charge === p.id ? t("ed.redirecting") : t("ed.choosePlan")}
                 </Button>
               </CardContent>
             </Card>
@@ -802,15 +814,14 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
       </Grid>
 
       <Box sx={{ mt: 3 }}>
-        <Typography variant="caption" color="text.secondary">Moyens de paiement acceptés</Typography>
+        <Typography variant="caption" color="text.secondary">{t("ed.payMethods")}</Typography>
         <Stack direction="row" spacing={1} flexWrap="wrap" gap={1} sx={{ mt: 0.5 }}>
-          {["Carte bancaire", "Apple Pay", "Google Pay"].map((m) => (
+          {[t("ed.payCard"), "Apple Pay", "Google Pay"].map((m) => (
             <Chip key={m} label={m} size="small" variant="outlined" />
           ))}
         </Stack>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 1.5 }}>
-          Paiement par carte via Stripe (page sécurisée). Selon votre pays, le montant peut
-          s'afficher dans votre devise locale au moment du paiement.
+          {t("ed.payNote")}
         </Typography>
       </Box>
     </Box>
@@ -818,6 +829,7 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
 }
 
 function OngletStats({ stats, id }) {
+  const { t } = useT();
   const toast = useToast();
   if (!stats) return <CircularProgress />;
   const taux = Math.round((stats.taux_presence || 0) * 100);
@@ -837,28 +849,28 @@ function OngletStats({ stats, id }) {
       <Stack direction="row" justifyContent="flex-end" mb={2}>
         <Button variant="outlined" startIcon={<DownloadIcon />}
           onClick={async () => { try { await telechargerRapportPdf(id); } catch (e) { toast(e.message, "error"); } }}>
-          Rapport PDF
+          {t("ed.pdfReport")}
         </Button>
       </Stack>
       <Grid container spacing={2}>
-        {carte("Invités", stats.total_invites)}
-        {carte("Confirmés", stats.confirmes ?? 0)}
-        {carte("Absents", stats.absents ?? 0)}
-        {carte("Sans réponse", stats.sans_reponse ?? 0)}
-        {carte("Personnes attendues", stats.personnes_attendues ?? 0)}
-        {carte("Arrivés", stats.arrives)}
+        {carte(t("ed.statGuests"), stats.total_invites)}
+        {carte(t("ed.statConfirmed"), stats.confirmes ?? 0)}
+        {carte(t("ed.statAbsent"), stats.absents ?? 0)}
+        {carte(t("ed.statNoReply"), stats.sans_reponse ?? 0)}
+        {carte(t("ed.statExpected"), stats.personnes_attendues ?? 0)}
+        {carte(t("ed.statArrived"), stats.arrives)}
       </Grid>
       <Grid container spacing={2} mt={0}>
         <Grid item xs={12} sm={6}>
           <Card variant="outlined"><CardContent>
-            <Typography color="text.secondary" variant="body2">Taux de réponse (RSVP)</Typography>
+            <Typography color="text.secondary" variant="body2">{t("ed.rateReply")}</Typography>
             <Typography variant="h4" color="primary.dark"><AnimatedNumber value={tauxRep} suffix="%" /></Typography>
             <LinearProgress variant="determinate" value={tauxRep} sx={{ mt: 1.5, height: 8, borderRadius: 5 }} />
           </CardContent></Card>
         </Grid>
         <Grid item xs={12} sm={6}>
           <Card variant="outlined"><CardContent>
-            <Typography color="text.secondary" variant="body2">Taux de présence (jour J)</Typography>
+            <Typography color="text.secondary" variant="body2">{t("ed.ratePresence")}</Typography>
             <Typography variant="h4" color="primary.dark"><AnimatedNumber value={taux} suffix="%" /></Typography>
             <LinearProgress variant="determinate" value={taux} color="secondary" sx={{ mt: 1.5, height: 8, borderRadius: 5 }} />
           </CardContent></Card>

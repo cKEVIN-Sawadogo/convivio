@@ -10,8 +10,10 @@ import dayjs from "dayjs";
 import { api, listerTypes } from "../api/client";
 import LieuPicker from "../components/LieuPicker";
 import PageHeader from "../components/PageHeader";
+import { useT } from "../i18n";
 
 export default function EventCreate() {
+  const { t, langue } = useT();
   const nav = useNavigate();
   const [types, setTypes] = useState([]);
   const [type, setType] = useState("mariage");
@@ -39,14 +41,14 @@ export default function EventCreate() {
   const valider = () => {
     const er = {};
     if (estMariage) {
-      if (!form.nom_marie.trim()) er.nom_marie = "Prénom requis";
-      if (!form.nom_mariee.trim()) er.nom_mariee = "Prénom requis";
+      if (!form.nom_marie.trim()) er.nom_marie = t("create.errFirstName");
+      if (!form.nom_mariee.trim()) er.nom_mariee = t("create.errFirstName");
     } else if (!form.titre.trim()) {
-      er.titre = "Intitulé requis";
+      er.titre = t("create.errTitle");
     }
-    if (!date || !date.isValid()) er.date = "Date invalide";
-    else if (date.isBefore(dayjs().startOf("day"))) er.date = "La date doit être à venir";
-    if (form.pin_orga && !/^\d{4}$/.test(form.pin_orga)) er.pin_orga = "4 chiffres";
+    if (!date || !date.isValid()) er.date = t("create.errDateInvalid");
+    else if (date.isBefore(dayjs().startOf("day"))) er.date = t("create.errDateFuture");
+    if (form.pin_orga && !/^\d{4}$/.test(form.pin_orga)) er.pin_orga = t("create.errPin");
     setErreurs(er);
     return Object.keys(er).length === 0;
   };
@@ -67,6 +69,7 @@ export default function EventCreate() {
         lieu_reception: form.lieu_reception,
         pin_orga: form.pin_orga,
         devise,
+        langue,
         date_ceremonie: date.format("YYYY-MM-DD"),
         heure_ceremonie: heure ? heure.format("HH:mm") : "",
         heure_reception: heureReception ? heureReception.format("HH:mm") : "",
@@ -78,19 +81,18 @@ export default function EventCreate() {
   return (
     <Box>
       <Button startIcon={<ArrowBackIcon />} onClick={() => nav("/")} sx={{ mb: 2 }}>
-        Retour
+        {t("create.back")}
       </Button>
-      <PageHeader title="Nouvel événement"
-        subtitle="Plan gratuit : jusqu'à 25 invités, tout inclus (invitations sans filigrane, RSVP, pointage). Au-delà de 25, passez à un plan payant." />
+      <PageHeader title={t("create.title")} subtitle={t("create.subtitle")} />
       <Paper elevation={2} sx={{ p: 4, maxWidth: 760 }}>
         {erreur && <Alert severity="error" sx={{ mb: 2 }}>{erreur}</Alert>}
         <form onSubmit={soumettre} noValidate>
           <Grid container spacing={2}>
             <Grid item xs={12} sm={6}>
-              <TextField select label="Type d'événement" value={type} fullWidth
+              <TextField select label={t("create.type")} value={type} fullWidth
                 onChange={(e) => setType(e.target.value)}>
-                {(types.length ? types : [{ id: "mariage", nom: "Mariage" }]).map((t) => (
-                  <MenuItem key={t.id} value={t.id}>{t.nom}</MenuItem>
+                {(types.length ? types : [{ id: "mariage" }]).map((opt) => (
+                  <MenuItem key={opt.id} value={opt.id}>{t(`type.${opt.id}`)}</MenuItem>
                 ))}
               </TextField>
             </Grid>
@@ -99,61 +101,61 @@ export default function EventCreate() {
             {estMariage ? (
               <>
                 <Grid item xs={12} sm={6}>
-                  <TextField label="Prénom du marié" value={form.nom_marie} onChange={maj("nom_marie")}
+                  <TextField label={t("create.groomFirst")} value={form.nom_marie} onChange={maj("nom_marie")}
                     fullWidth required error={!!erreurs.nom_marie} helperText={erreurs.nom_marie} />
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <TextField label="Prénom de la mariée" value={form.nom_mariee} onChange={maj("nom_mariee")}
+                  <TextField label={t("create.brideFirst")} value={form.nom_mariee} onChange={maj("nom_mariee")}
                     fullWidth required error={!!erreurs.nom_mariee} helperText={erreurs.nom_mariee} />
                 </Grid>
               </>
             ) : (
               <>
                 <Grid item xs={12} sm={6}>
-                  <TextField label={cfg.libelle_titre || "Intitulé de l'événement"}
+                  <TextField label={t("create.titleLabel")}
                     value={form.titre} onChange={maj("titre")} fullWidth required
                     error={!!erreurs.titre} helperText={erreurs.titre} />
                 </Grid>
                 <Grid item xs={12} sm={6}>
-                  <TextField label="Sous-titre (optionnel)" value={form.sous_titre}
+                  <TextField label={t("create.subtitleOptional")} value={form.sous_titre}
                     onChange={maj("sous_titre")} fullWidth />
                 </Grid>
               </>
             )}
 
             <Grid item xs={12} sm={6}>
-              <DatePicker label="Date" value={date} onChange={setDate}
+              <DatePicker label={t("create.date")} value={date} onChange={setDate}
                 format="DD/MM/YYYY" minDate={dayjs()}
                 slotProps={{ textField: { fullWidth: true, required: true,
                   error: !!erreurs.date, helperText: erreurs.date } }} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TimePicker label="Heure (cérémonie)" value={heure} onChange={setHeure} ampm={false}
+              <TimePicker label={t("create.timeCeremony")} value={heure} onChange={setHeure} ampm={false}
                 slotProps={{ textField: { fullWidth: true } }} />
             </Grid>
             <Grid item xs={12}>
-              <LieuPicker label="Lieu principal (cérémonie)" value={form.lieu_ceremonie}
+              <LieuPicker label={t("create.venueMain")} value={form.lieu_ceremonie}
                 onChange={(v) => setForm({ ...form, lieu_ceremonie: v })} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TimePicker label="Heure (réception, optionnel)" value={heureReception}
+              <TimePicker label={t("create.timeReception")} value={heureReception}
                 onChange={setHeureReception} ampm={false}
                 slotProps={{ textField: { fullWidth: true } }} />
             </Grid>
             <Grid item xs={12} sm={6} />
             <Grid item xs={12}>
-              <LieuPicker label="Lieu secondaire (réception, optionnel)" value={form.lieu_reception}
+              <LieuPicker label={t("create.venueSecondary")} value={form.lieu_reception}
                 onChange={(v) => setForm({ ...form, lieu_reception: v })} />
             </Grid>
             <Grid item xs={12} sm={6}>
-              <TextField label="Code PIN organisateur (jour J)" value={form.pin_orga}
+              <TextField label={t("create.pin")} value={form.pin_orga}
                 onChange={maj("pin_orga")} fullWidth error={!!erreurs.pin_orga}
-                helperText={erreurs.pin_orga || "4 chiffres, demandé au scanner"} />
+                helperText={erreurs.pin_orga || t("create.pinHelp")} />
             </Grid>
           </Grid>
           <Stack direction="row" spacing={2} mt={3}>
             <Button type="submit" variant="contained" disabled={charge}>
-              {charge ? "Création…" : "Créer l'événement"}
+              {charge ? t("create.creating") : t("create.submit")}
             </Button>
           </Stack>
         </form>

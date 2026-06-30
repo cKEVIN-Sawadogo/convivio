@@ -14,8 +14,10 @@ import {
 } from "../api/client";
 import { useToast } from "../components/Toast";
 import PageHeader from "../components/PageHeader";
+import { useT } from "../i18n";
 
 export default function Compte() {
+  const { t } = useT();
   const { compte, deconnexion, majCompte } = useAuth();
   const nav = useNavigate();
   const toast = useToast();
@@ -51,12 +53,12 @@ export default function Compte() {
       const c = await changerEmail(nouvelEmail.trim(), mdpEmail);
       majCompte(c);
       setNouvelEmail(""); setMdpEmail("");
-      toast("Adresse e-mail mise à jour");
+      toast(t("cpt.emailUpdated"));
     } catch (e) { toast(e.message, "error"); } finally { setChargeEmail(false); }
   };
 
   const exporter = async () => {
-    try { await exporterMesDonnees(); toast("Export téléchargé"); }
+    try { await exporterMesDonnees(); toast(t("cpt.exportDone")); }
     catch (e) { toast(e.message, "error"); }
   };
 
@@ -71,22 +73,22 @@ export default function Compte() {
 
   return (
     <Box>
-      <PageHeader title="Mon compte" subtitle="Confidentialité et gestion de vos données." />
+      <PageHeader title={t("cpt.title")} subtitle={t("cpt.subtitle")} />
 
       <Paper variant="outlined" sx={{ p: 3, mb: 2, maxWidth: 680 }}>
-        <Typography variant="subtitle1" fontWeight={700} gutterBottom>Adresse e-mail</Typography>
+        <Typography variant="subtitle1" fontWeight={700} gutterBottom>{t("cpt.emailTitle")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Adresse actuelle : <b>{compte?.email}</b>. C'est là que vous recevez les reçus et notifications.
+          {t("cpt.emailCurrent", { email: compte?.email })}
         </Typography>
         <Stack spacing={2} sx={{ maxWidth: 420 }}>
-          <TextField size="small" type="email" label="Nouvelle adresse e-mail"
+          <TextField size="small" type="email" label={t("cpt.newEmail")}
             value={nouvelEmail} onChange={(e) => setNouvelEmail(e.target.value)} />
-          <TextField size="small" type="password" label="Votre mot de passe"
+          <TextField size="small" type="password" label={t("cpt.yourPassword")}
             value={mdpEmail} onChange={(e) => setMdpEmail(e.target.value)} />
           <Box>
             <Button variant="contained" onClick={changer}
               disabled={chargeEmail || !nouvelEmail.trim() || !mdpEmail}>
-              {chargeEmail ? "Mise à jour…" : "Changer l'adresse"}
+              {chargeEmail ? t("cpt.updating") : t("cpt.changeEmail")}
             </Button>
           </Box>
         </Stack>
@@ -96,28 +98,26 @@ export default function Compte() {
         borderColor: abonne ? "success.light" : "secondary.light" }}>
         <Stack direction="row" alignItems="center" spacing={1} mb={1}>
           <WorkspacePremiumIcon color={abonne ? "success" : "secondary"} />
-          <Typography variant="subtitle1" fontWeight={700}>Abonnement Agence</Typography>
-          {abonne && <Chip size="small" color="success" label="Actif" />}
+          <Typography variant="subtitle1" fontWeight={700}>{t("cpt.subTitle2")}</Typography>
+          {abonne && <Chip size="small" color="success" label={t("cpt.active")} />}
         </Stack>
         {abonne ? (
           <Typography variant="body2" color="text.secondary">
-            Votre abonnement est actif : <b>événements illimités</b> et invités illimités sur tous
-            vos événements, sans paiement à l'unité. Merci !
+            {t("cpt.subActive")}
           </Typography>
         ) : (
           <>
             <Typography variant="body2" color="text.secondary" mb={2}>
-              Vous organisez beaucoup d'événements (wedding planner, salle, agence) ? L'abonnement
-              Agence débloque les <b>événements et invités illimités</b> — au lieu de payer à chaque fois.
+              {t("cpt.subPitch")}
             </Typography>
             <Stack direction={{ xs: "column", sm: "row" }} spacing={1.5}>
               <Button variant="contained" disabled={!!abCharge}
                 onClick={() => souscrire("mois")}>
-                {abCharge === "mois" ? "Redirection…" : "39 $/mois"}
+                {abCharge === "mois" ? t("cpt.redirecting") : t("cpt.perMonth")}
               </Button>
               <Button variant="outlined" disabled={!!abCharge}
                 onClick={() => souscrire("an")}>
-                {abCharge === "an" ? "Redirection…" : "390 $/an (2 mois offerts)"}
+                {abCharge === "an" ? t("cpt.redirecting") : t("cpt.perYear")}
               </Button>
             </Stack>
           </>
@@ -125,49 +125,47 @@ export default function Compte() {
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 3, mb: 2, maxWidth: 680 }}>
-        <Typography variant="subtitle1" fontWeight={700} gutterBottom>Mes données</Typography>
+        <Typography variant="subtitle1" fontWeight={700} gutterBottom>{t("cpt.dataTitle")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Téléchargez l'ensemble de vos données (compte, événements, invités, paiements)
-          au format JSON — droit à la portabilité.
+          {t("cpt.dataDesc")}
         </Typography>
         <Button variant="outlined" startIcon={<DownloadIcon />} onClick={exporter}>
-          Exporter mes données
+          {t("cpt.exportBtn")}
         </Button>
       </Paper>
 
       <Paper variant="outlined" sx={{ p: 3, maxWidth: 680, borderColor: "error.light" }}>
         <Typography variant="subtitle1" fontWeight={700} color="error" gutterBottom>
-          Zone sensible
+          {t("cpt.dangerZone")}
         </Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          La suppression de votre compte efface définitivement tous vos événements,
-          invités, invitations, photos et paiements. Cette action est irréversible.
+          {t("cpt.deleteDesc")}
         </Typography>
         <Button variant="outlined" color="error" startIcon={<DeleteForeverIcon />}
           onClick={() => { setConfirm(true); setErr(""); setMdp(""); setSaisie(""); }}>
-          Supprimer mon compte
+          {t("cpt.deleteBtn")}
         </Button>
       </Paper>
 
       <Dialog open={confirm} onClose={() => !charge && setConfirm(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>Supprimer définitivement votre compte ?</DialogTitle>
+        <DialogTitle>{t("cpt.deleteConfirmTitle")}</DialogTitle>
         <DialogContent>
           {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
           <Typography variant="body2" color="text.secondary" mb={2}>
-            Saisissez votre mot de passe et tapez <b>SUPPRIMER</b> pour confirmer.
+            {t("cpt.deleteConfirmDesc", { word: t("cpt.deleteWord") })}
           </Typography>
           <Stack spacing={2}>
-            <TextField type="password" label="Mot de passe" value={mdp}
+            <TextField type="password" label={t("cpt.password")} value={mdp}
               onChange={(e) => setMdp(e.target.value)} fullWidth />
-            <TextField label="Tapez SUPPRIMER" value={saisie}
+            <TextField label={t("cpt.typeWord", { word: t("cpt.deleteWord") })} value={saisie}
               onChange={(e) => setSaisie(e.target.value)} fullWidth />
           </Stack>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setConfirm(false)} disabled={charge}>Annuler</Button>
+          <Button onClick={() => setConfirm(false)} disabled={charge}>{t("cpt.cancel")}</Button>
           <Button color="error" variant="contained" onClick={supprimer}
-            disabled={charge || !mdp || saisie !== "SUPPRIMER"}>
-            {charge ? "Suppression…" : "Supprimer définitivement"}
+            disabled={charge || !mdp || saisie !== t("cpt.deleteWord")}>
+            {charge ? t("cpt.deleting") : t("cpt.deleteForever")}
           </Button>
         </DialogActions>
       </Dialog>

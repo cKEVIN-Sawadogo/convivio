@@ -9,8 +9,11 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import VisibilityOffIcon from "@mui/icons-material/VisibilityOff";
 import { useAuth } from "../auth/AuthContext";
 import PageTransition from "../components/PageTransition";
+import { useT } from "../i18n";
+import LangSwitcher from "../components/LangSwitcher";
 
 export default function Register() {
+  const { t } = useT();
   const { inscription } = useAuth();
   const nav = useNavigate();
   const [nom, setNom] = useState("");
@@ -19,12 +22,13 @@ export default function Register() {
   const [erreur, setErreur] = useState("");
   const [charge, setCharge] = useState(false);
   const [voirMdp, setVoirMdp] = useState(false);
-  const force = mdp.length >= 12 ? "Fort" : mdp.length >= 8 ? "Correct" : mdp ? "Faible" : "";
+  const forceKey = mdp.length >= 12 ? "auth.strengthStrong"
+    : mdp.length >= 8 ? "auth.strengthOk" : mdp ? "auth.strengthWeak" : "";
 
   const soumettre = async (e) => {
     e.preventDefault();
     setErreur("");
-    if (mdp.length < 8) { setErreur("Le mot de passe doit contenir au moins 8 caractères."); return; }
+    if (mdp.length < 8) { setErreur(t("auth.passwordTooShort")); return; }
     setCharge(true);
     try {
       await inscription(email, mdp, nom);
@@ -40,10 +44,10 @@ export default function Register() {
           bgcolor: "#0F172A", color: "#fff" }}>
           <QrCode2Icon sx={{ fontSize: 56, opacity: 0.9, mb: 2, color: "secondary.main" }} />
           <Typography variant="h4" sx={{ color: "#fff", mb: 1 }}>
-            Donnez vie à vos invitations
+            {t("auth.heroRegisterTitle")}
           </Typography>
           <Typography variant="body1" sx={{ opacity: 0.85, maxWidth: 380 }}>
-            Modèles élégants, QR sécurisé, partage WhatsApp et contrôle des arrivées — tout en un.
+            {t("auth.heroRegisterText")}
           </Typography>
         </Box>
 
@@ -54,40 +58,41 @@ export default function Register() {
               <Avatar sx={{ bgcolor: "primary.main", width: 36, height: 36 }}>
                 <QrCode2Icon fontSize="small" />
               </Avatar>
-              <Typography variant="h6" fontWeight={700}>Convivio</Typography>
+              <Typography variant="h6" fontWeight={700} sx={{ flexGrow: 1 }}>Convivio</Typography>
+              <LangSwitcher />
             </Stack>
-            <Typography variant="h4" gutterBottom>Créer un compte</Typography>
+            <Typography variant="h4" gutterBottom>{t("auth.createAccount")}</Typography>
             <Typography variant="body2" color="text.secondary" mb={3}>
-              Gérez vos invitations et le pointage de vos événements.
+              {t("auth.registerSubtitle")}
             </Typography>
             {erreur && <Alert severity="error" sx={{ mb: 2 }}>{erreur}</Alert>}
             <form onSubmit={soumettre}>
               <Stack spacing={2}>
-                <TextField label="Nom (optionnel)" value={nom}
+                <TextField label={t("auth.nameOptional")} value={nom}
                   onChange={(e) => setNom(e.target.value)} fullWidth />
-                <TextField label="Email" type="email" value={email}
+                <TextField label={t("auth.email")} type="email" value={email}
                   onChange={(e) => setEmail(e.target.value)} required fullWidth />
-                <TextField label="Mot de passe (8+ caractères)" type={voirMdp ? "text" : "password"}
+                <TextField label={t("auth.passwordCreate")} type={voirMdp ? "text" : "password"}
                   value={mdp} onChange={(e) => setMdp(e.target.value)} required fullWidth
-                  helperText={force && `Robustesse : ${force}`}
+                  helperText={forceKey && t("auth.strength", { x: t(forceKey) })}
                   InputProps={{
                     endAdornment: (
                       <InputAdornment position="end">
                         <IconButton onClick={() => setVoirMdp((v) => !v)} edge="end"
-                          aria-label={voirMdp ? "Masquer le mot de passe" : "Afficher le mot de passe"}>
+                          aria-label={voirMdp ? t("auth.hidePassword") : t("auth.showPassword")}>
                           {voirMdp ? <VisibilityOffIcon /> : <VisibilityIcon />}
                         </IconButton>
                       </InputAdornment>
                     ),
                   }} />
                 <Button type="submit" variant="contained" size="large" disabled={charge}>
-                  {charge ? "Création…" : "Créer mon compte"}
+                  {charge ? t("auth.creating") : t("auth.createBtn")}
                 </Button>
               </Stack>
             </form>
             <Typography variant="body2" mt={3}>
-              Déjà inscrit ?{" "}
-              <Link component={RouterLink} to="/connexion">Se connecter</Link>
+              {t("auth.alreadyMember")}{" "}
+              <Link component={RouterLink} to="/connexion">{t("auth.login")}</Link>
             </Typography>
           </Box>
         </Box>

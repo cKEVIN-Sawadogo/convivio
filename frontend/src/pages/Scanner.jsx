@@ -11,6 +11,7 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import ReportProblemIcon from "@mui/icons-material/ReportProblem";
 import { motion, AnimatePresence } from "framer-motion";
 import { api, verifierQr, confirmerArrivee } from "../api/client";
+import { useT } from "../i18n";
 
 // Wrapper « organisateur » : scanner accessible depuis le compte connecté.
 export default function Scanner() {
@@ -69,6 +70,7 @@ function feedback(ok) {
 // Composant réutilisable : la logique de scan (caméra, hors-ligne, bip, table)
 // est paramétrée par les fonctions d'accès aux données (compte ou jeton délégué).
 export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
+  const { t, langue } = useT();
   const [pret, setPret] = useState(false);
   const [invMap, setInvMap] = useState(new Map()); // code -> { nb, nom }
   const [enAttente, setEnAttente] = useState(null); // {code, heure, nom, table, max, offline}
@@ -134,19 +136,19 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
       const q = lire(kQueue(id), []); q.push({ code, heure, presents }); ecrire(kQueue(id), q);
       setASync(q.length);
       setResultat({
-        couleur: "success.main", titre: "Autorisé (hors-ligne)",
+        couleur: "success.main", titre: t("scan.authorizedOffline"),
         detail: nom || code, presents, async: true,
       });
     } else {
       await fnsRef.current.fnConfirmer(code, heure, presents);
       setResultat({
-        couleur: "success.main", titre: "Entrée autorisée",
+        couleur: "success.main", titre: t("scan.entryAuthorized"),
         detail: nom || code, presents,
       });
     }
     setCompteur((c) => c + 1);
     feedback(true);
-  }, [id]);
+  }, [id, t]);
 
   const traiter = useCallback(async (qr) => {
     if (verrouRef.current || enAttenteRef.current) return;
@@ -155,7 +157,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     setSeq((s) => s + 1);
 
     const code = codeDepuisQr(qr);
-    const heure = new Date().toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+    const heure = new Date().toLocaleTimeString(langue || "fr", { hour: "2-digit", minute: "2-digit" });
 
     if (navigator.onLine) {
       try {
@@ -172,10 +174,10 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
             await finaliser({ code, heure, presents: 1, offline: false, nom });
           }
         } else if (r.raison === "deja_scanne") {
-          setResultat({ couleur: "warning.main", titre: "Déjà pointé", detail: nom });
+          setResultat({ couleur: "warning.main", titre: t("scan.alreadyChecked"), detail: nom });
           feedback(false);
         } else {
-          setResultat({ couleur: "error.main", titre: "Refusé", detail: r.raison || "QR invalide" });
+          setResultat({ couleur: "error.main", titre: t("scan.refused"), detail: r.raison || t("scan.invalidQr") });
           feedback(false);
         }
         return;
@@ -187,12 +189,12 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     const done = lire(kDone(id), {});
     const info = invMap.get(code);
     if (!info) {
-      setResultat({ couleur: "error.main", titre: "Inconnu (hors-ligne)", detail: code });
+      setResultat({ couleur: "error.main", titre: t("scan.unknownOffline"), detail: code });
       feedback(false);
       return;
     }
     if (done[code]) {
-      setResultat({ couleur: "warning.main", titre: "Déjà pointé (hors-ligne)", detail: info.nom || code });
+      setResultat({ couleur: "warning.main", titre: t("scan.alreadyCheckedOffline"), detail: info.nom || code });
       feedback(false);
       return;
     }
@@ -203,7 +205,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     } else {
       await finaliser({ code, heure, presents: 1, offline: true, nom: info.nom });
     }
-  }, [id, invMap, finaliser]);
+  }, [id, invMap, finaliser, t, langue]);
 
   // L'agent choisit le nombre réel de personnes entrées sous ce QR.
   const choisirPresents = async (n) => {
@@ -222,8 +224,8 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     const hote = window.location.hostname;
     const sesur = window.isSecureContext || hote === "localhost" || hote === "127.0.0.1";
     if (!sesur) {
-      setResultat({ couleur: "error.main", titre: "HTTPS requis",
-        detail: "La caméra nécessite une connexion sécurisée (https) lorsqu'on n'est pas sur localhost." });
+      setResultat({ couleur: "error.main", titre: t("scan.httpsRequired"),
+        detail: t("scan.httpsDetail") });
       return;
     }
     import("html5-qrcode").then(async ({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
@@ -254,10 +256,10 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
         // 2) repli : première caméra disponible (utile sur PC / webcam frontale)
         try {
           const cams = await Html5Qrcode.getCameras();
-          if (!cams || !cams.length) throw new Error("Aucune caméra détectée");
+          if (!cams || !cams.length) throw new Error(t("scan.noCamera"));
           await sc.start(cams[cams.length - 1].id, cfg, (txt) => traiter(txt), () => {});
         } catch (e2) {
-          setResultat({ couleur: "error.main", titre: "Caméra indisponible",
+          setResultat({ couleur: "error.main", titre: t("scan.cameraUnavailable"),
             detail: String(e2.message || e2) });
         }
       }
@@ -285,10 +287,10 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
       <AppBar position="static">
         <Toolbar>
           <Button color="inherit" startIcon={<ArrowBackIcon />} onClick={onRetour}>
-            Retour
+            {t("scan.back")}
           </Button>
-          <Typography sx={{ flexGrow: 1, ml: 1, fontWeight: 700 }}>Scanner — pointage</Typography>
-          <Chip size="small" label={enLigne ? "En ligne" : "Hors-ligne"}
+          <Typography sx={{ flexGrow: 1, ml: 1, fontWeight: 700 }}>{t("scan.title")}</Typography>
+          <Chip size="small" label={enLigne ? t("scan.online") : t("scan.offline")}
             color={enLigne ? "success" : "warning"} />
         </Toolbar>
       </AppBar>
@@ -316,12 +318,12 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
                 <Typography variant="h6" fontWeight={800} mt={1}>{resultat.titre}</Typography>
                 <Typography>{resultat.detail}</Typography>
                 {resultat.table && (
-                  <Chip label={`Table : ${resultat.table}`}
+                  <Chip label={t("scan.table", { t: resultat.table })}
                     sx={{ mt: 1.2, bgcolor: "rgba(255,255,255,0.25)", color: "#fff", fontWeight: 700 }} />
                 )}
                 {resultat.presents > 1 && (
                   <Typography variant="body2" sx={{ mt: 0.5, opacity: 0.9 }}>
-                    {resultat.presents} personnes entrées
+                    {t("scan.peopleIn", { n: resultat.presents })}
                   </Typography>
                 )}
               </Paper>
@@ -342,12 +344,11 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
                 border: "2px solid", borderColor: "success.main", borderRadius: 3 }}>
                 <Typography variant="h6" fontWeight={800}>{enAttente.nom}</Typography>
                 {enAttente.table && (
-                  <Chip label={`Table : ${enAttente.table}`} size="small"
+                  <Chip label={t("scan.table", { t: enAttente.table })} size="small"
                     sx={{ mt: 0.5, bgcolor: "rgba(255,255,255,0.18)", color: "#fff", fontWeight: 700 }} />
                 )}
                 <Typography variant="body2" sx={{ mt: 1.2, opacity: 0.9 }}>
-                  A annoncé <b>{enAttente.max - 1}</b> accompagnant(s).
-                  Combien de personnes entrent ?
+                  {t("scan.announced", { n: enAttente.max - 1 })}
                 </Typography>
                 <Stack direction="row" spacing={1} justifyContent="center" flexWrap="wrap" useFlexGap mt={1.5}>
                   {Array.from({ length: enAttente.max }, (_, i) => i + 1).map((n) => (
@@ -361,7 +362,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
                   ))}
                 </Stack>
                 <Typography variant="caption" sx={{ display: "block", mt: 1, opacity: 0.6 }}>
-                  Touchez le nombre total de personnes (invité inclus).
+                  {t("scan.totalHint")}
                 </Typography>
               </Paper>
             </motion.div>
@@ -371,12 +372,12 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
         <Box mt={2}>
           <Stack direction="row" justifyContent="space-between" alignItems="center">
             <Typography variant="body2" sx={{ color: "#fff" }}>
-              Arrivées : <b>{compteur}</b>{total ? ` / ${total}` : ""}
+              {t("scan.arrivals")} : <b>{compteur}</b>{total ? ` / ${total}` : ""}
             </Typography>
             {aSync > 0 && (
               <Button variant="contained" color="warning" startIcon={<SyncIcon />} size="small"
                 onClick={synchroniser} disabled={!enLigne}>
-                Synchroniser ({aSync})
+                {t("scan.sync", { n: aSync })}
               </Button>
             )}
           </Stack>
@@ -389,7 +390,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
 
         {/* Saisie manuelle : repli si le QR est illisible */}
         <Stack direction="row" spacing={1} mt={2}>
-          <TextField size="small" fullWidth placeholder="Code d'invitation (saisie manuelle)"
+          <TextField size="small" fullWidth placeholder={t("scan.manualPlaceholder")}
             value={manuel} onChange={(e) => setManuel(e.target.value)}
             onKeyDown={(e) => { if (e.key === "Enter" && manuel.trim()) { traiter(manuel.trim()); setManuel(""); } }}
             sx={{ bgcolor: "#1c1c1c", borderRadius: 1, input: { color: "#fff" },
@@ -397,14 +398,13 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
           <Button variant="outlined" sx={{ color: "#fff", borderColor: "#555" }}
             disabled={!manuel.trim()}
             onClick={() => { traiter(manuel.trim()); setManuel(""); }}>
-            Valider
+            {t("scan.validate")}
           </Button>
         </Stack>
 
         {!enLigne && (
           <Alert severity="info" sx={{ mt: 2 }}>
-            Mode hors-ligne : les entrées sont validées localement à partir de la liste
-            téléchargée, puis enregistrées dès le retour du réseau.
+            {t("scan.offlineInfo")}
           </Alert>
         )}
       </Box>

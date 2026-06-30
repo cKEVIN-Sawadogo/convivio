@@ -79,7 +79,7 @@ def liste():
     return [{"id": k, **v} for k, v in TYPES.items()]
 
 
-def titre_evenement(event: dict) -> str:
+def titre_evenement(event: dict, langue=None) -> str:
     """Titre principal affiché sur l'invitation, selon le type."""
     t = (event.get("titre") or "").strip()
     if t:
@@ -88,7 +88,10 @@ def titre_evenement(event: dict) -> str:
     nm = (event.get("nom_marie") or "").strip()
     nf = (event.get("nom_mariee") or "").strip()
     couple = f"{nm} & {nf}".strip(" &")
-    return couple or "Notre événement"
+    if couple:
+        return couple
+    import card_i18n as ci
+    return ci.chrome(langue or event.get("langue") or "fr", "titre_defaut")
 
 
 def intro_par_defaut(type_id) -> str:

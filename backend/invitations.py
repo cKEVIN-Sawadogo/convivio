@@ -5,12 +5,15 @@ ce moteur deterministe (jamais par une IA).
 """
 
 import io
+import os
+import glob
 import textwrap
 
 from PIL import Image, ImageDraw, ImageFont
 
 import qr_signing
 import types_evenement as te
+import card_i18n as ci
 
 try:
     import qrcode
@@ -98,8 +101,79 @@ def extraire_palette(photo_bytes):
 # "serif" (élégant, par défaut) ou "sans" (moderne). Mis à jour dans construire().
 _POLICE_ACTIVE = "serif"
 
+# Langue active du rendu (carte) : sélectionne la police adaptée à l'alphabet
+# (arabe / idéogrammes chinois) et déclenche la mise en forme de l'arabe.
+# Mise à jour dans construire() / generer_depuis_gabarit().
+_LANGUE_ACTIVE = "fr"
+
+# Polices couvrant l'arabe et le chinois (Noto en production Linux ; polices
+# système en repli sur Windows pour le dev local). On essaie chaque chemin et
+# on retombe sur DejaVu si aucune n'est disponible.
+_AR_REG = [
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
+    "/usr/share/fonts/opentype/noto/NotoNaskhArabic-Regular.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
+    "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/tahoma.ttf",
+]
+_AR_BOLD = [
+    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
+    "/usr/share/fonts/opentype/noto/NotoNaskhArabic-Bold.ttf",
+    "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
+    "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/tahomabd.ttf",
+]
+_ZH_REG = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
+    "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyh.ttf", "C:/Windows/Fonts/simsun.ttc",
+]
+_ZH_BOLD = [
+    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+    "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
+    "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
+    "C:/Windows/Fonts/msyhbd.ttc", "C:/Windows/Fonts/simhei.ttf",
+]
+
+
+# Chemin de police « spécial » (arabe / chinois) résolu une seule fois par
+# (langue, gras) : liste explicite, puis découverte par motif si besoin.
+_FONT_SPECIAL_CACHE = {}
+_GLOBS = {
+    ("ar", False): ["/usr/share/fonts/**/Noto*Arabic*Regular*.ttf", "/usr/share/fonts/**/*Arabic*.ttf"],
+    ("ar", True): ["/usr/share/fonts/**/Noto*Arabic*Bold*.ttf", "/usr/share/fonts/**/*Arabic*.ttf"],
+    ("zh", False): ["/usr/share/fonts/**/NotoSansCJK*Regular*.ttc", "/usr/share/fonts/**/Noto*CJK*.ttc"],
+    ("zh", True): ["/usr/share/fonts/**/NotoSansCJK*Bold*.ttc", "/usr/share/fonts/**/Noto*CJK*.ttc"],
+}
+
+
+def _resoudre_special(lang, gras):
+    """Chemin de la police arabe/chinoise (None si aucune). Résultat mis en cache."""
+    cle = (lang, gras)
+    if cle in _FONT_SPECIAL_CACHE:
+        return _FONT_SPECIAL_CACHE[cle]
+    explicites = ((_AR_BOLD if gras else _AR_REG) if lang == "ar"
+                  else (_ZH_BOLD if gras else _ZH_REG))
+    chemin = next((p for p in explicites if os.path.exists(p)), None)
+    if not chemin:
+        for motif in _GLOBS.get(cle, []):
+            trouves = glob.glob(motif, recursive=True)
+            if trouves:
+                chemin = sorted(trouves)[0]
+                break
+    _FONT_SPECIAL_CACHE[cle] = chemin
+    return chemin
+
 
 def _font(nom, taille):
+    # Langues à alphabet non latin : police dédiée (sinon « tofu »).
+    gras = "bold" in nom
+    if _LANGUE_ACTIVE in ("ar", "zh"):
+        p = _resoudre_special(_LANGUE_ACTIVE, gras)
+        if p:
+            try:
+                return ImageFont.truetype(p, taille)
+            except (IOError, OSError):
+                pass
     chemins = {
         "serif": f"{_FONT_DIR}/DejaVuSerif.ttf",
         "serif_it": f"{_FONT_DIR}/DejaVuSerif-Italic.ttf",
@@ -119,17 +193,36 @@ def _font(nom, taille):
     return ImageFont.load_default()
 
 
+def _shape(txt):
+    """Met en forme l'arabe pour Pillow : lettres jointes (reshaper) + ordre
+    visuel droite-à-gauche (bidi). Sans effet sur les autres langues."""
+    if _LANGUE_ACTIVE == "ar" and txt:
+        try:
+            import arabic_reshaper
+            from bidi.algorithm import get_display
+            return get_display(arabic_reshaper.reshape(str(txt)))
+        except Exception:
+            return txt
+    return txt
+
+
 def _centre(draw, txt, y, font, col, w=LARGEUR, x0=0):
+    txt = _shape(txt)
     bb = draw.textbbox((0, 0), txt, font=font)
     draw.text((x0 + (w - (bb[2] - bb[0])) // 2, y), txt, fill=col, font=font)
 
 
 def _espacer(txt):
+    # L'espacement « lettres capitales » est un style latin : il casse l'arabe
+    # (lettres liées) et n'a pas de sens en chinois → texte laissé tel quel.
+    if _LANGUE_ACTIVE in ("ar", "zh"):
+        return txt
     return " ".join(txt.upper())
 
 
-def _fmt_heure(h):
-    """'10:30' -> '10h30' ; '18:00' -> '18h'. Format français."""
+def _fmt_heure(h, langue="fr"):
+    """Format de l'heure. FR : '10:30' -> '10h30', '18:00' -> '18h'.
+    Autres langues : '10:30' (24 h, sans zéro initial)."""
     h = (h or "").strip()
     if not h:
         return ""
@@ -140,7 +233,9 @@ def _fmt_heure(h):
             hh = str(int(hh))
         except ValueError:
             pass
-        return f"{hh}h{mm}" if mm not in ("", "00") else f"{hh}h"
+        if (langue or "fr") == "fr":
+            return f"{hh}h{mm}" if mm not in ("", "00") else f"{hh}h"
+        return f"{hh}:{mm}" if mm not in ("",) else f"{hh}:00"
     return h
 
 
@@ -198,10 +293,11 @@ def _resoudre_couleurs(event, theme):
 def _font_ajuste(draw, texte, nom, taille_max, largeur_max):
     """Renvoie la plus grande police (<= taille_max) pour que `texte` tienne
     dans `largeur_max`. Évite que les longs titres débordent du cadre."""
+    mesure = _shape(texte)
     t = taille_max
     while t > 24:
         f = _font(nom, t)
-        bb = draw.textbbox((0, 0), texte, font=f)
+        bb = draw.textbbox((0, 0), mesure, font=f)
         if bb[2] - bb[0] <= largeur_max:
             return f
         t -= 2
@@ -209,6 +305,7 @@ def _font_ajuste(draw, texte, nom, taille_max, largeur_max):
 
 
 def _recto(event, invite, cle, photo_bytes, theme):
+    langue = event.get("langue") or "fr"
     fond, accent, texte = _resoudre_couleurs(event, theme)
     img = Image.new("RGB", (LARGEUR, HAUTEUR), fond)
     draw = ImageDraw.Draw(img)
@@ -255,9 +352,9 @@ def _recto(event, invite, cle, photo_bytes, theme):
     familles = (event.get("texte_familles") or "").strip()
     if familles:
         _centre(draw, familles, y, _font("serif_it", 20), accent); y += 38
-    intro = (event.get("texte_intro") or "").strip() or te.intro_par_defaut(event.get("type"))
+    intro = (event.get("texte_intro") or "").strip() or ci.intro(langue, event.get("type"))
     _centre(draw, intro, y, _font("serif_it", 26), texte); y += 58
-    titre = te.titre_evenement(event)
+    titre = te.titre_evenement(event, langue)
     _centre(draw, titre, y, _font_ajuste(draw, titre, "serif_bold", 64, LARGEUR - 130), accent); y += 100
     sous_titre = (event.get("sous_titre") or "").strip()
     if sous_titre:
@@ -266,15 +363,15 @@ def _recto(event, invite, cle, photo_bytes, theme):
         _centre(draw, event["date_ceremonie"], y, _font("serif", 34), texte); y += 50
     y += 10
     if event.get("lieu_ceremonie") or event.get("heure_ceremonie"):
-        label = "cérémonie"
+        label = ci.chrome(langue, "ceremonie")
         if event.get("heure_ceremonie"):
-            label = f"cérémonie · {_fmt_heure(event['heure_ceremonie'])}"
+            label = f"{label} · {_fmt_heure(event['heure_ceremonie'], langue)}"
         _centre(draw, _espacer(label), y, _font("sans", 16), accent); y += 28
         if event.get("lieu_ceremonie"):
             _centre(draw, _lieu_court(event["lieu_ceremonie"]), y, _font("serif", 24), texte); y += 50
     # La réception ne s'affiche QUE si une heure de réception est définie.
     if event.get("heure_reception"):
-        _centre(draw, _espacer(f"réception · {_fmt_heure(event['heure_reception'])}"),
+        _centre(draw, _espacer(f"{ci.chrome(langue, 'reception')} · {_fmt_heure(event['heure_reception'], langue)}"),
                 y, _font("sans", 16), accent); y += 28
         if event.get("lieu_reception"):
             _centre(draw, _lieu_court(event["lieu_reception"]), y, _font("serif", 24), texte); y += 50
@@ -288,7 +385,7 @@ def _recto(event, invite, cle, photo_bytes, theme):
     # Modèle A : l'allocation (accompagnants_max) est la source unique.
     nb_places = int(invite.get("accompagnants_max") or len(acc) or 0)
     if nb_places > 0:
-        nom_aff += " & famille"
+        nom_aff += " " + ci.chrome(langue, "et_famille")
 
     payload = qr_signing.encoder_qr(
         {"c": invite["code"], "n": invite.get("nom", ""),
@@ -304,18 +401,19 @@ def _recto(event, invite, cle, photo_bytes, theme):
     y = min(y + 48, HAUTEUR - 30 - bloc_h)
 
     draw.line([(LARGEUR//2 - 150, y), (LARGEUR//2 + 150, y)], fill=accent, width=1); y += 22
-    _centre(draw, _espacer("invitation pour"), y, _font("sans", 15), accent); y += 30
+    _centre(draw, _espacer(ci.chrome(langue, "invitation_pour")), y, _font("sans", 15), accent); y += 30
     _centre(draw, nom_aff, y, _font("serif_bold", 30), texte); y += 55
     cadre = (LARGEUR - QR_BOX) // 2
     draw.rectangle([cadre, y, cadre + QR_BOX, y + QR_BOX], fill="white")
     img.paste(qr, (cadre + 10, y + 10))
     y += QR_BOX + 12
-    _centre(draw, "Présentez ce QR code à l'entrée", y, _font("serif_it", 18), texte); y += 26
+    _centre(draw, ci.chrome(langue, "presentez_qr"), y, _font("serif_it", 18), texte); y += 26
     _centre(draw, invite["code"], y, _font("sans", 13), accent)
     return img
 
 
 def _verso(event, invite, theme):
+    langue = event.get("langue") or "fr"
     fond, accent, texte = _resoudre_couleurs(event, theme)
     fond_v = _eclaircir(accent, 0.88) if _luminance(fond) < 0.5 else fond
     texte_v = (60, 45, 30)
@@ -329,14 +427,14 @@ def _verso(event, invite, theme):
     HAUT, BAS = 95, HAUTEUR - 75
     groupes = []  # chaque groupe = liste de (texte, police, couleur, hauteur_ligne)
 
-    groupes.append([(_espacer("programme"), _font("sans", 18), accent, 30)])
+    groupes.append([(_espacer(ci.chrome(langue, "programme")), _font("sans", 18), accent, 30)])
 
     # Cérémonie (heure en ligne avec le label, comme au recto)
     g = []
     if event.get("heure_ceremonie") or event.get("lieu_ceremonie"):
-        label = "Cérémonie"
+        label = ci.chrome(langue, "ceremonie").capitalize()
         if event.get("heure_ceremonie"):
-            label = f"Cérémonie · {_fmt_heure(event['heure_ceremonie'])}"
+            label = f"{label} · {_fmt_heure(event['heure_ceremonie'], langue)}"
         g.append((label, _font("serif_bold", 28), texte_v, 42))
         if event.get("lieu_ceremonie"):
             g.append((_lieu_court(event["lieu_ceremonie"]), _font("serif", 22), texte_v, 36))
@@ -345,15 +443,14 @@ def _verso(event, invite, theme):
 
     # Réception : affichée uniquement si une heure de réception est définie.
     if event.get("heure_reception"):
-        g = [(f"Réception · {_fmt_heure(event['heure_reception'])}", _font("serif_bold", 28), texte_v, 42)]
+        label_r = f"{ci.chrome(langue, 'reception').capitalize()} · {_fmt_heure(event['heure_reception'], langue)}"
+        g = [(label_r, _font("serif_bold", 28), texte_v, 42)]
         if event.get("lieu_reception"):
             g.append((_lieu_court(event["lieu_reception"]), _font("serif", 22), texte_v, 36))
         groupes.append(g)
 
-    msg = (event.get("message_verso") or "").strip() or (
-        "Votre présence est le plus beau des cadeaux. "
-        "Nous serons honorés de partager ce jour avec vous.")
-    gmsg = [(_espacer("avec joie"), _font("sans", 14), accent, 36)]
+    msg = (event.get("message_verso") or "").strip() or ci.chrome(langue, "msg_verso")
+    gmsg = [(_espacer(ci.chrome(langue, "avec_joie")), _font("sans", 14), accent, 36)]
     for ligne in textwrap.wrap(msg, width=38):
         gmsg.append((ligne, _font("serif_it", 23), texte_v, 44))
     groupes.append(gmsg)
@@ -363,9 +460,9 @@ def _verso(event, invite, theme):
     if nb_places > 0:
         # Si des noms sont fournis on les liste, sinon on indique le nombre autorisé.
         detail = (" · ".join(str(a) for a in acc) if acc
-                  else f"avec {nb_places} accompagnant(s)")
+                  else ci.chrome(langue, "avec_n").format(n=nb_places))
         groupes.append([
-            (_espacer("vos accompagnants"), _font("sans", 13), accent, 32),
+            (_espacer(ci.chrome(langue, "vos_accompagnants")), _font("sans", 13), accent, 32),
             (detail, _font("serif", 20), texte_v, 32),
         ])
 
@@ -390,8 +487,9 @@ def _theme_de(event):
 
 
 def construire(event, invite, cle, photo_bytes=None, paye=True):
-    global _POLICE_ACTIVE
+    global _POLICE_ACTIVE, _LANGUE_ACTIVE
     _POLICE_ACTIVE = "sans" if (event.get("police") == "sans") else "serif"
+    _LANGUE_ACTIVE = ci.card_langue(event.get("langue") or "fr")
     try:
         theme = _theme_de(event)
         recto = _recto(event, invite, cle, photo_bytes, theme)
@@ -401,6 +499,7 @@ def construire(event, invite, cle, photo_bytes=None, paye=True):
         return recto, verso
     finally:
         _POLICE_ACTIVE = "serif"
+        _LANGUE_ACTIVE = "fr"
 
 
 def _png(img) -> bytes:
@@ -466,23 +565,30 @@ def _composer_face(base_bytes, cfg, face, invite, cle):
             col = _hex_rgb(nom.get("couleur", "#000000"))
             nx = int((float(nom.get("x", 50)) / 100.0) * W)
             ny = int((float(nom.get("y", 88)) / 100.0) * H)
+            prenom = _shape(prenom)
             bb = draw.textbbox((0, 0), prenom, font=police)
             draw.text((nx - (bb[2] - bb[0]) // 2, ny - (bb[3] - bb[1]) // 2),
                       prenom, fill=col, font=police)
     return img
 
 
-def generer_depuis_gabarit(recto_bytes, verso_bytes, cfg, invite, cle) -> dict:
-    """Génère une invitation à partir du visuel importé (recto + verso optionnel)."""
-    recto = _composer_face(recto_bytes, cfg, "recto", invite, cle)
-    out = {"recto": _png(recto)}
-    if verso_bytes:
-        verso = _composer_face(verso_bytes, cfg, "verso", invite, cle)
-        out["verso"] = _png(verso)
-        out["apercu"] = _apercu_bytes(recto.resize((LARGEUR, HAUTEUR)), verso.resize((LARGEUR, HAUTEUR)))
-    else:
-        out["apercu"] = _png(recto)
-    return out
+def generer_depuis_gabarit(recto_bytes, verso_bytes, cfg, invite, cle, langue="fr") -> dict:
+    """Génère une invitation à partir du visuel importé (recto + verso optionnel).
+    `langue` sélectionne la police pour incruster le nom (arabe / chinois)."""
+    global _LANGUE_ACTIVE
+    _LANGUE_ACTIVE = ci.card_langue(langue or "fr")
+    try:
+        recto = _composer_face(recto_bytes, cfg, "recto", invite, cle)
+        out = {"recto": _png(recto)}
+        if verso_bytes:
+            verso = _composer_face(verso_bytes, cfg, "verso", invite, cle)
+            out["verso"] = _png(verso)
+            out["apercu"] = _apercu_bytes(recto.resize((LARGEUR, HAUTEUR)), verso.resize((LARGEUR, HAUTEUR)))
+        else:
+            out["apercu"] = _png(recto)
+        return out
+    finally:
+        _LANGUE_ACTIVE = "fr"
 
 
 def generer_apercu_demo_bytes(event, cle, photo_bytes=None) -> bytes:

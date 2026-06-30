@@ -3,11 +3,13 @@ import {
   Box, TextField, Typography, Autocomplete, CircularProgress, InputAdornment,
 } from "@mui/material";
 import PlaceIcon from "@mui/icons-material/Place";
+import { useT } from "../i18n";
 
 // Champ lieu avec autocomplétion d'adresses (Nominatim / OpenStreetMap, gratuit,
 // sans clé) + aperçu carte. Saisie libre possible (free-solo).
 // Limite Nominatim ~1 req/s : on débounce les requêtes.
 export default function LieuPicker({ label, value, onChange }) {
+  const { t, langue } = useT();
   const [options, setOptions] = useState([]);
   const [charge, setCharge] = useState(false);
   const [coords, setCoords] = useState(null);
@@ -23,7 +25,7 @@ export default function LieuPicker({ label, value, onChange }) {
       setCharge(true);
       try {
         const url = `https://nominatim.openstreetmap.org/search?format=json&addressdetails=0&limit=5&q=${encodeURIComponent(q)}`;
-        const res = await fetch(url, { headers: { "Accept-Language": "fr" } });
+        const res = await fetch(url, { headers: { "Accept-Language": langue || "fr" } });
         const data = await res.json();
         setOptions((data || []).map((d) => ({
           label: d.display_name, lat: +d.lat, lon: +d.lon,
@@ -73,12 +75,12 @@ export default function LieuPicker({ label, value, onChange }) {
         )}
       />
       <Typography variant="caption" color="text.secondary">
-        Commencez à taper l'adresse, puis choisissez une suggestion.
+        {t("lp.hint")}
       </Typography>
       {coords && (
         <Box sx={{ mt: 1, borderRadius: 2, overflow: "hidden", border: "1px solid #eee" }}>
           <iframe
-            title={`Carte ${label}`}
+            title={t("lp.mapTitle", { label })}
             width="100%" height="200"
             style={{ border: 0, display: "block" }}
             loading="lazy"

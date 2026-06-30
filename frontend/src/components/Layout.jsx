@@ -13,6 +13,8 @@ import DarkModeIcon from "@mui/icons-material/DarkMode";
 import { AnimatePresence } from "framer-motion";
 import { useAuth } from "../auth/AuthContext";
 import { useColorMode } from "../theme/ColorMode";
+import { useT } from "../i18n";
+import LangSwitcher from "./LangSwitcher";
 import PageTransition from "./PageTransition";
 import AnimatedBackground from "./AnimatedBackground";
 
@@ -23,6 +25,7 @@ function initiales(compte) {
 }
 
 export default function Layout() {
+  const { t } = useT();
   const { compte, deconnexion } = useAuth();
   const { mode, basculer } = useColorMode();
   const nav = useNavigate();
@@ -48,21 +51,23 @@ export default function Layout() {
                 Convivio
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>
-                Invitations &amp; contrôle d'accès
+                {t("nav.tagline")}
               </Typography>
             </Box>
           </Box>
 
           <Box sx={{ flexGrow: 1 }} />
 
-          <Tooltip title={mode === "dark" ? "Mode clair" : "Mode sombre"}>
+          <LangSwitcher />
+
+          <Tooltip title={mode === "dark" ? t("nav.lightMode") : t("nav.darkMode")}>
             <IconButton onClick={basculer} size="small"
-              aria-label="Basculer le thème clair/sombre">
+              aria-label={t("nav.toggleTheme")}>
               {mode === "dark" ? <LightModeIcon fontSize="small" /> : <DarkModeIcon fontSize="small" />}
             </IconButton>
           </Tooltip>
 
-          <Tooltip title="Mon compte">
+          <Tooltip title={t("nav.myAccount")}>
             <IconButton onClick={(e) => setMenu(e.currentTarget)} size="small">
               <Avatar sx={{ width: 34, height: 34, bgcolor: "secondary.main", fontSize: 14, fontWeight: 700 }}>
                 {initiales(compte)}
@@ -74,21 +79,21 @@ export default function Layout() {
             transformOrigin={{ vertical: "top", horizontal: "right" }}
             slotProps={{ paper: { sx: { mt: 1, minWidth: 220, borderRadius: 2 } } }}>
             <Box sx={{ px: 2, py: 1 }}>
-              <Typography variant="body2" fontWeight={700} noWrap>{compte?.nom || "Organisateur"}</Typography>
+              <Typography variant="body2" fontWeight={700} noWrap>{compte?.nom || t("nav.organizer")}</Typography>
               <Typography variant="caption" color="text.secondary" noWrap>{compte?.email}</Typography>
             </Box>
             <Divider />
             <MenuItem onClick={() => { setMenu(null); nav("/"); }}>
               <ListItemIcon><DashboardIcon fontSize="small" /></ListItemIcon>
-              Mes événements
+              {t("dash.myEvents")}
             </MenuItem>
             <MenuItem onClick={() => { setMenu(null); nav("/compte"); }}>
               <ListItemIcon><ManageAccountsIcon fontSize="small" /></ListItemIcon>
-              Mon compte
+              {t("nav.myAccount")}
             </MenuItem>
             <MenuItem onClick={deconnexion}>
               <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
-              Déconnexion
+              {t("nav.logout")}
             </MenuItem>
           </Menu>
         </Toolbar>

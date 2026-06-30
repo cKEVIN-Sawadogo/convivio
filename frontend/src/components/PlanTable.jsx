@@ -12,8 +12,10 @@ import {
 } from "../api/client";
 import { useToast } from "./Toast";
 import { CentreSpinner } from "./Loaders";
+import { useT } from "../i18n";
 
 export default function PlanTable({ id }) {
+  const { t } = useT();
   const toast = useToast();
   const [data, setData] = useState(null);
   const [nom, setNom] = useState("");
@@ -55,55 +57,54 @@ export default function PlanTable({ id }) {
   return (
     <Stack spacing={3}>
       <Box>
-        <Typography variant="h6" gutterBottom>Plan de table</Typography>
+        <Typography variant="h6" gutterBottom>{t("ed.tabSeating")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={2}>
-          Créez vos tables puis affectez les invités. La jauge indique l'occupation
-          (les accompagnants confirmés sont comptés).
+          {t("pt.desc")}
         </Typography>
         <Stack direction={{ xs: "column", sm: "row" }} spacing={1} alignItems="center">
-          <TextField size="small" label="Nom de la table" value={nom}
+          <TextField size="small" label={t("pt.tableName")} value={nom}
             onChange={(e) => setNom(e.target.value)} sx={{ flex: 1 }}
             onKeyDown={(e) => e.key === "Enter" && ajouter()} />
-          <TextField size="small" label="Capacité" type="number" value={capacite}
+          <TextField size="small" label={t("pt.capacity")} type="number" value={capacite}
             onChange={(e) => setCapacite(Math.max(1, parseInt(e.target.value || "1", 10)))}
             sx={{ width: 120 }} inputProps={{ min: 1, max: 50 }} />
           <Button variant="contained" startIcon={<AddIcon />} onClick={ajouter}>
-            Ajouter
+            {t("ed.add")}
           </Button>
         </Stack>
       </Box>
 
       <Grid container spacing={2}>
-        {tables.map((t) => {
-          const occupation = t.invites.reduce((n, i) => n + 1 + (i.rsvp_nb || 0), 0);
-          const taux = Math.min(100, Math.round((occupation / t.capacite) * 100));
-          const plein = occupation >= t.capacite;
+        {tables.map((tbl) => {
+          const occupation = tbl.invites.reduce((n, i) => n + 1 + (i.rsvp_nb || 0), 0);
+          const taux = Math.min(100, Math.round((occupation / tbl.capacite) * 100));
+          const plein = occupation >= tbl.capacite;
           return (
-            <Grid item xs={12} sm={6} md={4} key={t.id}>
+            <Grid item xs={12} sm={6} md={4} key={tbl.id}>
               <Card variant="outlined" sx={{ height: "100%" }}>
                 <CardContent>
                   <Stack direction="row" alignItems="center" spacing={1}>
                     <TableRestaurantIcon fontSize="small" color="action" />
                     <Typography variant="subtitle1" fontWeight={700} sx={{ flex: 1 }}>
-                      {t.nom}
+                      {tbl.nom}
                     </Typography>
-                    <IconButton size="small" color="error" onClick={() => retirer(t.id)}>
+                    <IconButton size="small" color="error" onClick={() => retirer(tbl.id)}>
                       <DeleteOutlineIcon fontSize="small" />
                     </IconButton>
                   </Stack>
                   <Stack direction="row" alignItems="center" spacing={1} mt={0.5} mb={1}>
                     <Typography variant="caption" color={plein ? "error" : "text.secondary"}>
-                      {occupation} / {t.capacite} places
+                      {t("pt.seats", { n: occupation, cap: tbl.capacite })}
                     </Typography>
                   </Stack>
                   <LinearProgress variant="determinate" value={taux}
                     color={plein ? "error" : "primary"}
                     sx={{ height: 8, borderRadius: 4, mb: 1.5 }} />
                   <Stack spacing={0.5}>
-                    {t.invites.length === 0 && (
-                      <Typography variant="caption" color="text.disabled">Aucun invité.</Typography>
+                    {tbl.invites.length === 0 && (
+                      <Typography variant="caption" color="text.disabled">{t("ed.noGuests")}</Typography>
                     )}
-                    {t.invites.map((i) => (
+                    {tbl.invites.map((i) => (
                       <Chip key={i.id} size="small" variant="outlined"
                         label={`${[i.prenom, i.nom].filter(Boolean).join(" ")}${i.rsvp_nb ? ` +${i.rsvp_nb}` : ""}`}
                         onDelete={() => placer(i.id, null)}
@@ -117,7 +118,7 @@ export default function PlanTable({ id }) {
         })}
         {tables.length === 0 && (
           <Grid item xs={12}>
-            <Alert severity="info">Aucune table pour le moment. Ajoutez-en une ci-dessus.</Alert>
+            <Alert severity="info">{t("pt.noTables")}</Alert>
           </Grid>
         )}
       </Grid>
@@ -126,10 +127,10 @@ export default function PlanTable({ id }) {
 
       <Box>
         <Typography variant="subtitle1" fontWeight={700} gutterBottom>
-          Invités non placés ({nonPlaces.length})
+          {t("pt.unplaced", { n: nonPlaces.length })}
         </Typography>
         {nonPlaces.length === 0 && (
-          <Alert severity="success">Tous les invités sont placés. 🎉</Alert>
+          <Alert severity="success">{t("pt.allPlaced")}</Alert>
         )}
         <Stack spacing={1}>
           {nonPlaces.map((i) => (
@@ -141,9 +142,9 @@ export default function PlanTable({ id }) {
               <Select size="small" displayEmpty value="" sx={{ width: 200 }}
                 onChange={(e) => placer(i.id, e.target.value)}
                 disabled={tables.length === 0}>
-                <MenuItem value="" disabled>Placer à…</MenuItem>
-                {tables.map((t) => (
-                  <MenuItem key={t.id} value={t.id}>{t.nom}</MenuItem>
+                <MenuItem value="" disabled>{t("pt.placeAt")}</MenuItem>
+                {tables.map((tbl) => (
+                  <MenuItem key={tbl.id} value={tbl.id}>{tbl.nom}</MenuItem>
                 ))}
               </Select>
             </Stack>

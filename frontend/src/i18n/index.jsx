@@ -9,6 +9,13 @@
 // Ajouter une chaîne = 1 clé dans chaque fichier de ./locales.
 
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
+import dayjs from "dayjs";
+import "dayjs/locale/fr";
+import "dayjs/locale/en";
+import "dayjs/locale/es";
+import "dayjs/locale/pt";
+import "dayjs/locale/ar";
+import "dayjs/locale/zh-cn";
 import { fr } from "./locales/fr";
 import { en } from "./locales/en";
 import { es } from "./locales/es";
@@ -52,6 +59,8 @@ export function I18nProvider({ children }) {
     // Niveau HTML : pilote la direction du texte (RTL pour l'arabe) et la langue.
     document.documentElement.lang = langue;
     document.documentElement.dir = dir;
+    // Dates : aligne dayjs sur la langue (le chinois simplifié = "zh-cn").
+    dayjs.locale(langue === "zh" ? "zh-cn" : langue);
   }, [langue, dir]);
 
   const setLangue = useCallback((code) => {

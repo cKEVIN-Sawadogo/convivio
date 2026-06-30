@@ -6,9 +6,11 @@ import {
 import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import { scanOuvrir, scanCodes, scanVerifier, scanConfirmer } from "../api/client";
 import { ScanneurUI } from "./Scanner";
+import { useT } from "../i18n";
 
 // Scanner délégué : ouvert via le code PIN de l'événement, sans compte organisateur.
 export default function ScannerAcces() {
+  const { t } = useT();
   const { id } = useParams();
   const [pin, setPin] = useState("");
   const [token, setToken] = useState(null);
@@ -45,23 +47,23 @@ export default function ScannerAcces() {
         <Avatar sx={{ bgcolor: "primary.main", width: 48, height: 48, mx: "auto", mb: 1 }}>
           <QrCodeScannerIcon />
         </Avatar>
-        <Typography variant="h6" gutterBottom>Accès scanner</Typography>
+        <Typography variant="h6" gutterBottom>{t("sa.title")}</Typography>
         <Typography variant="body2" color="text.secondary" mb={3}>
-          Saisissez le code PIN de l'événement fourni par l'organisateur pour pointer les arrivées.
+          {t("sa.desc")}
         </Typography>
         {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
         <form onSubmit={ouvrir}>
           <Stack spacing={2}>
-            <TextField label="Code PIN" value={pin} autoFocus
+            <TextField label={t("sa.pin")} value={pin} autoFocus
               onChange={(e) => setPin(e.target.value)}
               inputProps={{ inputMode: "numeric", style: { letterSpacing: 6, textAlign: "center", fontSize: 22 } }} />
             <Button type="submit" variant="contained" size="large" disabled={charge || !pin.trim()}>
-              {charge ? "Ouverture…" : "Ouvrir le scanner"}
+              {charge ? t("sa.opening") : t("sa.open")}
             </Button>
           </Stack>
         </form>
         <Typography variant="caption" color="text.secondary" sx={{ display: "block", mt: 2 }}>
-          Cet accès est limité au pointage de cet événement.
+          {t("sa.limited")}
         </Typography>
       </Paper>
     </Box>

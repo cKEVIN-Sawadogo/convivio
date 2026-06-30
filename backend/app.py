@@ -28,6 +28,7 @@ import qr_signing
 import storage
 import types_evenement
 import mailer
+import notif_i18n
 
 
 def create_app():
@@ -294,6 +295,7 @@ def create_app():
             heure_reception=data.get("heure_reception", ""),
             lieu_reception=data.get("lieu_reception", ""),
             theme_id=data.get("theme_id") or dsg["theme"],
+            langue=(data.get("langue") or "fr"),
             couleur_primaire=data.get("couleur_primaire") or dsg["primaire"],
             couleur_secondaire=data.get("couleur_secondaire") or dsg["secondaire"],
             pin_orga=data.get("pin_orga", "0000"),
@@ -319,6 +321,7 @@ def create_app():
         for champ in ("type", "titre", "sous_titre",
                      "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
                      "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id", "police",
+                     "langue",
                      "couleur_primaire", "couleur_secondaire", "devise",
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
@@ -660,6 +663,8 @@ def create_app():
             ev["photo_offset"] = request.args.get("off")
         if request.args.get("zoom") is not None:
             ev["photo_zoom"] = request.args.get("zoom")
+        if request.args.get("langue"):
+            ev["langue"] = request.args["langue"]
         for q, champ in (("intro", "texte_intro"), ("familles", "texte_familles"),
                          ("verso", "message_verso")):
             if request.args.get(q) is not None:
@@ -867,7 +872,8 @@ def create_app():
         for inv in invs:
             if gab.get("actif"):
                 imgs = invitations.generer_depuis_gabarit(
-                    gab_recto, gab_verso, gab, inv.to_dict(), g.evenement.cle_hmac)
+                    gab_recto, gab_verso, gab, inv.to_dict(), g.evenement.cle_hmac,
+                    langue=ev_dict.get("langue"))
             else:
                 imgs = invitations.generer_images(
                     ev_dict, inv.to_dict(), g.evenement.cle_hmac, photo_bytes=photo, paye=paye)
@@ -1173,16 +1179,17 @@ def create_app():
         try:
             proprietaire = s.get(Compte, ev.compte_id)
             if proprietaire:
+                N = notif_i18n.strings(ev.langue)
                 nom_inv = f"{inv.prenom} {inv.nom}".strip()
-                etat = "sera présent" if reponse == "present" else "ne pourra pas venir"
-                extra = (f" (+{inv.rsvp_nb} accompagnant(s))"
+                etat = N["rsvp_present"] if reponse == "present" else N["rsvp_absent"]
+                extra = (N["rsvp_extra"].format(n=inv.rsvp_nb)
                          if reponse == "present" and inv.rsvp_nb else "")
                 html = mailer.gabarit_html(
-                    "Nouvelle réponse à votre invitation",
+                    N["rsvp_subject"],
                     [f"<b>{nom_inv}</b> {etat}.{extra}"],
-                    bouton=("Voir mes invités", f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
+                    bouton=(N["rsvp_see_guests"], f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
                 mailer.get_mailer().envoyer(
-                    proprietaire.email, "Nouvelle réponse à votre invitation",
+                    proprietaire.email, N["rsvp_subject"],
                     f"{nom_inv} {etat}.{extra}", html=html)
         except Exception:
             app.logger.exception("Echec notification RSVP")
@@ -1520,16 +1527,16 @@ def _appliquer_paiement_reussi(s, p):
     try:
         proprietaire = s.get(Compte, ev.compte_id) if ev else None
         if proprietaire:
-            corps = (f"Votre paiement pour le plan {ev.plan} ({float(p.montant):.0f} {p.devise}) "
-                     f"a été confirmé. Votre événement est débloqué. Merci !")
+            N = notif_i18n.strings(ev.langue if ev else "fr")
+            montant = f"{float(p.montant):.0f}"
+            corps = N["pay_text"].format(plan=ev.plan, montant=montant, devise=p.devise)
             html = mailer.gabarit_html(
-                "Paiement confirmé",
-                [f"Votre paiement pour le plan <b>{ev.plan}</b> "
-                 f"({float(p.montant):.0f} {p.devise}) a bien été confirmé.",
-                 "Votre quota d'invités est augmenté en conséquence. Merci de votre confiance !"],
-                bouton=("Ouvrir mon événement", f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
+                N["pay_title"],
+                [N["pay_p1"].format(plan=ev.plan, montant=montant, devise=p.devise),
+                 N["pay_p2"]],
+                bouton=(N["pay_open"], f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
             mailer.get_mailer().envoyer(
-                proprietaire.email, "Reçu de paiement — Convivio", corps, html=html)
+                proprietaire.email, N["pay_subject"], corps, html=html)
     except Exception:
         logging.getLogger(__name__).exception("Echec envoi reçu de paiement")
 
@@ -1546,18 +1553,18 @@ def _webhook_contribution(s, c, ref):
             ev = s.get(Evenement, c.evenement_id)
             proprietaire = s.get(Compte, ev.compte_id) if ev else None
             if proprietaire:
-                don = c.donateur or "Un invité"
-                corps = (f"{don} a contribué {float(c.montant):.0f} {c.devise} "
-                         f"à votre cagnotte. Merci !")
+                N = notif_i18n.strings(ev.langue if ev else "fr")
+                don = c.donateur or N["contrib_anon"]
+                montant = f"{float(c.montant):.0f}"
+                corps = N["contrib_text"].format(don=don, montant=montant, devise=c.devise)
                 html = mailer.gabarit_html(
-                    "Nouvelle contribution à votre cagnotte",
-                    [f"<b>{don}</b> a contribué <b>{float(c.montant):.0f} {c.devise}</b> "
-                     f"à votre cagnotte."]
+                    N["contrib_title"],
+                    [N["contrib_p1"].format(don=don, montant=montant, devise=c.devise)]
                     + ([f"« {c.message} »"] if c.message else [])
-                    + ["Merci !"],
-                    bouton=("Voir ma cagnotte", f"{config.PUBLIC_BASE_URL}/evenements/{c.evenement_id}"))
+                    + [N["contrib_thanks"]],
+                    bouton=(N["contrib_see"], f"{config.PUBLIC_BASE_URL}/evenements/{c.evenement_id}"))
                 mailer.get_mailer().envoyer(
-                    proprietaire.email, "Nouvelle contribution à votre cagnotte — Convivio",
+                    proprietaire.email, N["contrib_subject"],
                     corps, html=html)
         except Exception:
             logging.getLogger(__name__).exception("Echec notification contribution")

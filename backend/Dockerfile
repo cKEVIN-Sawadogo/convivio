@@ -1,9 +1,13 @@
 # Backend Flask — image de production
 FROM python:3.11-slim
 
-# Dependances systeme : polices (rendu des invitations), libs Pillow/pdfplumber
+# Dependances systeme : polices (rendu des invitations), libs Pillow/pdfplumber.
+# fonts-noto-core  : alphabet arabe (Noto Naskh/Sans Arabic).
+# fonts-noto-cjk   : ideogrammes chinois (Noto Sans/Serif CJK).
 RUN apt-get update && apt-get install -y --no-install-recommends \
         fonts-dejavu-core \
+        fonts-noto-core \
+        fonts-noto-cjk \
         libjpeg62-turbo \
         zlib1g \
         libfreetype6 \

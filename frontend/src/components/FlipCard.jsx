@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { Box, CircularProgress, Typography, Chip } from "@mui/material";
 import { motion } from "framer-motion";
 import { fetchImageObjectURL } from "../api/client";
+import { useT } from "../i18n";
 
 // Carte d'invitation a retournement 3D : recto en face, verso au dos.
 // Clic (ou survol) pour retourner. Charge les deux images protegees.
 export default function FlipCard({ eventId, code }) {
+  const { t } = useT();
   const [recto, setRecto] = useState(null);
   const [verso, setVerso] = useState(null);
   const [face, setFace] = useState(false); // false = recto, true = verso
@@ -25,7 +27,7 @@ export default function FlipCard({ eventId, code }) {
     return () => { actif = false; urls.forEach((u) => URL.revokeObjectURL(u)); };
   }, [eventId, code]);
 
-  if (err) return <Typography variant="caption" color="text.secondary">Non générée</Typography>;
+  if (err) return <Typography variant="caption" color="text.secondary">{t("it.notGenerated")}</Typography>;
   if (!recto) return <Box sx={{ py: 4, textAlign: "center" }}><CircularProgress size={22} /></Box>;
 
   const faceStyle = {
@@ -45,17 +47,17 @@ export default function FlipCard({ eventId, code }) {
         }}
       >
         <Box sx={faceStyle}>
-          <Box component="img" src={recto} alt={`Recto ${code}`}
+          <Box component="img" src={recto} alt={`${t("gpp.recto")} ${code}`}
             sx={{ width: "100%", height: "100%", objectFit: "cover" }} />
         </Box>
         <Box sx={{ ...faceStyle, transform: "rotateY(180deg)" }}>
-          {verso && <Box component="img" src={verso} alt={`Verso ${code}`}
+          {verso && <Box component="img" src={verso} alt={`${t("gpp.verso")} ${code}`}
             sx={{ width: "100%", height: "100%", objectFit: "cover" }} />}
         </Box>
       </motion.div>
       <Box textAlign="center" mt={1}>
         <Chip size="small" variant="outlined" onClick={() => setFace((f) => !f)}
-          label={face ? "Voir le recto" : "Voir le verso"} />
+          label={face ? t("fc.seeFront") : t("fc.seeBack")} />
       </Box>
     </Box>
   );

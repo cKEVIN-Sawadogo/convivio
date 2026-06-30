@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from "react";
 import { Box, Button, Typography, Alert, Stack } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { televerserPhoto, fetchImageObjectURL } from "../api/client";
+import { useT } from "../i18n";
 
 export default function PhotoUpload({ eventId }) {
+  const { t } = useT();
   const inputRef = useRef(null);
   const [url, setUrl] = useState(null);
   const [msg, setMsg] = useState("");
@@ -27,7 +29,7 @@ export default function PhotoUpload({ eventId }) {
     setErr(""); setMsg(""); setCharge(true);
     try {
       await televerserPhoto(eventId, file);
-      setMsg("Photo enregistrée.");
+      setMsg(t("pu.saved"));
       setVersion((v) => v + 1);
     } catch (x) { setErr(x.message); }
     finally { setCharge(false); }
@@ -35,9 +37,9 @@ export default function PhotoUpload({ eventId }) {
 
   return (
     <Box>
-      <Typography variant="subtitle2" gutterBottom>Photo de l'événement</Typography>
+      <Typography variant="subtitle2" gutterBottom>{t("pu.title")}</Typography>
       <Typography variant="body2" color="text.secondary" mb={1}>
-        Utilisée en haut des invitations. Format paysage conseillé.
+        {t("pu.desc")}
       </Typography>
       {msg && <Alert severity="success" sx={{ mb: 1 }}>{msg}</Alert>}
       {err && <Alert severity="error" sx={{ mb: 1 }}>{err}</Alert>}
@@ -45,13 +47,13 @@ export default function PhotoUpload({ eventId }) {
         <Box sx={{ width: 160, height: 100, borderRadius: 1, overflow: "hidden",
           bgcolor: "#F1F5F9", display: "flex", alignItems: "center", justifyContent: "center" }}>
           {url ? (
-            <Box component="img" src={url} alt="Photo" sx={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            <Box component="img" src={url} alt={t("pu.alt")} sx={{ width: "100%", height: "100%", objectFit: "cover" }} />
           ) : (
-            <Typography variant="caption" color="text.secondary">Aucune photo</Typography>
+            <Typography variant="caption" color="text.secondary">{t("pu.none")}</Typography>
           )}
         </Box>
         <Button variant="outlined" startIcon={<PhotoCameraIcon />} onClick={choisir} disabled={charge}>
-          {charge ? "Envoi…" : url ? "Changer la photo" : "Ajouter une photo"}
+          {charge ? t("pu.uploading") : url ? t("pu.change") : t("pu.add")}
         </Button>
       </Stack>
       <input ref={inputRef} type="file" accept="image/*" hidden onChange={onFichier} />

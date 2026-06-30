@@ -9,24 +9,25 @@ import DownloadIcon from "@mui/icons-material/Download";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import { useToast } from "./Toast";
+import { useT } from "../i18n";
 
 const cleEnvoi = (id) => `envoi_${id}`;
 const lire = (id) => { try { return new Set(JSON.parse(localStorage.getItem(cleEnvoi(id))) || []); } catch { return new Set(); } };
 const ecrire = (id, set) => localStorage.setItem(cleEnvoi(id), JSON.stringify([...set]));
 
 export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
+  const { t } = useT();
   const toast = useToast();
   const [envoyes, setEnvoyes] = useState(() => lire(id));
 
-  const titre = ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || "notre événement";
+  const titre = ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || t("eg.ourEvent");
   const lienDe = (inv) => `${window.location.origin}/e/${id}/${inv.code}`;
   const messageDe = (inv) =>
-    `Bonjour ${inv.prenom || inv.nom}, vous êtes convié à ${titre}. ` +
-    `Ouvrez votre invitation et confirmez votre présence ici : ${lienDe(inv)}`;
+    t("eg.message", { name: inv.prenom || inv.nom, titre, lien: lienDe(inv) });
   const waDe = (inv) => {
     const tel = (inv.telephone || "").replace(/[^0-9]/g, "");
-    const t = encodeURIComponent(messageDe(inv));
-    return tel ? `https://wa.me/${tel}?text=${t}` : `https://wa.me/?text=${t}`;
+    const msg = encodeURIComponent(messageDe(inv));
+    return tel ? `https://wa.me/${tel}?text=${msg}` : `https://wa.me/?text=${msg}`;
   };
 
   const marquer = (code) => {
@@ -44,12 +45,12 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
   const copierLiens = async () => {
     const txt = invites.map((i) =>
       `${[i.prenom, i.nom].filter(Boolean).join(" ")} : ${lienDe(i)}`).join("\n");
-    try { await navigator.clipboard.writeText(txt); toast("Tous les liens copiés"); } catch { /* */ }
+    try { await navigator.clipboard.writeText(txt); toast(t("eg.allLinksCopied")); } catch { /* */ }
   };
 
   const exporterCsv = () => {
     const esc = (s) => `"${String(s || "").replace(/"/g, '""')}"`;
-    const lignes = [["Nom", "Prénom", "Téléphone", "Lien"].map(esc).join(",")];
+    const lignes = [[t("ed.colName"), t("ed.colFirst"), t("ed.phone"), t("eg.link")].map(esc).join(",")];
     invites.forEach((i) => lignes.push([i.nom, i.prenom, i.telephone, lienDe(i)].map(esc).join(",")));
     const blob = new Blob(["﻿" + lignes.join("\n")], { type: "text/csv;charset=utf-8" });
     const url = URL.createObjectURL(blob);
@@ -60,24 +61,23 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
 
   return (
     <Dialog open={ouvert} onClose={onClose} maxWidth="sm" fullWidth>
-      <DialogTitle>Envoyer les invitations</DialogTitle>
+      <DialogTitle>{t("eg.title")}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" mb={1}>
-          Envoyez à chacun via WhatsApp (le suivi mémorise qui a reçu), ou utilisez la copie
-          groupée / l'export pour une diffusion en masse (WhatsApp Business, publipostage).
+          {t("eg.desc")}
         </Typography>
 
         <Stack direction="row" spacing={1} mb={1} flexWrap="wrap" useFlexGap>
-          <Button size="small" startIcon={<ContentCopyIcon />} onClick={copierLiens}>Copier tous les liens</Button>
-          <Button size="small" startIcon={<DownloadIcon />} onClick={exporterCsv}>Exporter (CSV)</Button>
+          <Button size="small" startIcon={<ContentCopyIcon />} onClick={copierLiens}>{t("eg.copyAll")}</Button>
+          <Button size="small" startIcon={<DownloadIcon />} onClick={exporterCsv}>{t("eg.exportCsv")}</Button>
           {faits > 0 && (
-            <Tooltip title="Réinitialiser le suivi d'envoi">
+            <Tooltip title={t("eg.resetTracking")}>
               <IconButton size="small" onClick={reinitialiser}><RestartAltIcon fontSize="small" /></IconButton>
             </Tooltip>
           )}
         </Stack>
 
-        <Typography variant="caption" color="text.secondary">Envoyés : {faits} / {invites.length}</Typography>
+        <Typography variant="caption" color="text.secondary">{t("eg.sentCount", { n: faits, total: invites.length })}</Typography>
         <LinearProgress variant="determinate" value={pct} sx={{ height: 8, borderRadius: 4, mb: 1 }} />
 
         <Divider />
@@ -90,7 +90,7 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
                   startIcon={<WhatsAppIcon />}
                   component="a" href={waDe(inv)} target="_blank" rel="noopener"
                   onClick={() => marquer(inv.code)}>
-                  {fait ? "Renvoyer" : "Envoyer"}
+                  {fait ? t("eg.resend") : t("eg.send")}
                 </Button>
               }>
                 <ListItemText
@@ -100,7 +100,7 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
                       <span>{[inv.prenom, inv.nom].filter(Boolean).join(" ")}</span>
                     </Stack>
                   }
-                  secondary={inv.telephone || "sans téléphone — partagez le lien manuellement"}
+                  secondary={inv.telephone || t("eg.noPhone")}
                 />
               </ListItem>
             );
@@ -108,7 +108,7 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
         </List>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>Fermer</Button>
+        <Button onClick={onClose}>{t("ed.close")}</Button>
       </DialogActions>
     </Dialog>
   );

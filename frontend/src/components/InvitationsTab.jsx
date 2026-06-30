@@ -15,9 +15,11 @@ import GabaritPerso from "./GabaritPerso";
 import FlipCard from "./FlipCard";
 import EnvoiGroupe from "./EnvoiGroupe";
 import { useToast } from "./Toast";
+import { useT } from "../i18n";
 
 // Vignette d'aperçu : charge l'image protégée via le jeton.
 function Apercu({ eventId, code }) {
+  const { t } = useT();
   const [url, setUrl] = useState(null);
   const [err, setErr] = useState(false);
   useEffect(() => {
@@ -29,21 +31,22 @@ function Apercu({ eventId, code }) {
     return () => { actif = false; if (objUrl) URL.revokeObjectURL(objUrl); };
   }, [eventId, code]);
 
-  if (err) return <Typography variant="caption" color="text.secondary">Non générée</Typography>;
+  if (err) return <Typography variant="caption" color="text.secondary">{t("it.notGenerated")}</Typography>;
   if (!url) return <CircularProgress size={22} />;
   return (
-    <Box component="img" src={url} alt={`Invitation ${code}`}
+    <Box component="img" src={url} alt={t("it.codeLabel", { code })}
       sx={{ width: "100%", borderRadius: 1, border: "1px solid #eee" }} />
   );
 }
 
 export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
+  const { t } = useT();
   const toast = useToast();
   const ouvrirApercu = async (code) => {
     try {
       const u = await fetchImageObjectURL(`/api/evenements/${id}/invites/${code}/apercu`);
       window.open(u, "_blank");
-    } catch { toast("Générez d'abord les invitations.", "error"); }
+    } catch { toast(t("it.generateFirst"), "error"); }
   };
   const telecharger = async (inv) => {
     try {
@@ -52,12 +55,12 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
       a.href = u; a.download = `invitation_${(inv.nom || inv.code)}.png`;
       document.body.appendChild(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(u), 4000);
-    } catch { toast("Générez d'abord les invitations.", "error"); }
+    } catch { toast(t("it.generateFirst"), "error"); }
   };
   const copierRsvp = async (inv) => {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/e/${id}/${inv.code}`);
-      toast("Lien invité copié");
+      toast(t("it.guestLinkCopied"));
     } catch { /* ignore */ }
   };
   const [charge, setCharge] = useState(false);
@@ -93,24 +96,23 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
         fait += n;
         // Avance de façon sûre (compat si le backend ne renvoie pas d'offset).
         offset = typeof r.offset === "number" ? r.offset : offset + n;
-        setMsg(total ? `Génération en cours… ${Math.min(fait, total)} / ${total}` : "Génération…");
+        setMsg(total ? t("it.generatingProgress", { n: Math.min(fait, total), total }) : t("it.generating"));
         // Arrêt : terminé, plus rien à générer, ou tout l'effectif est couvert.
         if (r.fini || n === 0 || (total && offset >= total)) break;
       }
-      setMsg(`${fait} invitation(s) générée(s).`);
+      setMsg(t("it.generated", { n: fait }));
       setVersion((v) => v + 1);
-      toast(`${fait} invitation(s) générée(s)`);
+      toast(t("it.generated", { n: fait }));
       onChange && onChange();
     } catch (e) { setErr(e.message); }
     finally { setCharge(false); }
   };
 
   const lienWhatsApp = (inv) => {
-    const titre = ev.titre || [ev.nom_marie, ev.nom_mariee].filter(Boolean).join(" & ") || "notre événement";
+    const titre = ev.titre || [ev.nom_marie, ev.nom_mariee].filter(Boolean).join(" & ") || t("it.ourEvent");
     const lien = `${window.location.origin}/e/${id}/${inv.code}`;
     const texte = encodeURIComponent(
-      `Bonjour ${inv.prenom || inv.nom}, vous êtes convié à ${titre}. ` +
-      `Ouvrez votre invitation, confirmez votre présence et retrouvez votre QR ici : ${lien}`);
+      t("it.waMessage", { name: inv.prenom || inv.nom, titre, lien }));
     const tel = (inv.telephone || "").replace(/[^0-9]/g, "");
     return tel ? `https://wa.me/${tel}?text=${texte}` : `https://wa.me/?text=${texte}`;
   };
@@ -118,8 +120,8 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   return (
     <Box>
       <ToggleButtonGroup exclusive value={mode} onChange={changerMode} size="small" sx={{ mb: 2 }}>
-        <ToggleButton value="auto">Gabarits Convivio</ToggleButton>
-        <ToggleButton value="perso">Mon visuel</ToggleButton>
+        <ToggleButton value="auto">{t("it.modeAuto")}</ToggleButton>
+        <ToggleButton value="perso">{t("it.modePerso")}</ToggleButton>
       </ToggleButtonGroup>
 
       {mode === "auto"
@@ -128,17 +130,17 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
         <Box>
           <Typography variant="body2" color="text.secondary">
-            Générez les invitations personnalisées (recto/verso + QR sécurisé) pour vos {invites.length} invité(s).
+            {t("it.generateDesc", { n: invites.length })}
           </Typography>
         </Box>
         <Stack direction="row" spacing={1}>
           <Button variant="outlined" startIcon={<SendIcon />}
             onClick={() => setEnvoiOuvert(true)} disabled={invites.length === 0}>
-            Envoyer à tous
+            {t("it.sendAll")}
           </Button>
           <Button variant="contained" startIcon={<AutoAwesomeIcon />}
             onClick={generer} disabled={charge || invites.length === 0}>
-            {charge ? "Génération…" : "Générer les invitations"}
+            {charge ? t("it.generating") : t("it.generate")}
           </Button>
         </Stack>
       </Stack>
@@ -150,7 +152,7 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
       {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
 
       {invites.length === 0 ? (
-        <Alert severity="info">Ajoutez d'abord des invités (onglet Invités).</Alert>
+        <Alert severity="info">{t("it.addGuestsFirst")}</Alert>
       ) : (
         <Grid container spacing={2} key={version}>
           {invites.map((inv) => (
@@ -161,7 +163,7 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
                     {inv.prenom} {inv.nom}
                   </Typography>
                   <Typography variant="caption" color="text.secondary">
-                    code {inv.code}
+                    {t("it.codeLabel", { code: inv.code })}
                   </Typography>
                   <Box mt={1}><FlipCard eventId={id} code={inv.code} /></Box>
                   <Stack direction="row" spacing={0.5} mt={1.5} flexWrap="wrap">
@@ -171,15 +173,15 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
                     </Button>
                     <Button size="small" startIcon={<VisibilityIcon />}
                       onClick={() => ouvrirApercu(inv.code)}>
-                      Aperçu
+                      {t("it.preview")}
                     </Button>
                     <Button size="small" startIcon={<DownloadIcon />}
                       onClick={() => telecharger(inv)}>
-                      Télécharger
+                      {t("it.download")}
                     </Button>
                     <Button size="small" startIcon={<ContentCopyIcon />}
                       onClick={() => copierRsvp(inv)}>
-                      Lien RSVP
+                      {t("it.rsvpLink")}
                     </Button>
                   </Stack>
                 </CardContent>
@@ -189,7 +191,7 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
         </Grid>
       )}
       <Box sx={{ mt: 3, pt: 2, borderTop: "1px solid #eee", textAlign: "right" }}>
-        <Button variant="text" onClick={onNext}>Continuer vers le paiement →</Button>
+        <Button variant="text" onClick={onNext}>{t("it.continuePayment")}</Button>
       </Box>
     </Box>
   );

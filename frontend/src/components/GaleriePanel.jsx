@@ -7,8 +7,10 @@ import { galerieListe, galerieImageUrl, fetchImageObjectURL } from "../api/clien
 import { useToast } from "./Toast";
 import Lightbox from "./Lightbox";
 import BoutonCopier from "./BoutonCopier";
+import { useT } from "../i18n";
 
 export default function GaleriePanel({ id }) {
+  const { t } = useT();
   const toast = useToast();
   const [photos, setPhotos] = useState([]);
   const [qr, setQr] = useState(null);
@@ -21,11 +23,11 @@ export default function GaleriePanel({ id }) {
 
   useEffect(() => {
     rafraichir();
-    const t = setInterval(rafraichir, 15000);
+    const iv = setInterval(rafraichir, 15000);
     let obj;
     fetchImageObjectURL(`/api/evenements/${id}/galerie-qr`)
       .then((u) => { obj = u; setQr(u); }).catch(() => {});
-    return () => { clearInterval(t); if (obj) URL.revokeObjectURL(obj); };
+    return () => { clearInterval(iv); if (obj) URL.revokeObjectURL(obj); };
   }, [id, rafraichir]);
 
   return (
@@ -33,28 +35,28 @@ export default function GaleriePanel({ id }) {
       <Grid container spacing={2}>
         <Grid item xs={12} md={5}>
           <Paper variant="outlined" sx={{ p: 2, textAlign: "center" }}>
-            <Typography variant="subtitle2" gutterBottom>QR de la galerie</Typography>
+            <Typography variant="subtitle2" gutterBottom>{t("gp.qrTitle")}</Typography>
             <Typography variant="body2" color="text.secondary" mb={1}>
-              Affichez ce QR le jour J : les invités le scannent pour déposer et voir les photos.
+              {t("gp.qrDesc")}
             </Typography>
             {qr ? (
-              <Box component="img" src={qr} alt="QR galerie"
+              <Box component="img" src={qr} alt={t("gp.qrAlt")}
                 sx={{ width: 200, height: 200, mx: "auto", display: "block" }} />
             ) : <Box sx={{ height: 200 }} />}
             <Stack direction="row" spacing={1} justifyContent="center" mt={1}>
-              <BoutonCopier valeur={lien} label="Copier le lien" onCopie={() => toast("Lien copié")} />
+              <BoutonCopier valeur={lien} label={t("gp.copyLink")} onCopie={() => toast(t("ed.linkCopied"))} />
               <Button size="small" startIcon={<OpenInNewIcon />}
-                href={lien} target="_blank" rel="noopener">Ouvrir</Button>
+                href={lien} target="_blank" rel="noopener">{t("ed.open")}</Button>
             </Stack>
           </Paper>
         </Grid>
         <Grid item xs={12} md={7}>
           <Typography variant="subtitle2" gutterBottom>
-            Photos partagées ({photos.length})
+            {t("gp.sharedPhotos", { n: photos.length })}
           </Typography>
           {photos.length === 0 ? (
             <Typography variant="body2" color="text.secondary">
-              Aucune photo pour l'instant. Elles apparaîtront ici en direct.
+              {t("gp.noPhotos")}
             </Typography>
           ) : (
             <ImageList variant="masonry" cols={3} gap={6}>

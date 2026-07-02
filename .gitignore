@@ -2,6 +2,13 @@
 .env
 .env.local
 
+# Données personnelles / bases locales — ne jamais committer (SEC-02)
+data/*.db
+data/*.db-wal
+data/*.db-shm
+data/*.xlsx
+data/.fuse_hidden*
+
 # Python
 __pycache__/
 *.pyc
@@ -18,3 +25,5 @@ frontend/dist/
 backups/
 *.sql.gz
 *.tgz
+
+# 

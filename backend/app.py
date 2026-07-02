@@ -8,10 +8,13 @@ Toutes les routes de donnees sont protegees par tenant_required, qui
 garantit l'isolation entre comptes.
 """
 
+import io as _io
 import json
 import logging
 
-from flask import Flask, request, jsonify, g
+from PIL import Image
+
+from flask import Flask, request, jsonify, g, send_file
 from flask_cors import CORS
 from flask_limiter import Limiter
 from flask_limiter.util import get_remote_address
@@ -71,6 +74,19 @@ def create_app():
     if config.ENV != "production":
         init_db()
 
+    # SEC-05 : en-têtes de sécurité au niveau de l'application elle-même.
+    # Caddy les pose déjà en production, mais si l'API est un jour exposée
+    # sans lui (autre reverse proxy, debug...), la défense reste en place.
+    @app.after_request
+    def _entetes_securite(resp):
+        resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+        resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+        resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        if config.ENV == "production":
+            resp.headers.setdefault("Strict-Transport-Security",
+                                    "max-age=31536000; includeSubDomains")
+        return resp
+
     @app.teardown_appcontext
     def _cleanup(exc=None):
         get_session().remove()
@@ -103,10 +119,10 @@ def create_app():
         email = (data.get("email") or "").strip().lower()
         mdp = data.get("mot_de_passe") or ""
         if not email or len(mdp) < 8:
-            return jsonify({"erreur": "Email valide et mot de passe (8+ caracteres) requis"}), 400
+            return jsonify({"erreur": "Une adresse e-mail valide et un mot de passe d'au moins 8 caractères sont requis"}), 400
         s = db()
         if s.scalar(select(Compte).where(Compte.email == email)):
-            return jsonify({"erreur": "Un compte existe deja avec cet email"}), 409
+            return jsonify({"erreur": "Un compte existe déjà avec cette adresse e-mail"}), 409
         compte = Compte(
             email=email,
             mot_de_passe_hash=sec.hacher_mot_de_passe(mdp),
@@ -115,7 +131,8 @@ def create_app():
         )
         s.add(compte)
         s.commit()
-        return jsonify({"jeton": sec.generer_jeton(compte.id), "compte": compte.to_dict()}), 201
+        return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
+                        "compte": compte.to_dict()}), 201
 
     @app.post("/api/auth/connexion")
     @limiter.limit(config.RATE_LIMIT_AUTH)
@@ -127,7 +144,8 @@ def create_app():
         compte = s.scalar(select(Compte).where(Compte.email == email))
         if not compte or not sec.verifier_mot_de_passe(mdp, compte.mot_de_passe_hash):
             return jsonify({"erreur": "Identifiants invalides"}), 401
-        return jsonify({"jeton": sec.generer_jeton(compte.id), "compte": compte.to_dict()})
+        return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
+                        "compte": compte.to_dict()})
 
     @app.post("/api/auth/mot-de-passe-oublie")
     @limiter.limit(config.RATE_LIMIT_AUTH)
@@ -174,8 +192,24 @@ def create_app():
         if not compte:
             return jsonify({"erreur": "Compte introuvable"}), 404
         compte.mot_de_passe_hash = sec.hacher_mot_de_passe(mdp)
+        # SEC-01 : un reset de mot de passe révoque toutes les sessions
+        # existantes (si le mot de passe a fuité, le voleur est déconnecté).
+        compte.jeton_version = (compte.jeton_version or 0) + 1
         s.commit()
         return jsonify({"ok": True})
+
+    @app.post("/api/auth/deconnexion-globale")
+    @sec.auth_required
+    def deconnexion_globale():
+        """Révoque tous les jetons du compte (tous appareils) — SEC-01.
+
+        Renvoie un jeton neuf pour que l'appareil courant reste connecté.
+        """
+        s = db()
+        g.compte.jeton_version = (g.compte.jeton_version or 0) + 1
+        s.commit()
+        return jsonify({"ok": True,
+                        "jeton": sec.generer_jeton(g.compte.id, g.compte.jeton_version)})
 
     # ---------------------------------------------------------------
     # Compte : droits RGPD / loi 25 (export et suppression des données)
@@ -416,16 +450,13 @@ def create_app():
     @sec.tenant_required
     def televerser_photo(evenement_id):
         import os
-        from PIL import Image
         fichier = request.files.get("photo")
         if not fichier:
-            return jsonify({"erreur": "Aucun fichier 'photo' recu"}), 400
-        import io as _io
-        from PIL import Image
+            return jsonify({"erreur": "Aucune photo reçue"}), 400
         try:
             img = Image.open(fichier.stream).convert("RGB")
         except Exception:
-            return jsonify({"erreur": "Fichier image invalide"}), 400
+            return jsonify({"erreur": "Cette image n'a pas pu être lue. Formats acceptés : JPG ou PNG."}), 400
         buf = _io.BytesIO()
         img.save(buf, format="JPEG", quality=90)
         storage.get_storage().save(f"{evenement_id}/photo.jpg", buf.getvalue(), "image/jpeg")
@@ -434,8 +465,6 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/photo")
     @sec.tenant_required
     def voir_photo(evenement_id):
-        from flask import send_file
-        import io as _io
         data = storage.get_storage().read(f"{evenement_id}/photo.jpg")
         if data is None:
             return jsonify({"erreur": "Aucune photo"}), 404
@@ -447,8 +476,6 @@ def create_app():
     @app.post("/api/evenements/<evenement_id>/gabarit/<face>")
     @sec.tenant_required
     def televerser_gabarit(evenement_id, face):
-        import io as _io
-        from PIL import Image
         if face not in ("recto", "verso"):
             return jsonify({"erreur": "Face invalide"}), 400
         fichier = request.files.get("image")
@@ -468,8 +495,6 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/gabarit/<face>")
     @sec.tenant_required
     def voir_gabarit(evenement_id, face):
-        from flask import send_file
-        import io as _io
         if face not in ("recto", "verso"):
             return jsonify({"erreur": "Face invalide"}), 400
         data = storage.get_storage().read(f"{evenement_id}/gabarit/{face}.png")
@@ -487,7 +512,7 @@ def create_app():
         import imports
         fichier = request.files.get("fichier")
         if not fichier:
-            return jsonify({"erreur": "Aucun fichier 'fichier' recu"}), 400
+            return jsonify({"erreur": "Aucun fichier reçu"}), 400
         try:
             invites = imports.parser_fichier(fichier.filename, fichier.read())
         except ValueError as e:
@@ -543,9 +568,16 @@ def create_app():
     # (la personne à l'entrée n'a pas accès au compte organisateur).
     # ---------------------------------------------------------------
     def _ev_via_scanner(evenement_id):
-        """Valide le jeton de scanner (corps ou query) et renvoie l'événement, sinon None."""
+        """Valide le jeton de scanner et renvoie l'événement, sinon None.
+
+        SEC-03 : le jeton se transmet par en-tête X-Scanner-Token (ou corps
+        JSON). Le paramètre d'URL ?token= reste accepté par rétrocompatibilité
+        mais est déprécié : une URL finit dans les logs serveur/proxy et
+        l'historique du navigateur.
+        """
         data = request.get_json(force=True, silent=True) or {}
-        token = data.get("token") or request.args.get("token", "")
+        token = (request.headers.get("X-Scanner-Token", "")
+                 or data.get("token") or request.args.get("token", ""))
         ev_id = sec.lire_jeton_scanner(token) if token else None
         if ev_id != evenement_id:
             return None
@@ -646,8 +678,6 @@ def create_app():
     def apercu_design(evenement_id):
         """Genere une invitation d'exemple selon le theme/les couleurs (apercu live)."""
         import invitations
-        import io as _io
-        from flask import send_file
         ev = g.evenement.to_dict()
         ev["id"] = g.evenement.id
         # Surcharges eventuelles via query (avant enregistrement)
@@ -756,7 +786,6 @@ def create_app():
     @sec.tenant_required
     def export_invites_csv(evenement_id):
         import csv as _csv
-        import io as _io
         from flask import Response
         s = db()
         invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
@@ -893,8 +922,6 @@ def create_app():
         })
 
     def _servir_image(evenement_id, code, fichier):
-        from flask import send_file
-        import io as _io
         data = storage.get_storage().read(f"{evenement_id}/{code}/{fichier}")
         if data is None:
             return jsonify({"erreur": "Image non generee"}), 404
@@ -1051,18 +1078,22 @@ def create_app():
     @app.post("/api/galerie/<evenement_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def galerie_upload(evenement_id):
-        import io as _io, uuid as _uuid
-        from PIL import Image
+        import uuid as _uuid
         s = db()
         if not s.get(Evenement, evenement_id):
             return jsonify({"erreur": "Événement introuvable"}), 404
         fichier = request.files.get("photo")
         if not fichier:
             return jsonify({"erreur": "Aucune photo reçue"}), 400
+        # SEC-04 : plafond de photos par événement — l'endpoint étant public,
+        # on borne l'espace de stockage qu'un tiers peut consommer.
+        existantes = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
+        if len(existantes) >= config.GALERIE_MAX_PHOTOS:
+            return jsonify({"erreur": "La galerie de cet événement est pleine"}), 429
         try:
             img = Image.open(fichier.stream).convert("RGB")
         except Exception:
-            return jsonify({"erreur": "Fichier image invalide"}), 400
+            return jsonify({"erreur": "Cette image n'a pas pu être lue. Formats acceptés : JPG ou PNG."}), 400
         img.thumbnail((1600, 1600))  # limite la taille stockée
         buf = _io.BytesIO()
         img.save(buf, format="JPEG", quality=85)
@@ -1080,8 +1111,6 @@ def create_app():
     @app.get("/api/galerie/<evenement_id>/<photo>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def galerie_image(evenement_id, photo):
-        from flask import send_file
-        import io as _io
         if "/" in photo or ".." in photo:
             return jsonify({"erreur": "Invalide"}), 400
         data = storage.get_storage().read(f"{evenement_id}/galerie/{photo}")
@@ -1092,7 +1121,6 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/galerie-qr")
     @sec.tenant_required
     def galerie_qr(evenement_id):
-        from flask import send_file
         import io as _io, qrcode
         url = f"{config.PUBLIC_BASE_URL}/galerie/{evenement_id}"
         img = qrcode.make(url)
@@ -1104,7 +1132,6 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/page-qr")
     @sec.tenant_required
     def page_qr(evenement_id):
-        from flask import send_file
         import io as _io, qrcode
         url = f"{config.PUBLIC_BASE_URL}/e/{evenement_id}"
         img = qrcode.make(url)
@@ -1366,8 +1393,6 @@ def create_app():
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def public_invite_apercu(evenement_id, code):
         """Invitation/QR d'un invité, servie publiquement (capability = connaître le code)."""
-        from flask import send_file
-        import io as _io
         s = db()
         inv = s.scalar(select(Invite).where(
             Invite.evenement_id == evenement_id, Invite.code == code))
@@ -1382,8 +1407,6 @@ def create_app():
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def public_cover(evenement_id):
         """Photo de l'événement servie publiquement (pour l'aperçu de partage)."""
-        from flask import send_file
-        import io as _io
         data = storage.get_storage().read(f"{evenement_id}/photo.jpg")
         if data is None:
             return jsonify({"erreur": "Aucune image"}), 404

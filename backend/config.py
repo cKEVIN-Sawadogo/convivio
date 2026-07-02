@@ -100,6 +100,18 @@ RATE_LIMIT_AUTH = os.environ.get("RATE_LIMIT_AUTH", "10 per minute")
 RATE_LIMIT_SCAN = os.environ.get("RATE_LIMIT_SCAN", "120 per minute")
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
+# ARCH-02 : en production multi-workers, un stockage mémoire par worker rend
+# les limites (anti-bruteforce) N fois trop laxistes. Redis est donc requis.
+# Échappatoire explicite pour un déploiement mono-worker : ALLOW_MEMORY_RATE_LIMIT=1.
+if ENV == "production" and not RATE_LIMIT_STORAGE_URI \
+        and os.environ.get("ALLOW_MEMORY_RATE_LIMIT", "") != "1":
+    raise RuntimeError(
+        "RATE_LIMIT_STORAGE_URI est obligatoire en production (ex. redis://redis:6379). "
+        "Pour un déploiement mono-worker assumé, définir ALLOW_MEMORY_RATE_LIMIT=1."
+    )
+# Nombre maximal de photos dans la galerie publique d'un événement (SEC-04) :
+# borne l'espace disque qu'un tiers peut consommer via l'endpoint public.
+GALERIE_MAX_PHOTOS = int(os.environ.get("GALERIE_MAX_PHOTOS", "500"))
 
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).

@@ -11,6 +11,7 @@ a un compte. Aucune requete ne doit lire de donnees sans filtrer par
 le compte authentifie (voir security.tenant_required).
 """
 
+import json
 import uuid
 from datetime import datetime, timezone
 
@@ -32,9 +33,8 @@ def _now() -> datetime:
 
 def _charger_json(valeur, defaut):
     """Parse une colonne JSON stockée en texte, en tolérant les valeurs vides/corrompues."""
-    import json as _json
     try:
-        return _json.loads(valeur) if valeur else defaut
+        return json.loads(valeur) if valeur else defaut
     except (ValueError, TypeError):
         return defaut
 
@@ -51,6 +51,10 @@ class Compte(Base):
     abonnement_actif: Mapped[bool] = mapped_column(Boolean, default=False)
     stripe_customer_id: Mapped[str] = mapped_column(String(64), default="")
     stripe_subscription_id: Mapped[str] = mapped_column(String(64), default="", index=True)
+    # Révocation des jetons (SEC-01) : incrémenter ce compteur invalide
+    # immédiatement tous les jetons émis avant (déconnexion globale,
+    # réinitialisation de mot de passe, jeton volé...).
+    jeton_version: Mapped[int] = mapped_column(Integer, default=0)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenements: Mapped[list["Evenement"]] = relationship(
@@ -196,7 +200,6 @@ class Invite(Base):
     evenement: Mapped["Evenement"] = relationship(back_populates="invites")
 
     def to_dict(self):
-        import json
         return {
             "id": self.id,
             "code": self.code,

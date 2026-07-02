@@ -117,6 +117,7 @@ export const fr = {
   "gal.add": "Ajouter mes photos",
   "gal.empty": "Soyez le premier à partager une photo !",
   "gal.added": "{n} photo(s) ajoutée(s). Merci !",
+  "gal.consent": "En ajoutant une photo, vous confirmez avoir l'accord des personnes visibles et acceptez son partage avec les autres invités. Pour la faire retirer, contactez l'organisateur.",
 
   "pay.thanks": "Merci pour votre paiement",
   "pay.confirming": "Votre paiement est en cours de confirmation. Dès qu'il est validé, votre événement est débloqué automatiquement (génération sans filigrane).",

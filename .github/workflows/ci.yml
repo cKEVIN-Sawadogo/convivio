@@ -15,7 +15,8 @@ jobs:
           python-version: "3.11"
       - name: Installer les dependances
         working-directory: backend
-        run: pip install -r requirements.txt
+        # pytest n'est pas dans requirements.txt (dependance de dev uniquement)
+        run: pip install -r requirements.txt pytest
       - name: Tests (SQLite en memoire)
         working-directory: backend
         env:
@@ -34,4 +35,5 @@ jobs:
         working-directory: frontend
         run: |
           npm install
+          npm test
           npm run build

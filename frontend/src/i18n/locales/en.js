@@ -117,6 +117,7 @@ export const en = {
   "gal.add": "Add my photos",
   "gal.empty": "Be the first to share a photo!",
   "gal.added": "{n} photo(s) added. Thank you!",
+  "gal.consent": "By adding a photo, you confirm the people shown agree, and accept that it is shared with the other guests. To have it removed, contact the organizer.",
 
   "pay.thanks": "Thank you for your payment",
   "pay.confirming": "Your payment is being confirmed. As soon as it is validated, your event is unlocked automatically (generation without watermark).",

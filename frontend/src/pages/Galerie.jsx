@@ -66,6 +66,10 @@ export default function Galerie() {
       </Box>
 
       <Box sx={{ p: 2 }}>
+        {/* LEG-02 : droit à l'image — consentement au dépôt de photos */}
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
+          {t("gal.consent")}
+        </Typography>
         {msg && <Alert severity="success" sx={{ mb: 2 }}>{msg}</Alert>}
         {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
         {photos.length === 0 ? (

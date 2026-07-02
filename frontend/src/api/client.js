@@ -139,10 +139,14 @@ export function confirmerArrivee(eventId, code, heure, presents = 1) {
 }
 
 // --- Scanner délégué (accès par PIN, sans compte) ---
-async function reqPublic(method, path, body) {
+// SEC-03 : le jeton de scanner passe par l'en-tête X-Scanner-Token, jamais
+// dans l'URL (une URL finit dans les logs serveur et l'historique navigateur).
+async function reqPublic(method, path, body, scannerToken) {
+  const headers = { "Content-Type": "application/json" };
+  if (scannerToken) headers["X-Scanner-Token"] = scannerToken;
   const res = await fetch(`${BASE}${path}`, {
     method,
-    headers: { "Content-Type": "application/json" },
+    headers,
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
@@ -153,13 +157,13 @@ export function scanOuvrir(eventId, pin) {
   return reqPublic("POST", `/api/scan/${eventId}/ouvrir`, { pin });
 }
 export function scanCodes(eventId, token) {
-  return reqPublic("GET", `/api/scan/${eventId}/codes?token=${encodeURIComponent(token)}`);
+  return reqPublic("GET", `/api/scan/${eventId}/codes`, undefined, token);
 }
 export function scanVerifier(eventId, qr, token) {
-  return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr, token });
+  return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr }, token);
 }
 export function scanConfirmer(eventId, code, heure, token, presents = 1) {
-  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, token, presents });
+  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, presents }, token);
 }
 
 // --- Design / personnalisation ---

@@ -75,6 +75,14 @@ PUBLIC_BASE_URL = os.environ.get("PUBLIC_BASE_URL", "http://localhost:5000")
 # --- Paiement (Stripe : Canada / international, cartes) ---
 STRIPE_SECRET_KEY = os.environ.get("STRIPE_SECRET_KEY", "")
 STRIPE_WEBHOOK_SECRET = os.environ.get("STRIPE_WEBHOOK_SECRET", "")
+# PAY-01 : si Stripe est actif en production, le secret de webhook est
+# obligatoire — sans lui, le webhook accepterait des evenements non signes
+# (n'importe qui pourrait "confirmer" un paiement).
+if ENV == "production" and STRIPE_SECRET_KEY and not STRIPE_WEBHOOK_SECRET:
+    raise RuntimeError(
+        "STRIPE_WEBHOOK_SECRET est obligatoire en production quand STRIPE_SECRET_KEY "
+        "est defini (Dashboard Stripe -> Developpeurs -> Webhooks -> Signing secret)."
+    )
 STRIPE_BASE_URL = os.environ.get("STRIPE_BASE_URL", "https://api.stripe.com/v1")
 # Abonnement « Agence » : identifiants de prix Stripe (créés dans le dashboard Stripe).
 STRIPE_PRICE_MOIS = os.environ.get("STRIPE_PRICE_MOIS", "")

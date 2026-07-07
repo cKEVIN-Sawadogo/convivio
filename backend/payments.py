@@ -151,9 +151,16 @@ def get_provider(devise: str = None) -> PaymentProvider:
     devise = (devise or config.DEVISE).upper()
     if config.ENV in ("development", "test"):
         return FakeProvider()
+    # PAY-02 : en production, JAMAIS de repli silencieux sur FakeProvider
+    # (il repond toujours "reussi" : un attaquant pourrait s'auto-valider un
+    # paiement via le webhook public). Cle manquante = erreur explicite.
     if devise in config.DEVISES_STRIPE:
-        return StripeProvider() if config.STRIPE_SECRET_KEY else FakeProvider()
-    return CinetPayProvider() if config.CINETPAY_API_KEY else FakeProvider()
+        if not config.STRIPE_SECRET_KEY:
+            raise RuntimeError(f"Paiement indisponible : Stripe non configure ({devise})")
+        return StripeProvider()
+    if not config.CINETPAY_API_KEY:
+        raise RuntimeError(f"Paiement indisponible : CinetPay non configure ({devise})")
+    return CinetPayProvider()
 
 
 def nouvelle_reference() -> str:

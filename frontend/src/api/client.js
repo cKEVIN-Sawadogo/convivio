@@ -83,6 +83,7 @@ export const api = {
   // Stats & paiement
   statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
   payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),
+  statutPaiement: (ref) => reqPublic("GET", `/api/paiement/statut/${encodeURIComponent(ref)}`),
 };
 
 // URL de base (pour construire les liens images)

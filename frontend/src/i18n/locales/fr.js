@@ -123,6 +123,11 @@ export const fr = {
   "pay.confirming": "Votre paiement est en cours de confirmation. Dès qu'il est validé, votre événement est débloqué automatiquement (génération sans filigrane).",
   "pay.refLabel": "Référence de transaction :",
   "pay.back": "Retour à mes événements",
+  "pay.checking": "Nous vérifions votre paiement auprès de votre banque…",
+  "pay.confirmed": "Paiement confirmé ! Votre événement est débloqué (génération sans filigrane).",
+  "pay.pending": "Nous n'avons pas encore reçu la confirmation de votre paiement. S'il a bien été effectué, votre événement se débloquera automatiquement dès validation, et vous recevrez un e-mail. Aucun montant n'est débité tant que le paiement n'est pas confirmé.",
+  "pay.failed": "Le paiement n'a pas abouti. Aucun montant n'a été débité. Vous pouvez réessayer.",
+  "pay.retry": "Réessayer le paiement",
 
   "nf.title": "Page introuvable",
   "nf.desc": "Le lien est peut-être expiré ou incorrect. Vérifiez l'adresse, ou revenez à l'accueil.",

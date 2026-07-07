@@ -123,6 +123,11 @@ export const es = {
   "pay.confirming": "Tu pago se está confirmando. En cuanto se valide, tu evento se desbloquea automáticamente (generación sin marca de agua).",
   "pay.refLabel": "Referencia de la transacción:",
   "pay.back": "Volver a mis eventos",
+  "pay.checking": "Estamos verificando tu pago con tu banco…",
+  "pay.confirmed": "¡Pago confirmado! Tu evento está desbloqueado (generación sin marca de agua).",
+  "pay.pending": "Aún no hemos recibido la confirmación de tu pago. Si se realizó, tu evento se desbloqueará automáticamente al validarse y recibirás un correo. No se cobra nada hasta que el pago esté confirmado.",
+  "pay.failed": "El pago no se completó. No se cobró nada. Puedes intentarlo de nuevo.",
+  "pay.retry": "Reintentar el pago",
 
   "nf.title": "Página no encontrada",
   "nf.desc": "Es posible que el enlace haya caducado o sea incorrecto. Verifica la dirección o vuelve al inicio.",

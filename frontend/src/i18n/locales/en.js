@@ -123,6 +123,11 @@ export const en = {
   "pay.confirming": "Your payment is being confirmed. As soon as it is validated, your event is unlocked automatically (generation without watermark).",
   "pay.refLabel": "Transaction reference:",
   "pay.back": "Back to my events",
+  "pay.checking": "We're verifying your payment with your bank…",
+  "pay.confirmed": "Payment confirmed! Your event is unlocked (watermark-free generation).",
+  "pay.pending": "We haven't received confirmation of your payment yet. If it went through, your event will unlock automatically once validated and you'll get an email. Nothing is charged until the payment is confirmed.",
+  "pay.failed": "The payment didn't go through. Nothing was charged. You can try again.",
+  "pay.retry": "Try payment again",
 
   "nf.title": "Page not found",
   "nf.desc": "The link may be expired or incorrect. Check the address, or return to the homepage.",

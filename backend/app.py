@@ -1007,6 +1007,22 @@ def create_app():
             s.commit()
         return jsonify({"recu": True, "statut": p.statut})
 
+    @app.get("/api/paiement/statut/<ref>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def paiement_statut(ref):
+        """Statut réel d'une transaction (plan ou cagnotte), interrogé par la
+        page de retour. La vérité reste le webhook ; ici on lit seulement l'état
+        en base — la page n'annonce donc jamais un succès non confirmé.
+        Renvoie statut ∈ {en_attente, reussi, echoue, inconnu}."""
+        s = db()
+        p = s.scalar(select(Paiement).where(Paiement.ref_externe == ref))
+        if p:
+            return jsonify({"statut": p.statut, "type": "plan"})
+        c = s.scalar(select(Contribution).where(Contribution.ref_externe == ref))
+        if c:
+            return jsonify({"statut": c.statut, "type": "cagnotte"})
+        return jsonify({"statut": "inconnu", "type": None})
+
     @app.post("/api/paiement/stripe-webhook")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def webhook_stripe():

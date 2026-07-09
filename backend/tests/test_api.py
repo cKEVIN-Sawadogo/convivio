@@ -322,6 +322,86 @@ def test_stats_rsvp(client):
     assert st["sans_reponse"] == 0
 
 
+def test_purge_rgpd(client):
+    """N4 : avertissement J-14, purge invités à +6 mois, photos à +13 mois."""
+    from datetime import date, timedelta
+    import purge_rgpd
+    from db import SessionLocal
+
+    j = _inscrire(client, "purge@test.com")
+    # Événement daté d'hier — les échéances se calculent depuis cette date.
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": hier}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Zon", "prenom": "Awa", "code": "PU1"})
+    client.post(f"/api/rsvp/{ev['id']}/PU1", json={"reponse": "present", "nb": 0})
+    # Une photo dans la galerie.
+    client.post(f"/api/galerie/{ev['id']}",
+                data={"photo": (_photo_test(), "p.png")}, content_type="multipart/form-data")
+
+    # Échéances prévues exposées par l'API.
+    d = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
+    assert d["purge_invites_prevue"] and d["purge_photos_prevue"]
+    ech_inv = date.fromisoformat(d["purge_invites_prevue"])
+    ech_pho = date.fromisoformat(d["purge_photos_prevue"])
+    assert ech_pho > ech_inv
+
+    s = SessionLocal()
+    try:
+        # Avant l'échéance : rien ne se passe.
+        bilan = purge_rgpd.executer(s, aujourd_hui=ech_inv - timedelta(days=60))
+        assert bilan == {"avertis": 0, "invites_purges": 0, "photos_purgees": 0, "erreurs": 0}
+        # Fenêtre J-14 : avertissement (mailer console en test), une seule fois.
+        bilan = purge_rgpd.executer(s, aujourd_hui=ech_inv - timedelta(days=7))
+        assert bilan["avertis"] == 1 and bilan["invites_purges"] == 0
+        bilan = purge_rgpd.executer(s, aujourd_hui=ech_inv - timedelta(days=6))
+        assert bilan["avertis"] == 0  # idempotent
+        # Échéance invités : purge, stats figées, galerie intacte.
+        bilan = purge_rgpd.executer(s, aujourd_hui=ech_inv)
+        assert bilan["invites_purges"] == 1 and bilan["photos_purgees"] == 0
+    finally:
+        SessionLocal.remove()
+
+    assert client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json() == []
+    st = client.get(f"/api/evenements/{ev['id']}/statistiques", headers=_auth(j)).get_json()
+    assert st["donnees_purgees"] is True and st["total_invites"] == 1 and st["confirmes"] == 1
+    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 1
+
+    # Échéance photos : galerie purgée à son tour. Relance idempotente.
+    s = SessionLocal()
+    try:
+        bilan = purge_rgpd.executer(s, aujourd_hui=ech_pho)
+        assert bilan["photos_purgees"] == 1
+        bilan = purge_rgpd.executer(s, aujourd_hui=ech_pho + timedelta(days=1))
+        assert bilan == {"avertis": 0, "invites_purges": 0, "photos_purgees": 0, "erreurs": 0}
+    finally:
+        SessionLocal.remove()
+    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
+
+
+def test_purge_rgpd_dry_run(client):
+    """N4 : le dry-run ne modifie rien."""
+    from datetime import date, timedelta
+    import purge_rgpd
+    from db import SessionLocal
+
+    j = _inscrire(client, "purge-dry@test.com")
+    il_y_a_un_an = (date.today() - timedelta(days=400)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": il_y_a_un_an}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Dia", "code": "DR1"})
+    s = SessionLocal()
+    try:
+        bilan = purge_rgpd.executer(s, dry_run=True)
+        assert bilan["invites_purges"] >= 1  # aurait purgé…
+    finally:
+        SessionLocal.remove()
+    # …mais rien n'a bougé.
+    assert len(client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()) == 1
+
+
 def test_page_publique(client):
     j = _inscrire(client, "pub@test.com")
     ev = client.post("/api/evenements", headers=_auth(j),

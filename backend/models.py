@@ -116,6 +116,13 @@ class Evenement(Base):
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Purge RGPD post-événement (LEG-01 / N4) : horodatages des étapes.
+    purge_avertie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    purge_invites_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    purge_photos_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Statistiques agrégées, figées juste avant la purge des invités (JSON).
+    # L'organisateur garde ses chiffres (taux RSVP, présents…) sans aucune donnée nominative.
+    stats_archive: Mapped[str] = mapped_column(Text, default="")
 
     compte: Mapped["Compte"] = relationship(back_populates="evenements")
     invites: Mapped[list["Invite"]] = relationship(
@@ -162,11 +169,34 @@ class Evenement(Base):
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,
             "quota_invites": self.quota_invites,
+            # Purge RGPD (N4) : transparence — dates effectives et prévues.
+            "purge_invites_le": self.purge_invites_le.isoformat() if self.purge_invites_le else None,
+            "purge_photos_le": self.purge_photos_le.isoformat() if self.purge_photos_le else None,
+            "purge_invites_prevue": self.purge_prevue("invites"),
+            "purge_photos_prevue": self.purge_prevue("photos"),
+            "stats_archive": _charger_json(self.stats_archive, None),
         }
         if avec_secrets:
             d["pin_orga"] = self.pin_orga
             d["cle_hmac"] = self.cle_hmac
         return d
+
+    def purge_prevue(self, quoi="invites"):
+        """Date prévue de purge ("YYYY-MM-DD") selon la date de l'événement, ou None."""
+        import config
+        if not self.date_ceremonie:
+            return None
+        try:
+            annee, mois, jour = (int(x) for x in self.date_ceremonie.split("-"))
+        except (ValueError, AttributeError):
+            return None
+        delta = config.PURGE_INVITES_MOIS if quoi == "invites" else config.PURGE_PHOTOS_MOIS
+        mois_total = mois - 1 + delta
+        annee, mois = annee + mois_total // 12, mois_total % 12 + 1
+        # Jour borné à la fin du mois cible (ex. 31 janv. + 1 mois -> 28/29 févr.).
+        import calendar
+        jour = min(jour, calendar.monthrange(annee, mois)[1])
+        return f"{annee:04d}-{mois:02d}-{jour:02d}"
 
 
 class Invite(Base):

@@ -762,6 +762,12 @@ def create_app():
     @sec.tenant_required
     def statistiques(evenement_id):
         s = db()
+        # N4 : après la purge RGPD, les lignes nominatives n'existent plus —
+        # on sert les statistiques agrégées figées juste avant la purge.
+        if g.evenement.purge_invites_le and g.evenement.stats_archive:
+            archive = json.loads(g.evenement.stats_archive)
+            archive["donnees_purgees"] = True
+            return jsonify(archive)
         invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
         total = len(invs)
         arrives = s.scalar(select(func.count()).select_from(Arrivee)

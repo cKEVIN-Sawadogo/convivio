@@ -121,6 +121,16 @@ if ENV == "production" and not RATE_LIMIT_STORAGE_URI \
 # borne l'espace disque qu'un tiers peut consommer via l'endpoint public.
 GALERIE_MAX_PHOTOS = int(os.environ.get("GALERIE_MAX_PHOTOS", "500"))
 
+# --- Purge RGPD post-événement (LEG-01 / N4) ---
+# Durées de conservation après la date de l'événement, en mois.
+# Invités (liste, RSVP, pointage) : 6 mois — minimisation des données.
+# Photos de galerie : 13 mois — couvre la relance anniversaire J+365 (ADR-003) ;
+# l'organisateur peut les supprimer avant via l'interrupteur galerie (N5).
+PURGE_INVITES_MOIS = int(os.environ.get("PURGE_INVITES_MOIS", "6"))
+PURGE_PHOTOS_MOIS = int(os.environ.get("PURGE_PHOTOS_MOIS", "13"))
+# Avertissement envoyé à l'organisateur N jours avant la purge des invités.
+PURGE_AVERTISSEMENT_JOURS = int(os.environ.get("PURGE_AVERTISSEMENT_JOURS", "14"))
+
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).
 STORAGE_DIR = os.environ.get(

@@ -153,7 +153,7 @@ export default function EventDetail() {
           {onglet === 1 && <OngletInvites id={id} ev={ev} invites={invites} onChange={recharger} onNext={() => setOnglet(2)} />}
           {onglet === 2 && <InvitationsTab id={id} ev={ev} invites={invites} onChange={recharger} onNext={() => setOnglet(3)} />}
           {onglet === 3 && <OngletPaiement id={id} ev={ev} onChange={recharger} onNext={() => setOnglet(4)} />}
-          {onglet === 4 && <OngletStats stats={stats} id={id} />}
+          {onglet === 4 && <OngletStats stats={stats} id={id} ev={ev} />}
           {onglet === 5 && <OngletRsvp id={id} ev={ev} onChange={recharger} />}
           {onglet === 6 && <PlanTable id={id} />}
           {onglet === 7 && <GaleriePanel id={id} ev={ev} onChange={recharger} />}
@@ -828,12 +828,15 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
   );
 }
 
-function OngletStats({ stats, id }) {
+function OngletStats({ stats, id, ev }) {
   const { t } = useT();
   const toast = useToast();
   if (!stats) return <CircularProgress />;
   const taux = Math.round((stats.taux_presence || 0) * 100);
   const tauxRep = Math.round((stats.taux_reponse || 0) * 100);
+  // N4 : transparence sur la politique de conservation (purge RGPD).
+  const purgeFaite = stats.donnees_purgees;
+  const datePurge = ev?.purge_invites_le ? ev.purge_invites_le.slice(0, 10) : "";
   const carte = (label, value, suffix = "") => (
     <Grid item xs={6} sm={4} md={3}>
       <Card variant="outlined"><CardContent>
@@ -846,6 +849,11 @@ function OngletStats({ stats, id }) {
   );
   return (
     <Box>
+      {purgeFaite && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          {t("ed.purgeDone", { d: datePurge })}
+        </Alert>
+      )}
       <Stack direction="row" justifyContent="flex-end" mb={2}>
         <Button variant="outlined" startIcon={<DownloadIcon />}
           onClick={async () => { try { await telechargerRapportPdf(id); } catch (e) { toast(e.message, "error"); } }}>
@@ -876,6 +884,11 @@ function OngletStats({ stats, id }) {
           </CardContent></Card>
         </Grid>
       </Grid>
+      {!purgeFaite && ev?.purge_invites_prevue && (
+        <Typography variant="caption" color="text.secondary" component="p" sx={{ mt: 2 }}>
+          {t("ed.purgePlanned", { d: ev.purge_invites_prevue, d2: ev.purge_photos_prevue || "—" })}
+        </Typography>
+      )}
     </Box>
   );
 }

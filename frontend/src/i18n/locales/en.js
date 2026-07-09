@@ -454,6 +454,8 @@ export const en = {
   "gp.copyLink": "Copy the link",
   "gp.sharedPhotos": "Shared photos ({n})",
   "gp.noPhotos": "No photos yet. They will appear here live.",
+  "ed.purgeDone": "Guests' personal data (list, RSVP, check-in) were deleted on {d}, in line with our retention policy. These aggregated statistics remain available.",
+  "ed.purgePlanned": "Data retention: guest list and check-in until {d}, gallery photos until {d2}. An email will notify you before deletion.",
   "gp.switch": "Gallery enabled",
   "gp.switchDesc": "Turn the gallery off to block uploads and hide photos from guests.",
   "gp.deletePhoto": "Delete this photo",

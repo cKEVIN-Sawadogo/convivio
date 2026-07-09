@@ -454,6 +454,8 @@ export const fr = {
   "gp.copyLink": "Copier le lien",
   "gp.sharedPhotos": "Photos partagées ({n})",
   "gp.noPhotos": "Aucune photo pour l'instant. Elles apparaîtront ici en direct.",
+  "ed.purgeDone": "Les données nominatives des invités (liste, RSVP, pointage) ont été supprimées le {d}, conformément à notre politique de conservation. Ces statistiques agrégées restent disponibles.",
+  "ed.purgePlanned": "Conservation des données : liste d'invités et pointage jusqu'au {d}, photos de galerie jusqu'au {d2}. Un e-mail vous préviendra avant la suppression.",
   "gp.switch": "Galerie active",
   "gp.switchDesc": "Coupez la galerie pour bloquer le dépôt et masquer les photos aux invités.",
   "gp.deletePhoto": "Supprimer cette photo",

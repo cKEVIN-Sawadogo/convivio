@@ -454,6 +454,8 @@ export const zh = {
   "gp.copyLink": "复制链接",
   "gp.sharedPhotos": "已分享的照片（{n}）",
   "gp.noPhotos": "暂无照片。它们将在此实时显示。",
+  "ed.purgeDone": "来宾的个人数据（名单、RSVP、签到）已于 {d} 按我们的保留政策删除。这些汇总统计仍然可用。",
+  "ed.purgePlanned": "数据保留：来宾名单和签到保留至 {d}，相册照片保留至 {d2}。删除前将通过邮件通知您。",
   "gp.switch": "相册已开启",
   "gp.switchDesc": "关闭相册后，宾客将无法上传或查看照片。",
   "gp.deletePhoto": "删除这张照片",

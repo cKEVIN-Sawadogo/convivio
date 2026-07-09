@@ -45,11 +45,14 @@ export default function Confidentialite() {
 
         <Typography variant="h6">5. Durée de conservation</Typography>
         <Typography paragraph>
-          Les données d'un événement sont conservées tant que votre compte est actif. Vous pouvez
-          supprimer un événement, ou l'intégralité de votre compte, à tout moment depuis
-          l'application — les données associées sont alors effacées, y compris les fichiers
-          (invitations, photos). Certaines données de facturation peuvent être conservées le temps
-          requis par les obligations légales et comptables.
+          Les données nominatives des invités (liste, réponses RSVP, pointage des arrivées, fichiers
+          d'invitation générés) sont automatiquement supprimées 6 mois après la date de l'événement.
+          Les photos de la galerie sont conservées 13 mois après l'événement, afin de vous permettre
+          de les revivre à la date anniversaire, puis supprimées. Un e-mail vous prévient avant
+          chaque suppression, et vos statistiques agrégées (taux de réponse, présences) restent
+          disponibles. Vous pouvez aussi supprimer un événement, une photo, ou l'intégralité de
+          votre compte à tout moment depuis l'application. Certaines données de facturation sont
+          conservées le temps requis par les obligations légales et comptables (jusqu'à 10 ans).
         </Typography>
 
         <Typography variant="h6">6. Vos droits</Typography>
@@ -127,10 +130,13 @@ export default function Confidentialite() {
 
       <Typography variant="h6">5. Retention period</Typography>
       <Typography paragraph>
-        An event's data is kept as long as your account is active. You can delete an event, or your
-        entire account, at any time from the application — the associated data is then erased,
-        including files (invitations, photos). Certain billing data may be retained for the time
-        required by legal and accounting obligations.
+        Guests' personal data (list, RSVP replies, check-in records, generated invitation files) is
+        automatically deleted 6 months after the event date. Gallery photos are kept for 13 months
+        after the event — so you can relive them on the anniversary — then deleted. An email
+        notifies you before each deletion, and your aggregated statistics (response rate,
+        attendance) remain available. You can also delete an event, a photo, or your entire account
+        at any time from the application. Certain billing data is retained for the time required by
+        legal and accounting obligations (up to 10 years).
       </Typography>
 
       <Typography variant="h6">6. Your rights</Typography>

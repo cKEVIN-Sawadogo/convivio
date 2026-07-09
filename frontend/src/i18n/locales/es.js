@@ -454,6 +454,8 @@ export const es = {
   "gp.copyLink": "Copiar el enlace",
   "gp.sharedPhotos": "Fotos compartidas ({n})",
   "gp.noPhotos": "Aún no hay fotos. Aparecerán aquí en directo.",
+  "ed.purgeDone": "Los datos personales de los invitados (lista, RSVP, llegadas) se eliminaron el {d}, según nuestra política de conservación. Estas estadísticas agregadas siguen disponibles.",
+  "ed.purgePlanned": "Conservación de datos: lista de invitados y llegadas hasta el {d}, fotos de galería hasta el {d2}. Un correo te avisará antes de la eliminación.",
   "gp.switch": "Galería activa",
   "gp.switchDesc": "Desactiva la galería para bloquear el envío y ocultar las fotos a los invitados.",
   "gp.deletePhoto": "Eliminar esta foto",

@@ -16,8 +16,9 @@
         Referrer-Policy "strict-origin-when-cross-origin"
         # Content-Security-Policy : défense en profondeur contre le XSS.
         # Autorise : app same-origin, polices Google, images (data/blob/https),
-        # géocodage Nominatim (connect) et carte OpenStreetMap (iframe).
-        Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.{$DOMAIN}; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://analytics.{$DOMAIN}; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
+        # géocodage Nominatim (connect), carte OpenStreetMap (iframe)
+        # et Contentsquare (script + connect + worker pour l'analyse UX).
+        Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.{$DOMAIN} https://*.contentsquare.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https:; connect-src 'self' https://nominatim.openstreetmap.org https://analytics.{$DOMAIN} https://*.contentsquare.net; worker-src 'self' blob:; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; frame-ancestors 'self'"
         # Désactive les fonctionnalités navigateur non utilisées (la caméra reste
         # autorisée en same-origin pour le scanner du jour J).
         Permissions-Policy "camera=(self), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"

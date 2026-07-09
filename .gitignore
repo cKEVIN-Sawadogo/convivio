@@ -26,4 +26,9 @@ backups/
 *.sql.gz
 *.tgz
 
-# 
+# Assets vidéo (lourds — on garde la structure et le README, pas les médias)
+video/**
+!video/
+!video/**/
+!video/README.md
+!video/**/.gitkeep

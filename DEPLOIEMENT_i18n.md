@@ -45,9 +45,43 @@ Le `git add -A` inclut aussi les 3 nouveaux fichiers backend :
 
 ---
 
-## 2. Déployer
+## 2. Sauvegarder la base de production (avant de déployer)
+
+À lancer **sur le VPS**, dans le dossier qui contient `docker-compose.prod.yml`,
+juste avant le déploiement. La migration est sans danger (elle ajoute seulement
+une colonne), mais une sauvegarde fraîche ne coûte rien.
 
 ```bash
+docker compose -f docker-compose.prod.yml exec -T db \
+  pg_dump -U convivio convivio > convivio_backup_$(date +%Y%m%d_%H%M).sql
+```
+
+- Crée `convivio_backup_AAAAMMJJ_HHMM.sql` dans le dossier courant.
+- Aucun mot de passe demandé (connexion locale dans le conteneur).
+- Vérifie qu'il n'est pas vide : `ls -lh convivio_backup_*.sql`
+
+Optionnel — sauvegarder aussi les fichiers générés (invitations, photos) :
+
+```bash
+docker run --rm \
+  -v "$(docker volume ls -q | grep storage_data)":/data \
+  -v "$PWD":/backup alpine \
+  tar czf /backup/storage_$(date +%Y%m%d_%H%M).tar.gz -C /data .
+```
+
+Restauration (uniquement en cas de besoin) :
+
+```bash
+cat convivio_backup_AAAAMMJJ_HHMM.sql | \
+  docker compose -f docker-compose.prod.yml exec -T db psql -U convivio -d convivio
+```
+
+---
+
+## 3. Déployer
+
+```bash
+git pull
 docker compose -f docker-compose.prod.yml up -d --build
 ```
 
@@ -61,9 +95,17 @@ docker compose -f docker-compose.prod.yml up -d --build
 - **Tu n'as pas besoin d'installer alembic sur ton PC** : il est embarqué dans
   l'image Docker.
 
+Confirmer que la migration a tourné (données intactes) :
+
+```bash
+docker compose -f docker-compose.prod.yml logs backend | grep -i "upgrade\|0014\|langue"
+```
+
+Tu dois voir `Running upgrade 0013_accompagnants_max -> 0014_langue`.
+
 ---
 
-## 3. Tester en local (optionnel, avant de pousser)
+## 4. Tester en local (optionnel, avant de pousser)
 
 Le backend de dev tourne sur SQLite, donc **pas besoin d'alembic** :
 
@@ -75,7 +117,7 @@ Le backend de dev tourne sur SQLite, donc **pas besoin d'alembic** :
 
 ---
 
-## 4. Vérifications après déploiement
+## 5. Vérifications après déploiement
 
 - [ ] Le site s'affiche dans la langue du navigateur ; le sélecteur (icône
       traduction) change toute l'interface et la garde mémorisée.

@@ -225,6 +225,10 @@ export function galerieUpload(eventId, file) {
 export function galerieImageUrl(eventId, nom) {
   return `${BASE}/api/galerie/${eventId}/${nom}`;
 }
+// N5 : suppression d'une photo par l'organisateur (jeton requis).
+export function galerieSupprimer(eventId, nom) {
+  return req("DELETE", `/api/galerie/${eventId}/${nom}`);
+}
 
 // --- RSVP public (l'invité répond via son lien) ---
 export function rsvpInfo(eventId, code) {

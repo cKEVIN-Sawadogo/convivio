@@ -7,6 +7,7 @@ import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { galerieListe, galerieUpload, galerieImageUrl } from "../api/client";
 import Lightbox from "../components/Lightbox";
 import { useT } from "../i18n";
+import { track } from "../analytics";
 import LangSwitcher from "../components/LangSwitcher";
 
 export default function Galerie() {
@@ -18,9 +19,14 @@ export default function Galerie() {
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
   const [actif, setActif] = useState(-1); // index ouvert dans la visionneuse
+  const [active, setActive] = useState(true); // N5 : interrupteur organisateur
 
   const rafraichir = useCallback(async () => {
-    try { setPhotos((await galerieListe(id)).photos || []); } catch { /* silencieux */ }
+    try {
+      const r = await galerieListe(id);
+      setPhotos(r.photos || []);
+      setActive(r.galerie_active !== false);
+    } catch { /* silencieux */ }
   }, [id]);
 
   useEffect(() => {
@@ -39,7 +45,11 @@ export default function Galerie() {
       try { await galerieUpload(id, f); ok++; } catch (x) { setErr(x.message); }
     }
     setCharge(false);
-    if (ok) { setMsg(t("gal.added", { n: ok })); rafraichir(); }
+    if (ok) {
+      track("photo_deposee", { n: ok }); // N2 : usage galerie
+      setMsg(t("gal.added", { n: ok }));
+      rafraichir();
+    }
   };
 
   return (
@@ -57,22 +67,28 @@ export default function Galerie() {
         </Box>
         <Stack direction="row" spacing={1} alignItems="center">
           <LangSwitcher />
-          <Button variant="contained" startIcon={<PhotoCameraIcon />}
-            onClick={() => inputRef.current?.click()} disabled={charge}>
-            {charge ? t("gal.uploading") : t("gal.add")}
-          </Button>
+          {active && (
+            <Button variant="contained" startIcon={<PhotoCameraIcon />}
+              onClick={() => inputRef.current?.click()} disabled={charge}>
+              {charge ? t("gal.uploading") : t("gal.add")}
+            </Button>
+          )}
         </Stack>
         <input ref={inputRef} type="file" accept="image/*" capture="environment" multiple hidden onChange={onFichiers} />
       </Box>
 
       <Box sx={{ p: 2 }}>
+        {/* N5 : galerie coupée par l'organisateur */}
+        {!active && <Alert severity="info" sx={{ mb: 2 }}>{t("gal.disabled")}</Alert>}
         {/* LEG-02 : droit à l'image — consentement au dépôt de photos */}
-        <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
-          {t("gal.consent")}
-        </Typography>
+        {active && (
+          <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
+            {t("gal.consent")}
+          </Typography>
+        )}
         {msg && <Alert severity="success" sx={{ mb: 2 }}>{msg}</Alert>}
         {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
-        {photos.length === 0 ? (
+        {!active ? null : photos.length === 0 ? (
           <Box sx={{ textAlign: "center", py: 8, color: "text.secondary" }}>
             <PhotoCameraIcon sx={{ fontSize: 48, opacity: 0.4 }} />
             <Typography mt={1}>{t("gal.empty")}</Typography>

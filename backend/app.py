@@ -360,7 +360,7 @@ def create_app():
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
-                     "cagnotte_objectif"):
+                     "cagnotte_objectif", "galerie_active"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Gabarit personnel (placement QR/nom) : stocké en JSON.
@@ -1096,8 +1096,12 @@ def create_app():
     def galerie_upload(evenement_id):
         import uuid as _uuid
         s = db()
-        if not s.get(Evenement, evenement_id):
+        evt = s.get(Evenement, evenement_id)
+        if not evt:
             return jsonify({"erreur": "Événement introuvable"}), 404
+        # N5 : l'organisateur peut couper la galerie (dépôt refusé).
+        if evt.galerie_active is not None and not evt.galerie_active:
+            return jsonify({"erreur": "La galerie de cet événement est désactivée"}), 403
         fichier = request.files.get("photo")
         if not fichier:
             return jsonify({"erreur": "Aucune photo reçue"}), 400
@@ -1120,9 +1124,16 @@ def create_app():
     @app.get("/api/galerie/<evenement_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def galerie_liste(evenement_id):
+        s = db()
+        evt = s.get(Evenement, evenement_id)
+        if not evt:
+            return jsonify({"erreur": "Événement introuvable"}), 404
+        # N5 : galerie coupée = aucune photo exposée au public.
+        if evt.galerie_active is not None and not evt.galerie_active:
+            return jsonify({"photos": [], "galerie_active": False})
         cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
         noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
-        return jsonify({"photos": noms})
+        return jsonify({"photos": noms, "galerie_active": True})
 
     @app.get("/api/galerie/<evenement_id>/<photo>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -1133,6 +1144,18 @@ def create_app():
         if data is None:
             return jsonify({"erreur": "Introuvable"}), 404
         return send_file(_io.BytesIO(data), mimetype="image/jpeg")
+
+    @app.delete("/api/galerie/<evenement_id>/<photo>")
+    @sec.tenant_required
+    def galerie_supprimer(evenement_id, photo):
+        # N5 / LEG-02 : l'organisateur retire une photo (droit à l'image).
+        if "/" in photo or ".." in photo or not photo.lower().endswith(".jpg"):
+            return jsonify({"erreur": "Invalide"}), 400
+        cle = f"{evenement_id}/galerie/{photo}"
+        if not storage.get_storage().exists(cle):
+            return jsonify({"erreur": "Introuvable"}), 404
+        storage.get_storage().delete_prefix(cle)
+        return jsonify({"supprime": True, "photo": photo})
 
     @app.get("/api/evenements/<evenement_id>/galerie-qr")
     @sec.tenant_required
@@ -1377,12 +1400,14 @@ def create_app():
         if not ev:
             return jsonify({"erreur": "Événement introuvable"}), 404
         evd = ev.to_dict()
+        # N5 : interrupteur organisateur — galerie coupée = masquée partout.
+        galerie_ouverte = ev.galerie_active is None or bool(ev.galerie_active)
         # Nombre de photos déjà partagées (pour afficher/masquer la galerie).
         try:
             nb_photos = len([
                 k for k in storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
                 if k.lower().endswith(".jpg")
-            ])
+            ]) if galerie_ouverte else 0
         except Exception:
             nb_photos = 0
         return jsonify({
@@ -1400,7 +1425,7 @@ def create_app():
             "couleur_secondaire": ev.couleur_secondaire,
             "theme_id": ev.theme_id,
             "motif": types_evenement.motif(ev.type),
-            "galerie_active": nb_photos > 0,
+            "galerie_active": galerie_ouverte and nb_photos > 0,
             "nb_photos": nb_photos,
             "cagnotte_active": bool(ev.cagnotte_active),
         })

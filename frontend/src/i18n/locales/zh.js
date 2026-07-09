@@ -118,6 +118,7 @@ export const zh = {
   "gal.empty": "成为第一个分享照片的人！",
   "gal.added": "已添加 {n} 张照片。谢谢！",
   "gal.consent": "上传照片即表示您确认照片中的人已同意，并接受与其他宾客分享。如需删除，请联系主办方。",
+  "gal.disabled": "主办方已关闭此活动的相册。",
 
   "pay.thanks": "感谢您的付款",
   "pay.confirming": "您的付款正在确认中。一经验证，您的活动将自动解锁（生成无水印）。",
@@ -453,6 +454,12 @@ export const zh = {
   "gp.copyLink": "复制链接",
   "gp.sharedPhotos": "已分享的照片（{n}）",
   "gp.noPhotos": "暂无照片。它们将在此实时显示。",
+  "gp.switch": "相册已开启",
+  "gp.switchDesc": "关闭相册后，宾客将无法上传或查看照片。",
+  "gp.deletePhoto": "删除这张照片",
+  "gp.deleteQ": "删除这张照片？",
+  "gp.deleteBody": "照片将从相册中永久删除。",
+  "gp.photoDeleted": "照片已删除。",
 
   "pu.title": "活动照片",
   "pu.desc": "用于邀请函顶部。建议使用横向格式。",

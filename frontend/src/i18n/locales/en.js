@@ -118,6 +118,7 @@ export const en = {
   "gal.empty": "Be the first to share a photo!",
   "gal.added": "{n} photo(s) added. Thank you!",
   "gal.consent": "By adding a photo, you confirm the people shown agree, and accept that it is shared with the other guests. To have it removed, contact the organizer.",
+  "gal.disabled": "The organizer has disabled this event's gallery.",
 
   "pay.thanks": "Thank you for your payment",
   "pay.confirming": "Your payment is being confirmed. As soon as it is validated, your event is unlocked automatically (generation without watermark).",
@@ -453,6 +454,12 @@ export const en = {
   "gp.copyLink": "Copy the link",
   "gp.sharedPhotos": "Shared photos ({n})",
   "gp.noPhotos": "No photos yet. They will appear here live.",
+  "gp.switch": "Gallery enabled",
+  "gp.switchDesc": "Turn the gallery off to block uploads and hide photos from guests.",
+  "gp.deletePhoto": "Delete this photo",
+  "gp.deleteQ": "Delete this photo?",
+  "gp.deleteBody": "It will be permanently removed from the gallery.",
+  "gp.photoDeleted": "Photo deleted.",
 
   "pu.title": "Event photo",
   "pu.desc": "Used at the top of the invitations. Landscape format recommended.",

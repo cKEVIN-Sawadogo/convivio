@@ -1,21 +1,30 @@
 import { useEffect, useState, useCallback } from "react";
 import {
   Box, Typography, Button, Stack, ImageList, ImageListItem, Grid, Paper,
+  Switch, FormControlLabel, IconButton, Dialog, DialogTitle, DialogContent,
+  DialogActions, Tooltip,
 } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import { galerieListe, galerieImageUrl, fetchImageObjectURL } from "../api/client";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import { api, galerieListe, galerieImageUrl, galerieSupprimer, fetchImageObjectURL } from "../api/client";
 import { useToast } from "./Toast";
 import Lightbox from "./Lightbox";
 import BoutonCopier from "./BoutonCopier";
 import { useT } from "../i18n";
 
-export default function GaleriePanel({ id }) {
+export default function GaleriePanel({ id, ev, onChange }) {
   const { t } = useT();
   const toast = useToast();
   const [photos, setPhotos] = useState([]);
   const [qr, setQr] = useState(null);
   const [actif, setActif] = useState(-1);
+  // N5 : interrupteur — true par défaut (comportement historique).
+  const [active, setActive] = useState(ev?.galerie_active !== false);
+  const [aSupprimer, setASupprimer] = useState(null); // nom de la photo en attente de confirmation
+  const [suppression, setSuppression] = useState(false);
   const lien = `${window.location.origin}/galerie/${id}`;
+
+  useEffect(() => { setActive(ev?.galerie_active !== false); }, [ev?.galerie_active]);
 
   const rafraichir = useCallback(async () => {
     try { setPhotos((await galerieListe(id)).photos || []); } catch { /* */ }
@@ -30,8 +39,45 @@ export default function GaleriePanel({ id }) {
     return () => { clearInterval(iv); if (obj) URL.revokeObjectURL(obj); };
   }, [id, rafraichir]);
 
+  const basculer = async (_e, v) => {
+    setActive(v); // optimiste
+    try {
+      await api.modifierEvenement(id, { galerie_active: v });
+      onChange?.();
+    } catch (x) {
+      setActive(!v);
+      toast(x.message, "error");
+    }
+  };
+
+  const confirmerSuppression = async () => {
+    if (!aSupprimer) return;
+    setSuppression(true);
+    try {
+      await galerieSupprimer(id, aSupprimer);
+      toast(t("gp.photoDeleted"));
+      setASupprimer(null);
+      rafraichir();
+    } catch (x) {
+      toast(x.message, "error");
+    } finally {
+      setSuppression(false);
+    }
+  };
+
   return (
     <Box>
+      {/* N5 : interrupteur galerie (SEC-04 / LEG-02) */}
+      <Paper variant="outlined" sx={{ p: 2, mb: 2 }}>
+        <FormControlLabel
+          control={<Switch checked={active} onChange={basculer} />}
+          label={t("gp.switch")}
+        />
+        <Typography variant="body2" color="text.secondary">
+          {t("gp.switchDesc")}
+        </Typography>
+      </Paper>
+
       <Grid container spacing={2}>
         <Grid item xs={12} md={5}>
           <Paper variant="outlined" sx={{ p: 2, textAlign: "center" }}>
@@ -61,15 +107,42 @@ export default function GaleriePanel({ id }) {
           ) : (
             <ImageList variant="masonry" cols={3} gap={6}>
               {photos.map((p, i) => (
-                <ImageListItem key={p} sx={{ cursor: "zoom-in" }} onClick={() => setActif(i)}>
+                <ImageListItem key={p} sx={{ cursor: "zoom-in", position: "relative" }}
+                  onClick={() => setActif(i)}>
                   <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
                     style={{ borderRadius: 6, width: "100%", display: "block" }} />
+                  {/* N5 / LEG-02 : retrait d'une photo (droit à l'image) */}
+                  <Tooltip title={t("gp.deletePhoto")}>
+                    <IconButton size="small" aria-label={t("gp.deletePhoto")}
+                      onClick={(e) => { e.stopPropagation(); setASupprimer(p); }}
+                      sx={{
+                        position: "absolute", top: 4, right: 4,
+                        bgcolor: "rgba(0,0,0,0.55)", color: "#fff",
+                        "&:hover": { bgcolor: "error.main" },
+                      }}>
+                      <DeleteOutlineIcon fontSize="small" />
+                    </IconButton>
+                  </Tooltip>
                 </ImageListItem>
               ))}
             </ImageList>
           )}
         </Grid>
       </Grid>
+
+      <Dialog open={Boolean(aSupprimer)} onClose={() => !suppression && setASupprimer(null)}
+        maxWidth="xs" fullWidth>
+        <DialogTitle>{t("gp.deleteQ")}</DialogTitle>
+        <DialogContent>
+          <Typography variant="body2">{t("gp.deleteBody")}</Typography>
+        </DialogContent>
+        <DialogActions>
+          <Button onClick={() => setASupprimer(null)} disabled={suppression}>{t("ed.cancel")}</Button>
+          <Button color="error" variant="contained" onClick={confirmerSuppression} disabled={suppression}>
+            {t("gp.deletePhoto")}
+          </Button>
+        </DialogActions>
+      </Dialog>
 
       <Lightbox photos={photos} index={actif} setIndex={setActif}
         srcFor={(nom) => galerieImageUrl(id, nom)} />

@@ -118,6 +118,7 @@ export const es = {
   "gal.empty": "¡Sé el primero en compartir una foto!",
   "gal.added": "{n} foto(s) añadida(s). ¡Gracias!",
   "gal.consent": "Al añadir una foto, confirmas que las personas que aparecen están de acuerdo y aceptas que se comparta con los demás invitados. Para retirarla, contacta al organizador.",
+  "gal.disabled": "El organizador ha desactivado la galería de este evento.",
 
   "pay.thanks": "Gracias por tu pago",
   "pay.confirming": "Tu pago se está confirmando. En cuanto se valide, tu evento se desbloquea automáticamente (generación sin marca de agua).",
@@ -453,6 +454,12 @@ export const es = {
   "gp.copyLink": "Copiar el enlace",
   "gp.sharedPhotos": "Fotos compartidas ({n})",
   "gp.noPhotos": "Aún no hay fotos. Aparecerán aquí en directo.",
+  "gp.switch": "Galería activa",
+  "gp.switchDesc": "Desactiva la galería para bloquear el envío y ocultar las fotos a los invitados.",
+  "gp.deletePhoto": "Eliminar esta foto",
+  "gp.deleteQ": "¿Eliminar esta foto?",
+  "gp.deleteBody": "Se eliminará definitivamente de la galería.",
+  "gp.photoDeleted": "Foto eliminada.",
 
   "pu.title": "Foto del evento",
   "pu.desc": "Se usa en la parte superior de las invitaciones. Se recomienda formato horizontal.",

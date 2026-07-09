@@ -103,6 +103,9 @@ class Evenement(Base):
     devise: Mapped[str] = mapped_column(String(10), default="CAD")  # devise des paiements
     # Questions RSVP personnalisées : JSON [{id, label, type:"texte"|"choix", options:[]}]
     questions_rsvp: Mapped[str] = mapped_column(Text, default="[]")
+    # Galerie photo live : interrupteur organisateur (N5 / SEC-04 / LEG-02).
+    # True par défaut : comportement historique conservé.
+    galerie_active: Mapped[bool] = mapped_column(Boolean, default=True)
     # Cagnotte (contributions financières des invités)
     cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
@@ -149,6 +152,7 @@ class Evenement(Base):
             "photo_offset": float(self.photo_offset or 0),
             "photo_zoom": float(self.photo_zoom or 1),
             "questions_rsvp": _charger_json(self.questions_rsvp, []),
+            "galerie_active": bool(self.galerie_active) if self.galerie_active is not None else True,
             "cagnotte_active": bool(self.cagnotte_active),
             "cagnotte_titre": self.cagnotte_titre,
             "cagnotte_message": self.cagnotte_message,

@@ -245,6 +245,59 @@ def test_galerie_upload_liste(client):
     assert len(photos) == 1
 
 
+def _photo_test():
+    import io as _io
+    from PIL import Image
+    buf = _io.BytesIO()
+    Image.new("RGB", (10, 10), (200, 100, 50)).save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def test_galerie_suppression_par_organisateur(client):
+    """N5 : l'organisateur supprime une photo ; un anonyme ne peut pas."""
+    j = _inscrire(client, "gal-del@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    up = client.post(f"/api/galerie/{ev['id']}",
+                     data={"photo": (_photo_test(), "p.png")}, content_type="multipart/form-data")
+    assert up.status_code == 200
+    nom = up.get_json()["photo"]
+    # Sans jeton : refusé.
+    assert client.delete(f"/api/galerie/{ev['id']}/{nom}").status_code in (401, 403)
+    # Avec jeton : supprimé.
+    r = client.delete(f"/api/galerie/{ev['id']}/{nom}", headers=_auth(j))
+    assert r.status_code == 200 and r.get_json()["supprime"] is True
+    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
+    # Photo déjà supprimée : 404.
+    assert client.delete(f"/api/galerie/{ev['id']}/{nom}", headers=_auth(j)).status_code == 404
+
+
+def test_galerie_interrupteur(client):
+    """N5 : galerie coupée = dépôt refusé (403) et photos masquées."""
+    j = _inscrire(client, "gal-off@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    assert ev.get("galerie_active", True) is True  # active par défaut
+    # Une photo déposée pendant que la galerie est ouverte.
+    assert client.post(f"/api/galerie/{ev['id']}",
+                       data={"photo": (_photo_test(), "p.png")},
+                       content_type="multipart/form-data").status_code == 200
+    # L'organisateur coupe la galerie.
+    r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                     json={"galerie_active": False})
+    assert r.status_code == 200 and r.get_json()["galerie_active"] is False
+    # Dépôt refusé, liste vide, page publique sans galerie.
+    assert client.post(f"/api/galerie/{ev['id']}",
+                       data={"photo": (_photo_test(), "p.png")},
+                       content_type="multipart/form-data").status_code == 403
+    liste = client.get(f"/api/galerie/{ev['id']}").get_json()
+    assert liste["photos"] == [] and liste["galerie_active"] is False
+    pub = client.get(f"/api/public/evenement/{ev['id']}").get_json()
+    assert pub["galerie_active"] is False and pub["nb_photos"] == 0
+    # Réactivation : les photos réapparaissent.
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"galerie_active": True})
+    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 1
+
+
 def test_export_csv(client):
     j = _inscrire(client, "csv@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()

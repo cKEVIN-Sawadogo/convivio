@@ -156,7 +156,7 @@ export default function EventDetail() {
           {onglet === 4 && <OngletStats stats={stats} id={id} />}
           {onglet === 5 && <OngletRsvp id={id} ev={ev} onChange={recharger} />}
           {onglet === 6 && <PlanTable id={id} />}
-          {onglet === 7 && <GaleriePanel id={id} />}
+          {onglet === 7 && <GaleriePanel id={id} ev={ev} onChange={recharger} />}
         </Box>
       </Paper>
     </Box>

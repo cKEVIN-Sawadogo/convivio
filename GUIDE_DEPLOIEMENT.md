@@ -130,6 +130,18 @@ Dans le tableau de bord de ton registrar (zone DNS), crée un enregistrement :
 
 > Restauration : `gunzip -c backups/FICHIER.sql.gz | docker compose -f docker-compose.prod.yml exec -T db psql -U convivio convivio`
 
+6. Purge RGPD quotidienne (N4 / LEG-01) — supprime automatiquement les données
+   invités 6 mois après l'événement et les photos 13 mois après, avec e-mail
+   d'avertissement J-14 (voir `docs/CONFORMITE_RGPD.md`) :
+   ```bash
+   crontab -e
+   # ajouter (après la sauvegarde de 3h) :
+   30 4 * * * docker compose -f /root/convivio/docker-compose.prod.yml exec -T backend python -m purge_rgpd >> /var/log/convivio-purge.log 2>&1
+   ```
+   Test sans risque : ajouter `--dry-run` pour voir ce qui serait purgé.
+   Variables optionnelles : `PURGE_INVITES_MOIS` (6), `PURGE_PHOTOS_MOIS` (13),
+   `PURGE_AVERTISSEMENT_JOURS` (14).
+
 ---
 
 ## Étape 8 — Brancher les paiements

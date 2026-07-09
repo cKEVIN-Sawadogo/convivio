@@ -10,6 +10,7 @@ import CheckCircleIcon from "@mui/icons-material/CheckCircle";
 import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import { useToast } from "./Toast";
 import { useT } from "../i18n";
+import { track } from "../analytics";
 
 const cleEnvoi = (id) => `envoi_${id}`;
 const lire = (id) => { try { return new Set(JSON.parse(localStorage.getItem(cleEnvoi(id))) || []); } catch { return new Set(); } };
@@ -31,7 +32,10 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
   };
 
   const marquer = (code) => {
-    setEnvoyes((prev) => { const s = new Set(prev); s.add(code); ecrire(id, s); return s; });
+    setEnvoyes((prev) => {
+      if (prev.size === 0) track("premier_envoi_invitation"); // N2 : fin du funnel d'activation
+      const s = new Set(prev); s.add(code); ecrire(id, s); return s;
+    });
   };
   const reinitialiser = () => { setEnvoyes(new Set()); ecrire(id, new Set()); };
 

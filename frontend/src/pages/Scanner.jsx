@@ -12,6 +12,7 @@ import ReportProblemIcon from "@mui/icons-material/ReportProblem";
 import { motion, AnimatePresence } from "framer-motion";
 import { api, verifierQr, confirmerArrivee } from "../api/client";
 import { useT } from "../i18n";
+import { track } from "../analytics";
 
 // Wrapper « organisateur » : scanner accessible depuis le compte connecté.
 export default function Scanner() {
@@ -148,6 +149,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     }
     setCompteur((c) => c + 1);
     feedback(true);
+    track("pointage_arrivee", { mode: offline ? "hors_ligne" : "en_ligne" }); // N2 : usage jour J
   }, [id, t]);
 
   const traiter = useCallback(async (qr) => {

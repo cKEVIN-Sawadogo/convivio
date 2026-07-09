@@ -7,6 +7,7 @@ import {
 import UploadFileIcon from "@mui/icons-material/UploadFile";
 import { importerApercu, importerConfirmer } from "../api/client";
 import { useT } from "../i18n";
+import { track } from "../analytics";
 
 // Import d'une liste (Excel / CSV / PDF) en deux temps : aperçu puis confirmation.
 export default function ImportInvites({ id, onChange }) {
@@ -35,6 +36,7 @@ export default function ImportInvites({ id, onChange }) {
     setErr(""); setCharge(true);
     try {
       const r = await importerConfirmer(id, apercu.invites);
+      track("invites_importes", { n: r.ajoutes }); // N2 : étape 2 du funnel
       setConfirme(r);
       onChange && onChange();
     } catch (x) { setErr(x.message); }

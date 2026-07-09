@@ -11,6 +11,7 @@ import { api, listerTypes } from "../api/client";
 import LieuPicker from "../components/LieuPicker";
 import PageHeader from "../components/PageHeader";
 import { useT } from "../i18n";
+import { track } from "../analytics";
 
 export default function EventCreate() {
   const { t, langue } = useT();
@@ -74,6 +75,7 @@ export default function EventCreate() {
         heure_ceremonie: heure ? heure.format("HH:mm") : "",
         heure_reception: heureReception ? heureReception.format("HH:mm") : "",
       });
+      track("evenement_cree", { type }); // N2 : départ du funnel d'activation
       nav(`/evenements/${ev.id}`);
     } catch (err) { setErreur(err.message); } finally { setCharge(false); }
   };

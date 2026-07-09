@@ -21,6 +21,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { motion } from "framer-motion";
 import dayjs from "dayjs";
 import { api } from "../api/client";
+import { track } from "../analytics";
 import { useAuth } from "../auth/AuthContext";
 import { useT } from "../i18n";
 import Tilt from "../components/Tilt";
@@ -95,6 +96,7 @@ export default function Dashboard() {
         theme_id: ev.theme_id, couleur_primaire: ev.couleur_primaire,
         couleur_secondaire: ev.couleur_secondaire, devise: ev.devise,
       });
+      track("evenement_cree", { type: ev.type, source: "duplication" }); // N2
       recharger();
     } catch (e) { setErreur(e.message); }
   };

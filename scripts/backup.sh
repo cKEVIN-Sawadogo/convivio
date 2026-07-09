@@ -45,5 +45,18 @@ if [ -n "${RCLONE_DEST:-}" ]; then
   rclone copy "$FICHIER" "$RCLONE_DEST" \
     && rclone copy "$FICHIER_STORAGE" "$RCLONE_DEST" \
     && echo "[$(date)] Copie hors-site OK"
+
+  # N6 / OPS-01 : purge hors-site — supprime les sauvegardes > RETENTION_HORS_SITE_JOURS
+  # (30 j par défaut, plus long que la rétention locale : le hors-site est le
+  # dernier recours). --min-age ne touche qu'aux fichiers plus vieux que le seuil.
+  RETENTION_HORS_SITE_JOURS="${RETENTION_HORS_SITE_JOURS:-30}"
+  echo "[$(date)] Purge hors-site (> $RETENTION_HORS_SITE_JOURS j) sur $RCLONE_DEST"
+  rclone delete "$RCLONE_DEST" --min-age "${RETENTION_HORS_SITE_JOURS}d" \
+    --include "convivio-*.sql.gz" --include "convivio-storage-*.tgz" \
+    && echo "[$(date)] Purge hors-site OK" \
+    || echo "AVERTISSEMENT : purge hors-site en échec (la sauvegarde, elle, est faite)." >&2
+  # NB Backblaze B2 : si le bucket garde les versions masquées, ajouter aussi une
+  # règle de cycle de vie côté B2 (« Keep only the last version », 30 jours)
+  # pour que l'espace soit réellement libéré. Voir GUIDE_DEPLOIEMENT.md.
 fi
 echo "[$(date)] Sauvegarde terminée."

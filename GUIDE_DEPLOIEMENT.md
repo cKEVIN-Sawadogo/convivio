@@ -121,6 +121,12 @@ Dans le tableau de bord de ton registrar (zone DNS), crée un enregistrement :
    ```
 4. (Recommandé) Configure `rclone` pour copier les sauvegardes vers un stockage objet
    hors-site (Backblaze B2, Cloudflare R2…) — décommente la ligne `rclone` dans le script.
+5. Purge hors-site (N6) : le script supprime automatiquement les sauvegardes distantes
+   de plus de 30 jours (`RETENTION_HORS_SITE_JOURS` pour changer le seuil).
+   **Backblaze B2** : `rclone delete` ne fait que *masquer* les fichiers si le bucket
+   versionne. Dans la console B2 → bucket → *Lifecycle Settings*, choisir
+   **« Keep only the last version of the file »** avec suppression des versions
+   masquées après 1 jour, sinon l'espace (et la facture) ne diminue pas.
 
 > Restauration : `gunzip -c backups/FICHIER.sql.gz | docker compose -f docker-compose.prod.yml exec -T db psql -U convivio convivio`
 

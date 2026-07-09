@@ -2,12 +2,10 @@
 .env
 .env.local
 
-# Données personnelles / bases locales — ne jamais committer (SEC-02)
-data/*.db
-data/*.db-wal
-data/*.db-shm
-data/*.xlsx
-data/.fuse_hidden*
+# Données personnelles / bases locales — ne jamais committer (SEC-02 / N3)
+# Dossiers entiers exclus : purgés de l'historique le 2026-07-09 (git filter-repo)
+data/
+output/
 
 # Python
 __pycache__/

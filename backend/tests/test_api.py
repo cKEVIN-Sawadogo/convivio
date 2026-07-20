@@ -644,6 +644,117 @@ def test_coffre_bloque_purge_photos(client, monkeypatch):
     assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
 
 
+def test_interactions_like_delike_et_compteurs(client, monkeypatch):
+    """P3 : like anonyme par empreinte, dé-like au second clic, compteurs."""
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "like@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    nom = client.post(f"/api/galerie/{ev['id']}",
+                      data={"photo": (_photo_bruit(51), "p.png")},
+                      content_type="multipart/form-data").get_json()["photo"]
+    # Like puis dé-like avec la même empreinte.
+    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like",
+                       json={"empreinte": "visiteur-A"}).get_json()["like"] is True
+    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like",
+                       json={"empreinte": "visiteur-A"}).get_json()["like"] is False
+    # Deux visiteurs distincts = deux likes.
+    client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={"empreinte": "visiteur-A"})
+    client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={"empreinte": "visiteur-B"})
+    r = client.get(f"/api/galerie/{ev['id']}/interactions?empreinte=visiteur-A").get_json()
+    assert r["compteurs"][nom]["likes"] == 2 and nom in r["mes_likes"]
+    # Empreinte manquante : refus.
+    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={}).status_code == 400
+
+
+def test_commentaires_moderation_et_galerie_coupee(client, monkeypatch):
+    """P3 : commentaire plafonné, modération organisateur, galerie off = coupé."""
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "comm@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    nom = client.post(f"/api/galerie/{ev['id']}",
+                      data={"photo": (_photo_bruit(52), "p.png")},
+                      content_type="multipart/form-data").get_json()["photo"]
+    # Commentaire trop long : tronqué à la limite, jamais rejeté pour ça.
+    r = client.post(f"/api/galerie/{ev['id']}/{nom}/commentaire",
+                    json={"auteur": "Awa", "texte": "x" * 500, "empreinte": "v1"})
+    assert r.status_code == 200
+    assert len(r.get_json()["commentaire"]["texte"]) == _config.COMMENTAIRE_MAX_CAR
+    cid = r.get_json()["commentaire"]["id"]
+    assert len(client.get(f"/api/galerie/{ev['id']}/{nom}/commentaires")
+               .get_json()["commentaires"]) == 1
+    # Vide : refusé. Anonyme sans jeton ne peut pas modérer.
+    assert client.post(f"/api/galerie/{ev['id']}/{nom}/commentaire",
+                       json={"texte": "  "}).status_code == 400
+    assert client.delete(f"/api/galerie/{ev['id']}/commentaire/{cid}").status_code in (401, 403)
+    # L'organisateur modère.
+    assert client.delete(f"/api/galerie/{ev['id']}/commentaire/{cid}",
+                         headers=_auth(j)).get_json()["supprime"] is True
+    assert client.get(f"/api/galerie/{ev['id']}/{nom}/commentaires") \
+        .get_json()["commentaires"] == []
+    # Galerie coupée : interactions coupées aussi.
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"galerie_active": False})
+    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like",
+                       json={"empreinte": "v2"}).status_code == 403
+
+
+def test_heritage_engagement_prime(client, monkeypatch):
+    """P3 : une photo floue mais aimée passe devant une photo nette ignorée."""
+    from datetime import date, timedelta
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "engage@test.com")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": hier}).get_json()
+    nette = client.post(f"/api/galerie/{ev['id']}",
+                        data={"photo": (_photo_bruit(53), "a.png")},
+                        content_type="multipart/form-data").get_json()["photo"]
+    floue = client.post(f"/api/galerie/{ev['id']}",
+                        data={"photo": (_photo_floue(54), "b.png")},
+                        content_type="multipart/form-data").get_json()["photo"]
+    # Sans engagement : la nette d'abord (P2).
+    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == [nette, floue]
+    # La floue reçoit likes + commentaire : l'engagement la fait passer devant.
+    for emp in ("v1", "v2", "v3"):
+        client.post(f"/api/galerie/{ev['id']}/{floue}/like", json={"empreinte": emp})
+    client.post(f"/api/galerie/{ev['id']}/{floue}/commentaire",
+                json={"texte": "Magnifique !", "empreinte": "v1"})
+    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == [floue, nette]
+
+
+def test_filtre_flou_rejette(client, monkeypatch):
+    """P3 : seuil de netteté actif -> la photo floue est stockée mais masquée."""
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    monkeypatch.setattr(_config, "NETTETE_MIN", 10 ** 9)  # tout est « trop flou »
+    j = _inscrire(client, "flou@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    r = client.post(f"/api/galerie/{ev['id']}",
+                    data={"photo": (_photo_bruit(55), "p.png")},
+                    content_type="multipart/form-data").get_json()
+    assert r["ok"] is True and r["publie"] is False
+    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
+
+
+def test_suppression_photo_emporte_ses_interactions(client, monkeypatch):
+    """P3 : supprimer une photo supprime ses likes/commentaires (pas d'orphelins)."""
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "orphelin@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    nom = client.post(f"/api/galerie/{ev['id']}",
+                      data={"photo": (_photo_bruit(56), "p.png")},
+                      content_type="multipart/form-data").get_json()["photo"]
+    client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={"empreinte": "v1"})
+    client.post(f"/api/galerie/{ev['id']}/{nom}/commentaire",
+                json={"texte": "Bravo", "empreinte": "v1"})
+    client.delete(f"/api/galerie/{ev['id']}/{nom}", headers=_auth(j))
+    assert client.get(f"/api/galerie/{ev['id']}/interactions").get_json()["compteurs"] == {}
+
+
 def test_relance_j365_flag_eteint(client):
     """Flag éteint : la relance ne fait rien du tout."""
     import relance_j365

@@ -1145,16 +1145,29 @@ def create_app():
         img.save(buf, format="JPEG", quality=85)
         nom = f"{_uuid.uuid4().hex}.jpg"
         storage.get_storage().save(f"{evenement_id}/galerie/{nom}", buf.getvalue(), "image/jpeg")
-        # Mur de Souvenirs Phase 1 (feature flag) : indexation + dédoublonnage.
+        # Mur de Souvenirs (feature flag) : indexation + dédoublonnage (P1),
+        # filtre qualité — flou + modération NSFW optionnelle (P3).
+        publie = True
         if config.MUR_SOUVENIRS_ACTIF:
             try:
                 import mur_souvenirs
-                mur_souvenirs.enregistrer_media(s, evenement_id, nom, img)
+                media = mur_souvenirs.enregistrer_media(s, evenement_id, nom, img)
+                if config.NETTETE_MIN and float(media.nettete or 0) < config.NETTETE_MIN:
+                    media.statut = "rejete"
+                    publie = False
+                elif config.MODERATION_IMAGES:
+                    import moderation_provider
+                    prov = moderation_provider.get_moderation_provider()
+                    if prov:
+                        verdict = prov.verifier(buf.getvalue())
+                        if not verdict.get("ok"):
+                            media.statut = "rejete"
+                            publie = False
                 s.commit()
             except Exception:
                 s.rollback()
                 app.logger.exception("Indexation media en echec (photo servie quand meme)")
-        return jsonify({"ok": True, "photo": nom})
+        return jsonify({"ok": True, "photo": nom, "publie": publie})
 
     @app.get("/api/galerie/<evenement_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -1211,6 +1224,128 @@ def create_app():
                 db().rollback()
                 app.logger.exception("Desindexation media en echec")
         return jsonify({"supprime": True, "photo": photo})
+
+    # ---------------------------------------------------------------
+    # Interactions galerie : likes + commentaires (Mur de Souvenirs P3).
+    # Endpoints publics — empreinte anonyme, plafonds anti-abus, et la
+    # galerie coupée (N5) coupe aussi les interactions.
+    # ---------------------------------------------------------------
+    def _media_public(s, evenement_id, photo):
+        """Le média publié correspondant, ou None (+ contrôles communs)."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return None, (jsonify({"erreur": "Fonction non disponible"}), 404)
+        evt = s.get(Evenement, evenement_id)
+        if not evt:
+            return None, (jsonify({"erreur": "Événement introuvable"}), 404)
+        if evt.galerie_active is not None and not evt.galerie_active:
+            return None, (jsonify({"erreur": "La galerie de cet événement est désactivée"}), 403)
+        from models import Media
+        media = s.scalar(select(Media).where(
+            Media.evenement_id == evenement_id, Media.nom_fichier == photo,
+            Media.statut == "publie"))
+        if not media:
+            return None, (jsonify({"erreur": "Photo introuvable"}), 404)
+        return media, None
+
+    @app.get("/api/galerie/<evenement_id>/interactions")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_interactions(evenement_id):
+        """Compteurs par photo + likes déjà posés par cette empreinte."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"compteurs": {}})
+        from models import Interaction, Media
+        s = db()
+        empreinte = (request.args.get("empreinte") or "")[:40]
+        noms = {m.id: m.nom_fichier for m in s.scalars(select(Media).where(
+            Media.evenement_id == evenement_id, Media.statut == "publie")).all()}
+        compteurs, mes_likes = {}, []
+        for i in s.scalars(select(Interaction).where(
+                Interaction.evenement_id == evenement_id)).all():
+            nom = noms.get(i.media_id)
+            if not nom:
+                continue
+            c = compteurs.setdefault(nom, {"likes": 0, "commentaires": 0})
+            c["likes" if i.type == "like" else "commentaires"] += 1
+            if i.type == "like" and empreinte and i.empreinte == empreinte:
+                mes_likes.append(nom)
+        return jsonify({"compteurs": compteurs, "mes_likes": mes_likes})
+
+    @app.post("/api/galerie/<evenement_id>/<photo>/like")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_like(evenement_id, photo):
+        from models import Interaction
+        s = db()
+        media, erreur = _media_public(s, evenement_id, photo)
+        if erreur:
+            return erreur
+        data = request.get_json(force=True, silent=True) or {}
+        empreinte = (data.get("empreinte") or "")[:40]
+        if not empreinte:
+            return jsonify({"erreur": "Empreinte manquante"}), 400
+        deja = s.scalar(select(Interaction).where(
+            Interaction.media_id == media.id, Interaction.type == "like",
+            Interaction.empreinte == empreinte))
+        if deja:  # dé-like : le second clic retire le like
+            s.delete(deja)
+            s.commit()
+            return jsonify({"ok": True, "like": False})
+        s.add(Interaction(media_id=media.id, evenement_id=evenement_id,
+                          type="like", empreinte=empreinte))
+        s.commit()
+        return jsonify({"ok": True, "like": True})
+
+    @app.get("/api/galerie/<evenement_id>/<photo>/commentaires")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_commentaires(evenement_id, photo):
+        from models import Interaction
+        s = db()
+        media, erreur = _media_public(s, evenement_id, photo)
+        if erreur:
+            return erreur
+        commentaires = s.scalars(select(Interaction).where(
+            Interaction.media_id == media.id, Interaction.type == "commentaire")
+            .order_by(Interaction.cree_le.asc())).all()
+        return jsonify({"commentaires": [c.to_dict() for c in commentaires]})
+
+    @app.post("/api/galerie/<evenement_id>/<photo>/commentaire")
+    @limiter.limit(config.RATE_LIMIT_AUTH)  # plus strict : du texte libre public
+    def galerie_commenter(evenement_id, photo):
+        from sqlalchemy import func as _func
+        from models import Interaction
+        s = db()
+        media, erreur = _media_public(s, evenement_id, photo)
+        if erreur:
+            return erreur
+        data = request.get_json(force=True, silent=True) or {}
+        texte = (data.get("texte") or "").strip()[:config.COMMENTAIRE_MAX_CAR]
+        if not texte:
+            return jsonify({"erreur": "Commentaire vide"}), 400
+        nb = s.scalar(select(_func.count()).select_from(Interaction).where(
+            Interaction.media_id == media.id, Interaction.type == "commentaire")) or 0
+        if nb >= config.COMMENTAIRES_MAX_PAR_PHOTO:
+            return jsonify({"erreur": "Le fil de cette photo est plein"}), 429
+        inter = Interaction(
+            media_id=media.id, evenement_id=evenement_id, type="commentaire",
+            auteur_nom=(data.get("auteur") or "").strip()[:60],
+            texte=texte, empreinte=(data.get("empreinte") or "")[:40])
+        s.add(inter)
+        s.commit()
+        return jsonify({"ok": True, "commentaire": inter.to_dict()})
+
+    @app.delete("/api/galerie/<evenement_id>/commentaire/<interaction_id>")
+    @sec.tenant_required
+    def galerie_moderer(evenement_id, interaction_id):
+        """Modération (LEG) : l'organisateur retire n'importe quel commentaire."""
+        from models import Interaction
+        s = db()
+        inter = s.scalar(select(Interaction).where(
+            Interaction.id == interaction_id,
+            Interaction.evenement_id == evenement_id))
+        if not inter:
+            return jsonify({"erreur": "Introuvable"}), 404
+        s.delete(inter)
+        s.commit()
+        return jsonify({"supprime": True})
 
     # ---------------------------------------------------------------
     # Livre photo (Mur de Souvenirs Phase 2 / E5) — derrière le flag.

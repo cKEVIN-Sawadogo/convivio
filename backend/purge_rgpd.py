@@ -29,7 +29,7 @@ import config
 import mailer
 import notif_i18n
 import storage
-from models import Arrivee, Compte, Evenement, Invite, Media
+from models import Arrivee, Compte, Evenement, Interaction, Invite, Media
 
 log = logging.getLogger("purge_rgpd")
 
@@ -160,7 +160,9 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     storage.get_storage().delete_prefix(f"{ev.id}/galerie/")
                     # Le PDF du livre contient les mêmes photos : il part aussi.
                     storage.get_storage().delete_prefix(f"{ev.id}/livre/")
-                    # Mur de Souvenirs : l'index des photos part avec elles.
+                    # Mur de Souvenirs : index des photos ET interactions
+                    # (likes/commentaires = données personnelles) partent avec.
+                    s.query(Interaction).filter(Interaction.evenement_id == ev.id).delete()
                     s.query(Media).filter(Media.evenement_id == ev.id).delete()
                     ev.purge_photos_le = datetime.now(timezone.utc)
                     s.commit()

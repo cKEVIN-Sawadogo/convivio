@@ -402,6 +402,120 @@ def test_purge_rgpd_dry_run(client):
     assert len(client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()) == 1
 
 
+def _photo_bruit(graine, delta=0, taille=64):
+    """Image de bruit déterministe (les aplats unis ont tous le même dHash)."""
+    import io as _io
+    import random
+    from PIL import Image
+    rnd = random.Random(graine)
+    img = Image.new("L", (taille, taille))
+    img.putdata([min(255, max(0, rnd.randint(0, 255) + delta))
+                 for _ in range(taille * taille)])
+    buf = _io.BytesIO()
+    img.convert("RGB").save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def test_perception_dhash_et_nettete():
+    """Mur Phase 1 : le dHash rapproche les quasi-doublons, sépare le reste."""
+    from PIL import Image
+    import perception
+    a = Image.open(_photo_bruit(graine=1))
+    a_prime = Image.open(_photo_bruit(graine=1, delta=6))   # même photo, un peu plus claire
+    b = Image.open(_photo_bruit(graine=2))                  # photo différente
+    ha, hap, hb = (perception.dhash_image(x) for x in (a, a_prime, b))
+    assert perception.distance_hamming(ha, ha) == 0
+    assert perception.distance_hamming(ha, hap) <= 10   # quasi-doublon : proche
+    assert perception.distance_hamming(ha, hb) > 10     # différente : loin
+    # Netteté : une image uniforme est « moins nette » qu'une image détaillée.
+    plate = Image.new("RGB", (64, 64), (128, 128, 128))
+    assert perception.score_nettete(plate) < perception.score_nettete(a)
+
+
+def test_mur_dedoublonnage_upload(client, monkeypatch):
+    """Mur Phase 1 : flag actif, les rafales sont repliées dans la liste."""
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "mur@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # Une rafale : deux dépôts quasi identiques -> une seule photo visible.
+    for buf in (_photo_bruit(1), _photo_bruit(1, delta=4)):
+        r = client.post(f"/api/galerie/{ev['id']}",
+                        data={"photo": (buf, "p.png")}, content_type="multipart/form-data")
+        assert r.status_code == 200
+    photos = client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]
+    assert len(photos) == 1  # la rafale est repliée, rien n'est perdu côté stockage
+    tete = photos[0]
+    # La suppression de la tête de groupe promeut l'autre photo de la rafale.
+    r = client.delete(f"/api/galerie/{ev['id']}/{tete}", headers=_auth(j))
+    assert r.status_code == 200
+    photos = client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]
+    assert len(photos) == 1 and photos[0] != tete
+    # Une photo réellement différente s'ajoute sans être repliée.
+    client.post(f"/api/galerie/{ev['id']}",
+                data={"photo": (_photo_bruit(2), "p.png")}, content_type="multipart/form-data")
+    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 2
+
+
+def test_mur_flag_eteint_comportement_intact(client):
+    """Flag éteint (défaut) : la galerie liste les fichiers comme avant."""
+    j = _inscrire(client, "mur-off@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for buf in (_photo_bruit(1), _photo_bruit(1, delta=4)):
+        client.post(f"/api/galerie/{ev['id']}",
+                    data={"photo": (buf, "p.png")}, content_type="multipart/form-data")
+    # Pas de dédoublonnage sans le flag : les 2 fichiers sont listés.
+    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 2
+
+
+def test_relance_j365(client, monkeypatch):
+    """Mur Phase 1 : relance anniversaire idempotente, fenêtre bornée."""
+    from datetime import date, timedelta
+    import config as _config
+    import relance_j365
+    from db import SessionLocal
+
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "anniv@test.com")
+    il_y_a_un_an = (date.today() - timedelta(days=365)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": il_y_a_un_an}).get_json()
+    client.post(f"/api/galerie/{ev['id']}",
+                data={"photo": (_photo_bruit(7), "p.png")}, content_type="multipart/form-data")
+
+    s = SessionLocal()
+    try:
+        assert relance_j365.executer(s)["envoyees"] == 1   # mailer console en test
+        assert relance_j365.executer(s)["envoyees"] == 0   # idempotente
+    finally:
+        SessionLocal.remove()
+
+    # Hors fenêtre (événement trop ancien au premier passage du cron) : rien.
+    j2 = _inscrire(client, "anniv2@test.com")
+    trop_vieux = (date.today() - timedelta(days=400)).isoformat()
+    ev2 = client.post("/api/evenements", headers=_auth(j2),
+                      json={"date_ceremonie": trop_vieux}).get_json()
+    client.post(f"/api/galerie/{ev2['id']}",
+                data={"photo": (_photo_bruit(8), "p.png")}, content_type="multipart/form-data")
+    s = SessionLocal()
+    try:
+        assert relance_j365.executer(s)["envoyees"] == 0
+    finally:
+        SessionLocal.remove()
+
+
+def test_relance_j365_flag_eteint(client):
+    """Flag éteint : la relance ne fait rien du tout."""
+    import relance_j365
+    from db import SessionLocal
+    s = SessionLocal()
+    try:
+        assert relance_j365.executer(s).get("flag") == "inactif"
+    finally:
+        SessionLocal.remove()
+
+
 def test_page_publique(client):
     j = _inscrire(client, "pub@test.com")
     ev = client.post("/api/evenements", headers=_auth(j),

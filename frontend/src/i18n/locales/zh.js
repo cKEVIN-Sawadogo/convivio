@@ -462,6 +462,13 @@ export const zh = {
   "gp.deleteQ": "删除这张照片？",
   "gp.deleteBody": "照片将从相册中永久删除。",
   "gp.photoDeleted": "照片已删除。",
+  "gp.coffre": "回忆保险柜",
+  "gp.coffreDesc": "启用保险柜即表示您同意将照片保留超过 13 个月（而非自动删除）。您可以随时关闭。",
+  "gp.livreTitle": "纪念相册书",
+  "gp.livreReady": "您的精装书（{n} 张照片）已准备好 — {prix}，含印刷和配送。",
+  "gp.livreView": "查看 PDF",
+  "gp.livreOrder": "订购",
+  "gp.livreOrdered": "已订购 — 您的书正在印刷厂制作中。",
 
   "pu.title": "活动照片",
   "pu.desc": "用于邀请函顶部。建议使用横向格式。",

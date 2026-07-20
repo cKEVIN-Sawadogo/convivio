@@ -462,6 +462,13 @@ export const en = {
   "gp.deleteQ": "Delete this photo?",
   "gp.deleteBody": "It will be permanently removed from the gallery.",
   "gp.photoDeleted": "Photo deleted.",
+  "gp.coffre": "Memory vault",
+  "gp.coffreDesc": "By enabling the vault, you consent to keeping the photos beyond 13 months (instead of automatic deletion). You can turn it off at any time.",
+  "gp.livreTitle": "Keepsake book",
+  "gp.livreReady": "Your hardcover book of {n} photos is ready — {prix}, printing and delivery included.",
+  "gp.livreView": "View the PDF",
+  "gp.livreOrder": "Order",
+  "gp.livreOrdered": "Ordered — your book is being prepared by the printer.",
 
   "pu.title": "Event photo",
   "pu.desc": "Used at the top of the invitations. Landscape format recommended.",

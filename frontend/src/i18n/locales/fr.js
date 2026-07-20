@@ -462,6 +462,13 @@ export const fr = {
   "gp.deleteQ": "Supprimer cette photo ?",
   "gp.deleteBody": "Elle sera retirée définitivement de la galerie.",
   "gp.photoDeleted": "Photo supprimée.",
+  "gp.coffre": "Coffre souvenirs",
+  "gp.coffreDesc": "En activant le coffre, vous consentez à conserver les photos au-delà de 13 mois (au lieu de la suppression automatique). Vous pouvez le désactiver à tout moment.",
+  "gp.livreTitle": "Livre souvenir",
+  "gp.livreReady": "Votre livre relié de {n} photos est prêt — {prix}, impression et livraison comprises.",
+  "gp.livreView": "Voir le PDF",
+  "gp.livreOrder": "Commander",
+  "gp.livreOrdered": "Commandé — votre livre est en préparation chez l'imprimeur.",
 
   "pu.title": "Photo de l'événement",
   "pu.desc": "Utilisée en haut des invitations. Format paysage conseillé.",

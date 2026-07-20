@@ -229,6 +229,13 @@ export function galerieImageUrl(eventId, nom) {
 export function galerieSupprimer(eventId, nom) {
   return req("DELETE", `/api/galerie/${eventId}/${nom}`);
 }
+// Mur de Souvenirs P2 : livre photo souvenir (organisateur).
+export function livreStatut(eventId) {
+  return req("GET", `/api/evenements/${eventId}/livre`);
+}
+export function livreCheckout(eventId) {
+  return req("POST", `/api/evenements/${eventId}/livre/checkout`);
+}
 
 // --- RSVP public (l'invité répond via son lien) ---
 export function rsvpInfo(eventId, code) {

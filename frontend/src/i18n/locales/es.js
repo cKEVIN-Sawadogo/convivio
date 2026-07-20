@@ -462,6 +462,13 @@ export const es = {
   "gp.deleteQ": "¿Eliminar esta foto?",
   "gp.deleteBody": "Se eliminará definitivamente de la galería.",
   "gp.photoDeleted": "Foto eliminada.",
+  "gp.coffre": "Baúl de recuerdos",
+  "gp.coffreDesc": "Al activar el baúl, consientes conservar las fotos más allá de 13 meses (en lugar de la eliminación automática). Puedes desactivarlo en cualquier momento.",
+  "gp.livreTitle": "Libro de recuerdos",
+  "gp.livreReady": "Tu libro de tapa dura con {n} fotos está listo — {prix}, impresión y envío incluidos.",
+  "gp.livreView": "Ver el PDF",
+  "gp.livreOrder": "Pedir",
+  "gp.livreOrdered": "Pedido — tu libro está en preparación en la imprenta.",
 
   "pu.title": "Foto del evento",
   "pu.desc": "Se usa en la parte superior de las invitaciones. Se recomienda formato horizontal.",

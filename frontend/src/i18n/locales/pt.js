@@ -462,6 +462,13 @@ export const pt = {
   "gp.deleteQ": "Excluir esta foto?",
   "gp.deleteBody": "Ela será removida definitivamente da galeria.",
   "gp.photoDeleted": "Foto excluída.",
+  "gp.coffre": "Cofre de recordações",
+  "gp.coffreDesc": "Ao ativar o cofre, você consente em conservar as fotos além de 13 meses (em vez da eliminação automática). Pode desativá-lo a qualquer momento.",
+  "gp.livreTitle": "Livro de recordações",
+  "gp.livreReady": "O seu livro de capa dura com {n} fotos está pronto — {prix}, impressão e entrega incluídas.",
+  "gp.livreView": "Ver o PDF",
+  "gp.livreOrder": "Encomendar",
+  "gp.livreOrdered": "Encomendado — o seu livro está em preparação na gráfica.",
 
   "pu.title": "Foto do evento",
   "pu.desc": "Usada no topo dos convites. Recomenda-se o formato horizontal.",

@@ -119,6 +119,13 @@ export const zh = {
   "gal.added": "已添加 {n} 张照片。谢谢！",
   "gal.consent": "上传照片即表示您确认照片中的人已同意，并接受与其他宾客分享。如需删除，请联系主办方。",
   "gal.disabled": "主办方已关闭此活动的相册。",
+  "gal.like": "点赞",
+  "gal.comments": "评论",
+  "gal.noComments": "暂无评论。来抢第一条吧！",
+  "gal.anonymous": "一位来宾",
+  "gal.commentName": "您的名字",
+  "gal.commentPlaceholder": "写评论…",
+  "gal.commentSend": "发送",
 
   "pay.thanks": "感谢您的付款",
   "pay.confirming": "您的付款正在确认中。一经验证，您的活动将自动解锁（生成无水印）。",

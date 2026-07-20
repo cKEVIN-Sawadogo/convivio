@@ -119,6 +119,13 @@ export const en = {
   "gal.added": "{n} photo(s) added. Thank you!",
   "gal.consent": "By adding a photo, you confirm the people shown agree, and accept that it is shared with the other guests. To have it removed, contact the organizer.",
   "gal.disabled": "The organizer has disabled this event's gallery.",
+  "gal.like": "Like",
+  "gal.comments": "Comments",
+  "gal.noComments": "No comments yet. Be the first!",
+  "gal.anonymous": "A guest",
+  "gal.commentName": "Your name",
+  "gal.commentPlaceholder": "Write a comment…",
+  "gal.commentSend": "Send",
 
   "pay.thanks": "Thank you for your payment",
   "pay.confirming": "Your payment is being confirmed. As soon as it is validated, your event is unlocked automatically (generation without watermark).",

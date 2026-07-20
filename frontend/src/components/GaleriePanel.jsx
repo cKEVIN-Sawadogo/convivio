@@ -7,10 +7,13 @@ import {
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { api, galerieListe, galerieImageUrl, galerieSupprimer, fetchImageObjectURL,
-  livreStatut, livreCheckout } from "../api/client";
+  livreStatut, livreCheckout, galerieInteractions } from "../api/client";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import { Chip, Badge } from "@mui/material";
 import { useToast } from "./Toast";
 import Lightbox from "./Lightbox";
 import BoutonCopier from "./BoutonCopier";
+import CommentairesDialog from "./CommentairesDialog";
 import { useT } from "../i18n";
 
 export default function GaleriePanel({ id, ev, onChange }) {
@@ -26,6 +29,9 @@ export default function GaleriePanel({ id, ev, onChange }) {
   // Mur de Souvenirs P2 : coffre opt-in + livre souvenir.
   const [coffre, setCoffre] = useState(Boolean(ev?.conservation_etendue));
   const [livre, setLivre] = useState(null); // {disponible, commande, prix, devise}
+  // P3 : compteurs d'interactions + modération des commentaires.
+  const [inter, setInter] = useState(null);
+  const [commentairesDe, setCommentairesDe] = useState(null);
   const lien = `${window.location.origin}/galerie/${id}`;
 
   useEffect(() => { setActive(ev?.galerie_active !== false); }, [ev?.galerie_active]);
@@ -35,7 +41,11 @@ export default function GaleriePanel({ id, ev, onChange }) {
   }, [id]);
 
   const rafraichir = useCallback(async () => {
-    try { setPhotos((await galerieListe(id)).photos || []); } catch { /* */ }
+    try {
+      setPhotos((await galerieListe(id)).photos || []);
+      const i = await galerieInteractions(id);
+      setInter("mes_likes" in i ? i : null);
+    } catch { /* */ }
   }, [id]);
 
   useEffect(() => {
@@ -176,6 +186,15 @@ export default function GaleriePanel({ id, ev, onChange }) {
                       <DeleteOutlineIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
+                  {/* P3 : compteurs + modération des commentaires */}
+                  {inter && (
+                    <Chip size="small"
+                      onClick={(e) => { e.stopPropagation(); setCommentairesDe(p); }}
+                      icon={<ChatBubbleOutlineIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
+                      label={`${inter.compteurs?.[p]?.likes || 0} ♥ · ${inter.compteurs?.[p]?.commentaires || 0}`}
+                      sx={{ position: "absolute", bottom: 4, left: 4,
+                        bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
+                  )}
                 </ImageListItem>
               ))}
             </ImageList>
@@ -199,6 +218,8 @@ export default function GaleriePanel({ id, ev, onChange }) {
 
       <Lightbox photos={photos} index={actif} setIndex={setActif}
         srcFor={(nom) => galerieImageUrl(id, nom)} />
+      <CommentairesDialog id={id} photo={commentairesDe} peutSupprimer
+        onClose={() => { setCommentairesDe(null); rafraichir(); }} />
     </Box>
   );
 }

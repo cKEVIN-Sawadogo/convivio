@@ -119,6 +119,13 @@ export const pt = {
   "gal.added": "{n} foto(s) adicionada(s). Obrigado!",
   "gal.consent": "Ao adicionar uma foto, você confirma que as pessoas mostradas concordam e aceita que ela seja compartilhada com os outros convidados. Para removê-la, contate o organizador.",
   "gal.disabled": "O organizador desativou a galeria deste evento.",
+  "gal.like": "Gosto",
+  "gal.comments": "Comentários",
+  "gal.noComments": "Ainda não há comentários. Seja o primeiro!",
+  "gal.anonymous": "Um convidado",
+  "gal.commentName": "O seu nome",
+  "gal.commentPlaceholder": "Escrever um comentário…",
+  "gal.commentSend": "Enviar",
 
   "pay.thanks": "Obrigado pelo seu pagamento",
   "pay.confirming": "O seu pagamento está a ser confirmado. Assim que for validado, o seu evento é desbloqueado automaticamente (geração sem marca de água).",

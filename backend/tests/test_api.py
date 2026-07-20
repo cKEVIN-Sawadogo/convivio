@@ -505,6 +505,145 @@ def test_relance_j365(client, monkeypatch):
         SessionLocal.remove()
 
 
+def _photo_floue(graine, taille=64):
+    """Bruit flouté : dHash unique mais netteté basse (test du tri Héritage)."""
+    import io as _io
+    from PIL import Image, ImageFilter
+    img = Image.open(_photo_bruit(graine, taille=taille)).filter(
+        ImageFilter.GaussianBlur(radius=4))
+    buf = _io.BytesIO()
+    img.save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def test_mur_grille_heritage(client, monkeypatch):
+    """P2 : événement passé -> tri par score qualité (nette avant floue)."""
+    from datetime import date, timedelta
+    import config as _config
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "heritage@test.com")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": hier}).get_json()
+    nette = client.post(f"/api/galerie/{ev['id']}",
+                        data={"photo": (_photo_bruit(11), "a.png")},
+                        content_type="multipart/form-data").get_json()["photo"]
+    floue = client.post(f"/api/galerie/{ev['id']}",
+                        data={"photo": (_photo_floue(12), "b.png")},
+                        content_type="multipart/form-data").get_json()["photo"]
+    r = client.get(f"/api/galerie/{ev['id']}").get_json()
+    assert r["heritage"] is True
+    assert r["photos"] == [nette, floue]  # la plus nette d'abord, malgré l'ordre d'upload
+
+
+def test_livre_photo_flux_complet(client, monkeypatch):
+    """P2 : proposition J+7 -> PDF -> checkout -> webhook -> envoi partenaire."""
+    from datetime import date, timedelta
+    import config as _config
+    import livre_photo
+    from db import SessionLocal
+
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    monkeypatch.setattr(_config, "LIVRE_MIN_PHOTOS", 3)
+    j = _inscrire(client, "livre@test.com")
+    il_y_a_8j = (date.today() - timedelta(days=8)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": il_y_a_8j}).get_json()
+    for g_ in (21, 22, 23):
+        assert client.post(f"/api/galerie/{ev['id']}",
+                           data={"photo": (_photo_bruit(g_), "p.png")},
+                           content_type="multipart/form-data").status_code == 200
+
+    s = SessionLocal()
+    try:
+        assert livre_photo.executer(s)["proposes"] == 1   # e-mail console en test
+        assert livre_photo.executer(s)["proposes"] == 0   # idempotent
+    finally:
+        SessionLocal.remove()
+
+    # Statut + PDF.
+    st = client.get(f"/api/evenements/{ev['id']}/livre", headers=_auth(j)).get_json()
+    assert st["disponible"] and st["commande"]["statut"] == "brouillon"
+    assert st["commande"]["nb_photos"] == 3 and st["prix"] == _config.LIVRE_PRIX["CAD"]
+    pdf = client.get(f"/api/evenements/{ev['id']}/livre/pdf", headers=_auth(j))
+    assert pdf.status_code == 200 and pdf.data.startswith(b"%PDF")
+
+    # Checkout (montant côté serveur) puis confirmation par webhook.
+    ck = client.post(f"/api/evenements/{ev['id']}/livre/checkout", headers=_auth(j))
+    assert ck.status_code == 200
+    ref = ck.get_json()["ref"]
+    assert ref.startswith("LIV-") and ck.get_json()["url_paiement"]
+    wh = client.post("/api/paiement/webhook", json={"ref": ref})
+    assert wh.status_code == 200
+    st = client.get(f"/api/evenements/{ev['id']}/livre", headers=_auth(j)).get_json()
+    assert st["commande"]["statut"] == "envoye_partenaire"
+    # Une commande confirmée ne se rachète pas.
+    assert client.post(f"/api/evenements/{ev['id']}/livre/checkout",
+                       headers=_auth(j)).status_code == 409
+
+
+def test_livre_devise_non_couverte(client, monkeypatch):
+    """P2 : pas de livre pour les devises sans expédition viable (ex. XOF)."""
+    from datetime import date, timedelta
+    import config as _config
+    import livre_photo
+    from db import SessionLocal
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    monkeypatch.setattr(_config, "LIVRE_MIN_PHOTOS", 1)
+    j = _inscrire(client, "livre-xof@test.com")
+    il_y_a_8j = (date.today() - timedelta(days=8)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": il_y_a_8j}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"devise": "XOF"})
+    client.post(f"/api/galerie/{ev['id']}",
+                data={"photo": (_photo_bruit(31), "p.png")}, content_type="multipart/form-data")
+    s = SessionLocal()
+    try:
+        assert livre_photo.executer(s)["proposes"] == 0
+    finally:
+        SessionLocal.remove()
+
+
+def test_coffre_bloque_purge_photos(client, monkeypatch):
+    """P2 : le coffre opt-in suspend la purge des photos à 13 mois."""
+    from datetime import date, timedelta
+    import config as _config
+    import purge_rgpd
+    from db import SessionLocal
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    j = _inscrire(client, "coffre@test.com")
+    hier = (date.today() - timedelta(days=1)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": hier}).get_json()
+    client.post(f"/api/galerie/{ev['id']}",
+                data={"photo": (_photo_bruit(41), "p.png")}, content_type="multipart/form-data")
+    r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                     json={"conservation_etendue": True})
+    assert r.get_json()["conservation_etendue"] is True
+    ech_pho = date.fromisoformat(
+        client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()["purge_photos_prevue"])
+
+    # NB : la purge balaie TOUS les événements de la base de test partagée —
+    # on vérifie donc l'état de CET événement, pas les compteurs globaux.
+    s = SessionLocal()
+    try:
+        purge_rgpd.executer(s, aujourd_hui=ech_pho)
+    finally:
+        SessionLocal.remove()
+    # Coffre actif : les photos de cet événement survivent à l'échéance.
+    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 1
+    # Coffre désactivé : la purge reprend son cours.
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"conservation_etendue": False})
+    s = SessionLocal()
+    try:
+        purge_rgpd.executer(s, aujourd_hui=ech_pho)
+    finally:
+        SessionLocal.remove()
+    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
+
+
 def test_relance_j365_flag_eteint(client):
     """Flag éteint : la relance ne fait rien du tout."""
     import relance_j365

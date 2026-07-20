@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 import config
 from db import engine, get_session, init_db
-from models import Compte, Evenement, Invite, Arrivee, Paiement, Table, Contribution
+from models import Compte, Evenement, Invite, Arrivee, Paiement, Table, Contribution, PrintOrder
 import security as sec
 import payments
 import qr_signing
@@ -360,7 +360,7 @@ def create_app():
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
-                     "cagnotte_objectif", "galerie_active"):
+                     "cagnotte_objectif", "galerie_active", "conservation_etendue"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Gabarit personnel (placement QR/nom) : stocké en JSON.
@@ -1000,6 +1000,16 @@ def create_app():
             c = s.scalar(select(Contribution).where(Contribution.ref_externe == ref))
             if c:
                 return _webhook_contribution(s, c, ref)
+            # …ou un livre photo (Mur de Souvenirs Phase 2).
+            commande = s.scalar(select(PrintOrder).where(PrintOrder.ref_paiement == ref))
+            if commande:
+                if commande.statut != "brouillon":
+                    return jsonify({"recu": True, "statut": commande.statut, "deja_traite": True})
+                verif = payments.get_provider(commande.devise).verifier_paiement(ref)
+                if verif["statut"] == "reussi":
+                    import livre_photo
+                    livre_photo.appliquer_paiement_livre(s, commande)
+                return jsonify({"recu": True, "statut": commande.statut})
             return jsonify({"erreur": "Paiement inconnu"}), 404
         # Idempotence : si déjà traité comme réussi, ne pas rejouer.
         if p.statut == "reussi":
@@ -1092,6 +1102,16 @@ def create_app():
             c.statut = "reussi" if paye else "echoue"
             s.commit()
             return jsonify({"recu": True, "statut": c.statut})
+        # Livre photo (Mur de Souvenirs Phase 2) : la session Checkout signée
+        # confirme le paiement -> commande payée puis envoyée au partenaire.
+        commande = s.scalar(select(PrintOrder).where(PrintOrder.ref_paiement == ref))
+        if commande:
+            if commande.statut != "brouillon":
+                return jsonify({"recu": True, "statut": commande.statut, "deja_traite": True})
+            if paye:
+                import livre_photo
+                livre_photo.appliquer_paiement_livre(s, commande)
+            return jsonify({"recu": True, "statut": commande.statut})
         return jsonify({"erreur": "Paiement inconnu"}), 404
 
     # ---------------------------------------------------------------
@@ -1146,13 +1166,17 @@ def create_app():
         # N5 : galerie coupée = aucune photo exposée au public.
         if evt.galerie_active is not None and not evt.galerie_active:
             return jsonify({"photos": [], "galerie_active": False})
-        # Mur de Souvenirs Phase 1 : les rafales sont repliées (tête de groupe
-        # seulement). Repli sûr sur le listage fichiers si rien n'est indexé.
+        # Mur de Souvenirs : rafales repliées (P1) ; après l'événement, la
+        # grille « Héritage » trie par score qualité (P2). Repli sûr sur le
+        # listage fichiers si rien n'est indexé.
         if config.MUR_SOUVENIRS_ACTIF:
             import mur_souvenirs
-            noms = mur_souvenirs.noms_visibles(s, evenement_id)
+            from datetime import date as _date
+            heritage = bool(evt.date_ceremonie) and evt.date_ceremonie < _date.today().isoformat()
+            noms = mur_souvenirs.noms_visibles(s, evenement_id, heritage=heritage)
             if noms is not None:
-                return jsonify({"photos": noms, "galerie_active": True})
+                return jsonify({"photos": noms, "galerie_active": True,
+                                "heritage": heritage})
         cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
         noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
         return jsonify({"photos": noms, "galerie_active": True})
@@ -1187,6 +1211,70 @@ def create_app():
                 db().rollback()
                 app.logger.exception("Desindexation media en echec")
         return jsonify({"supprime": True, "photo": photo})
+
+    # ---------------------------------------------------------------
+    # Livre photo (Mur de Souvenirs Phase 2 / E5) — derrière le flag.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/livre")
+    @sec.tenant_required
+    def livre_statut(evenement_id):
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"disponible": False})
+        s = db()
+        commande = s.scalar(select(PrintOrder).where(
+            PrintOrder.evenement_id == evenement_id))
+        devise = (g.evenement.devise or "").upper()
+        return jsonify({
+            "disponible": commande is not None,
+            "commande": commande.to_dict() if commande else None,
+            "prix": config.LIVRE_PRIX.get(devise),
+            "devise": devise,
+        })
+
+    @app.post("/api/evenements/<evenement_id>/livre/checkout")
+    @sec.tenant_required
+    def livre_checkout(evenement_id):
+        """Checkout en un clic. Montant fixé CÔTÉ SERVEUR à la création du
+        brouillon (config.LIVRE_PRIX) — jamais depuis le client. La
+        confirmation viendra du webhook (source de vérité, PAY-01/02/03)."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"erreur": "Fonction non disponible"}), 404
+        s = db()
+        commande = s.scalar(select(PrintOrder).where(
+            PrintOrder.evenement_id == evenement_id))
+        if not commande:
+            return jsonify({"erreur": "Aucun livre proposé pour cet événement"}), 404
+        if commande.statut != "brouillon":
+            return jsonify({"erreur": "Ce livre est déjà commandé", "statut": commande.statut}), 409
+        ref = "LIV-" + payments.nouvelle_reference()[3:]
+        commande.ref_paiement = ref
+        s.commit()
+        try:
+            provider = payments.get_provider(commande.devise)
+            init = provider.creer_paiement(
+                montant=float(commande.montant), devise=commande.devise, ref=ref,
+                description=f"Livre photo souvenir - evenement {evenement_id}",
+                return_url=f"{config.PUBLIC_BASE_URL}/paiement/retour",
+                notify_url=f"{config.PUBLIC_BASE_URL}/api/paiement/webhook",
+            )
+        except Exception as e:
+            app.logger.exception("Initialisation paiement livre en echec")
+            return jsonify({"erreur": str(e)}), 502
+        return jsonify({"url_paiement": init["url"], "ref": ref})
+
+    @app.get("/api/evenements/<evenement_id>/livre/pdf")
+    @sec.tenant_required
+    def livre_pdf(evenement_id):
+        s = db()
+        commande = s.scalar(select(PrintOrder).where(
+            PrintOrder.evenement_id == evenement_id))
+        if not commande or not commande.pdf_cle:
+            return jsonify({"erreur": "Aucun livre disponible"}), 404
+        data = storage.get_storage().read(commande.pdf_cle)
+        if data is None:
+            return jsonify({"erreur": "PDF introuvable"}), 404
+        return send_file(_io.BytesIO(data), mimetype="application/pdf",
+                         download_name=f"livre_souvenir_{evenement_id}.pdf")
 
     @app.get("/api/evenements/<evenement_id>/galerie-qr")
     @sec.tenant_required

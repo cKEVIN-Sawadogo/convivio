@@ -63,9 +63,21 @@ def enregistrer_media(s, evenement_id, nom_fichier, img, auteur_nom=""):
     return media
 
 
-def noms_visibles(s, evenement_id):
+def score_heritage(m):
+    """Score de tri de la grille « Héritage » (Phase 2).
+
+    Aujourd'hui : qualité seule (netteté normalisée). La pondération
+    engagement (likes/commentaires) s'ajoutera en Phase 3 :
+        w1 * engagement_normalisé + w2 * qualité.
+    """
+    return float(m.nettete or 0)
+
+
+def noms_visibles(s, evenement_id, heritage=False):
     """Noms de fichiers à montrer : têtes de groupe + photos sans groupe.
 
+    `heritage=True` (événement passé) : tri par score qualité décroissant —
+    la grille « capsule souvenir ». Sinon : chronologique inversé (fil live).
     Retourne None si aucun média n'est indexé (l'appelant retombe alors sur
     le listage fichiers historique — sécurité tant que le backfill n'a pas
     tourné).
@@ -75,7 +87,10 @@ def noms_visibles(s, evenement_id):
         .order_by(Media.cree_le.desc())).all()
     if not medias:
         return None
-    return [m.nom_fichier for m in medias if m.meilleure or not m.groupe_rafale]
+    visibles = [m for m in medias if m.meilleure or not m.groupe_rafale]
+    if heritage:
+        visibles.sort(key=score_heritage, reverse=True)
+    return [m.nom_fichier for m in visibles]
 
 
 def retirer_media(s, evenement_id, nom_fichier):

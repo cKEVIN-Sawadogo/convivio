@@ -118,6 +118,9 @@ class Evenement(Base):
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # Mur de Souvenirs (ADR-003 Phase 1) : relance anniversaire J+365 envoyée.
     relance_anniversaire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Mur de Souvenirs (Phase 2) : coffre opt-in — l'organisateur consent
+    # explicitement à conserver les photos au-delà des 13 mois (LEG-01).
+    conservation_etendue: Mapped[bool] = mapped_column(Boolean, default=False)
     # Purge RGPD post-événement (LEG-01 / N4) : horodatages des étapes.
     purge_avertie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     purge_invites_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -172,6 +175,7 @@ class Evenement(Base):
             "statut_paiement": self.statut_paiement,
             "quota_invites": self.quota_invites,
             # Purge RGPD (N4) : transparence — dates effectives et prévues.
+            "conservation_etendue": bool(self.conservation_etendue),
             "purge_invites_le": self.purge_invites_le.isoformat() if self.purge_invites_le else None,
             "purge_photos_le": self.purge_photos_le.isoformat() if self.purge_photos_le else None,
             "purge_invites_prevue": self.purge_prevue("invites"),
@@ -337,6 +341,42 @@ class Media(Base):
             "id": self.id, "nom": self.nom_fichier, "auteur": self.auteur_nom,
             "groupe_rafale": self.groupe_rafale, "meilleure": bool(self.meilleure),
             "largeur": self.largeur, "hauteur": self.hauteur,
+            "cree_le": self.cree_le.isoformat() if self.cree_le else None,
+        }
+
+
+class PrintOrder(Base):
+    """Commande de livre photo (Mur de Souvenirs Phase 2 / E5).
+
+    Cycle : brouillon (PDF prêt, proposé à J+7) → paye (checkout confirmé par
+    webhook) → envoye_partenaire (commande transmise au print-on-demand).
+    """
+    __tablename__ = "print_orders"
+    __table_args__ = (
+        Index("ix_print_orders_evenement", "evenement_id"),
+        Index("ix_print_orders_ref", "ref_paiement"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    statut: Mapped[str] = mapped_column(String(20), default="brouillon")
+    media_noms: Mapped[str] = mapped_column(Text, default="[]")   # JSON des fichiers retenus
+    pdf_cle: Mapped[str] = mapped_column(String(120), default="")  # clé storage du PDF
+    montant: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    devise: Mapped[str] = mapped_column(String(10), default="CAD")
+    partenaire: Mapped[str] = mapped_column(String(20), default="")
+    ref_partenaire: Mapped[str] = mapped_column(String(120), default="")
+    ref_paiement: Mapped[str] = mapped_column(String(120), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "statut": self.statut,
+            "nb_photos": len(_charger_json(self.media_noms, [])),
+            "montant": float(self.montant or 0), "devise": self.devise,
             "cree_le": self.cree_le.isoformat() if self.cree_le else None,
         }
 

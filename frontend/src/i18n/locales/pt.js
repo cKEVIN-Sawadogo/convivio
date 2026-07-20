@@ -476,6 +476,7 @@ export const pt = {
   "gp.livreView": "Ver o PDF",
   "gp.livreOrder": "Encomendar",
   "gp.livreOrdered": "Encomendado — o seu livro está em preparação na gráfica.",
+  "gp.livreSoon": "A encomenda estará disponível em breve (parceiro de impressão em finalização).",
 
   "pu.title": "Foto do evento",
   "pu.desc": "Usada no topo dos convites. Recomenda-se o formato horizontal.",

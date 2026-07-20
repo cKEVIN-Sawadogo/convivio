@@ -125,13 +125,19 @@ export default function GaleriePanel({ id, ev, onChange }) {
                     window.open(u, "_blank", "noopener");
                   } catch (x) { toast(x.message, "error"); }
                 }}>{t("gp.livreView")}</Button>
-                <Button size="small" variant="contained" onClick={async () => {
+                <Button size="small" variant="contained" disabled={livre.commandable === false}
+                  onClick={async () => {
                   try {
                     const r = await livreCheckout(id);
                     window.location.href = r.url_paiement;
                   } catch (x) { toast(x.message, "error"); }
                 }}>{t("gp.livreOrder")}</Button>
               </Stack>
+              {livre.commandable === false && (
+                <Typography variant="caption" color="text.secondary" sx={{ mt: 0.5, display: "block" }}>
+                  {t("gp.livreSoon")}
+                </Typography>
+              )}
             </>
           ) : (
             <Typography variant="body2" color="success.main">

@@ -476,6 +476,7 @@ export const fr = {
   "gp.livreView": "Voir le PDF",
   "gp.livreOrder": "Commander",
   "gp.livreOrdered": "Commandé — votre livre est en préparation chez l'imprimeur.",
+  "gp.livreSoon": "La commande sera bientôt disponible (partenaire d'impression en cours de finalisation).",
 
   "pu.title": "Photo de l'événement",
   "pu.desc": "Utilisée en haut des invitations. Format paysage conseillé.",

@@ -583,6 +583,39 @@ def test_livre_photo_flux_complet(client, monkeypatch):
                        headers=_auth(j)).status_code == 409
 
 
+def test_livre_checkout_refuse_sans_partenaire(client, monkeypatch):
+    """Garde-fou : sans partenaire d'impression, on NE prend PAS le paiement."""
+    from datetime import date, timedelta
+    import config as _config
+    import livre_photo, print_provider
+    from db import SessionLocal
+
+    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
+    monkeypatch.setattr(_config, "LIVRE_MIN_PHOTOS", 1)
+    # Simule l'absence de partenaire (comme en prod sans GELATO_API_KEY).
+    def _indispo():
+        raise RuntimeError("partenaire non configuré")
+    monkeypatch.setattr(print_provider, "get_print_provider", _indispo)
+
+    j = _inscrire(client, "livre-noprint@test.com")
+    il_y_a_8j = (date.today() - timedelta(days=8)).isoformat()
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": il_y_a_8j}).get_json()
+    client.post(f"/api/galerie/{ev['id']}",
+                data={"photo": (_photo_bruit(61), "p.png")}, content_type="multipart/form-data")
+    s = SessionLocal()
+    try:
+        livre_photo.executer(s)  # le brouillon peut se préparer…
+    finally:
+        SessionLocal.remove()
+    # …mais le statut indique « non commandable » et le checkout est refusé (503,
+    # jamais de débit) tant que l'imprimeur n'est pas branché.
+    st = client.get(f"/api/evenements/{ev['id']}/livre", headers=_auth(j)).get_json()
+    assert st["disponible"] is True and st["commandable"] is False
+    assert client.post(f"/api/evenements/{ev['id']}/livre/checkout",
+                       headers=_auth(j)).status_code == 503
+
+
 def test_livre_devise_non_couverte(client, monkeypatch):
     """P2 : pas de livre pour les devises sans expédition viable (ex. XOF)."""
     from datetime import date, timedelta

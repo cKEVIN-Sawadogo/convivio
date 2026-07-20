@@ -476,6 +476,7 @@ export const zh = {
   "gp.livreView": "查看 PDF",
   "gp.livreOrder": "订购",
   "gp.livreOrdered": "已订购 — 您的书正在印刷厂制作中。",
+  "gp.livreSoon": "订购功能即将开放（印刷合作伙伴正在对接中）。",
 
   "pu.title": "活动照片",
   "pu.desc": "用于邀请函顶部。建议使用横向格式。",

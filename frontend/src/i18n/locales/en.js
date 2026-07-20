@@ -476,6 +476,7 @@ export const en = {
   "gp.livreView": "View the PDF",
   "gp.livreOrder": "Order",
   "gp.livreOrdered": "Ordered — your book is being prepared by the printer.",
+  "gp.livreSoon": "Ordering will be available soon (print partner being finalized).",
 
   "pu.title": "Event photo",
   "pu.desc": "Used at the top of the invitations. Landscape format recommended.",

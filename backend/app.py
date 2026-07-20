@@ -1359,8 +1359,18 @@ def create_app():
         commande = s.scalar(select(PrintOrder).where(
             PrintOrder.evenement_id == evenement_id))
         devise = (g.evenement.devise or "").upper()
+        # Garde-fou : « commandable » seulement si un partenaire d'impression
+        # est réellement branché — sinon on n'affiche pas de bouton qui
+        # encaisserait sans pouvoir livrer.
+        import print_provider
+        try:
+            print_provider.get_print_provider()
+            commandable = True
+        except Exception:
+            commandable = False
         return jsonify({
             "disponible": commande is not None,
+            "commandable": commandable,
             "commande": commande.to_dict() if commande else None,
             "prix": config.LIVRE_PRIX.get(devise),
             "devise": devise,
@@ -1381,6 +1391,16 @@ def create_app():
             return jsonify({"erreur": "Aucun livre proposé pour cet événement"}), 404
         if commande.statut != "brouillon":
             return jsonify({"erreur": "Ce livre est déjà commandé", "statut": commande.statut}), 409
+        # Garde-fou anti « paiement sans livraison » : on vérifie que le
+        # partenaire d'impression est configuré AVANT d'encaisser. Sans lui,
+        # on refuse la commande au lieu de débiter un client qu'on ne pourra
+        # pas honorer (même esprit que PAY-02).
+        import print_provider
+        try:
+            print_provider.get_print_provider()
+        except Exception:
+            app.logger.warning("Checkout livre refusé : partenaire print non configuré")
+            return jsonify({"erreur": "Commande temporairement indisponible"}), 503
         ref = "LIV-" + payments.nouvelle_reference()[3:]
         commande.ref_paiement = ref
         s.commit()

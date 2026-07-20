@@ -116,6 +116,8 @@ class Evenement(Base):
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    # Mur de Souvenirs (ADR-003 Phase 1) : relance anniversaire J+365 envoyée.
+    relance_anniversaire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     # Purge RGPD post-événement (LEG-01 / N4) : horodatages des étapes.
     purge_avertie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     purge_invites_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -299,6 +301,44 @@ class Contribution(Base):
         if not public:
             d["cree_le"] = self.cree_le.isoformat() if self.cree_le else None
         return d
+
+
+class Media(Base):
+    """Photo de la galerie (Mur de Souvenirs, ADR-003 Phase 1).
+
+    Une ligne par fichier stocké sous `<evenement>/galerie/`. Le dédoublonnage
+    regroupe les photos quasi identiques (`groupe_rafale`) ; seule la plus
+    nette (`meilleure=True`) est montrée en tête. Rien n'est supprimé.
+    """
+    __tablename__ = "medias"
+    __table_args__ = (
+        UniqueConstraint("evenement_id", "nom_fichier", name="uq_media_event_fichier"),
+        Index("ix_medias_evenement", "evenement_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    nom_fichier: Mapped[str] = mapped_column(String(80), nullable=False)  # ex. "abc.jpg"
+    auteur_nom: Mapped[str] = mapped_column(String(120), default="")
+    dhash: Mapped[str] = mapped_column(String(16), default="", index=True)
+    groupe_rafale: Mapped[str] = mapped_column(String(32), default="")  # id du média tête de groupe
+    meilleure: Mapped[bool] = mapped_column(Boolean, default=True)
+    nettete: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    largeur: Mapped[int] = mapped_column(Integer, default=0)
+    hauteur: Mapped[int] = mapped_column(Integer, default=0)
+    # 'publie' | 'rejete' (réservé aux filtres qualité/NSFW de la Phase 3)
+    statut: Mapped[str] = mapped_column(String(15), default="publie")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "nom": self.nom_fichier, "auteur": self.auteur_nom,
+            "groupe_rafale": self.groupe_rafale, "meilleure": bool(self.meilleure),
+            "largeur": self.largeur, "hauteur": self.hauteur,
+            "cree_le": self.cree_le.isoformat() if self.cree_le else None,
+        }
 
 
 class Arrivee(Base):

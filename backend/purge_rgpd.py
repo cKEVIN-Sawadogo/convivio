@@ -29,7 +29,7 @@ import config
 import mailer
 import notif_i18n
 import storage
-from models import Arrivee, Compte, Evenement, Invite
+from models import Arrivee, Compte, Evenement, Invite, Media
 
 log = logging.getLogger("purge_rgpd")
 
@@ -156,6 +156,8 @@ def executer(s, aujourd_hui=None, dry_run=False):
                          " [dry-run]" if dry_run else "")
                 if not dry_run:
                     storage.get_storage().delete_prefix(f"{ev.id}/galerie/")
+                    # Mur de Souvenirs : l'index des photos part avec elles.
+                    s.query(Media).filter(Media.evenement_id == ev.id).delete()
                     ev.purge_photos_le = datetime.now(timezone.utc)
                     s.commit()
                 bilan["photos_purgees"] += 1

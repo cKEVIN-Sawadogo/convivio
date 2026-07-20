@@ -131,6 +131,15 @@ PURGE_PHOTOS_MOIS = int(os.environ.get("PURGE_PHOTOS_MOIS", "13"))
 # Avertissement envoyé à l'organisateur N jours avant la purge des invités.
 PURGE_AVERTISSEMENT_JOURS = int(os.environ.get("PURGE_AVERTISSEMENT_JOURS", "14"))
 
+# --- Mur de Souvenirs (ADR-003, branche exploration — Phase 1) ---
+# Feature flag : 0 = comportement historique inchangé (défaut), 1 = actif.
+MUR_SOUVENIRS_ACTIF = os.environ.get("MUR_SOUVENIRS_ACTIF", "0") == "1"
+# Dédoublonnage : distance de Hamming max entre deux dHash 64 bits pour
+# considérer deux photos comme une même rafale (0 = identiques, 64 = opposées).
+PHASH_SEUIL_HAMMING = int(os.environ.get("PHASH_SEUIL_HAMMING", "10"))
+# Relance anniversaire : fenêtre de rattrapage bornée (jours après J+365).
+RELANCE_ANNIV_FENETRE_JOURS = int(os.environ.get("RELANCE_ANNIV_FENETRE_JOURS", "7"))
+
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).
 STORAGE_DIR = os.environ.get(

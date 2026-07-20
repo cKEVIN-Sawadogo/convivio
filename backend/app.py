@@ -1125,6 +1125,15 @@ def create_app():
         img.save(buf, format="JPEG", quality=85)
         nom = f"{_uuid.uuid4().hex}.jpg"
         storage.get_storage().save(f"{evenement_id}/galerie/{nom}", buf.getvalue(), "image/jpeg")
+        # Mur de Souvenirs Phase 1 (feature flag) : indexation + dédoublonnage.
+        if config.MUR_SOUVENIRS_ACTIF:
+            try:
+                import mur_souvenirs
+                mur_souvenirs.enregistrer_media(s, evenement_id, nom, img)
+                s.commit()
+            except Exception:
+                s.rollback()
+                app.logger.exception("Indexation media en echec (photo servie quand meme)")
         return jsonify({"ok": True, "photo": nom})
 
     @app.get("/api/galerie/<evenement_id>")
@@ -1137,6 +1146,13 @@ def create_app():
         # N5 : galerie coupée = aucune photo exposée au public.
         if evt.galerie_active is not None and not evt.galerie_active:
             return jsonify({"photos": [], "galerie_active": False})
+        # Mur de Souvenirs Phase 1 : les rafales sont repliées (tête de groupe
+        # seulement). Repli sûr sur le listage fichiers si rien n'est indexé.
+        if config.MUR_SOUVENIRS_ACTIF:
+            import mur_souvenirs
+            noms = mur_souvenirs.noms_visibles(s, evenement_id)
+            if noms is not None:
+                return jsonify({"photos": noms, "galerie_active": True})
         cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
         noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
         return jsonify({"photos": noms, "galerie_active": True})
@@ -1161,6 +1177,15 @@ def create_app():
         if not storage.get_storage().exists(cle):
             return jsonify({"erreur": "Introuvable"}), 404
         storage.get_storage().delete_prefix(cle)
+        # Mur de Souvenirs Phase 1 : désindexer + promouvoir la suivante du groupe.
+        if config.MUR_SOUVENIRS_ACTIF:
+            try:
+                import mur_souvenirs
+                mur_souvenirs.retirer_media(db(), evenement_id, photo)
+                db().commit()
+            except Exception:
+                db().rollback()
+                app.logger.exception("Desindexation media en echec")
         return jsonify({"supprime": True, "photo": photo})
 
     @app.get("/api/evenements/<evenement_id>/galerie-qr")

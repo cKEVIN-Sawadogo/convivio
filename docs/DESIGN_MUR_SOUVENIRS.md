@@ -36,15 +36,25 @@ Tout est derrière `MUR_SOUVENIRS_ACTIF` (défaut `0`) → mergeable dans `main`
    (`relance_anniversaire_le`) ; e-mail Brevo 6 langues, CTA galerie ;
    ne part pas si les photos sont purgées ou la galerie coupée.
 
-## 3. Hors périmètre branche (rappel des déclencheurs)
+## 3. État d'avancement de la branche
 
-| Incrément | Déclencheur d'ouverture |
+| Incrément | État |
 |---|---|
-| Grille Héritage triée par score | Données Phase 0 : usage galerie confirmé sur les pilotes |
-| Likes / commentaires + SSE | ARCH-01 (worker RQ) en place + volume réel |
-| Livre photo + checkout | Marge print chiffrée + pilote vert |
-| Coffre opt-in (conservation longue) | Conception juridique (consentement) — avec le livre photo |
-| Visages | Avis juridique écrit (R1) |
+| **P1** — fondation `media`, dHash, dédoublonnage, relance J+365 | ✅ construit (flag) |
+| **P2** — grille Héritage, livre photo J+7, checkout, coffre opt-in | ✅ construit (flag) |
+| **P3** — likes/commentaires + modération, score engagement, filtre qualité | ✅ construit (flag) |
+| SSE (fil temps réel, apparition instantanée) | ⏳ **gated ARCH-01** — le polling 15 s existant suffit au volume pilote |
+| Worker RQ (pipeline asynchrone, gros volumes) | ⏳ **gated ARCH-01** — déclencheur : > 200 photos/événement ou latence upload |
+| Modération NSFW réelle (API tierce) | ⏳ interface prête (`moderation_provider`) ; brancher selon coût/volume |
+| Visages (face clustering) | ⛔ réserve R1 — avis juridique écrit préalable |
+
+**Décisions P3 :** interactions et modération vivent sans temps réel — un
+like/commentaire est un POST classique, l'affichage se rafraîchit au polling
+déjà en place. SSE n'apporte que l'instantanéité et reste donc conditionné à
+ARCH-01 (gunicorn sync + connexions longues = travaux d'infra). Le filtre
+qualité (flou + NSFW) tourne à l'upload, synchrone et optionnel
+(`NETTETE_MIN=0`, `MODERATION_IMAGES=""` par défaut) : aucun coût tant qu'on
+ne l'active pas.
 
 ## 4. Critères de sortie de la branche
 

@@ -46,12 +46,13 @@ def _date_evenement(ev):
 
 
 def selectionner_medias(s, evenement_id, maximum=None):
-    """Les meilleures photos (têtes de groupe, tri score qualité décroissant)."""
+    """Les meilleures photos (têtes de groupe, tri engagement + qualité)."""
     import mur_souvenirs
     medias = s.scalars(select(Media).where(
         Media.evenement_id == evenement_id, Media.statut == "publie")).all()
     visibles = [m for m in medias if m.meilleure or not m.groupe_rafale]
-    visibles.sort(key=mur_souvenirs.score_heritage, reverse=True)
+    visibles = mur_souvenirs.ordonner_heritage(
+        visibles, mur_souvenirs.carte_engagement(s, evenement_id))
     return visibles[: (maximum or config.LIVRE_NB_PHOTOS)]
 
 

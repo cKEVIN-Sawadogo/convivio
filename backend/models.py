@@ -345,6 +345,41 @@ class Media(Base):
         }
 
 
+class Interaction(Base):
+    """Like ou commentaire d'un invité sur une photo (Mur de Souvenirs P3).
+
+    Les invités n'ont pas de compte : `empreinte` est un jeton anonyme généré
+    côté navigateur (localStorage, par événement). Un like par (photo,
+    empreinte) — vérifié applicativement. Cascade : la suppression d'un média
+    emporte ses interactions.
+    """
+    __tablename__ = "interactions"
+    __table_args__ = (
+        Index("ix_interactions_media", "media_id"),
+        Index("ix_interactions_evenement", "evenement_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    media_id: Mapped[str] = mapped_column(
+        ForeignKey("medias.id", ondelete="CASCADE"), nullable=False
+    )
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    type: Mapped[str] = mapped_column(String(15), default="like")  # 'like' | 'commentaire'
+    auteur_nom: Mapped[str] = mapped_column(String(60), default="")
+    texte: Mapped[str] = mapped_column(Text, default="")
+    empreinte: Mapped[str] = mapped_column(String(40), default="", index=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        return {
+            "id": self.id, "type": self.type, "auteur": self.auteur_nom,
+            "texte": self.texte,
+            "cree_le": self.cree_le.isoformat() if self.cree_le else None,
+        }
+
+
 class PrintOrder(Base):
     """Commande de livre photo (Mur de Souvenirs Phase 2 / E5).
 

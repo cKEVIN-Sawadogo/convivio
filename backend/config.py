@@ -155,6 +155,19 @@ LIVRE_FENETRE_JOURS = int(os.environ.get("LIVRE_FENETRE_JOURS", "14"))  # rattra
 # Partenaire print-on-demand (Gelato). Vide = fournisseur factice hors prod.
 GELATO_API_KEY = os.environ.get("GELATO_API_KEY", "")
 
+# --- Mur de Souvenirs Phase 3 : interactions + filtre qualité ---
+# Likes/commentaires (endpoints publics — plafonds anti-abus).
+COMMENTAIRE_MAX_CAR = int(os.environ.get("COMMENTAIRE_MAX_CAR", "280"))
+COMMENTAIRES_MAX_PAR_PHOTO = int(os.environ.get("COMMENTAIRES_MAX_PAR_PHOTO", "100"))
+# Poids de l'engagement dans le tri « Héritage » (0..1 ; le reste = netteté).
+HERITAGE_POIDS_ENGAGEMENT = float(os.environ.get("HERITAGE_POIDS_ENGAGEMENT", "0.5"))
+# Rejet automatique des photos trop floues (variance de contours < seuil).
+# 0 = désactivé (défaut) — à calibrer sur des données réelles avant activation.
+NETTETE_MIN = float(os.environ.get("NETTETE_MIN", "0"))
+# Modération d'images (NSFW) : "" = désactivée, "fake" = factice (dev/test).
+# Un adaptateur réel (API tierce) se branchera dans moderation_provider.py.
+MODERATION_IMAGES = os.environ.get("MODERATION_IMAGES", "")
+
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).
 STORAGE_DIR = os.environ.get(

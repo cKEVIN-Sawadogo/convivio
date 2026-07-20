@@ -63,43 +63,70 @@ def enregistrer_media(s, evenement_id, nom_fichier, img, auteur_nom=""):
     return media
 
 
-def score_heritage(m):
-    """Score de tri de la grille « Héritage » (Phase 2).
+def carte_engagement(s, evenement_id):
+    """{media_id: engagement pondéré} — un commentaire « vaut » deux likes."""
+    from models import Interaction
+    carte = {}
+    for i in s.scalars(select(Interaction).where(
+            Interaction.evenement_id == evenement_id)).all():
+        carte[i.media_id] = carte.get(i.media_id, 0) + (2 if i.type == "commentaire" else 1)
+    return carte
 
-    Aujourd'hui : qualité seule (netteté normalisée). La pondération
-    engagement (likes/commentaires) s'ajoutera en Phase 3 :
-        w1 * engagement_normalisé + w2 * qualité.
+
+def ordonner_heritage(medias, engagement):
+    """Tri « Héritage » (Phase 3) : engagement et qualité, normalisés.
+
+    score = w * engagement_norm + (1-w) * netteté_norm,
+    w = config.HERITAGE_POIDS_ENGAGEMENT (0.5 par défaut).
     """
-    return float(m.nettete or 0)
+    if not medias:
+        return []
+    max_e = max((engagement.get(m.id, 0) for m in medias), default=0) or 1
+    max_q = max((float(m.nettete or 0) for m in medias), default=0) or 1
+    w = config.HERITAGE_POIDS_ENGAGEMENT
+    return sorted(
+        medias,
+        key=lambda m: (w * engagement.get(m.id, 0) / max_e
+                       + (1 - w) * float(m.nettete or 0) / max_q),
+        reverse=True)
 
 
 def noms_visibles(s, evenement_id, heritage=False):
     """Noms de fichiers à montrer : têtes de groupe + photos sans groupe.
 
-    `heritage=True` (événement passé) : tri par score qualité décroissant —
+    `heritage=True` (événement passé) : tri par score engagement + qualité —
     la grille « capsule souvenir ». Sinon : chronologique inversé (fil live).
     Retourne None si aucun média n'est indexé (l'appelant retombe alors sur
     le listage fichiers historique — sécurité tant que le backfill n'a pas
     tourné).
     """
     medias = s.scalars(select(Media).where(
-        Media.evenement_id == evenement_id, Media.statut == "publie")
+        Media.evenement_id == evenement_id)
         .order_by(Media.cree_le.desc())).all()
     if not medias:
-        return None
-    visibles = [m for m in medias if m.meilleure or not m.groupe_rafale]
+        return None  # rien d'indexé : repli fichiers (pré-backfill) chez l'appelant
+    # Des lignes existent : l'index fait foi — les rejetées (flou/NSFW) restent
+    # masquées même si le fichier est stocké. Pas de repli fichiers ici.
+    visibles = [m for m in medias
+                if m.statut == "publie" and (m.meilleure or not m.groupe_rafale)]
     if heritage:
-        visibles.sort(key=score_heritage, reverse=True)
+        visibles = ordonner_heritage(visibles, carte_engagement(s, evenement_id))
     return [m.nom_fichier for m in visibles]
 
 
 def retirer_media(s, evenement_id, nom_fichier):
-    """Supprime la ligne `media` d'une photo et promeut la suivante du groupe."""
+    """Supprime la ligne `media` d'une photo et promeut la suivante du groupe.
+
+    Ses interactions partent avec elle (suppression explicite : les cascades
+    FK ne sont pas garanties sur SQLite).
+    """
+    from models import Interaction
     media = s.scalar(select(Media).where(
         Media.evenement_id == evenement_id, Media.nom_fichier == nom_fichier))
     if not media:
         return
     groupe, etait_meilleure = media.groupe_rafale, media.meilleure
+    s.query(Interaction).filter(Interaction.media_id == media.id).delete()
     s.delete(media)
     if groupe and etait_meilleure:
         s.flush()

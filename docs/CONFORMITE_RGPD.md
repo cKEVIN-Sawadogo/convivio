@@ -49,7 +49,7 @@ vérifier sans agir.
 | Stripe | Paiements carte | DPA standard (`stripe.com/legal/dpa`) — accepté avec les Services Agreement | ☐ À archiver | Archiver la version en vigueur ; Stripe est aussi responsable de traitement pour ses obligations propres |
 | CinetPay | Mobile money (XOF) | Pas de DPA public connu | ☐ **À demander** | Contacter le support CinetPay : demander DPA ou engagement contractuel de confidentialité/sécurité |
 | Hébergeur VPS | Infrastructure | Selon hébergeur | ☐ À identifier/archiver | Récupérer le DPA de l'hébergeur du VPS de production |
-| Gelato | Impression + livraison du livre photo | DPA Gelato (`gelato.com`) | ☐ **À archiver avant la 1ʳᵉ vente** | Reçoit les photos sélectionnées pour fabriquer/livrer ; vérifier transferts (production hors UE/Canada possible) et durée de conservation côté imprimeur |
+| Gelato | Impression + livraison du livre photo | DPA Gelato (v. 2024-11-29, `gelato.com/ca/legal/data-processing-terms`) | ◧ **Revue faite le 2026-07-21** (`docs/dpa/gelato-dpa-revue-...md`) — reste : sauvegarder le PDF officiel | Sous-traitant confirmé : SCC pour transferts (clause 8), notification de violation (clause 9), suppression sous 90 j (clause 11). Production probablement au Canada pour les commandes CAD |
 | Cloudflare R2 | Stockage objet (si activé) | `cloudflare.com/cloudflare-customer-dpa` | ☐ À archiver | Seulement si `STORAGE_BACKEND=s3` pointe sur R2 |
 | Backblaze B2 | Sauvegardes hors-site | `backblaze.com` → DPA | ☐ À archiver | Les archives contiennent la base complète : DPA indispensable |
 | Sentry | Suivi d'erreurs | DPA disponible (`sentry.io/legal/dpa`) | ☐ À archiver | `send_default_pii=False` déjà configuré — le préciser au registre |

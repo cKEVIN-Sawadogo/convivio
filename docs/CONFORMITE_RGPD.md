@@ -24,7 +24,9 @@
 | Pointage jour J | heure d'arrivée, présents | Contrat organisateur | Identique liste d'invités (purgé ensemble) |
 | Invitations générées (fichiers) | nom de l'invité dans l'image et le chemin | Contrat organisateur | Identique liste d'invités (purgé ensemble) |
 | Cagnotte | donateur, montant, message, réf. paiement | Contrat + obligations comptables | 10 ans (pièces comptables) — **exclue de la purge** |
-| Galerie live | photos déposées par les invités | Consentement (mention au dépôt — `gal.consent`) | **13 mois après l'événement** (fenêtre anniversaire J+365, ADR-003), configurable `PURGE_PHOTOS_MOIS`. Suppression anticipée possible par l'organisateur (N5) |
+| Galerie live | photos déposées par les invités | Consentement (mention au dépôt — `gal.consent`, étendue à l'usage impression) | **13 mois après l'événement** (fenêtre anniversaire J+365, ADR-003), configurable `PURGE_PHOTOS_MOIS`. Suppression anticipée possible par l'organisateur (N5). Coffre opt-in : conservation prolongée sur consentement explicite |
+| Interactions galerie | likes / commentaires, nom facultatif, empreinte anonyme | Consentement / intérêt légitime | Purgées avec les photos (13 mois) |
+| Livre photo imprimé | photos sélectionnées, transmises à l'imprimeur ; attestation « droit à l'image » de l'organisateur horodatée (`print_orders.consentement_impression_le`) | Contrat + **attestation explicite de l'organisateur** (responsable de traitement) au moment de commander | Photos transmises à Gelato pour la seule fabrication ; commande conservée avec les pièces comptables |
 | Statistiques agrégées | compteurs sans PII (`stats_archive`) | Intérêt légitime | Vie du compte |
 | E-mails transactionnels | email destinataire | Contrat | Logs Brevo (voir DPA Brevo) |
 | Analytics | pages vues + événements produit (Umami, sans cookies, sans PII) | Intérêt légitime | Agrégé |
@@ -47,6 +49,7 @@ vérifier sans agir.
 | Stripe | Paiements carte | DPA standard (`stripe.com/legal/dpa`) — accepté avec les Services Agreement | ☐ À archiver | Archiver la version en vigueur ; Stripe est aussi responsable de traitement pour ses obligations propres |
 | CinetPay | Mobile money (XOF) | Pas de DPA public connu | ☐ **À demander** | Contacter le support CinetPay : demander DPA ou engagement contractuel de confidentialité/sécurité |
 | Hébergeur VPS | Infrastructure | Selon hébergeur | ☐ À identifier/archiver | Récupérer le DPA de l'hébergeur du VPS de production |
+| Gelato | Impression + livraison du livre photo | DPA Gelato (`gelato.com`) | ☐ **À archiver avant la 1ʳᵉ vente** | Reçoit les photos sélectionnées pour fabriquer/livrer ; vérifier transferts (production hors UE/Canada possible) et durée de conservation côté imprimeur |
 | Cloudflare R2 | Stockage objet (si activé) | `cloudflare.com/cloudflare-customer-dpa` | ☐ À archiver | Seulement si `STORAGE_BACKEND=s3` pointe sur R2 |
 | Backblaze B2 | Sauvegardes hors-site | `backblaze.com` → DPA | ☐ À archiver | Les archives contiennent la base complète : DPA indispensable |
 | Sentry | Suivi d'erreurs | DPA disponible (`sentry.io/legal/dpa`) | ☐ À archiver | `send_default_pii=False` déjà configuré — le préciser au registre |

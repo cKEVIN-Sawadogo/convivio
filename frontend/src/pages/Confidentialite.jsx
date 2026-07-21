@@ -38,7 +38,9 @@ export default function Confidentialite() {
         <Typography paragraph>
           Vos données sont traitées par des prestataires soigneusement choisis : DigitalOcean
           (hébergement, région de Toronto, Canada — vos données sont hébergées au Canada) ; Stripe
-          (traitement des paiements par carte) ; Brevo (envoi des e-mails transactionnels). Notre
+          (traitement des paiements par carte) ; Brevo (envoi des e-mails transactionnels). Si vous
+          commandez un livre souvenir imprimé, les photos sélectionnées sont transmises à notre
+          imprimeur partenaire (Gelato) uniquement pour fabriquer et livrer votre livre. Notre
           outil de statistiques (Umami) est auto-hébergé sur notre serveur : aucune donnée
           d'audience n'est transmise à un tiers. Nous ne vendons jamais vos données.
         </Typography>
@@ -48,11 +50,14 @@ export default function Confidentialite() {
           Les données nominatives des invités (liste, réponses RSVP, pointage des arrivées, fichiers
           d'invitation générés) sont automatiquement supprimées 6 mois après la date de l'événement.
           Les photos de la galerie sont conservées 13 mois après l'événement, afin de vous permettre
-          de les revivre à la date anniversaire, puis supprimées. Un e-mail vous prévient avant
-          chaque suppression, et vos statistiques agrégées (taux de réponse, présences) restent
-          disponibles. Vous pouvez aussi supprimer un événement, une photo, ou l'intégralité de
-          votre compte à tout moment depuis l'application. Certaines données de facturation sont
-          conservées le temps requis par les obligations légales et comptables (jusqu'à 10 ans).
+          de les revivre à la date anniversaire, puis supprimées. Ces photos peuvent être réunies
+          dans un livre souvenir imprimé que l'organisateur peut commander : en le commandant,
+          l'organisateur atteste détenir le droit de reproduire les images (accord des personnes
+          visibles). Un e-mail vous prévient avant chaque suppression, et vos statistiques agrégées
+          (taux de réponse, présences) restent disponibles. Vous pouvez aussi supprimer un
+          événement, une photo, ou l'intégralité de votre compte à tout moment depuis l'application.
+          Certaines données de facturation sont conservées le temps requis par les obligations
+          légales et comptables (jusqu'à 10 ans).
         </Typography>
 
         <Typography variant="h6">6. Vos droits</Typography>
@@ -124,16 +129,20 @@ export default function Confidentialite() {
       <Typography paragraph>
         Your data is processed by carefully selected providers: DigitalOcean (hosting, Toronto
         region, Canada — your data is hosted in Canada); Stripe (card payment processing); Brevo
-        (sending transactional emails). Our analytics tool (Umami) is self-hosted on our server: no
-        audience data is transmitted to a third party. We never sell your data.
+        (sending transactional emails). If you order a printed keepsake book, the selected photos
+        are sent to our print partner (Gelato) solely to produce and deliver your book. Our
+        analytics tool (Umami) is self-hosted on our server: no audience data is transmitted to a
+        third party. We never sell your data.
       </Typography>
 
       <Typography variant="h6">5. Retention period</Typography>
       <Typography paragraph>
         Guests' personal data (list, RSVP replies, check-in records, generated invitation files) is
         automatically deleted 6 months after the event date. Gallery photos are kept for 13 months
-        after the event — so you can relive them on the anniversary — then deleted. An email
-        notifies you before each deletion, and your aggregated statistics (response rate,
+        after the event — so you can relive them on the anniversary — then deleted. These photos may
+        be compiled into a printed keepsake book that the organizer can order: by ordering it, the
+        organizer confirms they have the right to reproduce the images (consent of the people shown).
+        An email notifies you before each deletion, and your aggregated statistics (response rate,
         attendance) remain available. You can also delete an event, a photo, or your entire account
         at any time from the application. Certain billing data is retained for the time required by
         legal and accounting obligations (up to 10 years).

@@ -75,9 +75,14 @@ livre relié 60 pages :
 
 **Le 21×21 n'existe pas au catalogue** → le code vise désormais le vrai UID
 20×20 (`config.LIVRE_GELATO_UID`), et le PDF est généré en `LIVRE_COTE_MM`
-(200 mm). À 89 CAD (« Cœur »), marge nette ≈ 47 CAD (53 %) même sans Gelato+.
-Reste à chiffrer l'expédition réelle (order quote avec adresse) et à étendre
-la mention `gal.consent` à l'usage impression avant la première vente.
+(200 mm). Expédition réelle chiffrée (order quote Montréal) : Purolator Ground
+9,23 CAD. **Marge nette confirmée : 51,24 CAD/livre (58 %) à 89 CAD — verdict GO.**
+
+**Consentement impression (fait) :** `gal.consent` étendue (6 langues) à l'usage
+impression ; attestation « droit à l'image » obligatoire et bloquante au
+checkout (serveur), horodatée sur `print_orders.consentement_impression_le`
+(migration 0021) ; politique de confidentialité + registre RGPD + checklist DPA
+mis à jour (Gelato ajouté). **Reste avant la 1ʳᵉ vente : archiver le DPA Gelato.**
 
 ## 5. Calendrier de référence
 

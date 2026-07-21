@@ -63,6 +63,22 @@ ne l'active pas.
 - Merge dans `main` possible tôt ; **activation** en prod = décision produit
   distincte, après le verdict pilote (fin août).
 
+## 4bis. Livre photo — chiffres réels (devis Gelato, 2026-07-21)
+
+Devis API réel (`backend/devis_gelato.py`), production seule, livré au Canada,
+livre relié 60 pages :
+
+| Format Gelato | Production/unité |
+|---|---|
+| **20×20 cm (8×8″)** — format retenu | **24,31 CAD** |
+| 28×28 cm (11×11″) | 37,42 CAD |
+
+**Le 21×21 n'existe pas au catalogue** → le code vise désormais le vrai UID
+20×20 (`config.LIVRE_GELATO_UID`), et le PDF est généré en `LIVRE_COTE_MM`
+(200 mm). À 89 CAD (« Cœur »), marge nette ≈ 47 CAD (53 %) même sans Gelato+.
+Reste à chiffrer l'expédition réelle (order quote avec adresse) et à étendre
+la mention `gal.consent` à l'usage impression avant la première vente.
+
 ## 5. Calendrier de référence
 
 Phase 0 (mesure Umami) : en cours, verdict pilote fin août · Phase 1 (cette

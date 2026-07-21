@@ -18,6 +18,17 @@ import sys
 import requests
 
 CATALOG_BASE = "https://product.gelatoapis.com/v3"
+ORDER_BASE = "https://order.gelatoapis.com/v4"
+
+# Adresse de test réaliste (Montréal, QC) — sert au devis d'expédition.
+DESTINATAIRE_QC = {
+    "country": "CA", "firstName": "Test", "lastName": "Convivio",
+    "addressLine1": "275 Rue Notre-Dame Est", "city": "Montréal",
+    "state": "QC", "postCode": "H2Y1C6", "email": "devis@convivio.app",
+    "phone": "+15140000000",
+}
+# PDF factice bien formé (le devis ne rend pas le fichier, il valide l'URL).
+PDF_FACTICE = "https://www.gelato.com/sample.pdf"
 
 
 def lire_cle_env():
@@ -74,6 +85,46 @@ def prix_produit(cle, product_uid, pays, devise, pages):
                      headers=_entetes(cle), params=params, timeout=30)
     r.raise_for_status()
     return r.json()
+
+
+def devis_expedition(cle, product_uid, pays, devise, pages):
+    """Devis complet (production + expédition) via l'endpoint order quote.
+
+    Retourne la liste des méthodes d'expédition avec leur prix, ou lève.
+    """
+    corps = {
+        "orderReferenceId": "devis-convivio",
+        "customerReferenceId": "convivio",
+        "currency": devise,
+        "recipient": DESTINATAIRE_QC,
+        "products": [{
+            "itemReferenceId": "livre-1",
+            "productUid": product_uid,
+            "pageCount": pages,
+            "quantity": 1,
+            "files": [{"type": "default", "url": PDF_FACTICE}],
+        }],
+    }
+    r = requests.post(f"{ORDER_BASE}/orders:quote", headers=_entetes(cle),
+                      json=corps, timeout=45)
+    if r.status_code >= 300:
+        # Repli : certains comptes veulent "items" plutôt que "products".
+        corps["items"] = corps.pop("products")
+        r = requests.post(f"{ORDER_BASE}/orders:quote", headers=_entetes(cle),
+                          json=corps, timeout=45)
+    r.raise_for_status()
+    data = r.json()
+    methodes = []
+    for q in data.get("quotes", data.get("data", [])):
+        for m in q.get("shipmentMethods", q.get("shippingMethods", [])):
+            prix = m.get("price") or (m.get("priceSummary") or {}).get("total")
+            methodes.append({
+                "nom": m.get("name") or m.get("shipmentMethodName") or "—",
+                "prix": prix,
+                "devise": m.get("currency", devise),
+                "jours": m.get("minDeliveryDays"),
+            })
+    return methodes, data
 
 
 def main():
@@ -135,10 +186,58 @@ def main():
                 montant = l.get("price", l.get("amount"))
                 dev = l.get("currency", args.devise)
                 print(f"   Quantité {q:>3} : {montant} {dev}  ({args.pages} pages, production seule)")
-        print("\nNB : PRODUCTION seule (hors expédition). L'expédition se chiffre à "
-              "la commande (order quote, avec adresse) — compter la fourchette du "
-              "modèle. Reporte le coût quantité=1 dans Analyse_marge_livre_photo.xlsx "
-              "(Hypothèses B5/B6), et n'oublie pas d'ajuster le format visé.")
+        # --- Marge complète : on prend le 20×20 (8×8), format retenu ---
+        cible_20 = next((u for u in carres if "200x200" in u), carres[0])
+        prod = prix_produit(cle, cible_20, args.pays, args.devise, args.pages)
+        lignes = prod if isinstance(prod, list) else prod.get("data", [])
+        cout_prod = next((l.get("price", l.get("amount"))
+                          for l in lignes if l.get("quantity") == 1), None)
+
+        print("\n" + "=" * 58)
+        print("  MARGE COMPLÈTE — livre 20×20 cm, format retenu")
+        print("=" * 58)
+        try:
+            methodes, _ = devis_expedition(cle, cible_20, args.pays, args.devise, args.pages)
+            methodes = [m for m in methodes if isinstance(m.get("prix"), (int, float))]
+            expedition = min((m["prix"] for m in methodes), default=None)
+            print(f"  Méthodes d'expédition trouvées : {len(methodes)}")
+            for m in sorted(methodes, key=lambda x: x["prix"])[:4]:
+                print(f"    - {m['nom']:<28} {m['prix']:.2f} {m['devise']}"
+                      f"  (~{m['jours']} j)" if m.get("jours") else
+                      f"    - {m['nom']:<28} {m['prix']:.2f} {m['devise']}")
+        except requests.HTTPError as e:
+            expedition = None
+            corps = e.response.text[:300] if e.response is not None else str(e)
+            print(f"  Expédition : devis indisponible ({e.response.status_code if e.response else '?'}) — {corps}")
+
+        prix_vente = None
+        try:
+            import config as _cfg
+            prix_vente = _cfg.LIVRE_PRIX.get(args.devise.upper())
+        except Exception:
+            pass
+        prix_vente = prix_vente or 89
+
+        print(f"\n  Prix de vente           : {prix_vente:.2f} {args.devise}")
+        print(f"  Production (60 p.)      : {cout_prod:.2f} {args.devise}" if cout_prod else
+              "  Production              : indisponible")
+        if expedition is not None and cout_prod is not None:
+            stripe = prix_vente * 0.029 + 0.30
+            partenaire = cout_prod + expedition
+            sav = partenaire * 0.04
+            marge = prix_vente - partenaire - stripe - sav
+            print(f"  Expédition (moins chère): {expedition:.2f} {args.devise}")
+            print(f"  Frais Stripe (2,9%+0,30): {stripe:.2f} {args.devise}")
+            print(f"  Provision SAV (4%)      : {sav:.2f} {args.devise}")
+            print("  " + "-" * 40)
+            print(f"  MARGE NETTE PAR LIVRE   : {marge:.2f} {args.devise}  "
+                  f"({marge / prix_vente * 100:.0f} %)")
+            verdict = "GO" if (marge >= 25 and marge / prix_vente >= 0.35) else "A REVOIR"
+            print(f"\n  Verdict (>=25 {args.devise} ET >=35%) : {verdict}")
+        else:
+            print("\n  (Marge nette non calculable tant que l'expédition n'est pas chiffrée.)")
+        print("=" * 58)
+        print("\nChiffres réels Gelato. Reporte-les dans Analyse_marge_livre_photo.xlsx.")
     except requests.HTTPError as e:
         corps = e.response.text[:400] if e.response is not None else str(e)
         print(f"Gelato a renvoyé une erreur HTTP {e.response.status_code if e.response else '?'} :")

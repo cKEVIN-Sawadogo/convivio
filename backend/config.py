@@ -131,6 +131,43 @@ PURGE_PHOTOS_MOIS = int(os.environ.get("PURGE_PHOTOS_MOIS", "13"))
 # Avertissement envoyé à l'organisateur N jours avant la purge des invités.
 PURGE_AVERTISSEMENT_JOURS = int(os.environ.get("PURGE_AVERTISSEMENT_JOURS", "14"))
 
+# --- Mur de Souvenirs (ADR-003, branche exploration — Phase 1) ---
+# Feature flag : 0 = comportement historique inchangé (défaut), 1 = actif.
+MUR_SOUVENIRS_ACTIF = os.environ.get("MUR_SOUVENIRS_ACTIF", "0") == "1"
+# Dédoublonnage : distance de Hamming max entre deux dHash 64 bits pour
+# considérer deux photos comme une même rafale (0 = identiques, 64 = opposées).
+PHASH_SEUIL_HAMMING = int(os.environ.get("PHASH_SEUIL_HAMMING", "10"))
+# Relance anniversaire : fenêtre de rattrapage bornée (jours après J+365).
+RELANCE_ANNIV_FENETRE_JOURS = int(os.environ.get("RELANCE_ANNIV_FENETRE_JOURS", "7"))
+
+# --- Mur de Souvenirs Phase 2 : livre photo (E5) ---
+# Prix de vente par devise (voir Analyse_marge_livre_photo.xlsx). Les devises
+# absentes (ex. XOF) = livre non proposé (expédition print non viable en V1).
+LIVRE_PRIX = {
+    "CAD": int(os.environ.get("LIVRE_PRIX_CAD", "89")),
+    "USD": int(os.environ.get("LIVRE_PRIX_USD", "69")),
+    "EUR": int(os.environ.get("LIVRE_PRIX_EUR", "59")),
+}
+LIVRE_NB_PHOTOS = int(os.environ.get("LIVRE_NB_PHOTOS", "50"))     # sélection max
+LIVRE_MIN_PHOTOS = int(os.environ.get("LIVRE_MIN_PHOTOS", "10"))   # seuil de proposition
+LIVRE_JOURS_APRES = int(os.environ.get("LIVRE_JOURS_APRES", "7"))  # proposition à J+7
+LIVRE_FENETRE_JOURS = int(os.environ.get("LIVRE_FENETRE_JOURS", "14"))  # rattrapage borné
+# Partenaire print-on-demand (Gelato). Vide = fournisseur factice hors prod.
+GELATO_API_KEY = os.environ.get("GELATO_API_KEY", "")
+
+# --- Mur de Souvenirs Phase 3 : interactions + filtre qualité ---
+# Likes/commentaires (endpoints publics — plafonds anti-abus).
+COMMENTAIRE_MAX_CAR = int(os.environ.get("COMMENTAIRE_MAX_CAR", "280"))
+COMMENTAIRES_MAX_PAR_PHOTO = int(os.environ.get("COMMENTAIRES_MAX_PAR_PHOTO", "100"))
+# Poids de l'engagement dans le tri « Héritage » (0..1 ; le reste = netteté).
+HERITAGE_POIDS_ENGAGEMENT = float(os.environ.get("HERITAGE_POIDS_ENGAGEMENT", "0.5"))
+# Rejet automatique des photos trop floues (variance de contours < seuil).
+# 0 = désactivé (défaut) — à calibrer sur des données réelles avant activation.
+NETTETE_MIN = float(os.environ.get("NETTETE_MIN", "0"))
+# Modération d'images (NSFW) : "" = désactivée, "fake" = factice (dev/test).
+# Un adaptateur réel (API tierce) se branchera dans moderation_provider.py.
+MODERATION_IMAGES = os.environ.get("MODERATION_IMAGES", "")
+
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).
 STORAGE_DIR = os.environ.get(

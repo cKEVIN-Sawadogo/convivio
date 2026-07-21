@@ -142,6 +142,16 @@ Dans le tableau de bord de ton registrar (zone DNS), crée un enregistrement :
    Variables optionnelles : `PURGE_INVITES_MOIS` (6), `PURGE_PHOTOS_MOIS` (13),
    `PURGE_AVERTISSEMENT_JOURS` (14).
 
+7. Relance anniversaire J+365 (Mur de Souvenirs — seulement si
+   `MUR_SOUVENIRS_ACTIF=1` dans le `.env`, sans effet sinon) :
+   ```bash
+   crontab -e
+   # ajouter :
+   0 5 * * * docker compose -f /root/convivio/docker-compose.prod.yml exec -T backend python -m relance_j365 >> /var/log/convivio-relance.log 2>&1
+   ```
+   Après activation du flag, indexer les photos existantes une fois :
+   `docker compose -f docker-compose.prod.yml exec -T backend python -m mur_souvenirs`
+
 ---
 
 ## Étape 8 — Brancher les paiements

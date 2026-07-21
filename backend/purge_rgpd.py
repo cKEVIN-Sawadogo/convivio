@@ -29,7 +29,7 @@ import config
 import mailer
 import notif_i18n
 import storage
-from models import Arrivee, Compte, Evenement, Invite
+from models import Arrivee, Compte, Evenement, Interaction, Invite, Media
 
 log = logging.getLogger("purge_rgpd")
 
@@ -150,12 +150,20 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     _purger_stockage_invites(ev)
                 bilan["invites_purges"] += 1
 
-            # 3. Purge des photos de galerie.
-            if echeance_pho and not ev.purge_photos_le and aujourd_hui >= echeance_pho:
+            # 3. Purge des photos de galerie — SAUF coffre opt-in (Phase 2) :
+            # l'organisateur a consenti explicitement à la conservation longue.
+            if echeance_pho and not ev.purge_photos_le and aujourd_hui >= echeance_pho \
+                    and not ev.conservation_etendue:
                 log.info("Purge photos -> evenement %s%s", ev.id,
                          " [dry-run]" if dry_run else "")
                 if not dry_run:
                     storage.get_storage().delete_prefix(f"{ev.id}/galerie/")
+                    # Le PDF du livre contient les mêmes photos : il part aussi.
+                    storage.get_storage().delete_prefix(f"{ev.id}/livre/")
+                    # Mur de Souvenirs : index des photos ET interactions
+                    # (likes/commentaires = données personnelles) partent avec.
+                    s.query(Interaction).filter(Interaction.evenement_id == ev.id).delete()
+                    s.query(Media).filter(Media.evenement_id == ev.id).delete()
                     ev.purge_photos_le = datetime.now(timezone.utc)
                     s.commit()
                 bilan["photos_purgees"] += 1

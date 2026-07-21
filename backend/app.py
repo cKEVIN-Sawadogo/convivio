@@ -24,7 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 import config
 from db import engine, get_session, init_db
-from models import Compte, Evenement, Invite, Arrivee, Paiement, Table, Contribution
+from models import Compte, Evenement, Invite, Arrivee, Paiement, Table, Contribution, PrintOrder
 import security as sec
 import payments
 import qr_signing
@@ -360,7 +360,7 @@ def create_app():
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
-                     "cagnotte_objectif", "galerie_active"):
+                     "cagnotte_objectif", "galerie_active", "conservation_etendue"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Gabarit personnel (placement QR/nom) : stocké en JSON.
@@ -1000,6 +1000,16 @@ def create_app():
             c = s.scalar(select(Contribution).where(Contribution.ref_externe == ref))
             if c:
                 return _webhook_contribution(s, c, ref)
+            # …ou un livre photo (Mur de Souvenirs Phase 2).
+            commande = s.scalar(select(PrintOrder).where(PrintOrder.ref_paiement == ref))
+            if commande:
+                if commande.statut != "brouillon":
+                    return jsonify({"recu": True, "statut": commande.statut, "deja_traite": True})
+                verif = payments.get_provider(commande.devise).verifier_paiement(ref)
+                if verif["statut"] == "reussi":
+                    import livre_photo
+                    livre_photo.appliquer_paiement_livre(s, commande)
+                return jsonify({"recu": True, "statut": commande.statut})
             return jsonify({"erreur": "Paiement inconnu"}), 404
         # Idempotence : si déjà traité comme réussi, ne pas rejouer.
         if p.statut == "reussi":
@@ -1092,6 +1102,16 @@ def create_app():
             c.statut = "reussi" if paye else "echoue"
             s.commit()
             return jsonify({"recu": True, "statut": c.statut})
+        # Livre photo (Mur de Souvenirs Phase 2) : la session Checkout signée
+        # confirme le paiement -> commande payée puis envoyée au partenaire.
+        commande = s.scalar(select(PrintOrder).where(PrintOrder.ref_paiement == ref))
+        if commande:
+            if commande.statut != "brouillon":
+                return jsonify({"recu": True, "statut": commande.statut, "deja_traite": True})
+            if paye:
+                import livre_photo
+                livre_photo.appliquer_paiement_livre(s, commande)
+            return jsonify({"recu": True, "statut": commande.statut})
         return jsonify({"erreur": "Paiement inconnu"}), 404
 
     # ---------------------------------------------------------------
@@ -1125,7 +1145,29 @@ def create_app():
         img.save(buf, format="JPEG", quality=85)
         nom = f"{_uuid.uuid4().hex}.jpg"
         storage.get_storage().save(f"{evenement_id}/galerie/{nom}", buf.getvalue(), "image/jpeg")
-        return jsonify({"ok": True, "photo": nom})
+        # Mur de Souvenirs (feature flag) : indexation + dédoublonnage (P1),
+        # filtre qualité — flou + modération NSFW optionnelle (P3).
+        publie = True
+        if config.MUR_SOUVENIRS_ACTIF:
+            try:
+                import mur_souvenirs
+                media = mur_souvenirs.enregistrer_media(s, evenement_id, nom, img)
+                if config.NETTETE_MIN and float(media.nettete or 0) < config.NETTETE_MIN:
+                    media.statut = "rejete"
+                    publie = False
+                elif config.MODERATION_IMAGES:
+                    import moderation_provider
+                    prov = moderation_provider.get_moderation_provider()
+                    if prov:
+                        verdict = prov.verifier(buf.getvalue())
+                        if not verdict.get("ok"):
+                            media.statut = "rejete"
+                            publie = False
+                s.commit()
+            except Exception:
+                s.rollback()
+                app.logger.exception("Indexation media en echec (photo servie quand meme)")
+        return jsonify({"ok": True, "photo": nom, "publie": publie})
 
     @app.get("/api/galerie/<evenement_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -1137,6 +1179,17 @@ def create_app():
         # N5 : galerie coupée = aucune photo exposée au public.
         if evt.galerie_active is not None and not evt.galerie_active:
             return jsonify({"photos": [], "galerie_active": False})
+        # Mur de Souvenirs : rafales repliées (P1) ; après l'événement, la
+        # grille « Héritage » trie par score qualité (P2). Repli sûr sur le
+        # listage fichiers si rien n'est indexé.
+        if config.MUR_SOUVENIRS_ACTIF:
+            import mur_souvenirs
+            from datetime import date as _date
+            heritage = bool(evt.date_ceremonie) and evt.date_ceremonie < _date.today().isoformat()
+            noms = mur_souvenirs.noms_visibles(s, evenement_id, heritage=heritage)
+            if noms is not None:
+                return jsonify({"photos": noms, "galerie_active": True,
+                                "heritage": heritage})
         cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
         noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
         return jsonify({"photos": noms, "galerie_active": True})
@@ -1161,7 +1214,222 @@ def create_app():
         if not storage.get_storage().exists(cle):
             return jsonify({"erreur": "Introuvable"}), 404
         storage.get_storage().delete_prefix(cle)
+        # Mur de Souvenirs Phase 1 : désindexer + promouvoir la suivante du groupe.
+        if config.MUR_SOUVENIRS_ACTIF:
+            try:
+                import mur_souvenirs
+                mur_souvenirs.retirer_media(db(), evenement_id, photo)
+                db().commit()
+            except Exception:
+                db().rollback()
+                app.logger.exception("Desindexation media en echec")
         return jsonify({"supprime": True, "photo": photo})
+
+    # ---------------------------------------------------------------
+    # Interactions galerie : likes + commentaires (Mur de Souvenirs P3).
+    # Endpoints publics — empreinte anonyme, plafonds anti-abus, et la
+    # galerie coupée (N5) coupe aussi les interactions.
+    # ---------------------------------------------------------------
+    def _media_public(s, evenement_id, photo):
+        """Le média publié correspondant, ou None (+ contrôles communs)."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return None, (jsonify({"erreur": "Fonction non disponible"}), 404)
+        evt = s.get(Evenement, evenement_id)
+        if not evt:
+            return None, (jsonify({"erreur": "Événement introuvable"}), 404)
+        if evt.galerie_active is not None and not evt.galerie_active:
+            return None, (jsonify({"erreur": "La galerie de cet événement est désactivée"}), 403)
+        from models import Media
+        media = s.scalar(select(Media).where(
+            Media.evenement_id == evenement_id, Media.nom_fichier == photo,
+            Media.statut == "publie"))
+        if not media:
+            return None, (jsonify({"erreur": "Photo introuvable"}), 404)
+        return media, None
+
+    @app.get("/api/galerie/<evenement_id>/interactions")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_interactions(evenement_id):
+        """Compteurs par photo + likes déjà posés par cette empreinte."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"compteurs": {}})
+        from models import Interaction, Media
+        s = db()
+        empreinte = (request.args.get("empreinte") or "")[:40]
+        noms = {m.id: m.nom_fichier for m in s.scalars(select(Media).where(
+            Media.evenement_id == evenement_id, Media.statut == "publie")).all()}
+        compteurs, mes_likes = {}, []
+        for i in s.scalars(select(Interaction).where(
+                Interaction.evenement_id == evenement_id)).all():
+            nom = noms.get(i.media_id)
+            if not nom:
+                continue
+            c = compteurs.setdefault(nom, {"likes": 0, "commentaires": 0})
+            c["likes" if i.type == "like" else "commentaires"] += 1
+            if i.type == "like" and empreinte and i.empreinte == empreinte:
+                mes_likes.append(nom)
+        return jsonify({"compteurs": compteurs, "mes_likes": mes_likes})
+
+    @app.post("/api/galerie/<evenement_id>/<photo>/like")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_like(evenement_id, photo):
+        from models import Interaction
+        s = db()
+        media, erreur = _media_public(s, evenement_id, photo)
+        if erreur:
+            return erreur
+        data = request.get_json(force=True, silent=True) or {}
+        empreinte = (data.get("empreinte") or "")[:40]
+        if not empreinte:
+            return jsonify({"erreur": "Empreinte manquante"}), 400
+        deja = s.scalar(select(Interaction).where(
+            Interaction.media_id == media.id, Interaction.type == "like",
+            Interaction.empreinte == empreinte))
+        if deja:  # dé-like : le second clic retire le like
+            s.delete(deja)
+            s.commit()
+            return jsonify({"ok": True, "like": False})
+        s.add(Interaction(media_id=media.id, evenement_id=evenement_id,
+                          type="like", empreinte=empreinte))
+        s.commit()
+        return jsonify({"ok": True, "like": True})
+
+    @app.get("/api/galerie/<evenement_id>/<photo>/commentaires")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def galerie_commentaires(evenement_id, photo):
+        from models import Interaction
+        s = db()
+        media, erreur = _media_public(s, evenement_id, photo)
+        if erreur:
+            return erreur
+        commentaires = s.scalars(select(Interaction).where(
+            Interaction.media_id == media.id, Interaction.type == "commentaire")
+            .order_by(Interaction.cree_le.asc())).all()
+        return jsonify({"commentaires": [c.to_dict() for c in commentaires]})
+
+    @app.post("/api/galerie/<evenement_id>/<photo>/commentaire")
+    @limiter.limit(config.RATE_LIMIT_AUTH)  # plus strict : du texte libre public
+    def galerie_commenter(evenement_id, photo):
+        from sqlalchemy import func as _func
+        from models import Interaction
+        s = db()
+        media, erreur = _media_public(s, evenement_id, photo)
+        if erreur:
+            return erreur
+        data = request.get_json(force=True, silent=True) or {}
+        texte = (data.get("texte") or "").strip()[:config.COMMENTAIRE_MAX_CAR]
+        if not texte:
+            return jsonify({"erreur": "Commentaire vide"}), 400
+        nb = s.scalar(select(_func.count()).select_from(Interaction).where(
+            Interaction.media_id == media.id, Interaction.type == "commentaire")) or 0
+        if nb >= config.COMMENTAIRES_MAX_PAR_PHOTO:
+            return jsonify({"erreur": "Le fil de cette photo est plein"}), 429
+        inter = Interaction(
+            media_id=media.id, evenement_id=evenement_id, type="commentaire",
+            auteur_nom=(data.get("auteur") or "").strip()[:60],
+            texte=texte, empreinte=(data.get("empreinte") or "")[:40])
+        s.add(inter)
+        s.commit()
+        return jsonify({"ok": True, "commentaire": inter.to_dict()})
+
+    @app.delete("/api/galerie/<evenement_id>/commentaire/<interaction_id>")
+    @sec.tenant_required
+    def galerie_moderer(evenement_id, interaction_id):
+        """Modération (LEG) : l'organisateur retire n'importe quel commentaire."""
+        from models import Interaction
+        s = db()
+        inter = s.scalar(select(Interaction).where(
+            Interaction.id == interaction_id,
+            Interaction.evenement_id == evenement_id))
+        if not inter:
+            return jsonify({"erreur": "Introuvable"}), 404
+        s.delete(inter)
+        s.commit()
+        return jsonify({"supprime": True})
+
+    # ---------------------------------------------------------------
+    # Livre photo (Mur de Souvenirs Phase 2 / E5) — derrière le flag.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/livre")
+    @sec.tenant_required
+    def livre_statut(evenement_id):
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"disponible": False})
+        s = db()
+        commande = s.scalar(select(PrintOrder).where(
+            PrintOrder.evenement_id == evenement_id))
+        devise = (g.evenement.devise or "").upper()
+        # Garde-fou : « commandable » seulement si un partenaire d'impression
+        # est réellement branché — sinon on n'affiche pas de bouton qui
+        # encaisserait sans pouvoir livrer.
+        import print_provider
+        try:
+            print_provider.get_print_provider()
+            commandable = True
+        except Exception:
+            commandable = False
+        return jsonify({
+            "disponible": commande is not None,
+            "commandable": commandable,
+            "commande": commande.to_dict() if commande else None,
+            "prix": config.LIVRE_PRIX.get(devise),
+            "devise": devise,
+        })
+
+    @app.post("/api/evenements/<evenement_id>/livre/checkout")
+    @sec.tenant_required
+    def livre_checkout(evenement_id):
+        """Checkout en un clic. Montant fixé CÔTÉ SERVEUR à la création du
+        brouillon (config.LIVRE_PRIX) — jamais depuis le client. La
+        confirmation viendra du webhook (source de vérité, PAY-01/02/03)."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"erreur": "Fonction non disponible"}), 404
+        s = db()
+        commande = s.scalar(select(PrintOrder).where(
+            PrintOrder.evenement_id == evenement_id))
+        if not commande:
+            return jsonify({"erreur": "Aucun livre proposé pour cet événement"}), 404
+        if commande.statut != "brouillon":
+            return jsonify({"erreur": "Ce livre est déjà commandé", "statut": commande.statut}), 409
+        # Garde-fou anti « paiement sans livraison » : on vérifie que le
+        # partenaire d'impression est configuré AVANT d'encaisser. Sans lui,
+        # on refuse la commande au lieu de débiter un client qu'on ne pourra
+        # pas honorer (même esprit que PAY-02).
+        import print_provider
+        try:
+            print_provider.get_print_provider()
+        except Exception:
+            app.logger.warning("Checkout livre refusé : partenaire print non configuré")
+            return jsonify({"erreur": "Commande temporairement indisponible"}), 503
+        ref = "LIV-" + payments.nouvelle_reference()[3:]
+        commande.ref_paiement = ref
+        s.commit()
+        try:
+            provider = payments.get_provider(commande.devise)
+            init = provider.creer_paiement(
+                montant=float(commande.montant), devise=commande.devise, ref=ref,
+                description=f"Livre photo souvenir - evenement {evenement_id}",
+                return_url=f"{config.PUBLIC_BASE_URL}/paiement/retour",
+                notify_url=f"{config.PUBLIC_BASE_URL}/api/paiement/webhook",
+            )
+        except Exception as e:
+            app.logger.exception("Initialisation paiement livre en echec")
+            return jsonify({"erreur": str(e)}), 502
+        return jsonify({"url_paiement": init["url"], "ref": ref})
+
+    @app.get("/api/evenements/<evenement_id>/livre/pdf")
+    @sec.tenant_required
+    def livre_pdf(evenement_id):
+        s = db()
+        commande = s.scalar(select(PrintOrder).where(
+            PrintOrder.evenement_id == evenement_id))
+        if not commande or not commande.pdf_cle:
+            return jsonify({"erreur": "Aucun livre disponible"}), 404
+        data = storage.get_storage().read(commande.pdf_cle)
+        if data is None:
+            return jsonify({"erreur": "PDF introuvable"}), 404
+        return send_file(_io.BytesIO(data), mimetype="application/pdf",
+                         download_name=f"livre_souvenir_{evenement_id}.pdf")
 
     @app.get("/api/evenements/<evenement_id>/galerie-qr")
     @sec.tenant_required

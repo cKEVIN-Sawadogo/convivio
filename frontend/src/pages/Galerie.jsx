@@ -4,8 +4,14 @@ import {
   Box, Typography, Button, Alert, ImageList, ImageListItem, Stack,
 } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
-import { galerieListe, galerieUpload, galerieImageUrl } from "../api/client";
+import { galerieListe, galerieUpload, galerieImageUrl, galerieInteractions,
+  galerieLike, empreinteVisiteur } from "../api/client";
 import Lightbox from "../components/Lightbox";
+import CommentairesDialog from "../components/CommentairesDialog";
+import FavoriteIcon from "@mui/icons-material/Favorite";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import { Chip } from "@mui/material";
 import { useT } from "../i18n";
 import { track } from "../analytics";
 import LangSwitcher from "../components/LangSwitcher";
@@ -20,14 +26,28 @@ export default function Galerie() {
   const [err, setErr] = useState("");
   const [actif, setActif] = useState(-1); // index ouvert dans la visionneuse
   const [active, setActive] = useState(true); // N5 : interrupteur organisateur
+  // P3 : interactions (compteurs par photo + mes likes) — absentes si flag éteint.
+  const [inter, setInter] = useState(null);
+  const [commentairesDe, setCommentairesDe] = useState(null); // photo du fil ouvert
 
   const rafraichir = useCallback(async () => {
     try {
       const r = await galerieListe(id);
       setPhotos(r.photos || []);
       setActive(r.galerie_active !== false);
+      const i = await galerieInteractions(id, empreinteVisiteur(id));
+      setInter("mes_likes" in i ? i : null); // clé absente = fonction inactive
     } catch { /* silencieux */ }
   }, [id]);
+
+  const aimer = async (e, nom) => {
+    e.stopPropagation();
+    try {
+      await galerieLike(id, nom, empreinteVisiteur(id));
+      track("photo_like"); // N2/P3 : engagement galerie
+      rafraichir();
+    } catch { /* silencieux */ }
+  };
 
   useEffect(() => {
     rafraichir();
@@ -95,18 +115,42 @@ export default function Galerie() {
           </Box>
         ) : (
           <ImageList variant="masonry" cols={3} gap={8}>
-            {photos.map((p, i) => (
-              <ImageListItem key={p} sx={{ cursor: "zoom-in" }} onClick={() => setActif(i)}>
-                <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
-                  style={{ borderRadius: 8, display: "block", width: "100%" }} />
-              </ImageListItem>
-            ))}
+            {photos.map((p, i) => {
+              const c = inter?.compteurs?.[p] || {};
+              const aime = inter?.mes_likes?.includes(p);
+              return (
+                <ImageListItem key={p} sx={{ cursor: "zoom-in", position: "relative" }}
+                  onClick={() => setActif(i)}>
+                  <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
+                    style={{ borderRadius: 8, display: "block", width: "100%" }} />
+                  {/* P3 : likes + commentaires */}
+                  {inter && (
+                    <Stack direction="row" spacing={0.5}
+                      sx={{ position: "absolute", bottom: 6, left: 6 }}>
+                      <Chip size="small" onClick={(e) => aimer(e, p)}
+                        icon={aime
+                          ? <FavoriteIcon sx={{ fontSize: 14, color: "#e0245e !important" }} />
+                          : <FavoriteBorderIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
+                        label={c.likes || 0} aria-label={t("gal.like")}
+                        sx={{ bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
+                      <Chip size="small"
+                        onClick={(e) => { e.stopPropagation(); setCommentairesDe(p); }}
+                        icon={<ChatBubbleOutlineIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
+                        label={c.commentaires || 0} aria-label={t("gal.comments")}
+                        sx={{ bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
+                    </Stack>
+                  )}
+                </ImageListItem>
+              );
+            })}
           </ImageList>
         )}
       </Box>
 
       <Lightbox photos={photos} index={actif} setIndex={setActif}
         srcFor={(nom) => galerieImageUrl(id, nom)} />
+      <CommentairesDialog id={id} photo={commentairesDe}
+        onClose={() => { setCommentairesDe(null); rafraichir(); }} />
     </Box>
   );
 }

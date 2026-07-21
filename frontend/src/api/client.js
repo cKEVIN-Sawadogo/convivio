@@ -229,6 +229,42 @@ export function galerieImageUrl(eventId, nom) {
 export function galerieSupprimer(eventId, nom) {
   return req("DELETE", `/api/galerie/${eventId}/${nom}`);
 }
+// Mur de Souvenirs P3 : likes + commentaires (invités anonymes par empreinte).
+export function galerieInteractions(eventId, empreinte) {
+  return req("GET", `/api/galerie/${eventId}/interactions?empreinte=${encodeURIComponent(empreinte || "")}`);
+}
+export function galerieLike(eventId, nom, empreinte) {
+  return req("POST", `/api/galerie/${eventId}/${nom}/like`, { empreinte });
+}
+export function galerieCommentaires(eventId, nom) {
+  return req("GET", `/api/galerie/${eventId}/${nom}/commentaires`);
+}
+export function galerieCommenter(eventId, nom, payload) {
+  return req("POST", `/api/galerie/${eventId}/${nom}/commentaire`, payload);
+}
+export function commentaireSupprimer(eventId, interactionId) {
+  return req("DELETE", `/api/galerie/${eventId}/commentaire/${interactionId}`);
+}
+// Empreinte visiteur anonyme, stable par événement (localStorage, sans cookie).
+export function empreinteVisiteur(eventId) {
+  const cle = `convivio_empreinte_${eventId}`;
+  let e = localStorage.getItem(cle);
+  if (!e) {
+    const b = new Uint8Array(16);
+    crypto.getRandomValues(b);
+    e = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
+    localStorage.setItem(cle, e);
+  }
+  return e;
+}
+
+// Mur de Souvenirs P2 : livre photo souvenir (organisateur).
+export function livreStatut(eventId) {
+  return req("GET", `/api/evenements/${eventId}/livre`);
+}
+export function livreCheckout(eventId) {
+  return req("POST", `/api/evenements/${eventId}/livre/checkout`);
+}
 
 // --- RSVP public (l'invité répond via son lien) ---
 export function rsvpInfo(eventId, code) {

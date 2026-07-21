@@ -119,6 +119,7 @@ export const en = {
   "gal.added": "{n} photo(s) added. Thank you!",
   "gal.consent": "By adding a photo, you confirm the people shown agree, and accept that it is shared with the other guests. These photos may be compiled into a printed keepsake book that the organizer can order. To have a photo removed, contact the organizer.",
   "gal.disabled": "The organizer has disabled this event's gallery.",
+  "gal.viralHook": "Love these memories? Create the same moment for your own event.",
   "gal.like": "Like",
   "gal.comments": "Comments",
   "gal.noComments": "No comments yet. Be the first!",

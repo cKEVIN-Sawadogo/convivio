@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import {
-  Box, Typography, Button, Alert, ImageList, ImageListItem, Stack,
+  Box, Typography, Button, Alert, ImageList, ImageListItem, Stack, Paper,
 } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { galerieListe, galerieUpload, galerieImageUrl, galerieInteractions,
@@ -146,6 +146,19 @@ export default function Galerie() {
           </ImageList>
         )}
       </Box>
+
+        {/* Boucle virale : chaque invité qui vit la galerie peut devenir
+            organisateur. C'est notre premier canal de croissance (coût nul). */}
+        <Paper elevation={0} sx={{ mt: 4, p: 3, textAlign: "center",
+          bgcolor: "action.hover", borderRadius: 3 }}>
+          <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>
+            {t("gal.viralHook")}
+          </Typography>
+          <Button variant="contained" href="/?ref=galerie"
+            onClick={() => track("viral_cta_clic", { source: "galerie" })}>
+            {t("pub.viralCta")}
+          </Button>
+        </Paper>
 
       <Lightbox photos={photos} index={actif} setIndex={setActif}
         srcFor={(nom) => galerieImageUrl(id, nom)} />

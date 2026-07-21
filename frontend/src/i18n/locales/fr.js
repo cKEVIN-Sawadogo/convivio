@@ -119,6 +119,7 @@ export const fr = {
   "gal.added": "{n} photo(s) ajoutée(s). Merci !",
   "gal.consent": "En ajoutant une photo, vous confirmez avoir l'accord des personnes visibles et acceptez son partage avec les autres invités. Ces photos pourront être réunies dans un livre souvenir imprimé que l'organisateur peut commander. Pour faire retirer une photo, contactez l'organisateur.",
   "gal.disabled": "L'organisateur a désactivé la galerie de cet événement.",
+  "gal.viralHook": "Vous aimez ces souvenirs ? Créez le même moment pour votre propre événement.",
   "gal.like": "J'aime",
   "gal.comments": "Commentaires",
   "gal.noComments": "Aucun commentaire pour l'instant. Soyez le premier !",

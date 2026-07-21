@@ -16,6 +16,7 @@ import { LinearProgress } from "@mui/material";
 import { ToggleButton, ToggleButtonGroup, MenuItem } from "@mui/material";
 import { ajouterAuCalendrier, partager } from "../utils/agenda";
 import { useT } from "../i18n";
+import { track } from "../analytics";
 import LangSwitcher from "../components/LangSwitcher";
 import { SkeletonPublic } from "../components/Loaders";
 import {
@@ -277,7 +278,8 @@ function EventPublicInner() {
             <Typography variant="caption" color="text.secondary" display="block">
               {t("pub.poweredBy")} <b>Convivio</b>
             </Typography>
-            <Button size="small" href="/" sx={{ mt: 0.5 }}>
+            <Button size="small" href="/?ref=page" sx={{ mt: 0.5 }}
+              onClick={() => track("viral_cta_clic", { source: "page_publique" })}>
               {t("pub.viralCta")}
             </Button>
           </Box>

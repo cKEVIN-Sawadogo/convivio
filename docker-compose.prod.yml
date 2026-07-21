@@ -88,6 +88,16 @@ services:
       S3_REGION: ${S3_REGION:-auto}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      # --- Mur de Souvenirs (ADR-003) — dormant tant que le flag = 0 ---
+      MUR_SOUVENIRS_ACTIF: ${MUR_SOUVENIRS_ACTIF:-0}
+      GELATO_API_KEY: ${GELATO_API_KEY:-}
+      LIVRE_PRIX_CAD: ${LIVRE_PRIX_CAD:-89}
+      LIVRE_PRIX_USD: ${LIVRE_PRIX_USD:-69}
+      LIVRE_PRIX_EUR: ${LIVRE_PRIX_EUR:-59}
+      # --- Purge RGPD post-événement (N4) — durées de conservation en mois ---
+      PURGE_INVITES_MOIS: ${PURGE_INVITES_MOIS:-6}
+      PURGE_PHOTOS_MOIS: ${PURGE_PHOTOS_MOIS:-13}
+      PURGE_AVERTISSEMENT_JOURS: ${PURGE_AVERTISSEMENT_JOURS:-14}
     volumes:
       - storage_data:/data/storage
     depends_on:

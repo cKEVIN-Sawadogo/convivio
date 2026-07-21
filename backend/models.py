@@ -404,6 +404,12 @@ class PrintOrder(Base):
     partenaire: Mapped[str] = mapped_column(String(20), default="")
     ref_partenaire: Mapped[str] = mapped_column(String(120), default="")
     ref_paiement: Mapped[str] = mapped_column(String(120), default="")
+    # Attestation de l'organisateur au moment de commander : il confirme
+    # détenir le droit de reproduction des images (droit à l'image des
+    # personnes visibles). Horodatage = trace de conformité (RGPD art. 5(2),
+    # « accountability ») — on doit pouvoir démontrer le consentement.
+    consentement_impression_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -412,6 +418,8 @@ class PrintOrder(Base):
             "id": self.id, "statut": self.statut,
             "nb_photos": len(_charger_json(self.media_noms, [])),
             "montant": float(self.montant or 0), "devise": self.devise,
+            "consentement": self.consentement_impression_le.isoformat()
+            if self.consentement_impression_le else None,
             "cree_le": self.cree_le.isoformat() if self.cree_le else None,
         }
 

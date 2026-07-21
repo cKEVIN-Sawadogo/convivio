@@ -60,7 +60,7 @@ class GelatoPrintProvider(PrintProvider):
             "currency": commande.get("devise", "CAD"),
             "items": [{
                 "itemReferenceId": commande["ref"] + "-livre",
-                "productUid": commande.get("produit", "photobooks-hardcover_pf_210x210"),
+                "productUid": commande.get("produit") or config.LIVRE_GELATO_UID,
                 "quantity": 1,
                 "files": [{"type": "default", "url": commande["pdf_url"]}],
             }],

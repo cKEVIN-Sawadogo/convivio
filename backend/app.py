@@ -1391,6 +1391,15 @@ def create_app():
             return jsonify({"erreur": "Aucun livre proposé pour cet événement"}), 404
         if commande.statut != "brouillon":
             return jsonify({"erreur": "Ce livre est déjà commandé", "statut": commande.statut}), 409
+        # Verrou juridique (droit à l'image) : imprimer les visages des invités
+        # dans un produit vendu dépasse le simple partage en galerie. L'organisateur
+        # (responsable de traitement) DOIT attester détenir ce droit avant tout
+        # paiement. Refus explicite sinon — on n'encaisse pas sans attestation.
+        data = request.get_json(force=True, silent=True) or {}
+        if data.get("droit_image") is not True:
+            return jsonify({"erreur": "consentement_impression_requis",
+                            "message": "L'attestation du droit à l'image est obligatoire "
+                                       "pour commander un livre imprimé."}), 400
         # Garde-fou anti « paiement sans livraison » : on vérifie que le
         # partenaire d'impression est configuré AVANT d'encaisser. Sans lui,
         # on refuse la commande au lieu de débiter un client qu'on ne pourra
@@ -1401,8 +1410,10 @@ def create_app():
         except Exception:
             app.logger.warning("Checkout livre refusé : partenaire print non configuré")
             return jsonify({"erreur": "Commande temporairement indisponible"}), 503
+        from datetime import datetime as _dt, timezone as _tz
         ref = "LIV-" + payments.nouvelle_reference()[3:]
         commande.ref_paiement = ref
+        commande.consentement_impression_le = _dt.now(_tz.utc)  # trace de conformité
         s.commit()
         try:
             provider = payments.get_provider(commande.devise)

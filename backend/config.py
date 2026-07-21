@@ -154,6 +154,17 @@ LIVRE_JOURS_APRES = int(os.environ.get("LIVRE_JOURS_APRES", "7"))  # proposition
 LIVRE_FENETRE_JOURS = int(os.environ.get("LIVRE_FENETRE_JOURS", "14"))  # rattrapage borné
 # Partenaire print-on-demand (Gelato). Vide = fournisseur factice hors prod.
 GELATO_API_KEY = os.environ.get("GELATO_API_KEY", "")
+# Identifiant produit Gelato du livre. Le format carré 21×21 N'EXISTE PAS au
+# catalogue Gelato (vérifié par devis le 2026-07-21) : le carré relié le plus
+# proche est le 20×20 cm (8×8"). Production réelle 60 p. : ~24,31 CAD.
+# UID configurable pour changer de format sans toucher au code.
+LIVRE_GELATO_UID = os.environ.get(
+    "LIVRE_GELATO_UID",
+    "photobooks-hardcover_pf_200x200-mm-8x8-inch_pt_170-gsm-65lb-coated-silk"
+    "_cl_4-4_ccl_4-4_bt_glued-left_ct_matt-lamination_prt_1-0"
+    "_cpt_130-gsm-65-lb-cover-coated-silk_ver")
+# Côté du livre en mm (doit correspondre au format du produit ci-dessus).
+LIVRE_COTE_MM = int(os.environ.get("LIVRE_COTE_MM", "200"))
 
 # --- Mur de Souvenirs Phase 3 : interactions + filtre qualité ---
 # Likes/commentaires (endpoints publics — plafonds anti-abus).

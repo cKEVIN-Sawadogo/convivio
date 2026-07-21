@@ -64,7 +64,7 @@ def generer_pdf(evenement, medias):
     """
     from fpdf import FPDF
 
-    cote = 210  # mm (21 cm, format carré)
+    cote = config.LIVRE_COTE_MM  # mm — doit matcher le format du produit Gelato
     marge = 12
     pdf = FPDF(unit="mm", format=(cote, cote))
     pdf.set_auto_page_break(False)
@@ -187,7 +187,7 @@ def appliquer_paiement_livre(s, commande):
             "devise": commande.devise,
             "pdf_url": f"{config.PUBLIC_BASE_URL}/api/evenements/{commande.evenement_id}/livre/pdf",
             "nb_pages": len(json.loads(commande.media_noms)) + 1,
-            "produit": "photobooks-hardcover_pf_210x210",
+            "produit": config.LIVRE_GELATO_UID,
             "destinataire": {"nom": (ev.titre or "") if ev else ""},
         })
         commande.partenaire = "gelato" if config.GELATO_API_KEY else "fake"

@@ -1,17 +1,17 @@
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useParams } from "react-router-dom";
 import {
-  Box, Typography, Button, Alert, ImageList, ImageListItem, Stack, Paper,
+  Box, Typography, Button, Alert, ImageList, ImageListItem, Stack, Paper, Chip, Skeleton,
 } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
+import FavoriteIcon from "@mui/icons-material/Favorite";
+import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
+import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { galerieListe, galerieUpload, galerieImageUrl, galerieInteractions,
   galerieLike, galeriePouls, empreinteVisiteur } from "../api/client";
 import Lightbox from "../components/Lightbox";
 import CommentairesDialog from "../components/CommentairesDialog";
-import FavoriteIcon from "@mui/icons-material/Favorite";
-import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
-import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
-import { Chip } from "@mui/material";
 import { useT } from "../i18n";
 import { track } from "../analytics";
 import LangSwitcher from "../components/LangSwitcher";
@@ -19,16 +19,19 @@ import LangSwitcher from "../components/LangSwitcher";
 export default function Galerie() {
   const { t } = useT();
   const { id } = useParams();
+  const reduce = useReducedMotion();        // respect de prefers-reduced-motion
   const inputRef = useRef(null);
+  const tapRef = useRef({ nom: null, timer: null }); // détection simple/double tap
   const [photos, setPhotos] = useState([]);
   const [charge, setCharge] = useState(false);
+  const [pret, setPret] = useState(false);   // première charge terminée (squelettes avant)
   const [msg, setMsg] = useState("");
   const [err, setErr] = useState("");
-  const [actif, setActif] = useState(-1); // index ouvert dans la visionneuse
+  const [actif, setActif] = useState(-1);    // index ouvert dans la visionneuse
   const [active, setActive] = useState(true); // N5 : interrupteur organisateur
-  // P3 : interactions (compteurs par photo + mes likes) — absentes si flag éteint.
-  const [inter, setInter] = useState(null);
-  const [commentairesDe, setCommentairesDe] = useState(null); // photo du fil ouvert
+  const [inter, setInter] = useState(null);  // P3 : compteurs + mes likes (null si flag éteint)
+  const [commentairesDe, setCommentairesDe] = useState(null);
+  const [burst, setBurst] = useState(null);  // { nom, key } — le cœur d'Instagram
 
   const rafraichir = useCallback(async () => {
     try {
@@ -38,20 +41,54 @@ export default function Galerie() {
       const i = await galerieInteractions(id, empreinteVisiteur(id));
       setInter("mes_likes" in i ? i : null); // clé absente = fonction inactive
     } catch { /* silencieux */ }
+    finally { setPret(true); }
   }, [id]);
 
-  const aimer = async (e, nom) => {
-    e.stopPropagation();
+  // Mise à jour optimiste : le cœur réagit tout de suite, le serveur confirme ensuite.
+  const majLikeLocal = (nom, liked) => setInter((prev) => {
+    if (!prev) return prev;
+    const compteurs = { ...prev.compteurs };
+    const c = { ...(compteurs[nom] || { likes: 0, commentaires: 0 }) };
+    c.likes = Math.max(0, (c.likes || 0) + (liked ? 1 : -1));
+    compteurs[nom] = c;
+    const mes = liked
+      ? [...(prev.mes_likes || []), nom]
+      : (prev.mes_likes || []).filter((x) => x !== nom);
+    return { ...prev, compteurs, mes_likes: mes };
+  });
+
+  const basculerLike = async (nom) => {
+    const dejaAime = inter?.mes_likes?.includes(nom);
+    majLikeLocal(nom, !dejaAime);            // optimiste
     try {
       await galerieLike(id, nom, empreinteVisiteur(id));
-      track("photo_like"); // N2/P3 : engagement galerie
-      rafraichir();
-    } catch { /* silencieux */ }
+      track("photo_like");
+    } catch { majLikeLocal(nom, dejaAime); } // revert en cas d'échec
   };
 
-  // Quasi-live : on sonde un « battement » très léger toutes les 3 s et on ne
-  // recharge vraiment la galerie que si la signature change. Sans le flag Mur,
-  // le battement renvoie actif=false et on retombe sur un rythme lent (~15 s).
+  const coeurBurst = (nom) => setBurst({ nom, key: Date.now() });
+
+  // Double-tap = like + cœur (jamais un unlike, comme Instagram). Simple tap = visionneuse.
+  const onTapPhoto = (i, nom) => {
+    const st = tapRef.current;
+    if (st.nom === nom && st.timer) {
+      clearTimeout(st.timer);
+      tapRef.current = { nom: null, timer: null };
+      if (inter) {                              // like seulement si la fonction est active
+        if (!inter.mes_likes?.includes(nom)) basculerLike(nom);
+        coeurBurst(nom);
+      }
+    } else {
+      if (st.timer) clearTimeout(st.timer);
+      const timer = setTimeout(() => {
+        tapRef.current = { nom: null, timer: null };
+        setActif(i);
+      }, 260);
+      tapRef.current = { nom, timer };
+    }
+  };
+
+  // Quasi-live : battement léger toutes les 3 s, recharge seulement si changement.
   useEffect(() => {
     rafraichir();
     let sig = null, tick = 0;
@@ -63,7 +100,7 @@ export default function Galerie() {
           if (sig !== null && s !== sig) rafraichir();
           sig = s;
         } else if (++tick % 5 === 0) {
-          rafraichir(); // mode lent quand le live n'est pas activé
+          rafraichir();
         }
       } catch { /* silencieux */ }
     }, 3000);
@@ -81,11 +118,15 @@ export default function Galerie() {
     }
     setCharge(false);
     if (ok) {
-      track("photo_deposee", { n: ok }); // N2 : usage galerie
+      track("photo_deposee", { n: ok });
       setMsg(t("gal.added", { n: ok }));
       rafraichir();
     }
   };
+
+  const entree = reduce
+    ? {}
+    : { initial: { opacity: 0, scale: 0.94 }, animate: { opacity: 1, scale: 1 } };
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "background.default" }}>
@@ -113,9 +154,7 @@ export default function Galerie() {
       </Box>
 
       <Box sx={{ p: 2 }}>
-        {/* N5 : galerie coupée par l'organisateur */}
         {!active && <Alert severity="info" sx={{ mb: 2 }}>{t("gal.disabled")}</Alert>}
-        {/* LEG-02 : droit à l'image — consentement au dépôt de photos */}
         {active && (
           <Typography variant="caption" color="text.secondary" component="p" sx={{ mb: 2 }}>
             {t("gal.consent")}
@@ -123,7 +162,17 @@ export default function Galerie() {
         )}
         {msg && <Alert severity="success" sx={{ mb: 2 }}>{msg}</Alert>}
         {err && <Alert severity="error" sx={{ mb: 2 }}>{err}</Alert>}
-        {!active ? null : photos.length === 0 ? (
+
+        {!active ? null : !pret ? (
+          /* Squelettes shimmer pendant la première charge */
+          <ImageList variant="masonry" cols={3} gap={8}>
+            {[220, 160, 200, 180, 240, 150, 190, 210, 170].map((h, k) => (
+              <ImageListItem key={k}>
+                <Skeleton variant="rounded" width="100%" height={h} sx={{ borderRadius: 2 }} />
+              </ImageListItem>
+            ))}
+          </ImageList>
+        ) : photos.length === 0 ? (
           <Box sx={{ textAlign: "center", py: 8, color: "text.secondary" }}>
             <PhotoCameraIcon sx={{ fontSize: 48, opacity: 0.4 }} />
             <Typography mt={1}>{t("gal.empty")}</Typography>
@@ -134,27 +183,57 @@ export default function Galerie() {
               const c = inter?.compteurs?.[p] || {};
               const aime = inter?.mes_likes?.includes(p);
               return (
-                <ImageListItem key={p} sx={{ cursor: "zoom-in", position: "relative" }}
-                  onClick={() => setActif(i)}>
-                  <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
-                    style={{ borderRadius: 8, display: "block", width: "100%" }} />
-                  {/* P3 : likes + commentaires */}
-                  {inter && (
-                    <Stack direction="row" spacing={0.5}
-                      sx={{ position: "absolute", bottom: 6, left: 6 }}>
-                      <Chip size="small" onClick={(e) => aimer(e, p)}
-                        icon={aime
-                          ? <FavoriteIcon sx={{ fontSize: 14, color: "#e0245e !important" }} />
-                          : <FavoriteBorderIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
-                        label={c.likes || 0} aria-label={t("gal.like")}
-                        sx={{ bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
-                      <Chip size="small"
-                        onClick={(e) => { e.stopPropagation(); setCommentairesDe(p); }}
-                        icon={<ChatBubbleOutlineIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
-                        label={c.commentaires || 0} aria-label={t("gal.comments")}
-                        sx={{ bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
-                    </Stack>
-                  )}
+                <ImageListItem key={p} sx={{ position: "relative" }}>
+                  <motion.div
+                    {...entree}
+                    transition={{ duration: 0.4, ease: "easeOut", delay: Math.min(i * 0.03, 0.5) }}
+                    whileHover={reduce ? undefined : { scale: 1.015 }}
+                    onClick={() => onTapPhoto(i, p)}
+                    style={{ position: "relative", cursor: "pointer",
+                      borderRadius: 8, overflow: "hidden" }}>
+                    <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
+                      style={{ display: "block", width: "100%" }} />
+
+                    {/* Cœur d'Instagram sur double-tap */}
+                    <AnimatePresence>
+                      {burst?.nom === p && (
+                        <motion.div key={burst.key}
+                          initial={{ opacity: 0, scale: 0.3 }}
+                          animate={reduce
+                            ? { opacity: [0, 1, 0] }
+                            : { opacity: [0, 1, 1, 0], scale: [0.3, 1.25, 1.1, 1.5] }}
+                          transition={{ duration: 0.8, times: [0, 0.2, 0.5, 1] }}
+                          onAnimationComplete={() => setBurst(null)}
+                          style={{ position: "absolute", inset: 0, display: "flex",
+                            alignItems: "center", justifyContent: "center", pointerEvents: "none" }}>
+                          <FavoriteIcon sx={{ fontSize: 88, color: "#fff",
+                            filter: "drop-shadow(0 2px 12px rgba(0,0,0,0.45))" }} />
+                        </motion.div>
+                      )}
+                    </AnimatePresence>
+
+                    {inter && (
+                      <Stack direction="row" spacing={0.5}
+                        sx={{ position: "absolute", bottom: 6, left: 6 }}>
+                        <motion.div whileTap={{ scale: 0.82 }}>
+                          <Chip size="small"
+                            onClick={(e) => { e.stopPropagation(); basculerLike(p); }}
+                            icon={aime
+                              ? <FavoriteIcon sx={{ fontSize: 14, color: "#e0245e !important" }} />
+                              : <FavoriteBorderIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
+                            label={c.likes || 0} aria-label={t("gal.like")}
+                            sx={{ bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
+                        </motion.div>
+                        <motion.div whileTap={{ scale: 0.82 }}>
+                          <Chip size="small"
+                            onClick={(e) => { e.stopPropagation(); setCommentairesDe(p); }}
+                            icon={<ChatBubbleOutlineIcon sx={{ fontSize: 14, color: "#fff !important" }} />}
+                            label={c.commentaires || 0} aria-label={t("gal.comments")}
+                            sx={{ bgcolor: "rgba(0,0,0,0.55)", color: "#fff", fontWeight: 700 }} />
+                        </motion.div>
+                      </Stack>
+                    )}
+                  </motion.div>
                 </ImageListItem>
               );
             })}
@@ -162,18 +241,17 @@ export default function Galerie() {
         )}
       </Box>
 
-        {/* Boucle virale : chaque invité qui vit la galerie peut devenir
-            organisateur. C'est notre premier canal de croissance (coût nul). */}
-        <Paper elevation={0} sx={{ mt: 4, p: 3, textAlign: "center",
-          bgcolor: "action.hover", borderRadius: 3 }}>
-          <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>
-            {t("gal.viralHook")}
-          </Typography>
-          <Button variant="contained" href="/?ref=galerie"
-            onClick={() => track("viral_cta_clic", { source: "galerie" })}>
-            {t("pub.viralCta")}
-          </Button>
-        </Paper>
+      {/* Boucle virale : chaque invité qui vit la galerie peut devenir organisateur. */}
+      <Paper elevation={0} sx={{ mt: 4, p: 3, textAlign: "center",
+        bgcolor: "action.hover", borderRadius: 3 }}>
+        <Typography variant="subtitle1" sx={{ fontWeight: 600, mb: 1.5 }}>
+          {t("gal.viralHook")}
+        </Typography>
+        <Button variant="contained" href="/?ref=galerie"
+          onClick={() => track("viral_cta_clic", { source: "galerie" })}>
+          {t("pub.viralCta")}
+        </Button>
+      </Paper>
 
       <Lightbox photos={photos} index={actif} setIndex={setActif}
         srcFor={(nom) => galerieImageUrl(id, nom)} />

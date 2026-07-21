@@ -117,7 +117,7 @@ export const en = {
   "gal.add": "Add my photos",
   "gal.empty": "Be the first to share a photo!",
   "gal.added": "{n} photo(s) added. Thank you!",
-  "gal.consent": "By adding a photo, you confirm the people shown agree, and accept that it is shared with the other guests. To have it removed, contact the organizer.",
+  "gal.consent": "By adding a photo, you confirm the people shown agree, and accept that it is shared with the other guests. These photos may be compiled into a printed keepsake book that the organizer can order. To have a photo removed, contact the organizer.",
   "gal.disabled": "The organizer has disabled this event's gallery.",
   "gal.like": "Like",
   "gal.comments": "Comments",
@@ -477,6 +477,7 @@ export const en = {
   "gp.livreOrder": "Order",
   "gp.livreOrdered": "Ordered — your book is being prepared by the printer.",
   "gp.livreSoon": "Ordering will be available soon (print partner being finalized).",
+  "gp.livreConsent": "I confirm I have the right to reproduce these photos in a printed book (consent of the people shown). The book is produced by a print partner.",
 
   "pu.title": "Event photo",
   "pu.desc": "Used at the top of the invitations. Landscape format recommended.",

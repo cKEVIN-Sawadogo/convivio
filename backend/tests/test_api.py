@@ -569,9 +569,17 @@ def test_livre_photo_flux_complet(client, monkeypatch):
     pdf = client.get(f"/api/evenements/{ev['id']}/livre/pdf", headers=_auth(j))
     assert pdf.status_code == 200 and pdf.data.startswith(b"%PDF")
 
-    # Checkout (montant côté serveur) puis confirmation par webhook.
-    ck = client.post(f"/api/evenements/{ev['id']}/livre/checkout", headers=_auth(j))
+    # Sans attestation du droit à l'image : le checkout est REFUSÉ (aucun débit).
+    refus = client.post(f"/api/evenements/{ev['id']}/livre/checkout", headers=_auth(j),
+                        json={})
+    assert refus.status_code == 400
+    assert refus.get_json()["erreur"] == "consentement_impression_requis"
+    # Avec attestation : checkout accepté, consentement horodaté, puis webhook.
+    ck = client.post(f"/api/evenements/{ev['id']}/livre/checkout", headers=_auth(j),
+                     json={"droit_image": True})
     assert ck.status_code == 200
+    assert client.get(f"/api/evenements/{ev['id']}/livre",
+                      headers=_auth(j)).get_json()["commande"]["consentement"] is not None
     ref = ck.get_json()["ref"]
     assert ref.startswith("LIV-") and ck.get_json()["url_paiement"]
     wh = client.post("/api/paiement/webhook", json={"ref": ref})
@@ -612,8 +620,9 @@ def test_livre_checkout_refuse_sans_partenaire(client, monkeypatch):
     # jamais de débit) tant que l'imprimeur n'est pas branché.
     st = client.get(f"/api/evenements/{ev['id']}/livre", headers=_auth(j)).get_json()
     assert st["disponible"] is True and st["commandable"] is False
+    # Attestation fournie : on atteint bien le garde-fou partenaire (503).
     assert client.post(f"/api/evenements/{ev['id']}/livre/checkout",
-                       headers=_auth(j)).status_code == 503
+                       headers=_auth(j), json={"droit_image": True}).status_code == 503
 
 
 def test_livre_devise_non_couverte(client, monkeypatch):

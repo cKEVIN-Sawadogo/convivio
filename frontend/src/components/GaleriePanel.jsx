@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Box, Typography, Button, Stack, ImageList, ImageListItem, Grid, Paper,
   Switch, FormControlLabel, IconButton, Dialog, DialogTitle, DialogContent,
-  DialogActions, Tooltip,
+  DialogActions, Tooltip, Checkbox,
 } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -32,6 +32,8 @@ export default function GaleriePanel({ id, ev, onChange }) {
   // P3 : compteurs d'interactions + modération des commentaires.
   const [inter, setInter] = useState(null);
   const [commentairesDe, setCommentairesDe] = useState(null);
+  // Verrou juridique : attestation du droit à l'image avant de commander.
+  const [droitImage, setDroitImage] = useState(false);
   const lien = `${window.location.origin}/galerie/${id}`;
 
   useEffect(() => { setActive(ev?.galerie_active !== false); }, [ev?.galerie_active]);
@@ -118,6 +120,16 @@ export default function GaleriePanel({ id, ev, onChange }) {
                 {t("gp.livreReady", { n: livre.commande.nb_photos,
                   prix: `${livre.commande.montant} ${livre.devise}` })}
               </Typography>
+              {/* Verrou juridique (droit à l'image) : attestation obligatoire */}
+              {livre.commandable !== false && (
+                <FormControlLabel
+                  sx={{ alignItems: "flex-start", mb: 1 }}
+                  control={<Checkbox size="small" checked={droitImage}
+                    onChange={(e) => setDroitImage(e.target.checked)} sx={{ pt: 0 }} />}
+                  label={<Typography variant="caption" color="text.secondary">
+                    {t("gp.livreConsent")}
+                  </Typography>} />
+              )}
               <Stack direction="row" spacing={1}>
                 <Button size="small" variant="outlined" onClick={async () => {
                   try {
@@ -125,10 +137,11 @@ export default function GaleriePanel({ id, ev, onChange }) {
                     window.open(u, "_blank", "noopener");
                   } catch (x) { toast(x.message, "error"); }
                 }}>{t("gp.livreView")}</Button>
-                <Button size="small" variant="contained" disabled={livre.commandable === false}
+                <Button size="small" variant="contained"
+                  disabled={livre.commandable === false || !droitImage}
                   onClick={async () => {
                   try {
-                    const r = await livreCheckout(id);
+                    const r = await livreCheckout(id, droitImage);
                     window.location.href = r.url_paiement;
                   } catch (x) { toast(x.message, "error"); }
                 }}>{t("gp.livreOrder")}</Button>

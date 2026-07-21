@@ -117,7 +117,7 @@ export const es = {
   "gal.add": "Añadir mis fotos",
   "gal.empty": "¡Sé el primero en compartir una foto!",
   "gal.added": "{n} foto(s) añadida(s). ¡Gracias!",
-  "gal.consent": "Al añadir una foto, confirmas que las personas que aparecen están de acuerdo y aceptas que se comparta con los demás invitados. Para retirarla, contacta al organizador.",
+  "gal.consent": "Al añadir una foto, confirmas que las personas que aparecen están de acuerdo y aceptas que se comparta con los demás invitados. Estas fotos podrán reunirse en un libro de recuerdos impreso que el organizador puede pedir. Para retirar una foto, contacta al organizador.",
   "gal.disabled": "El organizador ha desactivado la galería de este evento.",
   "gal.like": "Me gusta",
   "gal.comments": "Comentarios",
@@ -477,6 +477,7 @@ export const es = {
   "gp.livreOrder": "Pedir",
   "gp.livreOrdered": "Pedido — tu libro está en preparación en la imprenta.",
   "gp.livreSoon": "El pedido estará disponible pronto (socio de impresión en finalización).",
+  "gp.livreConsent": "Declaro tener el derecho de reproducir estas fotos en un libro impreso (consentimiento de las personas que aparecen). El libro lo produce un socio de impresión.",
 
   "pu.title": "Foto del evento",
   "pu.desc": "Se usa en la parte superior de las invitaciones. Se recomienda formato horizontal.",

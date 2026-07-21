@@ -262,8 +262,9 @@ export function empreinteVisiteur(eventId) {
 export function livreStatut(eventId) {
   return req("GET", `/api/evenements/${eventId}/livre`);
 }
-export function livreCheckout(eventId) {
-  return req("POST", `/api/evenements/${eventId}/livre/checkout`);
+export function livreCheckout(eventId, droitImage) {
+  // droit_image : attestation obligatoire du droit à l'image (impression).
+  return req("POST", `/api/evenements/${eventId}/livre/checkout`, { droit_image: droitImage });
 }
 
 // --- RSVP public (l'invité répond via son lien) ---

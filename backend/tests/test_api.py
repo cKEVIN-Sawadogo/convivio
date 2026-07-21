@@ -707,6 +707,16 @@ def test_interactions_like_delike_et_compteurs(client, monkeypatch):
     assert r["compteurs"][nom]["likes"] == 2 and nom in r["mes_likes"]
     # Empreinte manquante : refus.
     assert client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={}).status_code == 400
+    # Battement quasi-live : la signature reflète photos + interactions.
+    p = client.get(f"/api/galerie/{ev['id']}/pouls").get_json()
+    assert p["actif"] is True and p["n"] == 1 and p["i"] == 2
+
+
+def test_pouls_inactif_sans_flag(client):
+    """Sans le flag Mur, le battement renvoie actif=false (client en mode lent)."""
+    j = _inscrire(client, "pouls-off@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    assert client.get(f"/api/galerie/{ev['id']}/pouls").get_json() == {"actif": False}
 
 
 def test_commentaires_moderation_et_galerie_coupee(client, monkeypatch):

@@ -217,6 +217,10 @@ export function publicInviteApercuUrl(eventId, code) {
 export function galerieListe(eventId) {
   return req("GET", `/api/galerie/${eventId}`);
 }
+// Battement quasi-live : compteurs légers sondés toutes les ~3 s.
+export function galeriePouls(eventId) {
+  return req("GET", `/api/galerie/${eventId}/pouls`);
+}
 export function galerieUpload(eventId, file) {
   const fd = new FormData();
   fd.append("photo", file);

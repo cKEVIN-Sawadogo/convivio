@@ -106,6 +106,10 @@ MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD", str(12 * 1024 * 1024)))  # 12 Mo
 RATE_LIMIT_DEFAUT = os.environ.get("RATE_LIMIT_DEFAUT", "1200 per hour")
 RATE_LIMIT_AUTH = os.environ.get("RATE_LIMIT_AUTH", "10 per minute")
 RATE_LIMIT_SCAN = os.environ.get("RATE_LIMIT_SCAN", "120 per minute")
+# Battement quasi-live de la galerie (endpoint /pouls) : lecture triviale de
+# compteurs, sondée toutes les ~3 s. Limite généreuse — plusieurs invités
+# derrière le même Wi-Fi de salle partagent une IP publique.
+RATE_LIMIT_POULS = os.environ.get("RATE_LIMIT_POULS", "1000 per minute")
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 # ARCH-02 : en production multi-workers, un stockage mémoire par worker rend

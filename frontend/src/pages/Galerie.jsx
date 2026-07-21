@@ -5,7 +5,7 @@ import {
 } from "@mui/material";
 import PhotoCameraIcon from "@mui/icons-material/PhotoCamera";
 import { galerieListe, galerieUpload, galerieImageUrl, galerieInteractions,
-  galerieLike, empreinteVisiteur } from "../api/client";
+  galerieLike, galeriePouls, empreinteVisiteur } from "../api/client";
 import Lightbox from "../components/Lightbox";
 import CommentairesDialog from "../components/CommentairesDialog";
 import FavoriteIcon from "@mui/icons-material/Favorite";
@@ -49,11 +49,26 @@ export default function Galerie() {
     } catch { /* silencieux */ }
   };
 
+  // Quasi-live : on sonde un « battement » très léger toutes les 3 s et on ne
+  // recharge vraiment la galerie que si la signature change. Sans le flag Mur,
+  // le battement renvoie actif=false et on retombe sur un rythme lent (~15 s).
   useEffect(() => {
     rafraichir();
-    const t = setInterval(rafraichir, 15000); // live : rafraîchit toutes les 15 s
-    return () => clearInterval(t);
-  }, [rafraichir]);
+    let sig = null, tick = 0;
+    const iv = setInterval(async () => {
+      try {
+        const p = await galeriePouls(id);
+        if (p.actif) {
+          const s = `${p.n}:${p.i}`;
+          if (sig !== null && s !== sig) rafraichir();
+          sig = s;
+        } else if (++tick % 5 === 0) {
+          rafraichir(); // mode lent quand le live n'est pas activé
+        }
+      } catch { /* silencieux */ }
+    }, 3000);
+    return () => clearInterval(iv);
+  }, [id, rafraichir]);
 
   const onFichiers = async (e) => {
     const files = Array.from(e.target.files || []);

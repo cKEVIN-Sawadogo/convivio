@@ -1194,6 +1194,24 @@ def create_app():
         noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
         return jsonify({"photos": noms, "galerie_active": True})
 
+    @app.get("/api/galerie/<evenement_id>/pouls")
+    @limiter.limit(config.RATE_LIMIT_POULS)
+    def galerie_pouls(evenement_id):
+        """Battement quasi-live : compteurs bruts, très bon marché. Le client
+        sonde ceci toutes les ~3 s et ne recharge la galerie QUE si la signature
+        (n photos, n interactions) change. Sans le flag Mur, renvoie actif=false
+        et le client reste sur le rythme lent (15 s) — aucun coût ajouté."""
+        if not config.MUR_SOUVENIRS_ACTIF:
+            return jsonify({"actif": False})
+        from sqlalchemy import func as _func
+        from models import Media, Interaction
+        s = db()
+        n = s.scalar(select(_func.count()).select_from(Media).where(
+            Media.evenement_id == evenement_id, Media.statut == "publie")) or 0
+        i = s.scalar(select(_func.count()).select_from(Interaction).where(
+            Interaction.evenement_id == evenement_id)) or 0
+        return jsonify({"actif": True, "n": int(n), "i": int(i)})
+
     @app.get("/api/galerie/<evenement_id>/<photo>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def galerie_image(evenement_id, photo):

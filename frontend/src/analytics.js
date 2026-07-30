@@ -8,6 +8,11 @@
 //   evenement_cree → invites_importes → premier_envoi_invitation
 // Usage galerie : photo_deposee (+ pages vues /galerie/:id natives Umami)
 // Usage jour J  : pointage_arrivee (mode en_ligne / hors_ligne)
+// Rétention invité (mesure N7, idée « L'invitation qui respire », 2026-07-22) :
+//   invite_lien_reouvert (quand : avant/jour_j/apres · ev : id d'événement) —
+//   l'invité rouvre-t-il son lien RSVP, et quand ? Détection locale (localStorage),
+//   sans PII : ni le code d'invité ni le nom ; l'id d'événement est déjà public
+//   (/e/:id). Lecture : docs/ANALYSE_RETOUR_INVITES.md.
 
 export function track(evenement, donnees) {
   try {

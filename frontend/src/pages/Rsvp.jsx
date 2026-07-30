@@ -10,7 +10,21 @@ import EventAvailableIcon from "@mui/icons-material/EventAvailable";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { rsvpInfo, rsvpRepondre } from "../api/client";
 import { ajouterAuCalendrier } from "../utils/agenda";
+import { track } from "../analytics";
 import { useT } from "../i18n";
+
+// Phase de l'événement au moment où l'invité ouvre son lien — pour savoir NON
+// PAS seulement s'il revient, mais QUAND (la veille ? le matin ? le lendemain ?).
+// Aucune PII : on ne renvoie qu'un mot-clé grossier.
+function phaseEvenement(dateStr) {
+  if (!dateStr) return "inconnu";
+  const d = new Date(`${dateStr}T00:00:00`);
+  if (Number.isNaN(d.getTime())) return "inconnu";
+  const auj = new Date(); auj.setHours(0, 0, 0, 0);
+  if (d > auj) return "avant";
+  if (d < auj) return "apres";
+  return "jour_j";
+}
 
 export default function Rsvp() {
   const { t } = useT();
@@ -33,6 +47,18 @@ export default function Rsvp() {
         setNb(d.invite.rsvp_nb || 0);
         setExtra(d.invite.rsvp_extra || {});
         setTable(d.invite.table || null);
+        // Mesure N7 : l'invité RÉOUVRE-t-il son lien ? Première visite → on pose
+        // un repère local ; visites suivantes → un événement Umami (avec la phase).
+        // Le repère reste sur l'appareil de l'invité (jamais transmis), clé par
+        // (événement, code) pour ne pas confondre deux invités sur un même mobile.
+        try {
+          const cle = `convivio_rsvp_vu_${id}_${code}`;
+          if (localStorage.getItem(cle)) {
+            track("invite_lien_reouvert", { quand: phaseEvenement(d.evenement?.date), ev: id });
+          } else {
+            localStorage.setItem(cle, "1");
+          }
+        } catch { /* localStorage indisponible (navigation privée) : on ignore */ }
       })
       .catch((e) => setErreur(e.message));
   }, [id, code]);

@@ -236,6 +236,15 @@ class Invite(Base):
     rsvp_message: Mapped[str] = mapped_column(Text, default="")
     rsvp_extra: Mapped[str] = mapped_column(Text, default="{}")  # réponses aux questions perso (JSON)
     rsvp_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # « La parole des absents » : le vœu / la bénédiction laissée par celui qui
+    # a répondu NON, à l'instant exact où il vient de le dire. Distinct de
+    # `rsvp_message` (mot générique de celui qui vient) : ce texte-ci est
+    # destiné à être lu, rassemblé, parfois dit à voix haute pendant la
+    # cérémonie. Voir benedictions.py.
+    benediction: Mapped[str] = mapped_column(Text, default="")
+    # Les mariés peuvent retirer un mot déplacé de la page sans l'effacer —
+    # même geste que la modération de la galerie.
+    benediction_masquee: Mapped[bool] = mapped_column(Boolean, default=False)
 
     evenement: Mapped["Evenement"] = relationship(back_populates="invites")
 

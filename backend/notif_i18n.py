@@ -50,6 +50,10 @@ NOTIF = {
         "livre_btn": "Voir et commander mon livre",
         "livre_pied": "Le livre reprend uniquement des photos partagées par vos invités dans la galerie. Vous pouvez en retirer avant de commander.",
         "livre_text": "Les {n} plus belles photos de {titre} ont été rassemblées dans un livre souvenir relié. Commandez-le en un clic pour {prix} depuis votre tableau de bord.",
+        "benediction_subject": "Une bénédiction vous attend 🤲",
+        "benediction_p1": "<b>{auteur}</b> ne pourra pas être parmi vous — mais a tenu à vous laisser ses mots.",
+        "benediction_btn": "Lire les vœux reçus",
+        "benediction_text": "{auteur} ne pourra pas venir, mais vous a laissé un vœu. Retrouvez-le dans votre tableau de bord.",
     },
     "en": {
         "rsvp_subject": "New reply to your invitation",
@@ -91,6 +95,10 @@ NOTIF = {
         "livre_btn": "View and order my book",
         "livre_pied": "The book only uses photos shared by your guests in the gallery. You can remove some before ordering.",
         "livre_text": "The {n} best photos of {titre} have been gathered into a hardcover keepsake book. Order it in one click for {prix} from your dashboard.",
+        "benediction_subject": "A blessing is waiting for you 🤲",
+        "benediction_p1": "<b>{auteur}</b> will not be able to be with you — but wanted to leave you their words.",
+        "benediction_btn": "Read the blessings received",
+        "benediction_text": "{auteur} cannot come, but left you a blessing. Find it in your dashboard.",
     },
     "es": {
         "rsvp_subject": "Nueva respuesta a tu invitación",
@@ -132,6 +140,10 @@ NOTIF = {
         "livre_btn": "Ver y pedir mi libro",
         "livre_pied": "El libro solo usa fotos compartidas por tus invitados en la galería. Puedes retirar algunas antes de pedirlo.",
         "livre_text": "Las {n} mejores fotos de {titre} se han reunido en un libro de recuerdos de tapa dura. Pídelo en un clic por {prix} desde tu panel.",
+        "benediction_subject": "Una bendición te espera 🤲",
+        "benediction_p1": "<b>{auteur}</b> no podrá estar contigo — pero quiso dejarte sus palabras.",
+        "benediction_btn": "Leer las bendiciones recibidas",
+        "benediction_text": "{auteur} no podrá venir, pero te dejó una bendición. Encuéntrala en tu panel.",
     },
     "pt": {
         "rsvp_subject": "Nova resposta ao seu convite",
@@ -173,6 +185,10 @@ NOTIF = {
         "livre_btn": "Ver e encomendar o meu livro",
         "livre_pied": "O livro usa apenas fotos partilhadas pelos seus convidados na galeria. Pode retirar algumas antes de encomendar.",
         "livre_text": "As {n} melhores fotos de {titre} foram reunidas num livro de recordações de capa dura. Encomende-o num clique por {prix} no seu painel.",
+        "benediction_subject": "Uma bênção espera por si 🤲",
+        "benediction_p1": "<b>{auteur}</b> não poderá estar convosco — mas fez questão de vos deixar as suas palavras.",
+        "benediction_btn": "Ler os votos recebidos",
+        "benediction_text": "{auteur} não poderá vir, mas deixou-vos um voto. Encontre-o no seu painel.",
     },
     "ar": {
         "rsvp_subject": "رد جديد على دعوتك",
@@ -214,6 +230,10 @@ NOTIF = {
         "livre_btn": "عرض كتابي وطلبه",
         "livre_pied": "يستخدم الكتاب فقط الصور التي شاركها مدعووك في المعرض. يمكنك إزالة بعضها قبل الطلب.",
         "livre_text": "جُمعت أفضل {n} صورة من {titre} في كتاب ذكريات مجلّد. اطلبه بنقرة واحدة مقابل {prix} من لوحة التحكم.",
+        "benediction_subject": "دعاء ينتظرك 🤲",
+        "benediction_p1": "<b>{auteur}</b> لن يتمكّن من الحضور — لكنه حرص على أن يترك لكم كلماته.",
+        "benediction_btn": "اقرأ الأدعية الواردة",
+        "benediction_text": "{auteur} لن يتمكّن من الحضور، لكنه ترك لكم دعاءً. تجدونه في لوحة التحكم.",
     },
     "zh": {
         "rsvp_subject": "您的邀请收到新回复",
@@ -255,6 +275,10 @@ NOTIF = {
         "livre_btn": "查看并订购我的书",
         "livre_pied": "书中仅使用宾客在相册中分享的照片。订购前您可以移除部分照片。",
         "livre_text": "{titre} 的 {n} 张最佳照片已汇集成一本精装纪念书。在控制台一键订购，仅需 {prix}。",
+        "benediction_subject": "一份祝福正等着您 🤲",
+        "benediction_p1": "<b>{auteur}</b> 无法到场 —— 但坚持要为您留下几句话。",
+        "benediction_btn": "阅读收到的祝福",
+        "benediction_text": "{auteur} 无法前来，但为您留下了一份祝福。请在控制台查看。",
     },
 }
 

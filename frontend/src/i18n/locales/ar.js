@@ -102,6 +102,21 @@ export const ar = {
   "rsvp.viewProgram": "عرض البرنامج",
   "rsvp.greeting": "مرحبًا {name}",
 
+  // كلمة الغائبين — «لا» تصبح بابًا، لا جدارًا.
+  "ed.tabBlessings": "أدعية الغائبين",
+  "absent.title": "سنفتقدك.",
+  "absent.invite": "لن تكون بيننا ذلك اليوم — لكن كلماتك تستطيع أن تكون.",
+  "absent.placeholder": "أمنيتك، دعاؤك…",
+  "absent.send": "أرسل كلماتي",
+  "absent.delivered": "وصلت كلماتك إليهم. شكرًا لك.",
+  "absent.editWords": "تعديل كلماتي",
+  "absent.panelCount": "وردت {n} أمنية، من أصل {a} شخصًا لن يتمكّنوا من الحضور.",
+  "absent.panelNoDeclines": "لم يعتذر أحد عن دعوتك بعد.",
+  "absent.panelEmpty": "لا توجد أمنيات بعد.",
+  "absent.hide": "إخفاء هذه الكلمات",
+  "absent.unhide": "إظهار هذه الكلمات من جديد",
+  "absent.panelPurgeNote": "تُحفظ هذه الكلمات مع قائمة المدعوين وتُحذف معها. صدّرها (CSV) إن أردت الاحتفاظ بها.",
+
   "cagnotte.goal": "الهدف {x}",
   "cagnotte.contributions": "{n} مساهمة",
   "cagnotte.minError": "الحد الأدنى للمبلغ: {min} {devise}",

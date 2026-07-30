@@ -102,6 +102,21 @@ export const fr = {
   "rsvp.viewProgram": "Voir le programme",
   "rsvp.greeting": "Bonjour {name}",
 
+  // La parole des absents — le « non » devient une porte, pas un mur.
+  "ed.tabBlessings": "Vœux des absents",
+  "absent.title": "Vous nous manquerez.",
+  "absent.invite": "Vous ne serez pas parmi nous ce jour-là — mais vos mots, eux, peuvent y être.",
+  "absent.placeholder": "Votre vœu, votre bénédiction…",
+  "absent.send": "Envoyer mes mots",
+  "absent.delivered": "Vos mots leur sont transmis. Merci.",
+  "absent.editWords": "Modifier mes mots",
+  "absent.panelCount": "{n} vœu(x) reçu(s), sur {a} personne(s) qui ne pourront pas venir.",
+  "absent.panelNoDeclines": "Personne n'a encore décliné votre invitation.",
+  "absent.panelEmpty": "Aucun vœu pour l'instant.",
+  "absent.hide": "Masquer ce mot",
+  "absent.unhide": "Réafficher ce mot",
+  "absent.panelPurgeNote": "Ces mots sont conservés avec votre liste d'invités et seront supprimés en même temps qu'elle. Exportez-les (CSV) si vous souhaitez les garder.",
+
   "cagnotte.goal": "objectif {x}",
   "cagnotte.contributions": "{n} contribution(s)",
   "cagnotte.minError": "Montant minimum : {min} {devise}",

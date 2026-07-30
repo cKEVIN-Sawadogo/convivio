@@ -102,6 +102,21 @@ export const en = {
   "rsvp.viewProgram": "View the schedule",
   "rsvp.greeting": "Hello {name}",
 
+  // Words from those who cannot come — the "no" becomes a door, not a wall.
+  "ed.tabBlessings": "Blessings from afar",
+  "absent.title": "We will miss you.",
+  "absent.invite": "You will not be among us that day — but your words can be.",
+  "absent.placeholder": "Your wish, your blessing…",
+  "absent.send": "Send my words",
+  "absent.delivered": "Your words have been passed on. Thank you.",
+  "absent.editWords": "Edit my words",
+  "absent.panelCount": "{n} blessing(s) received, out of {a} who cannot come.",
+  "absent.panelNoDeclines": "Nobody has declined your invitation yet.",
+  "absent.panelEmpty": "No blessings yet.",
+  "absent.hide": "Hide these words",
+  "absent.unhide": "Show these words again",
+  "absent.panelPurgeNote": "These words are kept with your guest list and will be deleted along with it. Export them (CSV) if you wish to keep them.",
+
   "cagnotte.goal": "goal {x}",
   "cagnotte.contributions": "{n} contribution(s)",
   "cagnotte.minError": "Minimum amount: {min} {devise}",

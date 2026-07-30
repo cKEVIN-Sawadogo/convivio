@@ -12,6 +12,7 @@ import { rsvpInfo, rsvpRepondre } from "../api/client";
 import { ajouterAuCalendrier } from "../utils/agenda";
 import { track } from "../analytics";
 import { useT } from "../i18n";
+import ParoleAbsent from "../components/ParoleAbsent";
 
 // Phase de l'événement au moment où l'invité ouvre son lien — pour savoir NON
 // PAS seulement s'il revient, mais QUAND (la veille ? le matin ? le lendemain ?).
@@ -38,6 +39,8 @@ export default function Rsvp() {
   const [envoye, setEnvoye] = useState(false);
   const [charge, setCharge] = useState(false);
   const [table, setTable] = useState(null);
+  // « La parole des absents » : au « non », la page ne se ferme pas.
+  const [benediction, setBenediction] = useState("");
 
   useEffect(() => {
     rsvpInfo(id, code)
@@ -69,6 +72,7 @@ export default function Rsvp() {
     try {
       const r = await rsvpRepondre(id, code, { reponse, nb, message, extra });
       setTable(r?.table || null);
+      setBenediction(r?.benediction || "");
       setEnvoye(true);
     } catch (e) { setErreur(e.message); } finally { setCharge(false); }
   };
@@ -86,6 +90,23 @@ export default function Rsvp() {
   if (!data) return <Cadre><CircularProgress /></Cadre>;
 
   const ev = data.evenement;
+
+  // Le « non » n'est plus un cul-de-sac. Dans nos familles, la bénédiction
+  // d'un absent compte autant que sa présence — parfois plus quand c'est un
+  // aîné. On cueille sa parole à l'instant exact où il vient de dire non.
+  if (envoye && reponse === "absent") {
+    return (
+      <Cadre>
+        <Typography variant="h5" gutterBottom>{t("absent.title")}</Typography>
+        <Typography color="text.secondary">{t("rsvp.savedMsg")}</Typography>
+        <ParoleAbsent id={id} code={code} initial={benediction} />
+        <Button variant="text" size="small" sx={{ mt: 3 }}
+          onClick={() => setEnvoye(false)}>
+          {t("rsvp.edit")}
+        </Button>
+      </Cadre>
+    );
+  }
 
   if (envoye) {
     return (

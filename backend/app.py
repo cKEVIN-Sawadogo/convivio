@@ -24,7 +24,8 @@ from sqlalchemy.exc import IntegrityError
 
 import config
 from db import engine, get_session, init_db
-from models import Compte, Evenement, Invite, Arrivee, Paiement, Table, Contribution, PrintOrder
+from models import (Compte, Evenement, Invite, Arrivee, Paiement, Table,
+                    Contribution, PrintOrder, ClePorte)
 import security as sec
 import payments
 import qr_signing
@@ -578,21 +579,133 @@ def create_app():
     # Scanner délégué : accès par PIN, limité au pointage d'UN événement
     # (la personne à l'entrée n'a pas accès au compte organisateur).
     # ---------------------------------------------------------------
-    def _ev_via_scanner(evenement_id):
-        """Valide le jeton de scanner et renvoie l'événement, sinon None.
+    def _jeton_scanner_recu():
+        """Le jeton de scanner présenté par la requête courante.
 
-        SEC-03 : le jeton se transmet par en-tête X-Scanner-Token (ou corps
-        JSON). Le paramètre d'URL ?token= reste accepté par rétrocompatibilité
-        mais est déprécié : une URL finit dans les logs serveur/proxy et
+        SEC-03 : il se transmet par en-tête X-Scanner-Token (ou corps JSON).
+        Le paramètre d'URL ?token= reste accepté par rétrocompatibilité mais
+        est déprécié : une URL finit dans les logs serveur/proxy et
         l'historique du navigateur.
         """
         data = request.get_json(force=True, silent=True) or {}
-        token = (request.headers.get("X-Scanner-Token", "")
-                 or data.get("token") or request.args.get("token", ""))
+        return (request.headers.get("X-Scanner-Token", "")
+                or data.get("token") or request.args.get("token", ""))
+
+    def _ev_via_scanner(evenement_id):
+        """Valide le jeton de scanner et renvoie l'événement, sinon None.
+
+        Trousseau : si le jeton porte une clé, celle-ci doit être encore
+        valable — c'est ce qui rend la révocation immédiate (en ligne). Un
+        jeton SANS clé reste accepté : c'est le chemin du PIN historique, et
+        il ne doit jamais cesser de fonctionner. Une clé qui tombe ne ferme
+        pas la porte.
+        """
+        token = _jeton_scanner_recu()
         ev_id = sec.lire_jeton_scanner(token) if token else None
         if ev_id != evenement_id:
             return None
+        cle_id, cle_version = sec.lire_cle_scanner(token)
+        if cle_id:
+            import trousseau
+            if not trousseau.valider_porteur(db(), cle_id, cle_version):
+                return None
         return db().get(Evenement, evenement_id)
+
+    def _cle_du_scanner():
+        """Identifiant de la clé qui pointe, ou "" si c'est le PIN historique."""
+        cle_id, _ = sec.lire_cle_scanner(_jeton_scanner_recu())
+        return cle_id or ""
+
+    # ---------------------------------------------------------------
+    # Le trousseau : confier la porte sans donner un code partagé.
+    # Voir trousseau.py.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/cles")
+    @sec.tenant_required
+    def lister_cles(evenement_id):
+        """Qui tient quelle clé, laquelle scanne en ce moment."""
+        import trousseau
+        return jsonify(trousseau.lister(db(), evenement_id))
+
+    @app.post("/api/evenements/<evenement_id>/cles")
+    @sec.tenant_required
+    def creer_cle(evenement_id):
+        """Crée une clé et renvoie le QR à tendre — affiché sur l'écran de l'organisateur."""
+        import trousseau
+        data = request.get_json(force=True, silent=True) or {}
+        cle = trousseau.creer(db(), evenement_id, data.get("nom"))
+        return jsonify({**cle.to_dict(),
+                        "invitation": trousseau.invitation(
+                            cle, g.evenement.date_ceremonie)}), 201
+
+    @app.get("/api/evenements/<evenement_id>/cles/<cle_id>/qr.png")
+    @sec.tenant_required
+    def cle_qr(evenement_id, cle_id):
+        """Le QR à tendre, affiché sur l'écran de l'organisateur.
+
+        Rendu côté serveur : `qrcode` est déjà là (c'est la brique du produit),
+        et le front n'a pas de générateur — zéro dépendance de plus, comme
+        l'exige la charte. La route est protégée par `tenant_required` : seul
+        l'organisateur peut afficher la clé qu'il s'apprête à confier.
+        """
+        import qrcode
+        import trousseau
+        s = db()
+        cle = s.get(ClePorte, cle_id)
+        if not cle or cle.evenement_id != evenement_id:
+            return jsonify({"erreur": "Clé introuvable"}), 404
+        # Le QR encode une URL, pas un jeton nu : l'agent le scanne avec
+        # l'appareil photo de son téléphone, la page s'ouvre, le scanner
+        # démarre — déjà nommé. Aucune application à installer, aucune
+        # explication à donner à 19h15 dans un hall bondé.
+        jeton = trousseau.invitation(cle, g.evenement.date_ceremonie)
+        url = f"{config.PUBLIC_BASE_URL}/cle/{evenement_id}?i={jeton}"
+        img = qrcode.make(url, box_size=8, border=2)
+        buf = _io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        reponse = send_file(buf, mimetype="image/png")
+        # Jamais en cache : l'invitation ne vit que quelques minutes.
+        reponse.headers["Cache-Control"] = "no-store"
+        return reponse
+
+    @app.post("/api/evenements/<evenement_id>/cles/<cle_id>/reprendre")
+    @sec.tenant_required
+    def reprendre_cle(evenement_id, cle_id):
+        """« Reprendre la clé » — silencieux, personnel, sans vexer personne."""
+        import trousseau
+        s = db()
+        cle = s.get(ClePorte, cle_id)
+        if not cle or cle.evenement_id != evenement_id:
+            return jsonify({"erreur": "Clé introuvable"}), 404
+        trousseau.reprendre(s, cle)
+        return jsonify(cle.to_dict())
+
+    @app.post("/api/cle/<evenement_id>/reclamer")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def reclamer_cle(evenement_id):
+        """L'agent scanne le QR de l'organisateur : la clé adopte son téléphone.
+
+        Public par nécessité — l'agent n'a pas de compte, c'est tout l'intérêt.
+        Ce qui protège, c'est la signature du QR, sa durée de cinq minutes, et
+        la liaison à l'appareil au premier usage.
+        """
+        import trousseau
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        cle, erreur = trousseau.reclamer(s, data.get("invitation"),
+                                         data.get("empreinte"))
+        if erreur:
+            return jsonify({"erreur": erreur}), 403
+        if cle.evenement_id != evenement_id:
+            return jsonify({"erreur": "Clé introuvable"}), 403
+        ev = s.get(Evenement, evenement_id)
+        total = s.scalar(select(func.count()).select_from(Invite)
+                         .where(Invite.evenement_id == evenement_id)) or 0
+        return jsonify({"token": trousseau.jeton_scanner(cle, ev.date_ceremonie),
+                        "nom": cle.nom,
+                        "titre": types_evenement.titre_evenement(ev.to_dict()),
+                        "total": total})
 
     @app.post("/api/scan/<evenement_id>/ouvrir")
     @limiter.limit(config.RATE_LIMIT_AUTH)
@@ -672,7 +785,12 @@ def create_app():
             presents = max(1, int(data.get("presents") or 1))
         except (TypeError, ValueError):
             presents = 1
+        # Chaque arrivée porte la clé qui l'a laissée entrer. Le lendemain,
+        # « qui a fait entrer les 14 personnes hors liste ? » a une réponse.
+        # Finalité écrite : attribution, JAMAIS surveillance — aucun écran de
+        # « productivité par agent » ne doit naître de cette colonne.
         s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
+                      cle_id=_cle_du_scanner(),
                       heure_arrivee=data.get("heure", ""), nb_presents=presents))
         try:
             s.commit()

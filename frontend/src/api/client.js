@@ -154,6 +154,38 @@ async function reqPublic(method, path, body, scannerToken) {
   if (!res.ok) throw new Error(data.erreur || `Erreur ${res.status}`);
   return data;
 }
+// --- Le trousseau : confier la porte sans donner un code partagé ---
+export function listerCles(eventId) {
+  return req("GET", `/api/evenements/${eventId}/cles`);
+}
+
+export function creerCle(eventId, nom) {
+  return req("POST", `/api/evenements/${eventId}/cles`, { nom });
+}
+
+export function reprendreCle(eventId, cleId) {
+  return req("POST", `/api/evenements/${eventId}/cles/${cleId}/reprendre`);
+}
+
+// L'agent n'a pas de compte : appel public. Ce qui protège, c'est la
+// signature du QR, ses 5 minutes de validité, et la liaison à l'appareil.
+export function reclamerCle(eventId, invitation, empreinte) {
+  return reqPublic("POST", `/api/cle/${eventId}/reclamer`, { invitation, empreinte });
+}
+
+// Identifiant d'appareil, stable et local. Jamais envoyé en clair au serveur :
+// il y est haché (voir trousseau.empreinte_appareil).
+export function empreinteAppareil() {
+  const CLE = "convivio_appareil";
+  let v = localStorage.getItem(CLE);
+  if (!v) {
+    v = (crypto.randomUUID ? crypto.randomUUID() : String(Math.random()).slice(2))
+      + "-" + Date.now();
+    localStorage.setItem(CLE, v);
+  }
+  return v;
+}
+
 export function scanOuvrir(eventId, pin) {
   return reqPublic("POST", `/api/scan/${eventId}/ouvrir`, { pin });
 }

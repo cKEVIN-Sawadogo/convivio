@@ -97,15 +97,26 @@ def _echeance_evenement(date_ceremonie):
     return (minuit + timedelta(hours=_MARGE_APRES_H)).timestamp()
 
 
-def generer_jeton_scanner(evenement_id: str, date_ceremonie: str = "") -> str:
+def generer_jeton_scanner(evenement_id: str, date_ceremonie: str = "",
+                          cle_id: str = "", cle_version: int = 0) -> str:
+    """Jeton de pointage. `cle_id` est renseigné quand il vient du trousseau.
+
+    Un jeton SANS clé reste parfaitement valide : c'est le chemin du PIN
+    historique, et il ne doit jamais cesser de fonctionner (une clé qui tombe
+    ne ferme pas la porte).
+    """
     charge = {"ev": evenement_id}
     fin = _echeance_evenement(date_ceremonie)
     if fin is not None:
         charge["fin"] = int(fin)
+    if cle_id:
+        charge["cle"] = cle_id
+        charge["cv"] = int(cle_version or 0)
     return _scanner_serializer.dumps(charge)
 
 
-def lire_jeton_scanner(jeton: str):
+def _charge_jeton_scanner(jeton: str):
+    """Contenu vérifié du jeton, ou None. Usage interne."""
     from datetime import datetime, timezone
     try:
         data = _scanner_serializer.loads(jeton, max_age=config.TOKEN_SCANNER_TTL)
@@ -116,7 +127,20 @@ def lire_jeton_scanner(jeton: str):
     fin = data.get("fin")
     if fin and datetime.now(timezone.utc).timestamp() > float(fin):
         return None
-    return data.get("ev")
+    return data
+
+
+def lire_jeton_scanner(jeton: str):
+    data = _charge_jeton_scanner(jeton)
+    return data.get("ev") if data else None
+
+
+def lire_cle_scanner(jeton: str):
+    """(cle_id, cle_version) porté par le jeton, ou ("", 0) s'il vient d'un PIN."""
+    data = _charge_jeton_scanner(jeton)
+    if not data:
+        return "", 0
+    return data.get("cle", ""), int(data.get("cv", 0))
 
 
 def _extraire_jeton():

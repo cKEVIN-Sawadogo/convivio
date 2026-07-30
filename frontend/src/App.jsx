@@ -25,6 +25,7 @@ const Confidentialite = lazy(importeurs.Confidentialite);
 const Conditions = lazy(importeurs.Conditions);
 const Landing = lazy(importeurs.Landing);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
+const ClePorte = lazy(importeurs.ClePorte);
 
 
 function Protected({ children }) {
@@ -68,6 +69,8 @@ export default function App() {
         <Route path="/confidentialite" element={<Confidentialite />} />
         <Route path="/conditions" element={<Conditions />} />
         <Route path="/scan/:id" element={<ScannerAcces />} />
+        {/* Le trousseau : l'agent arrive ici en scannant le QR tendu. */}
+        <Route path="/cle/:id" element={<ClePorte />} />
         <Route
           path="/evenements/:id/scanner"
           element={

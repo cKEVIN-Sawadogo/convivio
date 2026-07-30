@@ -31,6 +31,7 @@ export const importeurs = {
   Conditions: () => import("../pages/Conditions"),
   Landing: () => import("../pages/Landing"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
+  ClePorte: () => import("../pages/ClePorte"),
 };
 
 // 2) Association chemin → page, pour le préchargement au survol d'un lien.

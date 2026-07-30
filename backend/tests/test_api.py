@@ -107,7 +107,9 @@ def _cle(client, jeton, ev_id):
 def test_scanner_delegue(client):
     j = _inscrire(client, "deleg@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"pin_orga": "4321"})
+    # « 4321 » est désormais refusé (suite décroissante) : on prend un code qui
+    # tient. Voir pin_porte.py — hygiène de porte du 2026-07-29.
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"pin_orga": "7314"})
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "X", "code": "SC1"})
     cle = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()["cle_hmac"]
@@ -115,7 +117,7 @@ def test_scanner_delegue(client):
     # Mauvais PIN -> refus (sans aucune authentification)
     assert client.post(f"/api/scan/{ev['id']}/ouvrir", json={"pin": "0000"}).status_code == 403
     # Bon PIN -> jeton de scanner
-    r = client.post(f"/api/scan/{ev['id']}/ouvrir", json={"pin": "4321"})
+    r = client.post(f"/api/scan/{ev['id']}/ouvrir", json={"pin": "7314"})
     assert r.status_code == 200
     token = r.get_json()["token"]
     # Vérifier + confirmer via le jeton délégué
@@ -1100,3 +1102,104 @@ def test_rapport_pdf(client):
     assert r.status_code == 200
     assert r.headers["Content-Type"].startswith("application/pdf")
     assert r.get_data()[:4] == b"%PDF"
+
+
+# ---------------------------------------------------------------------------
+# Hygiène du code de porte (pin_porte.py) — finition registre A
+# ---------------------------------------------------------------------------
+def test_pin_porte_jamais_valeur_usine(client):
+    """Un événement neuf ne part JAMAIS avec `0000`."""
+    import pin_porte
+    j = _inscrire(client, "pin-neuf@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    assert ev["pin_orga"] != "0000"
+    assert not pin_porte.est_faible(ev["pin_orga"])
+    assert ev["pin_faible"] is False
+    # Le PIN choisi explicitement à la création est respecté.
+    ev2 = client.post("/api/evenements", headers=_auth(j),
+                      json={"pin_orga": "7314"}).get_json()
+    assert ev2["pin_orga"] == "7314"
+
+
+def test_pin_porte_refuse_les_codes_triviaux(client):
+    j = _inscrire(client, "pin-faible@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for mauvais in ("0000", "1234", "9876", "5555", "12", "abcd", ""):
+        r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                         json={"pin_orga": mauvais})
+        assert r.status_code == 400, f"{mauvais} aurait dû être refusé"
+        # Le message explique POURQUOI : un refus incompris se contourne.
+        assert r.get_json()["erreur"]
+    # Un code correct passe.
+    r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                     json={"pin_orga": "8305"})
+    assert r.status_code == 200 and r.get_json()["pin_orga"] == "8305"
+
+
+def test_pin_porte_signale_les_evenements_anciens(client):
+    """Un `0000` déjà en base est signalé, jamais changé dans le dos."""
+    from db import get_session
+    from models import Evenement
+    j = _inscrire(client, "pin-legacy@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    s = get_session()
+    s.get(Evenement, ev["id"]).pin_orga = "0000"   # simule l'existant
+    s.commit()
+    vu = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
+    assert vu["pin_orga"] == "0000"      # on n'a rien réécrit
+    assert vu["pin_faible"] is True      # mais l'interface est prévenue
+
+
+def test_porte_ne_voit_pas_le_telephone_ni_les_messages(client):
+    """Le jeton scanner délégué donne le strict nécessaire au geste.
+
+    L'agent de porte est souvent un cousin ou un placeur embauché : il doit
+    faire entrer et placer, pas lire le téléphone de 200 personnes ni leurs
+    réponses aux questions personnalisées (parfois des données de santé).
+    """
+    j = _inscrire(client, "porte-mini@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"pin_orga": "8305",
+                       "questions_rsvp": [{"label": "Allergies", "type": "texte"}]})
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Traore", "prenom": "Awa", "code": "PT1",
+                      "telephone": "+22670000000"})
+    questions = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)) \
+        .get_json()["questions_rsvp"]
+    client.post(f"/api/rsvp/{ev['id']}/PT1",
+                json={"reponse": "present", "message": "Bravo !",
+                      "extra": {questions[0]["id"]: "arachide"}})
+
+    cle = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()["cle_hmac"]
+    qr = qr_signing.encoder_qr({"c": "PT1", "n": "Traore", "p": "Awa", "acc": []}, cle)
+    token = client.post(f"/api/scan/{ev['id']}/ouvrir",
+                        json={"pin": "8305"}).get_json()["token"]
+    vu = client.post(f"/api/scan/{ev['id']}/verifier",
+                     json={"qr": qr, "token": token}).get_json()["invite"]
+
+    # Ce qu'il faut pour tenir la porte...
+    assert vu["nom"] == "Traore" and vu["prenom"] == "Awa"
+    assert "rsvp_nb" in vu
+    # ... et rien de plus.
+    for interdit in ("telephone", "rsvp_message", "rsvp_extra"):
+        assert interdit not in vu, f"{interdit} ne doit pas sortir côté porte"
+
+    # L'organisateur connecté, lui, garde la fiche complète.
+    complet = client.post(f"/api/evenements/{ev['id']}/verifier-qr",
+                          headers=_auth(j), json={"qr": qr}).get_json()["invite"]
+    assert complet["telephone"] == "+22670000000"
+
+
+def test_jeton_scanner_meurt_avec_la_fete(client):
+    """Le jeton est borné par la fenêtre de l'événement, pas seulement par 16 h."""
+    import security as sec
+    # Événement passé : un jeton émis maintenant est déjà hors fenêtre.
+    perime = sec.generer_jeton_scanner("EV1", "2020-01-01")
+    assert sec.lire_jeton_scanner(perime) is None
+    # Événement à venir : le jeton fonctionne.
+    from datetime import datetime, timezone, timedelta
+    demain = (datetime.now(timezone.utc) + timedelta(days=1)).strftime("%Y-%m-%d")
+    assert sec.lire_jeton_scanner(sec.generer_jeton_scanner("EV1", demain)) == "EV1"
+    # Sans date : comportement historique (durée fixe), jamais un refus.
+    assert sec.lire_jeton_scanner(sec.generer_jeton_scanner("EV1", "")) == "EV1"

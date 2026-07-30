@@ -65,16 +65,58 @@ def lire_jeton_reset(jeton: str):
 
 
 # --- Jeton « scanner délégué » : limité à un événement, fonction pointage ---
-def generer_jeton_scanner(evenement_id: str) -> str:
-    return _scanner_serializer.dumps({"ev": evenement_id})
+#
+# Hygiène de porte (2026-07-29) : le jeton ne vivait que sur une durée fixe de
+# 16 h, sans rapport avec l'événement. Un code de porte qui fuite trois mois
+# avant la noce ouvrait donc une session pleine et entière, n'importe quand.
+# Désormais le jeton porte aussi une échéance calée sur la fête elle-même :
+# il meurt à la fin de la nuit, et pas plus tard.
+#
+# Le fuseau horaire n'est pas encore en base (`date_ceremonie` est une chaîne
+# nue) : on prend donc une marge franche de part et d'autre plutôt que de
+# deviner. Mieux vaut un jeton qui vit quelques heures de trop qu'un agent
+# bloqué à la porte — la règle d'or du registre A.
+# Marge après l'événement : assez large pour couvrir la nuit dans n'importe
+# quel fuseau (UTC−12 à UTC+14). On ne borne PAS l'ouverture anticipée : un
+# organisateur teste son matériel des semaines avant, et la durée fixe de 16 h
+# depuis l'émission suffit déjà à tuer un jeton ouvert trop tôt.
+_MARGE_APRES_H = 36
+
+def _echeance_evenement(date_ceremonie):
+    """Horodatage (epoch) de fin de validité d'après la date de l'événement.
+
+    Retourne None si la date est absente ou illisible : on retombe alors sur
+    le comportement historique (durée fixe), jamais sur un refus.
+    """
+    from datetime import datetime, timezone, timedelta
+    try:
+        annee, mois, jour = (int(x) for x in str(date_ceremonie).split("-"))
+        minuit = datetime(annee, mois, jour, tzinfo=timezone.utc)
+    except (ValueError, AttributeError, TypeError):
+        return None
+    return (minuit + timedelta(hours=_MARGE_APRES_H)).timestamp()
+
+
+def generer_jeton_scanner(evenement_id: str, date_ceremonie: str = "") -> str:
+    charge = {"ev": evenement_id}
+    fin = _echeance_evenement(date_ceremonie)
+    if fin is not None:
+        charge["fin"] = int(fin)
+    return _scanner_serializer.dumps(charge)
 
 
 def lire_jeton_scanner(jeton: str):
+    from datetime import datetime, timezone
     try:
         data = _scanner_serializer.loads(jeton, max_age=config.TOKEN_SCANNER_TTL)
-        return data.get("ev")
     except (BadSignature, SignatureExpired):
         return None
+    # Deux bornes cumulatives : la durée depuis l'émission (ci-dessus) ET la
+    # fenêtre de l'événement (ci-dessous). La plus courte gagne.
+    fin = data.get("fin")
+    if fin and datetime.now(timezone.utc).timestamp() > float(fin):
+        return None
+    return data.get("ev")
 
 
 def _extraire_jeton():

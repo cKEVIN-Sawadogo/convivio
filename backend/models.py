@@ -185,6 +185,12 @@ class Evenement(Base):
         if avec_secrets:
             d["pin_orga"] = self.pin_orga
             d["cle_hmac"] = self.cle_hmac
+            # Événements créés avant l'hygiène de porte : ils peuvent encore
+            # porter la valeur d'usine `0000`. On ne change RIEN dans leur dos
+            # (l'organisateur l'a peut-être noté quelque part) — on le signale,
+            # et l'interface insiste. Voir pin_porte.py.
+            import pin_porte
+            d["pin_faible"] = pin_porte.est_faible(self.pin_orga)
         return d
 
     def purge_prevue(self, quoi="invites"):
@@ -256,6 +262,33 @@ class Invite(Base):
             "rsvp_message": self.rsvp_message,
             "rsvp_extra": _charger_json(self.rsvp_extra, {}),
             "table_id": self.table_id,
+        }
+
+    def to_dict_porte(self):
+        """Vue MINIMALE pour l'agent à la porte (jeton scanner délégué).
+
+        Le porteur du code de porte n'est pas l'organisateur : c'est souvent un
+        cousin ou un placeur embauché pour la soirée. Il a besoin de savoir qui
+        entre et où l'asseoir — pas de lire le téléphone de 200 personnes, ni
+        le mot qu'elles ont laissé aux mariés, ni leurs réponses aux questions
+        personnalisées (allergies, régime : parfois des données de santé).
+
+        Principe de minimisation (RGPD art. 5(1)(c)) appliqué à un rôle, pas
+        seulement à un stockage. Ce qui n'est pas nécessaire au geste ne sort
+        pas de la base.
+        """
+        return {
+            "id": self.id,
+            "code": self.code,
+            "nom": self.nom,
+            "prenom": self.prenom,
+            "cote": self.cote,
+            # Combien de personnes sont attendues sous ce QR : l'agent doit
+            # pouvoir compter ceux qui se présentent.
+            "accompagnants_max": self.accompagnants_max or len(
+                json.loads(self.accompagnants or "[]")),
+            "rsvp_reponse": self.rsvp_reponse,
+            "rsvp_nb": self.rsvp_nb,
         }
 
 

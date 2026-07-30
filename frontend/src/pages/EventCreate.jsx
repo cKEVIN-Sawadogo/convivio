@@ -12,6 +12,7 @@ import LieuPicker from "../components/LieuPicker";
 import PageHeader from "../components/PageHeader";
 import { useT } from "../i18n";
 import { track } from "../analytics";
+import { pinFaible } from "../utils/pin";
 
 export default function EventCreate() {
   const { t, langue } = useT();
@@ -20,7 +21,10 @@ export default function EventCreate() {
   const [type, setType] = useState("mariage");
   const [form, setForm] = useState({
     nom_marie: "", nom_mariee: "", titre: "", sous_titre: "",
-    lieu_ceremonie: "", lieu_reception: "", pin_orga: "0000",
+    // Le code de porte part VIDE : laissé tel quel, le serveur en tire un au
+    // sort. On ne propose plus « 0000 » — une valeur d'usine pré-remplie est
+    // une valeur d'usine qu'on emporte à la noce.
+    lieu_ceremonie: "", lieu_reception: "", pin_orga: "",
   });
   // Paiements traités par Stripe : devise fixée à CAD (carte, tout réseau).
   // Plus de choix de devise demandé à l'organisateur. Le jour où CinetPay
@@ -49,7 +53,12 @@ export default function EventCreate() {
     }
     if (!date || !date.isValid()) er.date = t("create.errDateInvalid");
     else if (date.isBefore(dayjs().startOf("day"))) er.date = t("create.errDateFuture");
-    if (form.pin_orga && !/^\d{4}$/.test(form.pin_orga)) er.pin_orga = t("create.errPin");
+    // Champ vide = code tiré au sort côté serveur (le bon défaut). S'il est
+    // rempli, il doit tenir : 4 chiffres, et pas une suite ni une répétition.
+    if (form.pin_orga) {
+      if (!/^\d{4}$/.test(form.pin_orga)) er.pin_orga = t("create.errPin");
+      else if (pinFaible(form.pin_orga)) er.pin_orga = t("create.errPinWeak");
+    }
     setErreurs(er);
     return Object.keys(er).length === 0;
   };

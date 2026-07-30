@@ -32,6 +32,7 @@ import storage
 import types_evenement
 import mailer
 import notif_i18n
+import pin_porte
 
 
 def create_app():
@@ -332,7 +333,10 @@ def create_app():
             langue=(data.get("langue") or "fr"),
             couleur_primaire=data.get("couleur_primaire") or dsg["primaire"],
             couleur_secondaire=data.get("couleur_secondaire") or dsg["secondaire"],
-            pin_orga=data.get("pin_orga", "0000"),
+            # Le vrai correctif de l'hygiène de porte : on ne donne JAMAIS la
+            # valeur d'usine. Plutôt que d'espérer que l'organisateur remplace
+            # `0000`, il reçoit d'emblée un code tiré au sort (pin_porte.py).
+            pin_orga=(data.get("pin_orga") or pin_porte.generer()),
             devise=(data.get("devise") or config.DEVISE).upper(),
             cle_hmac=config.cle_hmac_nouvelle(),  # cle UNIQUE par evenement
             plan="gratuit",
@@ -352,6 +356,13 @@ def create_app():
     @sec.tenant_required
     def modifier_evenement(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
+        # Code de porte : on refuse les codes triviaux AVANT l'événement, avec
+        # un message qui explique pourquoi (un refus incompris se contourne).
+        # Jamais de blocage le jour J — voir pin_porte.py.
+        if "pin_orga" in data:
+            ok, message = pin_porte.valider(data["pin_orga"])
+            if not ok:
+                return jsonify({"erreur": message}), 400
         for champ in ("type", "titre", "sous_titre",
                      "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
                      "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id", "police",
@@ -597,7 +608,11 @@ def create_app():
             return jsonify({"erreur": "Code PIN incorrect"}), 403
         total = s.scalar(select(func.count()).select_from(Invite)
                          .where(Invite.evenement_id == evenement_id)) or 0
-        return jsonify({"token": sec.generer_jeton_scanner(evenement_id),
+        # Le jeton meurt à la fin de la nuit de l'événement, et au plus tard
+        # TOKEN_SCANNER_TTL après son émission : un code de porte qui fuite
+        # trois mois avant n'ouvre plus une session pleine et entière.
+        return jsonify({"token": sec.generer_jeton_scanner(evenement_id,
+                                                           ev.date_ceremonie),
                         "titre": types_evenement.titre_evenement(ev.to_dict()),
                         "total": total})
 
@@ -630,7 +645,11 @@ def create_app():
         return jsonify({
             "autorise": deja is None,
             "raison": "deja_scanne" if deja else "ok",
-            "invite": inv.to_dict(),
+            # Vue « porte » : ni téléphone, ni message RSVP, ni réponses aux
+            # questions personnalisées. L'agent voit ce qu'il lui faut pour
+            # faire entrer et placer — rien de plus. L'organisateur connecté,
+            # lui, garde la fiche complète (route /verifier-qr).
+            "invite": inv.to_dict_porte(),
             "table": table.nom if table else None,
             "accompagnants": inv.rsvp_nb or 0,
         })

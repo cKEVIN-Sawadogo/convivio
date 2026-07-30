@@ -469,7 +469,10 @@ function PartageDialog({ id, ev, ouvert, onClose }) {
         </Stack>
         <Typography variant="body2">
           {t("ed.pinLabel")} <b>{ev?.pin_orga || "—"}</b>
-          {(!ev?.pin_orga || ev?.pin_orga === "0000") && (
+          {/* `pin_faible` vient du serveur (pin_porte.est_faible) : il couvre
+              la valeur d'usine mais aussi les suites et les répétitions, et
+              reste vrai pour les événements créés avant cette hygiène. */}
+          {(!ev?.pin_orga || ev?.pin_faible) && (
             <Typography component="span" variant="caption" color="warning.main" sx={{ ml: 1 }}>
               {t("ed.pinCustomize")}
             </Typography>

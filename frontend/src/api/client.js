@@ -131,6 +131,22 @@ export function importerConfirmer(eventId, invites) {
   return req("POST", `/api/evenements/${eventId}/invites/importer/confirmer`, { invites });
 }
 
+// --- Carnet de reprise (« Ceux qui sont venus ») ---
+// Troisième source d'import, à côté d'Excel et du PDF : un événement
+// précédent du même compte, qualifié par qui a franchi la porte.
+export function carnetSources(eventId) {
+  return req("GET", `/api/evenements/${eventId}/carnet/sources`);
+}
+
+export function carnetApercu(eventId, sourceId, filtre = "venus") {
+  // « Je choisis » est un affinage d'interface : le serveur renvoie tout le
+  // monde, et c'est l'organisateur qui décoche dans l'écran de confirmation.
+  // Le serveur ne décide jamais qui inviter.
+  const cote_serveur = filtre === "tous_choix" ? "tous" : filtre;
+  return req("POST", `/api/evenements/${eventId}/carnet/${sourceId}/apercu`,
+    { filtre: cote_serveur });
+}
+
 // --- Scanner jour J (organisateur connecté) ---
 export function verifierQr(eventId, qr) {
   return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr });

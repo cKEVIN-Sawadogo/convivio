@@ -550,6 +550,51 @@ def create_app():
         return jsonify({"ajoutes": ajoutes, "ignores_quota": ignores_quota})
 
     # ---------------------------------------------------------------
+    # Carnet de reprise : repartir d'un événement précédent du même compte
+    # (« Ceux qui sont venus »). Troisième source d'import, à côté d'Excel
+    # et du PDF — même écran de confirmation, même geste. Voir carnet.py.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/carnet/sources")
+    @sec.tenant_required
+    def carnet_sources(evenement_id):
+        """Les autres événements du compte dans lesquels il reste des invités.
+
+        Lecture pure, intra-purge : on ne voit que ce qui est déjà en base,
+        sous le même responsable de traitement. Rien de nouveau n'est stocké.
+        """
+        import carnet
+        return jsonify(carnet.sources_reprise(db(), g.compte.id, exclure_id=evenement_id))
+
+    @app.post("/api/evenements/<evenement_id>/carnet/<source_id>/apercu")
+    @sec.tenant_required
+    def carnet_apercu(evenement_id, source_id):
+        """Aperçu d'une reprise. N'enregistre rien (comme l'import fichier).
+
+        La sortie a exactement la forme de `imports.valider()` : l'écran
+        d'aperçu-avant-confirmation existant l'affiche sans modification, et
+        c'est `/invites/importer/confirmer` qui enregistre ensuite.
+        """
+        import carnet
+        import imports
+        s = db()
+        source = s.get(Evenement, source_id)
+        # Isolation multi-tenant : on ne reprend que dans SES propres
+        # événements. Même réponse pour « inexistant » et « pas à moi ».
+        if not source or source.compte_id != g.compte.id or source.id == evenement_id:
+            return jsonify({"erreur": "Événement introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        filtre = data.get("filtre") or "venus"
+        rapport = imports.valider(carnet.invites_reprises(s, source_id, filtre))
+        # Le compliment qu'on fait à quelqu'un sur sa propre vie : « 142 sont
+        # venues ». Ce n'est pas une statistique, c'est ce qui donne son sens
+        # à l'écran — donc il voyage avec l'aperçu.
+        rapport["source"] = {"id": source.id, "titre": carnet._titre(source),
+                             "date": source.date_ceremonie or "",
+                             **carnet._stats_source(s, source_id)}
+        rapport["filtre"] = filtre
+        return jsonify(rapport)
+
+    # ---------------------------------------------------------------
     # Design : themes, palette auto, apercu live
     # ---------------------------------------------------------------
     @app.get("/api/themes")

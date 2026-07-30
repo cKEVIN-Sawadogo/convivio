@@ -27,6 +27,7 @@ import { useToast } from "../components/Toast";
 import InvitationsTab from "../components/InvitationsTab";
 import PhotoUpload from "../components/PhotoUpload";
 import ImportInvites from "../components/ImportInvites";
+import ReprendreInvites from "../components/ReprendreInvites";
 import AnimatedNumber from "../components/AnimatedNumber";
 import LieuPicker from "../components/LieuPicker";
 import GaleriePanel from "../components/GaleriePanel";
@@ -619,6 +620,9 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
             onClick={async () => { try { await exporterInvitesCsv(id); } catch (e) { toast(e.message, "error"); } }}>
             {t("ed.csv")}
           </Button>
+          {/* Troisième source d'import : le carnet. Ne s'affiche que si le
+              compte a déjà un autre événement avec des invités en base. */}
+          <ReprendreInvites id={id} onChange={onChange} />
           <ImportInvites id={id} onChange={onChange} />
           <Button variant="contained" startIcon={<AddIcon />} disabled={quotaAtteint}
             onClick={() => setOuvert(true)}>

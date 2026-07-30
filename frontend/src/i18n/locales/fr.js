@@ -433,6 +433,26 @@ export const fr = {
   "imp.andMore": "… et {n} autres.",
   "imp.confirm": "Confirmer l'import ({n})",
 
+  // Carnet de reprise — « Ceux qui sont venus ». On ne réinvite pas une
+  // liste, on réinvite une mémoire. Ton : un fait posé sur la table, jamais
+  // un jugement sur les gens.
+  "carnet.button": "Repartir d'un événement",
+  "carnet.title": "Ceux qui sont venus",
+  "carnet.pickEvent": "De quelle fête repart-on ?",
+  "carnet.shortCount": "{n} invités · {v} venus",
+  "carnet.invitedLine": "À « {titre} », {n} personnes étaient invitées.",
+  "carnet.cameLine": "{v} sont venues.",
+  "carnet.declinedLine": "{n} vous ont dit qu'elles ne pouvaient pas.",
+  "carnet.noAnswerLine": "{n} n'ont jamais répondu.",
+  "carnet.question": "Qui invitez-vous cette fois-ci ?",
+  "carnet.optCame": "Ceux qui sont venus",
+  "carnet.optAll": "Tout le monde",
+  "carnet.optPick": "Je choisis",
+  "carnet.back": "Retour",
+  "carnet.previewTitle": "Reprise — confirmation requise",
+  "carnet.previewNote": "Repris de « {titre} ». Seuls le nom, le téléphone et le côté sont recopiés : ni réponses, ni messages, ni placement.",
+  "carnet.came": "Est venu",
+
   "eg.ourEvent": "notre événement",
   "eg.message": "Bonjour {name}, vous êtes convié à {titre}. Ouvrez votre invitation et confirmez votre présence ici : {lien}",
   "eg.allLinksCopied": "Tous les liens copiés",

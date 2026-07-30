@@ -433,6 +433,25 @@ export const en = {
   "imp.andMore": "… and {n} more.",
   "imp.confirm": "Confirm import ({n})",
 
+  // Guest book — "Those who came". You don't re-invite a list, you
+  // re-invite a memory. Tone: a fact placed on the table, never a judgement.
+  "carnet.button": "Start from an event",
+  "carnet.title": "Those who came",
+  "carnet.pickEvent": "Which celebration are we starting from?",
+  "carnet.shortCount": "{n} invited · {v} came",
+  "carnet.invitedLine": "At “{titre}”, {n} people were invited.",
+  "carnet.cameLine": "{v} came.",
+  "carnet.declinedLine": "{n} told you they couldn't make it.",
+  "carnet.noAnswerLine": "{n} never replied.",
+  "carnet.question": "Who are you inviting this time?",
+  "carnet.optCame": "Those who came",
+  "carnet.optAll": "Everyone",
+  "carnet.optPick": "Let me choose",
+  "carnet.back": "Back",
+  "carnet.previewTitle": "Reuse — confirmation required",
+  "carnet.previewNote": "Taken from “{titre}”. Only name, phone and side are copied: no replies, no messages, no seating.",
+  "carnet.came": "Came",
+
   "eg.ourEvent": "our event",
   "eg.message": "Hello {name}, you are invited to {titre}. Open your invitation and confirm your attendance here: {lien}",
   "eg.allLinksCopied": "All links copied",

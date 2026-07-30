@@ -1100,3 +1100,85 @@ def test_rapport_pdf(client):
     assert r.status_code == 200
     assert r.headers["Content-Type"].startswith("application/pdf")
     assert r.get_data()[:4] == b"%PDF"
+
+
+# ---------------------------------------------------------------------------
+# Aux couleurs des tiens (cotes.py) — l'aso-ebi
+# ---------------------------------------------------------------------------
+def test_cotes_groupes_detectes_depuis_la_base(client):
+    """On ne redemande jamais un côté déjà tapé à l'import."""
+    j = _inscrire(client, "pagne-detect@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for code, cote in (("PG1", "mariee"), ("PG2", "mariee"), ("PG3", "marie"),
+                       ("PG4", "")):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"N{code}", "code": code, "cote": cote})
+    d = client.get(f"/api/evenements/{ev['id']}/cotes", headers=_auth(j)).get_json()
+    assert d["groupes_detectes"] == ["marie", "mariee"]  # le côté vide est ignoré
+
+
+def test_cotes_parure_et_jauge(client):
+    j = _inscrire(client, "pagne-jauge@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for code in ("PJ1", "PJ2", "PJ3"):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": code, "code": code, "cote": "mariee"})
+    client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(j), json={
+        "config": {"mariee": {"couleur": "#1E9AA0", "limite": "2026-08-15"}}})
+
+    # L'invité ouvre son lien : sa page arrive DÉJÀ habillée de ses couleurs.
+    d = client.get(f"/api/rsvp/{ev['id']}/PJ1").get_json()
+    assert d["parure"]["couleur"] == "#1E9AA0"
+    assert d["parure"]["cote"] == "mariee"
+    assert d["parure_groupe"] == 3      # « avec 2 autres proches »
+    assert d["invite"]["pagne_confirme"] is False
+
+    # Deux confirment leur pagne -> la jauge suit.
+    client.post(f"/api/rsvp/{ev['id']}/PJ1/pagne", json={"confirme": True})
+    client.post(f"/api/rsvp/{ev['id']}/PJ2/pagne", json={"confirme": True})
+    jauge = client.get(f"/api/evenements/{ev['id']}/cotes",
+                       headers=_auth(j)).get_json()["jauges"][0]
+    assert jauge["confirmes"] == 2 and jauge["attendus"] == 3
+
+    # Réversible : personne ne vérifie, on ne contrôle pas les gens.
+    client.post(f"/api/rsvp/{ev['id']}/PJ1/pagne", json={"confirme": False})
+    jauge = client.get(f"/api/evenements/{ev['id']}/cotes",
+                       headers=_auth(j)).get_json()["jauges"][0]
+    assert jauge["confirmes"] == 1
+
+
+def test_cotes_config_invalide_est_ignoree_sans_echouer(client):
+    """Une couleur mal formée ne doit jamais empêcher d'enregistrer le reste."""
+    j = _inscrire(client, "pagne-valid@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    r = client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(j), json={
+        "config": {
+            "bon":     {"couleur": "#AABBCC", "limite": "2026-08-15"},
+            "mauvais": {"couleur": "turquoise", "limite": "le 15 août"},
+            "":        {"couleur": "#000000"},
+        }})
+    assert r.status_code == 200
+    cfg = r.get_json()["config"]
+    assert cfg["bon"] == {"couleur": "#AABBCC", "limite": "2026-08-15"}
+    assert "mauvais" not in cfg      # rien de valide dedans -> écarté
+    assert "" not in cfg             # un groupe sans nom n'existe pas
+
+
+def test_cotes_sans_groupe_pas_de_parure(client):
+    """Un invité sans côté n'a pas de délégation — et c'est très bien."""
+    j = _inscrire(client, "pagne-sans@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Seul", "code": "PS1"})
+    d = client.get(f"/api/rsvp/{ev['id']}/PS1").get_json()
+    assert d["parure"] is None and d["parure_groupe"] == 0
+
+
+def test_cotes_isolation_multitenant(client):
+    ja = _inscrire(client, "pagne-a@test.com")
+    jb = _inscrire(client, "pagne-b@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja), json={}).get_json()
+    assert client.get(f"/api/evenements/{ev['id']}/cotes",
+                      headers=_auth(jb)).status_code == 404
+    assert client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(jb),
+                      json={"config": {"x": {"couleur": "#FFFFFF"}}}).status_code == 404

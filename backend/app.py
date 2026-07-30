@@ -550,6 +550,79 @@ def create_app():
         return jsonify({"ajoutes": ajoutes, "ignores_quota": ignores_quota})
 
     # ---------------------------------------------------------------
+    # Aux couleurs des tiens (aso-ebi) : identité visuelle par groupe.
+    # Voir cotes.py. Aucune donnée personnelle nouvelle.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/cotes")
+    @sec.tenant_required
+    def lister_cotes(evenement_id):
+        """Les groupes existants + leur parure + la jauge de chacun.
+
+        `groupes_detectes` vient de la base : on ne demande pas à
+        l'organisateur de ressaisir des côtés qu'il a déjà tapés à l'import.
+        """
+        import cotes
+        s = db()
+        existants = sorted({(i.cote or "").strip()
+                            for i in s.scalars(select(Invite).where(
+                                Invite.evenement_id == evenement_id)).all()
+                            if (i.cote or "").strip()})
+        return jsonify({"groupes_detectes": existants,
+                        "config": cotes.charger(g.evenement),
+                        "jauges": cotes.jauges(s, g.evenement)})
+
+    @app.put("/api/evenements/<evenement_id>/cotes")
+    @sec.tenant_required
+    def enregistrer_cotes(evenement_id):
+        import cotes
+        data = request.get_json(force=True, silent=True) or {}
+        cotes.enregistrer(g.evenement, data.get("config"))
+        s = db()
+        s.commit()
+        return jsonify({"config": cotes.charger(g.evenement),
+                        "jauges": cotes.jauges(s, g.evenement)})
+
+    @app.post("/api/evenements/<evenement_id>/cotes/<cote>/pagne")
+    @sec.tenant_required
+    def televerser_pagne(evenement_id, cote):
+        """Photo du tissu d'un groupe. Même pipeline Pillow que le gabarit.
+
+        Ré-encodage systématique : on ne stocke jamais le fichier tel quel
+        (métadonnées EXIF, formats exotiques, charges utiles déguisées).
+        """
+        import cotes
+        fichier = request.files.get("image")
+        if not fichier:
+            return jsonify({"erreur": "Aucune image reçue"}), 400
+        try:
+            img = Image.open(fichier.stream)
+            img = img.convert("RGB")
+            img.thumbnail((900, 900))
+        except Exception:
+            return jsonify({"erreur": "Image illisible"}), 400
+        buf = _io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        nom = f"pagne_{abs(hash(cote)) % 10**8}.jpg"
+        storage.get_storage().write(f"{evenement_id}/pagnes/{nom}", buf.getvalue())
+
+        # NB : surtout pas `config` comme nom local — c'est le module importé
+        # en haut du fichier, et l'ombrer ici serait un piège pour la suite.
+        parures = cotes.charger(g.evenement)
+        parures.setdefault(cote, {})["pagne"] = nom
+        cotes.enregistrer(g.evenement, parures)
+        db().commit()
+        return jsonify({"pagne": nom})
+
+    @app.get("/api/evenements/<evenement_id>/pagne/<nom>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def voir_pagne(evenement_id, nom):
+        """Image du tissu — publique : l'invité doit la voir sur sa carte."""
+        donnees = storage.get_storage().read(f"{evenement_id}/pagnes/{nom}")
+        if not donnees:
+            return jsonify({"erreur": "Introuvable"}), 404
+        return send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+
+    # ---------------------------------------------------------------
     # Design : themes, palette auto, apercu live
     # ---------------------------------------------------------------
     @app.get("/api/themes")
@@ -1488,6 +1561,7 @@ def create_app():
     @app.get("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def rsvp_info(evenement_id, code):
+        import cotes
         s = db()
         ev = s.get(Evenement, evenement_id)
         inv = s.scalar(select(Invite).where(
@@ -1512,8 +1586,45 @@ def create_app():
                 "rsvp_reponse": inv.rsvp_reponse, "rsvp_nb": inv.rsvp_nb,
                 "rsvp_extra": json.loads(inv.rsvp_extra or "{}"),
                 "table": tbl.nom if tbl else None,
+                "pagne_confirme": bool(inv.pagne_confirme),
             },
+            # « Aux couleurs des tiens » : le lien signé sait déjà à quel groupe
+            # l'invité appartient — sa page s'ouvre donc DÉJÀ habillée de SES
+            # couleurs. Il ne choisit rien, il découvre qu'il fait partie d'une
+            # délégation. C'est toute la différence avec un champ « dress code ».
+            "parure": cotes.pour_invite(ev, inv),
+            # Combien d'autres portent ces mêmes couleurs. « Vous porterez ce
+            # tissu avec 40 autres proches de la mariée » — l'appartenance
+            # montrée, pas dite.
+            "parure_groupe": _taille_groupe(s, evenement_id, inv.cote),
         })
+
+    def _taille_groupe(s, evenement_id, cote):
+        """Nombre de personnes du même groupe. Un chiffre, aucun nom."""
+        if not (cote or "").strip():
+            return 0
+        return s.scalar(select(func.count()).select_from(Invite).where(
+            Invite.evenement_id == evenement_id,
+            Invite.cote == cote)) or 0
+
+    @app.post("/api/rsvp/<evenement_id>/<code>/pagne")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def rsvp_pagne(evenement_id, code):
+        """L'invité déclare avoir son pagne. Alimente la jauge du groupe.
+
+        Déclaratif et réversible : personne ne vérifie, et c'est très bien.
+        Le but n'est pas de contrôler les gens, c'est d'éviter à
+        l'organisateur de relancer 55 personnes une par une sur WhatsApp.
+        """
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code))
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        inv.pagne_confirme = bool(data.get("confirme", True))
+        s.commit()
+        return jsonify({"pagne_confirme": bool(inv.pagne_confirme)})
 
     @app.post("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_AUTH)

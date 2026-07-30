@@ -102,6 +102,21 @@ export const es = {
   "rsvp.viewProgram": "Ver el programa",
   "rsvp.greeting": "Hola {name}",
 
+  // Con los colores de los tuyos (aso-ebi) — la pertenencia mostrada, no dicha.
+  "ed.tabPagne": "Telas",
+  "pagne.delegation": "Eres de los {cote}.",
+  "pagne.withOthers": "Llevarás estos colores junto a {n} seres queridos más.",
+  "pagne.deadline": "Conseguirla antes del {d}",
+  "pagne.iHaveMine": "Ya tengo mi tela",
+  "pagne.panelIntro": "Da un color y una tela a cada grupo. La invitación de cada uno se abrirá ya vestida con sus colores.",
+  "pagne.noGroups": "Todavía no hay grupos. Indica el lado de tus invitados (columna «Lado») para crear delegaciones.",
+  "pagne.uploadFabric": "Foto de la tela",
+  "pagne.color": "Color",
+  "pagne.deadlineLabel": "Antes de la costurera",
+  "pagne.deadlineHelp": "Fecha límite para conseguir la tela",
+  "pagne.gauge": "{n} telas confirmadas de {total}",
+  "pagne.saved": "Colores guardados.",
+
   "cagnotte.goal": "objetivo {x}",
   "cagnotte.contributions": "{n} contribución(es)",
   "cagnotte.minError": "Importe mínimo: {min} {devise}",

@@ -102,6 +102,21 @@ export const ar = {
   "rsvp.viewProgram": "عرض البرنامج",
   "rsvp.greeting": "مرحبًا {name}",
 
+  // بألوان أهلك (أسو-إيبي) — الانتماء يُرى ولا يُقال.
+  "ed.tabPagne": "الأقمشة",
+  "pagne.delegation": "أنت من {cote}.",
+  "pagne.withOthers": "ستلبس هذه الألوان مع {n} من الأقارب.",
+  "pagne.deadline": "يُقتنى قبل {d}",
+  "pagne.iHaveMine": "لديّ قماشي",
+  "pagne.panelIntro": "امنح كل مجموعة لونًا وقماشًا. ستُفتح دعوة كل مدعوّ وهي مرتدية ألوانه.",
+  "pagne.noGroups": "لا توجد مجموعات بعد. املأ خانة الجهة لضيوفك («الجهة») لإنشاء الوفود.",
+  "pagne.uploadFabric": "صورة القماش",
+  "pagne.color": "اللون",
+  "pagne.deadlineLabel": "قبل الخيّاطة",
+  "pagne.deadlineHelp": "آخر موعد لاقتناء القماش",
+  "pagne.gauge": "تأكّد {n} قماشًا من أصل {total}",
+  "pagne.saved": "تم حفظ الألوان.",
+
   "cagnotte.goal": "الهدف {x}",
   "cagnotte.contributions": "{n} مساهمة",
   "cagnotte.minError": "الحد الأدنى للمبلغ: {min} {devise}",

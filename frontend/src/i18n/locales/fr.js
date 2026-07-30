@@ -102,6 +102,21 @@ export const fr = {
   "rsvp.viewProgram": "Voir le programme",
   "rsvp.greeting": "Bonjour {name}",
 
+  // Aux couleurs des tiens (aso-ebi) — l'appartenance montrée, pas dite.
+  "ed.tabPagne": "Pagnes",
+  "pagne.delegation": "Vous êtes des {cote}.",
+  "pagne.withOthers": "Vous porterez ces couleurs avec {n} autres proches.",
+  "pagne.deadline": "À prendre avant le {d}",
+  "pagne.iHaveMine": "J'ai mon pagne",
+  "pagne.panelIntro": "Donnez une couleur et un tissu à chaque groupe. L'invitation de chacun s'ouvrira déjà habillée de ses couleurs.",
+  "pagne.noGroups": "Aucun groupe pour l'instant. Renseignez le côté de vos invités (colonne « Côté ») pour créer des délégations.",
+  "pagne.uploadFabric": "Photo du tissu",
+  "pagne.color": "Couleur",
+  "pagne.deadlineLabel": "Avant la couturière",
+  "pagne.deadlineHelp": "Date limite pour se procurer le tissu",
+  "pagne.gauge": "{n} pagnes confirmés sur {total}",
+  "pagne.saved": "Couleurs enregistrées.",
+
   "cagnotte.goal": "objectif {x}",
   "cagnotte.contributions": "{n} contribution(s)",
   "cagnotte.minError": "Montant minimum : {min} {devise}",

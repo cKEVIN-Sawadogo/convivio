@@ -30,6 +30,7 @@ import ImportInvites from "../components/ImportInvites";
 import AnimatedNumber from "../components/AnimatedNumber";
 import LieuPicker from "../components/LieuPicker";
 import GaleriePanel from "../components/GaleriePanel";
+import CotesPanel from "../components/CotesPanel";
 import PlanTable from "../components/PlanTable";
 import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
@@ -147,6 +148,7 @@ export default function EventDetail() {
           <Tab label={t("ed.tabRsvp")} />
           <Tab label={t("ed.tabSeating")} />
           <Tab label={t("ed.tabGallery")} />
+          <Tab label={t("ed.tabPagne")} />
         </Tabs>
         <Box p={3}>
           {onglet === 0 && <OngletInfos ev={ev} onSave={recharger} onNext={() => setOnglet(1)} />}
@@ -157,6 +159,8 @@ export default function EventDetail() {
           {onglet === 5 && <OngletRsvp id={id} ev={ev} onChange={recharger} />}
           {onglet === 6 && <PlanTable id={id} />}
           {onglet === 7 && <GaleriePanel id={id} ev={ev} onChange={recharger} />}
+          {/* « Aux couleurs des tiens » : l'aso-ebi, groupe par groupe. */}
+          {onglet === 8 && <CotesPanel id={id} />}
         </Box>
       </Paper>
     </Box>

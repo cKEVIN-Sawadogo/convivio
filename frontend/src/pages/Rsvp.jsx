@@ -12,6 +12,9 @@ import { rsvpInfo, rsvpRepondre } from "../api/client";
 import { ajouterAuCalendrier } from "../utils/agenda";
 import { track } from "../analytics";
 import { useT } from "../i18n";
+import PassPlace from "../components/PassPlace";
+import PassJourJ from "../components/PassJourJ";
+import PassApres from "../components/PassApres";
 
 // Phase de l'événement au moment où l'invité ouvre son lien — pour savoir NON
 // PAS seulement s'il revient, mais QUAND (la veille ? le matin ? le lendemain ?).
@@ -38,6 +41,7 @@ export default function Rsvp() {
   const [envoye, setEnvoye] = useState(false);
   const [charge, setCharge] = useState(false);
   const [table, setTable] = useState(null);
+  const [tableScellee, setTableScellee] = useState(false);
 
   useEffect(() => {
     rsvpInfo(id, code)
@@ -47,6 +51,7 @@ export default function Rsvp() {
         setNb(d.invite.rsvp_nb || 0);
         setExtra(d.invite.rsvp_extra || {});
         setTable(d.invite.table || null);
+        setTableScellee(!!d.invite.table_scellee);
         // Mesure N7 : l'invité RÉOUVRE-t-il son lien ? Première visite → on pose
         // un repère local ; visites suivantes → un événement Umami (avec la phase).
         // Le repère reste sur l'appareil de l'invité (jamais transmis), clé par
@@ -69,6 +74,7 @@ export default function Rsvp() {
     try {
       const r = await rsvpRepondre(id, code, { reponse, nb, message, extra });
       setTable(r?.table || null);
+      setTableScellee(!!r?.table_scellee);
       setEnvoye(true);
     } catch (e) { setErreur(e.message); } finally { setCharge(false); }
   };
@@ -87,6 +93,36 @@ export default function Rsvp() {
 
   const ev = data.evenement;
 
+  // Jours restants — affiché seulement en phase « avant » et seulement si
+  // l'échéance est proche assez pour vouloir dire quelque chose. « Dans 412
+  // jours » n'est pas une information, c'est du bruit.
+  const joursRestants = (() => {
+    if (data.phase !== "avant" || !ev.date) return null;
+    const cible = new Date(`${ev.date}T00:00:00`);
+    if (Number.isNaN(cible.getTime())) return null;
+    const auj = new Date(); auj.setHours(0, 0, 0, 0);
+    const j = Math.round((cible - auj) / 86400000);
+    return j > 0 && j <= 60 ? j : null;
+  })();
+
+  // ---------------------------------------------------------------------
+  // Pass vivant (E8) : la même URL, un contenu qui change de phase.
+  // La phase est décidée par le SERVEUR (backend/pass_vivant.py) — l'horloge
+  // du téléphone d'un invité n'a pas à commander le dévoilement d'une place.
+  // ---------------------------------------------------------------------
+  if (data.phase === "jour_j") {
+    return (
+      <Cadre>
+        <PassJourJ id={id} code={code} ev={ev}
+          invite={{ ...data.invite, table, table_scellee: tableScellee }} />
+      </Cadre>
+    );
+  }
+
+  if (data.phase === "apres") {
+    return <Cadre><PassApres id={id} ev={ev} /></Cadre>;
+  }
+
   if (envoye) {
     return (
       <Cadre>
@@ -95,12 +131,11 @@ export default function Rsvp() {
         <Typography color="text.secondary" mb={reponse === "present" && table ? 2 : 3}>
           {reponse === "present" ? t("rsvp.confirmedMsg") : t("rsvp.savedMsg")}
         </Typography>
-        {reponse === "present" && table && (
-          <Box sx={{ mb: 3, p: 1.5, borderRadius: 2, display: "inline-block",
-            bgcolor: "action.hover", border: "1px solid", borderColor: "divider" }}>
-            <Typography variant="caption" color="text.secondary" display="block">{t("rsvp.yourSeat")}</Typography>
-            <Typography variant="h6" fontWeight={800} color="primary.dark">{table}</Typography>
-          </Box>
+        {/* « La Place » : avant le jour J, l'invité apprend qu'une place
+            l'attend — pas laquelle. C'est ce petit suspense qui le fait
+            revenir le matin de la fête. */}
+        {reponse === "present" && (
+          <PassPlace table={table} scellee={tableScellee} />
         )}
         <Stack spacing={1}>
           {reponse === "present" && ev.date && (
@@ -132,9 +167,17 @@ export default function Rsvp() {
       <Typography variant="h5" sx={{ mb: 0.5 }}>
         {t("rsvp.greeting", { name: data.invite.prenom || data.invite.nom })}
       </Typography>
-      <Typography variant="body2" color="text.secondary" mb={2}>
+      <Typography variant="body2" color="text.secondary" mb={joursRestants === null ? 2 : 0.5}>
         {ev.date}{ev.heure ? ` · ${ev.heure}` : ""}{ev.lieu_ceremonie ? ` · ${ev.lieu_ceremonie}` : ""}
       </Typography>
+      {/* Compte à rebours : la raison la plus simple de rouvrir son lien. */}
+      {joursRestants !== null && (
+        <Typography variant="body2" color="primary" fontWeight={700} mb={2}>
+          {joursRestants > 1
+            ? t("pub.countdownDays", { d: joursRestants })
+            : t("pass.tomorrow")}
+        </Typography>
+      )}
 
       {erreur && <Alert severity="error" sx={{ mb: 2 }}>{erreur}</Alert>}
 

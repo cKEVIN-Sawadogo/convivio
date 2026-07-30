@@ -102,6 +102,16 @@ export const zh = {
   "rsvp.viewProgram": "查看日程",
   "rsvp.greeting": "您好 {name}",
 
+  // 活的通行证（E8）—— 同一个链接，内容随阶段而变。
+  "pass.seatSealed": "您的座位正在等您。",
+  "pass.seatSealedHint": "将于喜庆当天早上揭晓。",
+  "pass.todayIsTheDay": "就是今天",
+  "pass.showAtDoor": "请在入口出示此码。",
+  "pass.qrAlt": "您的入场码",
+  "pass.tomorrow": "就在明天！",
+  "pass.afterTitle": "感谢您的到来。",
+  "pass.reliveTheNight": "重温那一夜",
+
   "cagnotte.goal": "目标 {x}",
   "cagnotte.contributions": "{n} 笔贡献",
   "cagnotte.minError": "最低金额：{min} {devise}",

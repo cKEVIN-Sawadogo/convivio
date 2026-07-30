@@ -1496,14 +1496,24 @@ def create_app():
             return jsonify({"erreur": "Invitation introuvable"}), 404
         evd = ev.to_dict()
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
+        # Pass vivant (E8) : la même URL, un contenu qui change de phase.
+        import pass_vivant
+        ph = pass_vivant.phase(ev.date_ceremonie)
+        devoilee = pass_vivant.place_devoilee(ev.date_ceremonie)
         return jsonify({
+            "phase": ph,
             "evenement": {
                 "type": ev.type,
                 "titre": types_evenement.titre_evenement(evd),
                 "sous_titre": ev.sous_titre,
                 "date": ev.date_ceremonie, "heure": ev.heure_ceremonie,
                 "lieu_ceremonie": ev.lieu_ceremonie, "lieu_reception": ev.lieu_reception,
+                "heure_reception": ev.heure_reception,
                 "questions_rsvp": json.loads(ev.questions_rsvp or "[]"),
+                # Le pass « après » renvoie vers la galerie — mais seulement si
+                # l'organisateur l'a laissée ouverte (interrupteur N5).
+                "galerie_active": bool(ev.galerie_active)
+                if ev.galerie_active is not None else True,
             },
             "invite": {
                 "prenom": inv.prenom, "nom": inv.nom,
@@ -1511,9 +1521,50 @@ def create_app():
                 "accompagnants_max": inv.accompagnants_max or len(json.loads(inv.accompagnants or "[]")),
                 "rsvp_reponse": inv.rsvp_reponse, "rsvp_nb": inv.rsvp_nb,
                 "rsvp_extra": json.loads(inv.rsvp_extra or "{}"),
-                "table": tbl.nom if tbl else None,
+                # « La Place » : le nom de la table ne quitte la base QU'À
+                # PARTIR du jour J. Un dévoilement qu'on peut lire dans la
+                # réponse réseau n'est pas un dévoilement, c'est une animation.
+                "table": (tbl.nom if tbl else None) if devoilee else None,
+                "table_scellee": bool(tbl) and not devoilee,
             },
         })
+
+    @app.get("/api/rsvp/<evenement_id>/<code>/qr.png")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def rsvp_qr(evenement_id, code):
+        """Le QR signé de l'invité, plein écran, pour la porte (phase jour J).
+
+        Le lien signé EST déjà le titre d'accès : servir le QR ici n'ouvre rien
+        de plus que ce que l'invité peut déjà faire avec son invitation. En
+        revanche il supprime le geste le plus fragile du jour J — retrouver
+        l'image reçue sur WhatsApp trois semaines plus tôt.
+
+        Registre A : lisible en plein soleil (grosse marge, contraste maximal),
+        et rien d'autre sur l'écran.
+        """
+        import qrcode
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        if not ev or not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        # Charge utile IDENTIQUE à celle de la carte imprimée (invitations.py) :
+        # l'invité ne doit pas se retrouver avec deux QR différents selon qu'il
+        # montre son écran ou son papier.
+        acc = json.loads(inv.accompagnants or "[]")
+        nb_places = int(inv.accompagnants_max or len(acc) or 0)
+        charge = qr_signing.encoder_qr(
+            {"c": inv.code, "n": inv.nom or "", "p": inv.prenom or "",
+             "acc": nb_places}, ev.cle_hmac)
+        img = qrcode.make(charge, box_size=12, border=3)
+        buf = _io.BytesIO()
+        img.save(buf, format="PNG")
+        buf.seek(0)
+        # Pas de cache public : le QR est nominatif.
+        reponse = send_file(buf, mimetype="image/png")
+        reponse.headers["Cache-Control"] = "private, max-age=300"
+        return reponse
 
     @app.post("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_AUTH)
@@ -1562,10 +1613,16 @@ def create_app():
                     f"{nom_inv} {etat}.{extra}", html=html)
         except Exception:
             app.logger.exception("Echec notification RSVP")
-        # Renvoie la table assignée (le cas échéant) pour l'afficher à l'invité
-        # juste après qu'il a confirmé sa présence.
+        # « La Place » (E8) : la table n'est révélée qu'à partir du jour J.
+        # Avant, l'invité apprend qu'une place l'attend — pas laquelle. Le
+        # scellement est appliqué ici aussi, sinon il suffirait de renvoyer le
+        # RSVP pour l'ouvrir en avance.
+        import pass_vivant
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
-        return jsonify({"ok": True, "table": tbl.nom if tbl else None})
+        devoilee = pass_vivant.place_devoilee(ev.date_ceremonie)
+        return jsonify({"ok": True,
+                        "table": (tbl.nom if tbl else None) if devoilee else None,
+                        "table_scellee": bool(tbl) and not devoilee})
 
     # ---------------------------------------------------------------
     # Plan de table : tables et affectation des invités

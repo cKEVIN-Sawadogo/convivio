@@ -102,6 +102,16 @@ export const ar = {
   "rsvp.viewProgram": "عرض البرنامج",
   "rsvp.greeting": "مرحبًا {name}",
 
+  // البطاقة الحية (E8) — الرابط نفسه، ومحتوى يتغيّر بحسب المرحلة.
+  "pass.seatSealed": "مكانك في انتظارك.",
+  "pass.seatSealedHint": "يُكشف عنه صباح يوم الحفل.",
+  "pass.todayIsTheDay": "اليوم هو الموعد",
+  "pass.showAtDoor": "اعرض هذا الرمز عند المدخل.",
+  "pass.qrAlt": "رمز دخولك",
+  "pass.tomorrow": "غدًا الموعد!",
+  "pass.afterTitle": "شكرًا لحضورك.",
+  "pass.reliveTheNight": "عِش الأمسية من جديد",
+
   "cagnotte.goal": "الهدف {x}",
   "cagnotte.contributions": "{n} مساهمة",
   "cagnotte.minError": "الحد الأدنى للمبلغ: {min} {devise}",

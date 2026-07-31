@@ -1303,3 +1303,79 @@ def test_carnet_droit_effacement_respecte(client):
     ap = client.post(f"/api/evenements/{bapteme['id']}/carnet/{mariage['id']}/apercu",
                      headers=_auth(j), json={"filtre": "tous"}).get_json()
     assert [i["nom"] for i in ap["invites"]] == ["NomD2"]
+# Pass vivant (E8) — « L'invitation qui respire » + « La Place »
+# ---------------------------------------------------------------------------
+def _dans(jours):
+    from datetime import datetime, timezone, timedelta
+    return (datetime.now(timezone.utc) + timedelta(days=jours)).strftime("%Y-%m-%d")
+
+
+def test_pass_phases(client):
+    """La même URL change de phase : avant / jour J / après."""
+    j = _inscrire(client, "pass-phase@test.com")
+    for jours, attendu in ((30, "avant"), (0, "jour_j"), (-30, "apres")):
+        ev = client.post("/api/evenements", headers=_auth(j),
+                         json={"date_ceremonie": _dans(jours)}).get_json()
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": "X", "code": f"PH{jours}"})
+        d = client.get(f"/api/rsvp/{ev['id']}/PH{jours}").get_json()
+        assert d["phase"] == attendu, f"J{jours:+} devrait être « {attendu} »"
+
+    # Sans date : repli sur « avant » — on ne fait jamais disparaître le RSVP.
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "PHNULL"})
+    assert client.get(f"/api/rsvp/{ev['id']}/PHNULL").get_json()["phase"] == "avant"
+
+
+def test_place_scellee_avant_le_jour_j(client):
+    """Le nom de la table ne quitte pas la base avant le matin de la fête."""
+    j = _inscrire(client, "pass-place@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans(20)}).get_json()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                      json={"nom": "Awa", "code": "PL1"}).get_json()
+    tbl = client.post(f"/api/evenements/{ev['id']}/tables", headers=_auth(j),
+                      json={"nom": "Cousins de Bobo"}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites/{inv['id']}/table",
+                headers=_auth(j), json={"table_id": tbl["id"]})
+
+    # Avant : on sait qu'une place existe, pas laquelle.
+    d = client.get(f"/api/rsvp/{ev['id']}/PL1").get_json()
+    assert d["invite"]["table"] is None
+    assert d["invite"]["table_scellee"] is True
+    # Le RSVP ne doit pas être une porte dérobée vers le nom de la table.
+    r = client.post(f"/api/rsvp/{ev['id']}/PL1", json={"reponse": "present"}).get_json()
+    assert r["table"] is None and r["table_scellee"] is True
+    # Le nom n'apparaît nulle part dans la réponse brute.
+    brut = client.get(f"/api/rsvp/{ev['id']}/PL1").get_data(as_text=True)
+    assert "Cousins de Bobo" not in brut
+
+    # Le jour J : elle s'ouvre.
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"date_ceremonie": _dans(0)})
+    d = client.get(f"/api/rsvp/{ev['id']}/PL1").get_json()
+    assert d["invite"]["table"] == "Cousins de Bobo"
+    assert d["invite"]["table_scellee"] is False
+
+
+def test_pass_qr_identique_a_la_carte(client):
+    """Le QR plein écran est le MÊME que celui de la carte imprimée."""
+    import invitations  # noqa: F401  (garantit que le module se charge)
+    j = _inscrire(client, "pass-qr@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans(0)}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Traore", "prenom": "Awa", "code": "QR1",
+                      "accompagnants_max": 2})
+    r = client.get(f"/api/rsvp/{ev['id']}/QR1/qr.png")
+    assert r.status_code == 200
+    assert r.headers["Content-Type"] == "image/png"
+    assert r.get_data()[:8] == b"\x89PNG\r\n\x1a\n"
+    # La charge utile signée doit passer le scanner de la porte.
+    cle = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()["cle_hmac"]
+    charge = qr_signing.encoder_qr(
+        {"c": "QR1", "n": "Traore", "p": "Awa", "acc": 2}, cle)
+    assert qr_signing.decoder_qr(charge, cle)["valide"] is True
+    # Code inconnu -> 404, jamais une image vide.
+    assert client.get(f"/api/rsvp/{ev['id']}/INCONNU/qr.png").status_code == 404

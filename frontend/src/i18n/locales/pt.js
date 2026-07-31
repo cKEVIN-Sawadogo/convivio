@@ -102,6 +102,16 @@ export const pt = {
   "rsvp.viewProgram": "Ver o programa",
   "rsvp.greeting": "Olá {name}",
 
+  // Passe vivo (E8) — o mesmo URL, conteúdo que muda de fase.
+  "pass.seatSealed": "O seu lugar espera por si.",
+  "pass.seatSealedHint": "Revela-se na manhã da festa.",
+  "pass.todayIsTheDay": "É hoje",
+  "pass.showAtDoor": "Mostre este código à entrada.",
+  "pass.qrAlt": "O seu código de entrada",
+  "pass.tomorrow": "É amanhã!",
+  "pass.afterTitle": "Obrigado por ter estado presente.",
+  "pass.reliveTheNight": "Reviver a noite",
+
   "cagnotte.goal": "objetivo {x}",
   "cagnotte.contributions": "{n} contribuição(ões)",
   "cagnotte.minError": "Valor mínimo: {min} {devise}",

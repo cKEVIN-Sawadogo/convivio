@@ -77,6 +77,26 @@ def _figer_stats(s, ev):
     }, ensure_ascii=False)
 
 
+def _purger_adresses_cartons(s, ev):
+    """Efface les adresses postales des commandes de cartons de cet événement.
+
+    L'adresse entre dans le produit pour une seule raison : expédier un colis.
+    Cette raison a une fin. On vide les champs de contact et on horodate ;
+    la commande elle-même (montant, nombre, référence) survit — c'est une
+    pièce comptable, pas un carnet d'adresses.
+    """
+    try:
+        from models import CommandeCarton
+    except ImportError:
+        return
+    for c in s.query(CommandeCarton).filter(
+            CommandeCarton.evenement_id == ev.id,
+            CommandeCarton.adresse_purgee_le.is_(None)).all():
+        c.dest_nom = c.dest_ligne1 = c.dest_ligne2 = ""
+        c.dest_ville = c.dest_code_postal = c.dest_pays = ""
+        c.adresse_purgee_le = datetime.now(timezone.utc)
+
+
 def _purger_stockage_invites(ev):
     """Supprime les fichiers de l'événement SAUF la galerie (purgée plus tard).
 
@@ -145,6 +165,11 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     _figer_stats(s, ev)
                     s.query(Arrivee).filter(Arrivee.evenement_id == ev.id).delete()
                     s.query(Invite).filter(Invite.evenement_id == ev.id).delete()
+                    # Adresses postales des commandes de cartons : la finalité
+                    # (expédier ce colis) est éteinte depuis longtemps. On
+                    # efface l'adresse mais on garde la ligne de commande —
+                    # une trace comptable n'est pas une donnée de contact.
+                    _purger_adresses_cartons(s, ev)
                     ev.purge_invites_le = datetime.now(timezone.utc)
                     s.commit()
                     _purger_stockage_invites(ev)

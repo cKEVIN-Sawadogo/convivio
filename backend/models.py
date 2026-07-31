@@ -532,6 +532,60 @@ class ClePorte(Base):
         }
 
 
+class CommandeCarton(Base):
+    """Commande de cartons nominatifs imprimés (« Le carton d'honneur »).
+
+    Table distincte de `print_orders` alors que la chaîne technique est la
+    même : le livre encaisse APRÈS la fête, le carton AVANT. Un livre en
+    retard est un agacement ; un carton en retard abîme une noce. Deux cycles
+    de vie, deux tables — les mélanger aurait fini par mélanger les délais.
+
+    L'adresse postale est la seule vraie donnée nouvelle du produit. Base
+    légale : exécution du contrat de vente. Finalité : expédier CE colis.
+    Durée : effacée à livraison + 90 j (`adresse_purgee_le`), et au plus tard
+    avec la purge des invités.
+    """
+    __tablename__ = "commandes_carton"
+    __table_args__ = (
+        Index("ix_cartons_evenement", "evenement_id"),
+        Index("ix_cartons_ref", "ref_paiement"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    statut: Mapped[str] = mapped_column(String(20), default="brouillon")
+    codes: Mapped[str] = mapped_column(Text, default="[]")   # JSON des invités retenus
+    montant: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    devise: Mapped[str] = mapped_column(String(10), default="CAD")
+    dest_nom: Mapped[str] = mapped_column(String(120), default="")
+    dest_ligne1: Mapped[str] = mapped_column(String(200), default="")
+    dest_ligne2: Mapped[str] = mapped_column(String(200), default="")
+    dest_ville: Mapped[str] = mapped_column(String(120), default="")
+    dest_code_postal: Mapped[str] = mapped_column(String(20), default="")
+    dest_pays: Mapped[str] = mapped_column(String(2), default="")
+    adresse_purgee_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    ref_paiement: Mapped[str] = mapped_column(String(120), default="")
+    ref_partenaire: Mapped[str] = mapped_column(String(120), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        # L'adresse ne ressort JAMAIS en entier d'une lecture d'API : on en
+        # renvoie de quoi se reconnaître, pas de quoi la recopier.
+        return {
+            "id": self.id, "statut": self.statut,
+            "nb_cartons": len(_charger_json(self.codes, [])),
+            "montant": float(self.montant or 0), "devise": self.devise,
+            "livre_a": f"{self.dest_nom}, {self.dest_ville}".strip(", ")
+            if self.dest_nom else "",
+            "adresse_purgee": self.adresse_purgee_le is not None,
+            "cree_le": self.cree_le.isoformat() if self.cree_le else None,
+        }
+
+
 class Arrivee(Base):
     __tablename__ = "arrivees"
     __table_args__ = (

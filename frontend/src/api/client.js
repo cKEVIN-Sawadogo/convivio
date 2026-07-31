@@ -291,6 +291,21 @@ export function livreCheckout(eventId, droitImage) {
 export function rsvpInfo(eventId, code) {
   return req("GET", `/api/rsvp/${eventId}/${code}`);
 }
+// --- La parole des absents ---
+// Le « non » ne ferme pas la page : il ouvre une porte.
+export function rsvpBenir(eventId, code, texte) {
+  return reqPublic("POST", `/api/rsvp/${eventId}/${code}/benediction`, { texte });
+}
+
+export function listerBenedictions(eventId) {
+  return req("GET", `/api/evenements/${eventId}/benedictions`);
+}
+
+export function masquerBenediction(eventId, inviteId, masquee) {
+  return req("POST", `/api/evenements/${eventId}/benedictions/${inviteId}/masquer`,
+    { masquee });
+}
+
 export function rsvpRepondre(eventId, code, payload) {
   return req("POST", `/api/rsvp/${eventId}/${code}`, payload);
 }

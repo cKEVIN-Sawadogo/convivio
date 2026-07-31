@@ -1379,3 +1379,94 @@ def test_pass_qr_identique_a_la_carte(client):
     assert qr_signing.decoder_qr(charge, cle)["valide"] is True
     # Code inconnu -> 404, jamais une image vide.
     assert client.get(f"/api/rsvp/{ev['id']}/INCONNU/qr.png").status_code == 404
+# La parole des absents (benedictions.py) — le « non » devient une porte
+# ---------------------------------------------------------------------------
+def test_benediction_flux_complet(client):
+    j = _inscrire(client, "benir@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Sawadogo", "prenom": "Mariam", "code": "BN1"})
+
+    # L'invité décline : la réponse annonce que la porte est ouverte.
+    r = client.post(f"/api/rsvp/{ev['id']}/BN1", json={"reponse": "absent"}).get_json()
+    assert r["peut_benir"] is True
+
+    # Il laisse ses mots.
+    r = client.post(f"/api/rsvp/{ev['id']}/BN1/benediction",
+                    json={"texte": "Que Dieu bénisse votre union."})
+    assert r.status_code == 200
+
+    # Les mariés les retrouvent, nominatifs, sans que personne n'ait de compte.
+    d = client.get(f"/api/evenements/{ev['id']}/benedictions", headers=_auth(j)).get_json()
+    assert d["recues"] == 1 and d["absents"] == 1
+    assert d["benedictions"][0]["auteur"] == "Mariam Sawadogo"
+    assert d["benedictions"][0]["texte"] == "Que Dieu bénisse votre union."
+    assert d["benedictions"][0]["masquee"] is False
+
+
+def test_benediction_ne_change_pas_la_reponse_rsvp(client):
+    """Écrire un vœu est un geste APRÈS le non, pas un moyen de le changer."""
+    j = _inscrire(client, "benir-rsvp@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "BN2"})
+    client.post(f"/api/rsvp/{ev['id']}/BN2", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/BN2/benediction", json={"texte": "Bonheur."})
+    inv = client.get(f"/api/evenements/{ev['id']}/invites",
+                     headers=_auth(j)).get_json()[0]
+    assert inv["rsvp_reponse"] == "absent" and inv["statut"] == "decline"
+
+
+def test_benediction_masquer_sans_effacer(client):
+    """Les mariés décident de ce qu'on montre, pas de ce qui a été dit."""
+    j = _inscrire(client, "benir-masque@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                      json={"nom": "Y", "code": "BN3"}).get_json()
+    client.post(f"/api/rsvp/{ev['id']}/BN3", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/BN3/benediction", json={"texte": "Un mot."})
+
+    client.post(f"/api/evenements/{ev['id']}/benedictions/{inv['id']}/masquer",
+                headers=_auth(j), json={"masquee": True})
+    b = client.get(f"/api/evenements/{ev['id']}/benedictions",
+                   headers=_auth(j)).get_json()["benedictions"][0]
+    # Masqué pour l'affichage public, mais le texte n'a pas été effacé.
+    assert b["masquee"] is True and b["texte"] == "Un mot."
+    # Vue publique : le mot masqué disparaît.
+    from db import get_session
+    import benedictions
+    assert benedictions.lister(get_session(), ev["id"], publiques_seulement=True) == []
+
+    # L'invité qui réécrit reprend la parole : son mot est démasqué.
+    client.post(f"/api/rsvp/{ev['id']}/BN3/benediction", json={"texte": "Un autre mot."})
+    b = client.get(f"/api/evenements/{ev['id']}/benedictions",
+                   headers=_auth(j)).get_json()["benedictions"][0]
+    assert b["masquee"] is False
+
+
+def test_benediction_dans_export_csv(client):
+    """Les mots partent avec la purge des 6 mois : l'export doit les emporter."""
+    j = _inscrire(client, "benir-csv@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Z", "code": "BN4"})
+    client.post(f"/api/rsvp/{ev['id']}/BN4", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/BN4/benediction",
+                json={"texte": "Longue vie a vous deux."})
+    csv = client.get(f"/api/evenements/{ev['id']}/export-invites.csv",
+                     headers=_auth(j)).get_data(as_text=True)
+    assert "Longue vie a vous deux." in csv
+
+
+def test_benediction_isolation_multitenant(client):
+    ja = _inscrire(client, "benir-a@test.com")
+    jb = _inscrire(client, "benir-b@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja), json={}).get_json()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(ja),
+                      json={"nom": "W", "code": "BN5"}).get_json()
+    client.post(f"/api/rsvp/{ev['id']}/BN5", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/BN5/benediction", json={"texte": "secret"})
+    assert client.get(f"/api/evenements/{ev['id']}/benedictions",
+                      headers=_auth(jb)).status_code == 404
+    assert client.post(f"/api/evenements/{ev['id']}/benedictions/{inv['id']}/masquer",
+                       headers=_auth(jb), json={"masquee": True}).status_code == 404

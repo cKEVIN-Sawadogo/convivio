@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import PassPlace from "../components/PassPlace";
 import PassJourJ from "../components/PassJourJ";
 import PassApres from "../components/PassApres";
+import ParoleAbsent from "../components/ParoleAbsent";
 
 // Phase de l'événement au moment où l'invité ouvre son lien — pour savoir NON
 // PAS seulement s'il revient, mais QUAND (la veille ? le matin ? le lendemain ?).
@@ -42,6 +43,8 @@ export default function Rsvp() {
   const [charge, setCharge] = useState(false);
   const [table, setTable] = useState(null);
   const [tableScellee, setTableScellee] = useState(false);
+  // « La parole des absents » : au « non », la page ne se ferme pas.
+  const [benediction, setBenediction] = useState("");
 
   useEffect(() => {
     rsvpInfo(id, code)
@@ -75,6 +78,7 @@ export default function Rsvp() {
       const r = await rsvpRepondre(id, code, { reponse, nb, message, extra });
       setTable(r?.table || null);
       setTableScellee(!!r?.table_scellee);
+      setBenediction(r?.benediction || "");
       setEnvoye(true);
     } catch (e) { setErreur(e.message); } finally { setCharge(false); }
   };
@@ -121,6 +125,25 @@ export default function Rsvp() {
 
   if (data.phase === "apres") {
     return <Cadre><PassApres id={id} ev={ev} /></Cadre>;
+  }
+
+  // Le « non » n'est plus un cul-de-sac. Dans nos familles, la bénédiction
+  // d'un absent compte autant que sa présence — parfois plus quand c'est un
+  // aîné. On cueille sa parole à l'instant exact où il vient de dire non.
+  // Placé APRÈS les phases : le jour J et le lendemain, on ne redemande plus
+  // à quelqu'un de bénir — la fête a eu lieu.
+  if (envoye && reponse === "absent") {
+    return (
+      <Cadre>
+        <Typography variant="h5" gutterBottom>{t("absent.title")}</Typography>
+        <Typography color="text.secondary">{t("rsvp.savedMsg")}</Typography>
+        <ParoleAbsent id={id} code={code} initial={benediction} />
+        <Button variant="text" size="small" sx={{ mt: 3 }}
+          onClick={() => setEnvoye(false)}>
+          {t("rsvp.edit")}
+        </Button>
+      </Cadre>
+    );
   }
 
   if (envoye) {

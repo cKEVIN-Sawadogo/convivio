@@ -863,13 +863,18 @@ def create_app():
             select(Arrivee).where(Arrivee.evenement_id == evenement_id)).all()}
         buf = _io.StringIO()
         w = _csv.writer(buf)
+        # La bénédiction fait partie de l'export : elle vit sur l'invité et
+        # part donc avec la purge des 6 mois. Plutôt que d'étendre la
+        # conservation (changement de finalité), on donne aux mariés le moyen
+        # d'emporter ces mots avant l'échéance. Voir benedictions.py.
         w.writerow(["Nom", "Prénom", "Côté", "Téléphone", "Code", "Réponse RSVP",
-                    "Accompagnants confirmés", "Arrivé", "Message"])
+                    "Accompagnants confirmés", "Arrivé", "Message", "Vœu de l'absent"])
         for i in invs:
             w.writerow([i.nom, i.prenom, i.cote, i.telephone, i.code,
                         {"present": "Présent", "absent": "Absent"}.get(i.rsvp_reponse, "En attente"),
                         i.rsvp_nb or 0, "Oui" if i.id in arrivees else "Non",
-                        (i.rsvp_message or "").replace("\n", " ")])
+                        (i.rsvp_message or "").replace("\n", " "),
+                        (i.benediction or "").replace("\n", " ")])
         sortie = buf.getvalue()
         return Response(sortie, mimetype="text/csv", headers={
             "Content-Disposition": f'attachment; filename="invites_{evenement_id}.csv"'})
@@ -1685,8 +1690,92 @@ def create_app():
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
         devoilee = pass_vivant.place_devoilee(ev.date_ceremonie)
         return jsonify({"ok": True,
+                        # « La Place » (E8) : la table n'est révélée qu'à
+                        # partir du jour J — y compris ici, sinon le RSVP
+                        # serait une porte dérobée vers le nom de la table.
                         "table": (tbl.nom if tbl else None) if devoilee else None,
-                        "table_scellee": bool(tbl) and not devoilee})
+                        "table_scellee": bool(tbl) and not devoilee,
+                        # « La parole des absents » : au « non », la page ne se
+                        # ferme pas — elle propose de laisser un vœu. On le dit
+                        # ici pour que le client sache ouvrir cette branche.
+                        "peut_benir": reponse == "absent",
+                        "benediction": inv.benediction or ""})
+
+    # ---------------------------------------------------------------
+    # La parole des absents : le « non » devient une porte, pas un mur.
+    # Voir benedictions.py.
+    # ---------------------------------------------------------------
+    @app.post("/api/rsvp/<evenement_id>/<code>/benediction")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def rsvp_benir(evenement_id, code):
+        """L'invité qui ne peut pas venir laisse ses mots.
+
+        Aucun compte, aucune inscription : le lien signé sait déjà qui écrit,
+        donc le message arrive nominatif. C'est aussi ce qui rend la
+        modération triviale — seul un invité peut écrire.
+        """
+        import benedictions
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        if not ev or not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        nouveau = benedictions.enregistrer(s, inv, data.get("texte"))
+
+        # Notifie les mariés — mais seulement à la première parole, et jamais
+        # si le texte est vide (effacer son mot ne s'annonce pas).
+        if nouveau and (inv.benediction or "").strip():
+            try:
+                proprietaire = s.get(Compte, ev.compte_id)
+                if proprietaire:
+                    N = notif_i18n.strings(ev.langue)
+                    auteur = f"{inv.prenom} {inv.nom}".strip()
+                    html = mailer.gabarit_html(
+                        N["benediction_subject"],
+                        [N["benediction_p1"].format(auteur=auteur)],
+                        bouton=(N["benediction_btn"],
+                                f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
+                    mailer.get_mailer().envoyer(
+                        proprietaire.email, N["benediction_subject"],
+                        N["benediction_text"].format(auteur=auteur), html=html)
+            except Exception:
+                app.logger.exception("Echec notification benediction")
+        return jsonify({"ok": True, "benediction": inv.benediction or ""})
+
+    @app.get("/api/evenements/<evenement_id>/benedictions")
+    @sec.tenant_required
+    def lister_benedictions(evenement_id):
+        """Les vœux reçus, côté mariés — avec le dénominateur honnête.
+
+        `absents` dit combien de personnes ont décliné : si le nombre est
+        proche de zéro, cette fonctionnalité est un poids mort et il faut
+        pouvoir le constater plutôt que de l'espérer.
+        """
+        import benedictions
+        s = db()
+        recues, absents = benedictions.compter(s, evenement_id)
+        return jsonify({"benedictions": benedictions.lister(s, evenement_id),
+                        "recues": recues, "absents": absents})
+
+    @app.post("/api/evenements/<evenement_id>/benedictions/<invite_id>/masquer")
+    @sec.tenant_required
+    def masquer_benediction(evenement_id, invite_id):
+        """Masque (ou réaffiche) un mot déplacé — sans jamais l'effacer.
+
+        Même geste que la modération de la galerie : les mariés décident de ce
+        qu'on montre, pas de ce qui a été dit.
+        """
+        s = db()
+        inv = s.scalar(select(Invite).where(
+            Invite.id == invite_id, Invite.evenement_id == evenement_id))
+        if not inv:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        inv.benediction_masquee = bool(data.get("masquee", True))
+        s.commit()
+        return jsonify({"ok": True, "masquee": bool(inv.benediction_masquee)})
 
     # ---------------------------------------------------------------
     # Plan de table : tables et affectation des invités

@@ -113,6 +113,10 @@ class Evenement(Base):
     cagnotte_objectif: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     # Gabarit personnel importé par l'organisateur (recto/verso + placement QR/nom). JSON.
     gabarit_config: Mapped[str] = mapped_column(Text, default="")
+    # « Aux couleurs des tiens » (aso-ebi) : identité visuelle par groupe.
+    # JSON {cote: {couleur, pagne, limite}}. Aucune donnée personnelle —
+    # une couleur de tissu n'en est pas une. Voir cotes.py.
+    cotes_config: Mapped[str] = mapped_column(Text, default="")
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -170,6 +174,7 @@ class Evenement(Base):
             "cagnotte_message": self.cagnotte_message,
             "cagnotte_objectif": float(self.cagnotte_objectif or 0),
             "gabarit": _charger_json(self.gabarit_config, {}),
+            "cotes": _charger_json(self.cotes_config, {}),
             "plan": self.plan,
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,
@@ -251,6 +256,9 @@ class Invite(Base):
     # Les mariés peuvent retirer un mot déplacé de la page sans l'effacer —
     # même geste que la modération de la galerie.
     benediction_masquee: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Aso-ebi : l'invité déclare avoir son pagne. Alimente la jauge du groupe
+    # (« 40 confirmés / 55 ») et remplace la relance manuelle sur WhatsApp.
+    pagne_confirme: Mapped[bool] = mapped_column(Boolean, default=False)
 
     evenement: Mapped["Evenement"] = relationship(back_populates="invites")
 
@@ -271,6 +279,7 @@ class Invite(Base):
             "rsvp_message": self.rsvp_message,
             "rsvp_extra": _charger_json(self.rsvp_extra, {}),
             "table_id": self.table_id,
+            "pagne_confirme": bool(self.pagne_confirme),
         }
 
     def to_dict_porte(self):

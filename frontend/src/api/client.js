@@ -306,6 +306,29 @@ export function masquerBenediction(eventId, inviteId, masquee) {
     { masquee });
 }
 
+// --- Aux couleurs des tiens (aso-ebi) ---
+export function listerCotes(eventId) {
+  return req("GET", `/api/evenements/${eventId}/cotes`);
+}
+
+export function enregistrerCotes(eventId, config) {
+  return req("PUT", `/api/evenements/${eventId}/cotes`, { config });
+}
+
+export function televerserPagne(eventId, cote, file) {
+  const fd = new FormData();
+  fd.append("image", file);
+  return postForm(`/api/evenements/${eventId}/cotes/${encodeURIComponent(cote)}/pagne`, fd);
+}
+
+export function pagneImageUrl(eventId, nom) {
+  return `${BASE}/api/evenements/${eventId}/pagne/${nom}`;
+}
+
+export function rsvpPagne(eventId, code, confirme) {
+  return reqPublic("POST", `/api/rsvp/${eventId}/${code}/pagne`, { confirme });
+}
+
 export function rsvpRepondre(eventId, code, payload) {
   return req("POST", `/api/rsvp/${eventId}/${code}`, payload);
 }

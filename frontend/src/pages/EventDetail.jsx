@@ -32,6 +32,7 @@ import AnimatedNumber from "../components/AnimatedNumber";
 import LieuPicker from "../components/LieuPicker";
 import GaleriePanel from "../components/GaleriePanel";
 import BenedictionsPanel from "../components/BenedictionsPanel";
+import CotesPanel from "../components/CotesPanel";
 import PlanTable from "../components/PlanTable";
 import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
@@ -150,6 +151,7 @@ export default function EventDetail() {
           <Tab label={t("ed.tabSeating")} />
           <Tab label={t("ed.tabGallery")} />
           <Tab label={t("ed.tabBlessings")} />
+          <Tab label={t("ed.tabPagne")} />
         </Tabs>
         <Box p={3}>
           {onglet === 0 && <OngletInfos ev={ev} onSave={recharger} onNext={() => setOnglet(1)} />}
@@ -162,6 +164,8 @@ export default function EventDetail() {
           {onglet === 7 && <GaleriePanel id={id} ev={ev} onChange={recharger} />}
           {/* « La parole des absents » : les vœux de ceux qui n'ont pas pu venir. */}
           {onglet === 8 && <BenedictionsPanel id={id} />}
+          {/* « Aux couleurs des tiens » : l'aso-ebi, groupe par groupe. */}
+          {onglet === 9 && <CotesPanel id={id} />}
         </Box>
       </Paper>
     </Box>

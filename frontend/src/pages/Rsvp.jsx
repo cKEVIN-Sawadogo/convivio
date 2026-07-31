@@ -16,6 +16,7 @@ import PassPlace from "../components/PassPlace";
 import PassJourJ from "../components/PassJourJ";
 import PassApres from "../components/PassApres";
 import ParoleAbsent from "../components/ParoleAbsent";
+import ParureGroupe from "../components/ParureGroupe";
 
 // Phase de l'événement au moment où l'invité ouvre son lien — pour savoir NON
 // PAS seulement s'il revient, mais QUAND (la veille ? le matin ? le lendemain ?).
@@ -83,10 +84,20 @@ export default function Rsvp() {
     } catch (e) { setErreur(e.message); } finally { setCharge(false); }
   };
 
+  // « Aux couleurs des tiens » : la carte s'ouvre DÉJÀ habillée des couleurs
+  // du groupe de l'invité. L'appartenance est montrée avant d'être dite —
+  // c'est ce liseré, pas le texte, qui fait le travail.
+  const parure = data?.parure || null;
+
   const Cadre = ({ children }) => (
     <Box sx={{ minHeight: "100vh", display: "flex", alignItems: "center", justifyContent: "center",
       bgcolor: "background.default", p: 2 }}>
-      <Paper elevation={3} sx={{ p: 4, width: 440, maxWidth: "94vw", textAlign: "center" }}>
+      <Paper elevation={3} sx={{
+        p: 4, width: 440, maxWidth: "94vw", textAlign: "center",
+        ...(parure?.couleur && {
+          borderTop: "6px solid", borderColor: parure.couleur,
+        }),
+      }}>
         {children}
       </Paper>
     </Box>
@@ -203,6 +214,12 @@ export default function Rsvp() {
       )}
 
       {erreur && <Alert severity="error" sx={{ mb: 2 }}>{erreur}</Alert>}
+
+      {/* La délégation : « vous porterez ces couleurs avec 40 autres proches
+          de la mariée ». Placée AVANT la question, parce qu'elle change la
+          nature de l'invitation — on n'est pas convié, on est des leurs. */}
+      <ParureGroupe id={id} code={code} parure={parure}
+        taille={data.parure_groupe} confirmeInitial={data.invite.pagne_confirme} />
 
       <Typography variant="subtitle2" gutterBottom>{t("rsvp.question")}</Typography>
       <ToggleButtonGroup exclusive value={reponse} onChange={(_, v) => v && setReponse(v)}

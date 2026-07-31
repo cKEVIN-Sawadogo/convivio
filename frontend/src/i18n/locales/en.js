@@ -102,6 +102,24 @@ export const en = {
   "rsvp.viewProgram": "View the schedule",
   "rsvp.greeting": "Hello {name}",
 
+  // "Your turn" — we digitise a blessing, not a coupon.
+  "ed.tabGift": "Your turn",
+  "don.blessing": "{de} wish you to be the next.",
+  "don.blessingNamed": "{pour}, {de} wish you to be the next.",
+  "don.giftLine": "Your first Convivio is on them.",
+  "don.accept": "Accept this gift",
+  "don.noCard": "No card needed. The gift applies to your first event.",
+  "don.panelIntro": "Offer their first event to {max} loved ones who will soon host their own. No more than that: it is what makes it an honour.",
+  "don.forLabel": "For whom?",
+  "don.forPlaceholder": "Kadi",
+  "don.offer": "Offer ({n} left)",
+  "don.forSomeone": "A loved one",
+  "don.pending": "To pass on",
+  "don.accepted": "Accepted",
+  "don.organised": "Hosted their celebration",
+  "don.panelEmpty": "You have not offered any gift yet.",
+  "don.panelNote": "We will never tell you which address accepted your gift: you gave, you did not buy an address book.",
+
   // Living pass (E8) — same URL, content that shifts with the phase.
   "pass.seatSealed": "Your seat is waiting for you.",
   "pass.seatSealedHint": "It is revealed on the morning of the celebration.",

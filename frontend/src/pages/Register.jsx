@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { useNavigate, Link as RouterLink } from "react-router-dom";
+import { useNavigate, Link as RouterLink, useSearchParams } from "react-router-dom";
 import {
   Box, TextField, Button, Typography, Alert, Link, Stack, Avatar,
   InputAdornment, IconButton,
@@ -16,6 +16,9 @@ export default function Register() {
   const { t } = useT();
   const { inscription } = useAuth();
   const nav = useNavigate();
+  // « À ton tour » : le cadeau voyage dans l'URL depuis la page du filleul.
+  const [params] = useSearchParams();
+  const don = params.get("don") || "";
   const [nom, setNom] = useState("");
   const [email, setEmail] = useState("");
   const [mdp, setMdp] = useState("");
@@ -31,7 +34,7 @@ export default function Register() {
     if (mdp.length < 8) { setErreur(t("auth.passwordTooShort")); return; }
     setCharge(true);
     try {
-      await inscription(email, mdp, nom);
+      await inscription(email, mdp, nom, don);
       nav("/");
     } catch (err) { setErreur(err.message); } finally { setCharge(false); }
   };

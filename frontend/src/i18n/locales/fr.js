@@ -102,6 +102,24 @@ export const fr = {
   "rsvp.viewProgram": "Voir le programme",
   "rsvp.greeting": "Bonjour {name}",
 
+  // « À ton tour » — on digitalise une bénédiction, pas un coupon.
+  "ed.tabGift": "À ton tour",
+  "don.blessing": "{de} vous souhaitent d'être les prochains.",
+  "don.blessingNamed": "{pour}, {de} vous souhaitent d'être les prochains.",
+  "don.giftLine": "Votre premier Convivio est offert.",
+  "don.accept": "Accepter ce cadeau",
+  "don.noCard": "Sans carte bancaire. Le cadeau se pose sur votre premier événement.",
+  "don.panelIntro": "Offrez leur premier événement à {max} proches qui organiseront bientôt le leur. Pas davantage : c'est ce qui en fait un honneur.",
+  "don.forLabel": "Pour qui ?",
+  "don.forPlaceholder": "Kadi",
+  "don.offer": "Offrir ({n} restant)",
+  "don.forSomeone": "Un proche",
+  "don.pending": "À transmettre",
+  "don.accepted": "Accepté",
+  "don.organised": "A organisé sa fête",
+  "don.panelEmpty": "Vous n'avez encore offert aucun cadeau.",
+  "don.panelNote": "Nous ne vous dirons jamais quelle adresse a accepté votre cadeau : vous avez offert, pas acheté un carnet d'adresses.",
+
   // Pass vivant (E8) — la même URL, un contenu qui change de phase.
   "pass.seatSealed": "Votre place vous attend.",
   "pass.seatSealedHint": "Elle se dévoile le matin de la fête.",

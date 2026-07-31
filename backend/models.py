@@ -55,6 +55,9 @@ class Compte(Base):
     # immédiatement tous les jetons émis avant (déconnexion globale,
     # réinitialisation de mot de passe, jeton volé...).
     jeton_version: Mapped[int] = mapped_column(Integer, default=0)
+    # « À ton tour » : le cadeau reçu d'un couple, en attente d'être posé sur
+    # le premier événement de ce compte. Vidé une fois consommé. Voir dons.py.
+    don_recu_id: Mapped[str] = mapped_column(String(32), default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenements: Mapped[list["Evenement"]] = relationship(
@@ -524,6 +527,36 @@ class ClePorte(Base):
             if self.derniere_vue_le else None,
             "cree_le": self.cree_le.isoformat() if self.cree_le else None,
         }
+
+
+class Don(Base):
+    """Un premier événement offert par un couple à un proche (« À ton tour »).
+
+    Ce n'est pas un code promo : c'est la version numérique d'un rituel — à
+    chaque célébration, les mariés bénissent les célibataires, « toi aussi
+    bientôt, à ton tour ». La rareté (dons.DONS_MAX par événement) fait
+    l'honneur ; sans elle, ce serait du spam.
+
+    La ligne porte tout le chaînage d'attribution : quel événement a semé quel
+    nouvel organisateur. C'est ce qui permet de MESURER la viralité au lieu de
+    l'espérer — et c'est la moitié la plus importante de l'idée.
+    """
+    __tablename__ = "dons"
+    __table_args__ = (Index("ix_dons_source", "evenement_source_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_source_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    # Le prénom tel que les mariés l'écrivent (« Pour Kadi »). Facultatif.
+    pour: Mapped[str] = mapped_column(String(80), default="")
+    reclame_par: Mapped[str] = mapped_column(String(32), default="")
+    reclame_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Pas de ForeignKey : un don doit survivre à la suppression de l'événement
+    # qu'il a semé, sinon on perd la trace de la viralité au moment précis où
+    # elle devient intéressante.
+    evenement_filleul_id: Mapped[str] = mapped_column(String(32), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class Arrivee(Base):

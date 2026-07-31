@@ -2155,3 +2155,186 @@ def test_prevol_evenement_sain_ne_recoit_rien(client, monkeypatch):
     assert veille_jour_j.controler(s, s.get(Evenement, ev["id"])) == []
     veille_jour_j.executer(s, aujourd_hui=date.today())
     assert "prevol-sain@test.com" not in envois
+
+
+# ---------------------------------------------------------------------------
+# Livraison professionnelle (livraison_pro.py) — « on livre à une salle »
+# ---------------------------------------------------------------------------
+def _livraison_ouverte(monkeypatch):
+    import config as _c
+    monkeypatch.setattr(_c, "LIVRAISON_PRO_ACTIF", True, raising=False)
+
+
+def test_livraison_eteinte_par_defaut(client):
+    """Elle exige le oui d'un tiers qui n'est pas notre client : elle attend."""
+    j = _inscrire(client, "livr-off@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    etat = client.get(f"/api/evenements/{ev['id']}/livraisons",
+                      headers=_auth(j)).get_json()
+    assert etat["ouvert"] is False
+    assert client.post(f"/api/evenements/{ev['id']}/livraisons", headers=_auth(j),
+                       json={"nom": "Ali"}).status_code == 404
+
+
+def test_livraison_depot_credite_le_professionnel(client, monkeypatch):
+    """`Media.auteur_nom` attendait son occupant depuis la Phase 1."""
+    _livraison_ouverte(monkeypatch)
+    import livraison_pro
+    from db import get_session
+    from models import Media
+
+    j = _inscrire(client, "livr-credit@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    r = client.post(f"/api/evenements/{ev['id']}/livraisons", headers=_auth(j),
+                    json={"nom": "Ali Ouedraogo - photographe"})
+    assert r.status_code == 201
+    jeton = r.get_json()["lien"].rsplit("/", 1)[-1]
+
+    # Le pro ouvre son lien sans compte : il voit où il est, rien de la vie
+    # des gens.
+    vu = client.get(f"/api/livraison/{jeton}").get_json()
+    assert vu["nom"] == "Ali Ouedraogo - photographe"
+    assert vu["restantes"] == livraison_pro.MAX_PHOTOS
+    for interdit in ("invites", "telephone", "email", "rsvp"):
+        assert interdit not in vu
+
+    d = client.post(f"/api/livraison/{jeton}/photo",
+                    data={"photo": (_photo_test(), "p.jpg")},
+                    content_type="multipart/form-data")
+    assert d.status_code == 201
+    assert d.get_json()["restantes"] == livraison_pro.MAX_PHOTOS - 1
+
+    media = get_session().scalar(select(Media).where(Media.evenement_id == ev["id"]))
+    assert media.auteur_nom == "Ali Ouedraogo - photographe"
+    # Le crédit affichable : un nom, rien d'autre.
+    assert livraison_pro.credit(get_session(), ev["id"]) == ["Ali Ouedraogo - photographe"]
+
+
+def test_livraison_couloir_separe_du_plafond_invites(client, monkeypatch):
+    """Relever GALERIE_MAX_PHOTOS rouvrirait SEC-04 : on ne le touche pas."""
+    _livraison_ouverte(monkeypatch)
+    import livraison_pro, config as _c
+    from db import get_session
+    from models import LivraisonPro
+
+    j = _inscrire(client, "livr-couloir@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    jeton = client.post(f"/api/evenements/{ev['id']}/livraisons", headers=_auth(j),
+                        json={"nom": "Pro"}).get_json()["lien"].rsplit("/", 1)[-1]
+
+    # On sature le couloir DU PRO, pas celui de la galerie.
+    s = get_session()
+    livraison = s.scalar(select(LivraisonPro).where(
+        LivraisonPro.evenement_id == ev["id"]))
+    livraison.photos_deposees = livraison_pro.MAX_PHOTOS
+    s.commit()
+    r = client.post(f"/api/livraison/{jeton}/photo",
+                    data={"photo": (_photo_test(), "p.jpg")},
+                    content_type="multipart/form-data")
+    assert r.status_code == 429
+    # Le plafond global n'a pas bougé d'un pouce.
+    assert _c.GALERIE_MAX_PHOTOS == 500
+
+
+def test_livraison_fermee_par_organisateur(client, monkeypatch):
+    """Fermer le lien n'efface pas ce qui a déjà été livré."""
+    _livraison_ouverte(monkeypatch)
+    import livraison_pro
+    from db import get_session
+
+    j = _inscrire(client, "livr-ferme@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    cree = client.post(f"/api/evenements/{ev['id']}/livraisons", headers=_auth(j),
+                       json={"nom": "Ali"}).get_json()
+    jeton = cree["lien"].rsplit("/", 1)[-1]
+    client.post(f"/api/livraison/{jeton}/photo",
+                data={"photo": (_photo_test(), "p.jpg")},
+                content_type="multipart/form-data")
+
+    client.post(f"/api/evenements/{ev['id']}/livraisons/{cree['id']}/fermer",
+                headers=_auth(j))
+    # Le lien ne s'ouvre plus...
+    assert client.get(f"/api/livraison/{jeton}").status_code == 404
+    assert client.post(f"/api/livraison/{jeton}/photo",
+                       data={"photo": (_photo_test(), "p.jpg")},
+                       content_type="multipart/form-data").status_code == 403
+    # ... mais le crédit de ce qui a été livré demeure.
+    assert livraison_pro.credit(get_session(), ev["id"]) == ["Ali"]
+
+
+def test_livraison_diffuse_a_ceux_qui_sont_venus(client, monkeypatch):
+    """La facette qui fait tout : on livre à la salle, pas à une personne.
+
+    Et c'est bien `Arrivee` — ceux qui ont franchi la porte — pas ceux qui
+    ont dit oui. Aucun Pixieset ne peut faire ça : il n'a pas de porte.
+    """
+    _livraison_ouverte(monkeypatch)
+    import livraison_pro
+    from db import get_session
+
+    j = _inscrire(client, "livr-salle@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for code in ("LV1", "LV2", "LV3"):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"N{code}", "code": code, "telephone": "+1514"})
+    # LV1 a dit oui mais n'est pas venu ; LV2 et LV3 ont franchi la porte.
+    client.post(f"/api/rsvp/{ev['id']}/LV1", json={"reponse": "present"})
+    for code in ("LV2", "LV3"):
+        client.post(f"/api/evenements/{ev['id']}/confirmer-arrivee",
+                    headers=_auth(j), json={"code": code})
+
+    d = livraison_pro.diffusion(get_session(), ev["id"])
+    assert [x["nom"] for x in d] == ["NLV2", "NLV3"]
+    # Chacun par SON lien signé — celui qui a servi au RSVP puis à la porte.
+    assert all(f"/rsvp/{ev['id']}/" in x["lien"] for x in d)
+
+    # Le chiffre qui donne son sens au geste, côté organisateur ET côté pro.
+    etat = client.get(f"/api/evenements/{ev['id']}/livraisons",
+                      headers=_auth(j)).get_json()
+    assert etat["venus"] == 2
+
+
+def test_livraison_jeton_forge_refuse(client, monkeypatch):
+    _livraison_ouverte(monkeypatch)
+    assert client.get("/api/livraison/nimportequoi").status_code == 404
+    assert client.post("/api/livraison/nimportequoi/photo",
+                       data={"photo": (_photo_test(), "p.jpg")},
+                       content_type="multipart/form-data").status_code == 403
+
+
+def test_livraison_isolation_multitenant(client, monkeypatch):
+    _livraison_ouverte(monkeypatch)
+    ja = _inscrire(client, "livr-a@test.com")
+    jb = _inscrire(client, "livr-b@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja), json={}).get_json()
+    assert client.get(f"/api/evenements/{ev['id']}/livraisons",
+                      headers=_auth(jb)).status_code == 404
+    assert client.get(f"/api/evenements/{ev['id']}/diffusion",
+                      headers=_auth(jb)).status_code == 404
+
+
+def test_mesure_livraison_pro_lit_le_comportement_existant(client, monkeypatch):
+    """La mesure d'avant : le comportement existe-t-il déjà sans nous ?"""
+    _livraison_ouverte(monkeypatch)
+    import mesure_livraison_pro as mlp
+    from db import get_session
+
+    j = _inscrire(client, "mesure-livr@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    s = get_session()
+
+    avant = mlp.mesurer(s)
+    # Un dépôt pro dépasse le seuil (2400 px demandés, mais notre image de test
+    # est petite) : on vérifie surtout que la mesure ne ment pas.
+    assert avant["seuil_px"] == mlp.SEUIL_PRO_PX
+    assert "AUCUN SIGNAL" in mlp._lecture({"medias_total": 5,
+                                           "au_dessus_du_seuil": 0,
+                                           "plus_forte_concentration": 0})
+    assert "SIGNAL FORT" in mlp._lecture({"medias_total": 500,
+                                          "au_dessus_du_seuil": 120,
+                                          "plus_forte_concentration": 120})
+    # Base vide de médias : la mesure le dit plutôt que d'inventer.
+    assert "ne dit rien" in mlp._lecture({"medias_total": 0,
+                                          "au_dessus_du_seuil": 0,
+                                          "plus_forte_concentration": 0})
+    assert ev["id"]

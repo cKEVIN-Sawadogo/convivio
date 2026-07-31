@@ -35,6 +35,7 @@ import BenedictionsPanel from "../components/BenedictionsPanel";
 import CotesPanel from "../components/CotesPanel";
 import TrousseauPanel from "../components/TrousseauPanel";
 import DonsPanel from "../components/DonsPanel";
+import LivraisonPanel from "../components/LivraisonPanel";
 import PlanTable from "../components/PlanTable";
 import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
@@ -156,6 +157,7 @@ export default function EventDetail() {
           <Tab label={t("ed.tabPagne")} />
           <Tab label={t("ed.tabKeys")} />
           <Tab label={t("ed.tabGift")} />
+          <Tab label={t("ed.tabDelivery")} />
         </Tabs>
         <Box p={3}>
           {onglet === 0 && <OngletInfos ev={ev} onSave={recharger} onNext={() => setOnglet(1)} />}
@@ -174,6 +176,8 @@ export default function EventDetail() {
           {onglet === 10 && <TrousseauPanel id={id} />}
           {/* « À ton tour » : le cadeau des mariés à un proche. */}
           {onglet === 11 && <DonsPanel id={id} />}
+          {/* La livraison professionnelle : on livre à une salle. */}
+          {onglet === 12 && <LivraisonPanel id={id} />}
         </Box>
       </Paper>
     </Box>

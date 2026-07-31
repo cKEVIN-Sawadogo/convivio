@@ -618,6 +618,36 @@ class CommandeCarton(Base):
         }
 
 
+class LivraisonPro(Base):
+    """Le lien de livraison confié à un professionnel (photographe, vidéaste).
+
+    Troisième usage du même patron : un lien signé tendu à quelqu'un qui n'a
+    pas de compte (après le lien d'invité et la clé de porte). La mécanique ne
+    change pas d'un iota — c'est ce qui rend l'idée peu coûteuse.
+
+    Le professionnel n'est ni le responsable de traitement (c'est
+    l'organisateur) ni notre sous-traitant : sa position est écrite dans
+    `docs/POSITION_PRESTATAIRE.md`, avant le premier dépôt et non après.
+    """
+    __tablename__ = "livraisons_pro"
+    __table_args__ = (Index("ix_livraisons_evenement", "evenement_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    nom: Mapped[str] = mapped_column(String(120), default="")
+    jeton_version: Mapped[int] = mapped_column(Integer, default=0)
+    revoquee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    premier_depot_le: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), nullable=True)
+    # Plafond porté par la livraison, pas par la galerie : le coût marginal
+    # d'un dépôt pro doit rester lisible ligne par ligne (c'est la première
+    # idée du vivier qui en a un).
+    photos_deposees: Mapped[int] = mapped_column(Integer, default=0)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
 class Arrivee(Base):
     __tablename__ = "arrivees"
     __table_args__ = (

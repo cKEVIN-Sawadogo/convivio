@@ -273,3 +273,21 @@ def carton_prix(devise=None):
 # pas de Grafana — payer un superviseur pour un VPS et onze événements serait
 # la dépendance gratuite que la charte interdit.
 ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
+
+
+# ---------------------------------------------------------------------------
+# Livraison professionnelle (« Celui qui revient samedi prochain », 31/07).
+#
+# Éteinte par défaut. Deux verrous hors du code :
+#   1. le verdict BIZ-01, ET un signal venu des professionnels eux-mêmes —
+#      c'est la seule idée du vivier qui exige le oui d'un tiers qui n'est pas
+#      notre client ;
+#   2. la position juridique du prestataire, écrite et validée
+#      (docs/POSITION_PRESTATAIRE.md) AVANT le premier dépôt.
+#
+# C'est aussi la première fonction du produit à avoir un vrai coût marginal
+# (stockage + egress R2) : LIVRAISON_MAX_PHOTOS le borne par livraison, sans
+# toucher au plafond global de la galerie (qui protège SEC-04).
+# ---------------------------------------------------------------------------
+LIVRAISON_PRO_ACTIF = os.environ.get("LIVRAISON_PRO_ACTIF", "0") == "1"
+LIVRAISON_MAX_PHOTOS = int(os.environ.get("LIVRAISON_MAX_PHOTOS", "300"))

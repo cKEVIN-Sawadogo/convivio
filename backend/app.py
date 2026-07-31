@@ -25,7 +25,8 @@ from sqlalchemy.exc import IntegrityError
 import config
 from db import engine, get_session, init_db
 from models import (Compte, Evenement, Invite, Arrivee, Paiement, Table,
-                    Contribution, PrintOrder, ClePorte, Don, CommandeCarton)
+                    Contribution, PrintOrder, ClePorte, Don, CommandeCarton,
+                    LivraisonPro)
 import security as sec
 import payments
 import qr_signing
@@ -796,6 +797,144 @@ def create_app():
         s.add(commande)
         s.commit()
         return jsonify(commande.to_dict()), 201
+
+    # ---------------------------------------------------------------
+    # Livraison professionnelle : « on ne livre pas à une personne, on livre
+    # à une salle ». Voir livraison_pro.py. Éteinte par défaut.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/livraisons")
+    @sec.tenant_required
+    def lister_livraisons(evenement_id):
+        import livraison_pro
+        s = db()
+        return jsonify({
+            "ouvert": livraison_pro.disponible(),
+            "livraisons": livraison_pro.lister(s, evenement_id),
+            "plafond": livraison_pro.MAX_PHOTOS,
+            # Le nombre d'invités VENUS : c'est le chiffre qui donne son sens
+            # au geste (« vous livrez à 142 personnes »), et la seule chose
+            # qu'aucun Pixieset ne peut afficher.
+            "venus": len(livraison_pro.diffusion(s, evenement_id)),
+        })
+
+    @app.post("/api/evenements/<evenement_id>/livraisons")
+    @sec.tenant_required
+    def creer_livraison(evenement_id):
+        import livraison_pro
+        if not livraison_pro.disponible():
+            return jsonify({"erreur": "Fonction non disponible"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        nom = str(data.get("nom") or "").strip()
+        if not nom:
+            return jsonify({"erreur": "Indiquez le nom du professionnel : "
+                                      "c'est lui qui sera crédité."}), 400
+        livraison = livraison_pro.creer(db(), evenement_id, nom)
+        return jsonify({"id": livraison.id, "nom": livraison.nom,
+                        "lien": livraison_pro.lien(livraison)}), 201
+
+    @app.post("/api/evenements/<evenement_id>/livraisons/<livraison_id>/fermer")
+    @sec.tenant_required
+    def fermer_livraison(evenement_id, livraison_id):
+        """Ferme le lien. Les photos déjà déposées RESTENT, avec leur crédit."""
+        import livraison_pro
+        s = db()
+        livraison = s.get(LivraisonPro, livraison_id)
+        if not livraison or livraison.evenement_id != evenement_id:
+            return jsonify({"erreur": "Livraison introuvable"}), 404
+        livraison_pro.reprendre(s, livraison)
+        return jsonify({"ok": True})
+
+    @app.get("/api/evenements/<evenement_id>/diffusion")
+    @sec.tenant_required
+    def livraison_diffusion(evenement_id):
+        """La liste prête à partir : les invités VENUS et leur lien signé.
+
+        Pas d'envoi automatique — `Invite` n'a pas d'e-mail, et on n'en
+        collecte pas des centaines pour un confort d'expédition. C'est le même
+        geste que l'envoi groupé des invitations, que l'organisateur connaît.
+        """
+        import livraison_pro
+        return jsonify(livraison_pro.diffusion(db(), evenement_id))
+
+    @app.get("/api/livraison/<jeton>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def voir_livraison(jeton):
+        """Ce que voit le professionnel. Public : il n'a pas de compte.
+
+        On ne lui montre ni la liste d'invités, ni les réponses, ni quoi que
+        ce soit de la vie des gens — seulement de quoi savoir qu'il est au bon
+        endroit, et combien de personnes verront son travail.
+        """
+        import livraison_pro
+        s = db()
+        livraison, erreur = livraison_pro.lire(s, jeton)
+        if erreur:
+            return jsonify({"erreur": erreur}), 404
+        ev = s.get(Evenement, livraison.evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Événement introuvable"}), 404
+        return jsonify({
+            "nom": livraison.nom,
+            "evenement": types_evenement.titre_evenement(ev.to_dict()),
+            "date": ev.date_ceremonie,
+            "deposees": int(livraison.photos_deposees or 0),
+            "restantes": livraison_pro.place_restante(livraison),
+            "venus": len(livraison_pro.diffusion(s, livraison.evenement_id)),
+        })
+
+    @app.post("/api/livraison/<jeton>/photo")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def deposer_livraison(jeton):
+        """Le dépôt professionnel — couloir SÉPARÉ de celui des invités.
+
+        On ne relève pas `GALERIE_MAX_PHOTOS` : ce plafond protège tous les
+        endpoints publics (SEC-04). Le pro a son propre couloir, borné par
+        `LIVRAISON_MAX_PHOTOS` et compté sur sa propre ligne — pour que le
+        coût marginal reste lisible.
+
+        On ne stocke pas non plus le fichier brut : `COTE_MAX_PX` borne la
+        taille. Assez bon pour un livre 21×21, sans faire de nous un service
+        d'archivage dont l'egress R2 se paierait en silence.
+        """
+        import uuid as _uuid
+        import livraison_pro
+        from models import Media
+        s = db()
+        livraison, erreur = livraison_pro.lire(s, jeton)
+        if erreur:
+            return jsonify({"erreur": erreur}), 403
+        if livraison_pro.place_restante(livraison) <= 0:
+            return jsonify({"erreur": "Vous avez atteint le nombre maximum de "
+                                      "photos pour cette livraison."}), 429
+
+        evt = s.get(Evenement, livraison.evenement_id)
+        if not evt or (evt.galerie_active is not None and not evt.galerie_active):
+            return jsonify({"erreur": "La galerie de cet événement est fermée."}), 403
+
+        fichier = request.files.get("photo")
+        if not fichier:
+            return jsonify({"erreur": "Aucune photo reçue"}), 400
+        try:
+            img = Image.open(fichier.stream).convert("RGB")
+        except Exception:
+            return jsonify({"erreur": "Cette image n'a pas pu être lue. "
+                                      "Formats acceptés : JPG ou PNG."}), 400
+        img.thumbnail((livraison_pro.COTE_MAX_PX, livraison_pro.COTE_MAX_PX))
+        buf = _io.BytesIO()
+        img.save(buf, format="JPEG", quality=livraison_pro.QUALITE_JPEG)
+        nom_fichier = f"{_uuid.uuid4().hex}.jpg"
+        storage.get_storage().save(
+            f"{livraison.evenement_id}/galerie/{nom_fichier}",
+            buf.getvalue(), "image/jpeg")
+
+        # Le champ du crédit attendait son occupant depuis la Phase 1.
+        media = Media(evenement_id=livraison.evenement_id, nom_fichier=nom_fichier,
+                      auteur_nom=livraison.nom,
+                      largeur=img.width, hauteur=img.height)
+        s.add(media)
+        livraison_pro.enregistrer_depot(s, livraison)
+        return jsonify({"ok": True,
+                        "restantes": livraison_pro.place_restante(livraison)}), 201
 
     # ---------------------------------------------------------------
     # Design : themes, palette auto, apercu live
@@ -1571,10 +1710,22 @@ def create_app():
             noms = mur_souvenirs.noms_visibles(s, evenement_id, heritage=heritage)
             if noms is not None:
                 return jsonify({"photos": noms, "galerie_active": True,
-                                "heritage": heritage})
+                                "heritage": heritage,
+                                "credits": _credits_pro(s, evenement_id)})
         cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
         noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
-        return jsonify({"photos": noms, "galerie_active": True})
+        return jsonify({"photos": noms, "galerie_active": True,
+                        "credits": _credits_pro(s, evenement_id)})
+
+    def _credits_pro(s, evenement_id):
+        """Les noms des professionnels ayant livré. Un remerciement, rien d'autre.
+
+        Discipline de registre B : pas de logo, pas de lien « Réserver », pas
+        de note sur cinq étoiles. Le jour où cet écran porte ça, on a
+        transformé le souvenir d'une famille en support publicitaire.
+        """
+        import livraison_pro
+        return livraison_pro.credit(s, evenement_id)
 
     @app.get("/api/galerie/<evenement_id>/pouls")
     @limiter.limit(config.RATE_LIMIT_POULS)

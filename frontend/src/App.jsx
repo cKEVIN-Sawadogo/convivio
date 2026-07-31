@@ -25,6 +25,7 @@ const Confidentialite = lazy(importeurs.Confidentialite);
 const Conditions = lazy(importeurs.Conditions);
 const Landing = lazy(importeurs.Landing);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
+const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
 const ClePorte = lazy(importeurs.ClePorte);
 
@@ -70,6 +71,8 @@ export default function App() {
         <Route path="/confidentialite" element={<Confidentialite />} />
         <Route path="/conditions" element={<Conditions />} />
         <Route path="/scan/:id" element={<ScannerAcces />} />
+        {/* Le lien de livraison confié au photographe. */}
+        <Route path="/livraison/:jeton" element={<Livraison />} />
         {/* « À ton tour » : le cadeau d'un couple à un proche. */}
         <Route path="/a-ton-tour/:jeton" element={<ATonTour />} />
         {/* Le trousseau : l'agent arrive ici en scannant le QR tendu. */}

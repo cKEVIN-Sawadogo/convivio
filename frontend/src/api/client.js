@@ -375,6 +375,34 @@ export function voirDon(jeton) {
   return reqPublic("GET", `/api/don/${encodeURIComponent(jeton)}`);
 }
 
+// --- Livraison professionnelle (« on livre à une salle ») ---
+export function listerLivraisons(eventId) {
+  return req("GET", `/api/evenements/${eventId}/livraisons`);
+}
+
+export function creerLivraison(eventId, nom) {
+  return req("POST", `/api/evenements/${eventId}/livraisons`, { nom });
+}
+
+export function fermerLivraison(eventId, livraisonId) {
+  return req("POST", `/api/evenements/${eventId}/livraisons/${livraisonId}/fermer`);
+}
+
+export function listerDiffusion(eventId) {
+  return req("GET", `/api/evenements/${eventId}/diffusion`);
+}
+
+// Public : le professionnel n'a pas de compte, c'est tout l'intérêt.
+export function voirLivraison(jeton) {
+  return reqPublic("GET", `/api/livraison/${encodeURIComponent(jeton)}`);
+}
+
+export function deposerLivraison(jeton, file) {
+  const fd = new FormData();
+  fd.append("photo", file);
+  return postForm(`/api/livraison/${encodeURIComponent(jeton)}/photo`, fd);
+}
+
 export function rsvpRepondre(eventId, code, payload) {
   return req("POST", `/api/rsvp/${eventId}/${code}`, payload);
 }

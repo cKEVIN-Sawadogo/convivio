@@ -434,6 +434,25 @@ export const zh = {
   "imp.andMore": "……以及另外 {n} 位。",
   "imp.confirm": "确认导入（{n}）",
 
+  // 往来名册 —— “到场的人”。重新邀请的不是一份名单，而是一段记忆。
+  // 语气：把事实摆在桌上，绝不评判任何人。
+  "carnet.button": "从往届活动开始",
+  "carnet.title": "到场的人",
+  "carnet.pickEvent": "从哪一场喜事开始？",
+  "carnet.shortCount": "{n} 位受邀 · {v} 位到场",
+  "carnet.invitedLine": "在“{titre}”，共邀请了 {n} 位。",
+  "carnet.cameLine": "其中 {v} 位到场。",
+  "carnet.declinedLine": "{n} 位告知无法出席。",
+  "carnet.noAnswerLine": "{n} 位始终未回复。",
+  "carnet.question": "这一次您邀请谁？",
+  "carnet.optCame": "到场的人",
+  "carnet.optAll": "所有人",
+  "carnet.optPick": "我自己挑选",
+  "carnet.back": "返回",
+  "carnet.previewTitle": "沿用名单 —— 需要确认",
+  "carnet.previewNote": "取自“{titre}”。仅复制姓名、电话与所属方：不含回复、留言或座位安排。",
+  "carnet.came": "已到场",
+
   "eg.ourEvent": "我们的活动",
   "eg.message": "您好 {name}，诚邀您出席 {titre}。请在此打开邀请函并确认出席：{lien}",
   "eg.allLinksCopied": "已复制全部链接",

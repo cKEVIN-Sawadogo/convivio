@@ -1203,3 +1203,103 @@ def test_jeton_scanner_meurt_avec_la_fete(client):
     assert sec.lire_jeton_scanner(sec.generer_jeton_scanner("EV1", demain)) == "EV1"
     # Sans date : comportement historique (durée fixe), jamais un refus.
     assert sec.lire_jeton_scanner(sec.generer_jeton_scanner("EV1", "")) == "EV1"
+# Carnet de reprise — « Ceux qui sont venus » (carnet.py)
+# ---------------------------------------------------------------------------
+def _evenement_passe(client, jeton, invites, venus):
+    """Crée un événement, y met des invités, et fait entrer certains d'entre eux.
+
+    `invites` : liste de codes. `venus` : sous-ensemble qui franchit la porte.
+    """
+    ev = client.post("/api/evenements", headers=_auth(jeton), json={}).get_json()
+    for code in invites:
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(jeton),
+                    json={"nom": f"Nom{code}", "prenom": "P", "telephone": "+1514",
+                          "cote": "mariee", "code": code})
+    for code in venus:
+        client.post(f"/api/evenements/{ev['id']}/confirmer-arrivee",
+                    headers=_auth(jeton), json={"code": code})
+    return ev
+
+
+def test_carnet_sources_et_reprise_des_venus(client):
+    j = _inscrire(client, "carnet@test.com")
+    # Le mariage : 4 invités, 2 ont franchi la porte.
+    mariage = _evenement_passe(client, j, ["A1", "A2", "A3", "A4"], ["A1", "A3"])
+    # Le baptême, tout neuf.
+    bapteme = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+
+    # Le mariage est proposé comme source ; le baptême (vide) ne l'est pas.
+    src = client.get(f"/api/evenements/{bapteme['id']}/carnet/sources",
+                     headers=_auth(j)).get_json()
+    assert [s["id"] for s in src] == [mariage["id"]]
+    assert src[0]["invites"] == 4 and src[0]["venus"] == 2
+
+    # « Ceux qui sont venus » : seuls les deux qui sont entrés remontent.
+    ap = client.post(f"/api/evenements/{bapteme['id']}/carnet/{mariage['id']}/apercu",
+                     headers=_auth(j), json={"filtre": "venus"}).get_json()
+    assert ap["stats"]["invites_principaux"] == 2
+    assert all(i["venu"] for i in ap["invites"])
+    assert ap["source"]["venus"] == 2
+
+    # « Tout le monde » : les quatre, avec le fait « venu » posé sans jugement.
+    ap = client.post(f"/api/evenements/{bapteme['id']}/carnet/{mariage['id']}/apercu",
+                     headers=_auth(j), json={"filtre": "tous"}).get_json()
+    assert ap["stats"]["invites_principaux"] == 4
+    assert sum(1 for i in ap["invites"] if i["venu"]) == 2
+
+    # L'aperçu n'enregistre RIEN (même contrat que l'import fichier).
+    assert client.get(f"/api/evenements/{bapteme['id']}/invites",
+                      headers=_auth(j)).get_json() == []
+
+
+def test_carnet_ne_recopie_que_le_strict_necessaire(client):
+    j = _inscrire(client, "carnet-pauvre@test.com")
+    mariage = _evenement_passe(client, j, ["B1"], ["B1"])
+    # L'invité a laissé un message RSVP et a été placé à une table.
+    client.post(f"/api/rsvp/{mariage['id']}/B1",
+                json={"reponse": "present", "message": "Félicitations !"})
+    bapteme = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+
+    ap = client.post(f"/api/evenements/{bapteme['id']}/carnet/{mariage['id']}/apercu",
+                     headers=_auth(j), json={"filtre": "tous"}).get_json()
+    repris = ap["invites"][0]
+    # Ce qui suit : identité, téléphone, côté. Ce qui reste derrière : tout le
+    # reste — le message, les réponses, le placement, l'heure d'arrivée.
+    assert repris["nom"] == "NomB1" and repris["telephone"] == "+1514"
+    assert repris["cote"] == "mariee"
+    for interdit in ("rsvp_message", "rsvp_extra", "table_id", "statut", "horodatage"):
+        assert interdit not in repris
+
+
+def test_carnet_isolation_multitenant(client):
+    # Le compte B ne doit jamais pouvoir reprendre la liste du compte A.
+    ja = _inscrire(client, "carnet-a@test.com")
+    jb = _inscrire(client, "carnet-b@test.com")
+    ev_a = _evenement_passe(client, ja, ["C1"], ["C1"])
+    ev_b = client.post("/api/evenements", headers=_auth(jb), json={}).get_json()
+
+    assert client.get(f"/api/evenements/{ev_b['id']}/carnet/sources",
+                      headers=_auth(jb)).get_json() == []
+    r = client.post(f"/api/evenements/{ev_b['id']}/carnet/{ev_a['id']}/apercu",
+                    headers=_auth(jb), json={"filtre": "tous"})
+    assert r.status_code == 404
+
+
+def test_carnet_droit_effacement_respecte(client):
+    """Un invité supprimé de l'événement A ne peut pas réapparaître dans B.
+
+    Exigence, pas option : la reprise étant une lecture de la base vivante,
+    l'effacement est respecté par construction. Ce test le verrouille.
+    """
+    j = _inscrire(client, "carnet-oubli@test.com")
+    mariage = _evenement_passe(client, j, ["D1", "D2"], ["D1", "D2"])
+    invs = client.get(f"/api/evenements/{mariage['id']}/invites",
+                      headers=_auth(j)).get_json()
+    oublie = next(i for i in invs if i["code"] == "D1")
+    client.delete(f"/api/evenements/{mariage['id']}/invites/{oublie['id']}",
+                  headers=_auth(j))
+
+    bapteme = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    ap = client.post(f"/api/evenements/{bapteme['id']}/carnet/{mariage['id']}/apercu",
+                     headers=_auth(j), json={"filtre": "tous"}).get_json()
+    assert [i["nom"] for i in ap["invites"]] == ["NomD2"]

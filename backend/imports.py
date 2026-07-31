@@ -195,12 +195,19 @@ def valider(invites):
         if cle in vus:
             avert.append(f"Doublon possible : {prenom} {nom}.")
         vus.add(cle)
-        propres.append({
+        propre = {
             "nom": nom, "prenom": prenom,
             "telephone": (inv.get("telephone") or "").strip(),
             "cote": (inv.get("cote") or "").strip(),
             "accompagnants": inv.get("accompagnants") or [],
-        })
+        }
+        # Source « carnet » (reprise d'un événement précédent, cf. carnet.py) :
+        # on laisse passer le seul fait qui vaille — l'invité a-t-il franchi la
+        # porte ? L'écran de confirmation l'affiche ; il ne note personne.
+        # Absent des imports fichier : un Excel ne sait pas qui est venu.
+        if "venu" in inv:
+            propre["venu"] = bool(inv["venu"])
+        propres.append(propre)
     total_personnes = sum(1 + len(i["accompagnants"]) for i in propres)
     stats = {
         "invites_principaux": len(propres),

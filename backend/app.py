@@ -25,7 +25,7 @@ from sqlalchemy.exc import IntegrityError
 import config
 from db import engine, get_session, init_db
 from models import (Compte, Evenement, Invite, Arrivee, Paiement, Table,
-                    Contribution, PrintOrder, ClePorte)
+                    Contribution, PrintOrder, ClePorte, Don)
 import security as sec
 import payments
 import qr_signing
@@ -134,6 +134,14 @@ def create_app():
         )
         s.add(compte)
         s.commit()
+        # « À ton tour » : si le filleul arrive avec un cadeau, on le rattache
+        # ici mais on ne le CONSOMME pas — il se pose sur son premier
+        # événement (dons.appliquer). Quelqu'un qui s'inscrit sans jamais
+        # organiser n'a rien coûté, et le chiffre d'attribution ne doit
+        # compter que les vraies fêtes.
+        if data.get("don"):
+            import dons
+            dons.reclamer(s, data["don"], compte)
         return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
                         "compte": compte.to_dict()}), 201
 
@@ -351,6 +359,9 @@ def create_app():
         s = db()
         s.add(ev)
         s.commit()
+        # Le cadeau des mariés se pose sur le PREMIER événement du filleul.
+        import dons
+        dons.appliquer(s, g.compte, ev)
         return jsonify(ev.to_dict(avec_secrets=True)), 201
 
     @app.get("/api/evenements/<evenement_id>")
@@ -683,6 +694,48 @@ def create_app():
         if not donnees:
             return jsonify({"erreur": "Introuvable"}), 404
         return send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+
+    # ---------------------------------------------------------------
+    # « À ton tour » : le cadeau des mariés. Voir dons.py.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/dons")
+    @sec.tenant_required
+    def lister_dons(evenement_id):
+        """Les cadeaux offerts et ce qu'ils ont semé.
+
+        On dit qu'un cadeau a été accepté, jamais PAR QUI : les mariés ont
+        offert, ils n'ont pas acheté un carnet d'adresses.
+        """
+        import dons
+        s = db()
+        return jsonify({"dons": dons.lister(s, evenement_id),
+                        "restants": dons.restants(s, evenement_id),
+                        "max": dons.DONS_MAX})
+
+    @app.post("/api/evenements/<evenement_id>/dons")
+    @sec.tenant_required
+    def creer_don(evenement_id):
+        import dons
+        data = request.get_json(force=True, silent=True) or {}
+        don, erreur = dons.creer(db(), evenement_id, data.get("pour"))
+        if erreur:
+            return jsonify({"erreur": erreur}), 409
+        return jsonify({"id": don.id, "pour": don.pour,
+                        "lien": dons.lien(don)}), 201
+
+    @app.get("/api/don/<jeton>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def voir_don(jeton):
+        """Ce que voit le filleul avant même d'avoir un compte.
+
+        Public par nécessité. On ne montre que les noms des mariés et le
+        prénom visé : un don n'ouvre pas une fenêtre sur la vie des autres.
+        """
+        import dons
+        infos, erreur = dons.presenter(db(), jeton)
+        if erreur:
+            return jsonify({"erreur": erreur}), 404
+        return jsonify(infos)
 
     # ---------------------------------------------------------------
     # Design : themes, palette auto, apercu live

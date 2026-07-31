@@ -25,6 +25,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
 import qr_signing  # noqa: E402
+import config  # noqa: E402
 
 
 @pytest.fixture()
@@ -1752,3 +1753,112 @@ def test_fuseau_borne_le_jeton_de_porte(client):
     assert avec is not None and sans is not None
     # Sans fuseau, on garde une marge plus large (donc une échéance plus tard).
     assert sans > avec
+
+
+# ---------------------------------------------------------------------------
+# « À ton tour » (dons.py) — la boucle virale, et son attribution
+# ---------------------------------------------------------------------------
+def test_don_rarete_volontaire(client):
+    """Le plafond n'est pas une limite technique : c'est le produit."""
+    import dons
+    j = _inscrire(client, "don-max@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    for i in range(dons.DONS_MAX):
+        r = client.post(f"/api/evenements/{ev['id']}/dons", headers=_auth(j),
+                        json={"pour": f"Proche{i}"})
+        assert r.status_code == 201
+    # Le suivant est refusé, avec une raison qui dit pourquoi.
+    r = client.post(f"/api/evenements/{ev['id']}/dons", headers=_auth(j),
+                    json={"pour": "Un de trop"})
+    assert r.status_code == 409
+    assert "honneur" in r.get_json()["erreur"]
+    assert client.get(f"/api/evenements/{ev['id']}/dons",
+                      headers=_auth(j)).get_json()["restants"] == 0
+
+
+def test_don_boucle_complete_et_attribution(client):
+    """Du mariage qui offre jusqu'à la fête que le cadeau a semée."""
+    import dons
+    # Les mariés offrent.
+    ja = _inscrire(client, "don-maries@test.com")
+    mariage = client.post("/api/evenements", headers=_auth(ja),
+                          json={"nom_marie": "Ibrahim", "nom_mariee": "Awa"}).get_json()
+    don = client.post(f"/api/evenements/{mariage['id']}/dons", headers=_auth(ja),
+                      json={"pour": "Kadi"}).get_json()
+    jeton = don["lien"].rsplit("/", 1)[-1]
+
+    # Le filleul découvre la page SANS avoir de compte : il voit les noms des
+    # mariés et le sien, rien de leur fête.
+    vu = client.get(f"/api/don/{jeton}").get_json()
+    assert vu["pour"] == "Kadi"
+    assert "Awa" in vu["de"] and "Ibrahim" in vu["de"]
+    for interdit in ("date", "invites", "lieu_ceremonie", "email"):
+        assert interdit not in vu
+
+    # Il s'inscrit avec le cadeau.
+    r = client.post("/api/auth/inscription",
+                    json={"email": "kadi@test.com", "mot_de_passe": "motdepasse123",
+                          "don": jeton})
+    assert r.status_code == 201
+    jb = r.get_json()["jeton"]
+
+    # Le cadeau n'est pas encore consommé : il se pose sur le PREMIER événement.
+    vue = client.get(f"/api/evenements/{mariage['id']}/dons",
+                     headers=_auth(ja)).get_json()["dons"][0]
+    assert vue["accepte"] is True and vue["a_organise"] is False
+
+    # Il crée son baptême : le plan offert s'applique.
+    bapteme = client.post("/api/evenements", headers=_auth(jb),
+                          json={"titre": "Baptême de Kadi"}).get_json()
+    assert bapteme["plan"] == dons.PLAN_OFFERT
+    assert bapteme["quota_invites"] == config.TARIFS[dons.PLAN_OFFERT]["quota_invites"]
+    # Statut distinct de « paye » : un événement offert n'est pas une vente.
+    assert bapteme["statut_paiement"] == "offert"
+
+    # L'attribution est bouclée — on MESURE la viralité au lieu de l'espérer.
+    vue = client.get(f"/api/evenements/{mariage['id']}/dons",
+                     headers=_auth(ja)).get_json()["dons"][0]
+    assert vue["a_organise"] is True
+    # Et le lien n'est plus proposé une fois accepté.
+    assert vue["lien"] == ""
+
+    # Le cadeau ne vaut qu'une fois : le second événement est au plan gratuit.
+    second = client.post("/api/evenements", headers=_auth(jb), json={}).get_json()
+    assert second["plan"] == "gratuit"
+
+
+def test_don_ne_se_reclame_pas_deux_fois(client):
+    j = _inscrire(client, "don-double@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    don = client.post(f"/api/evenements/{ev['id']}/dons", headers=_auth(j),
+                      json={"pour": "X"}).get_json()
+    jeton = don["lien"].rsplit("/", 1)[-1]
+    assert client.post("/api/auth/inscription",
+                       json={"email": "p1@test.com", "mot_de_passe": "motdepasse123",
+                             "don": jeton}).status_code == 201
+    # Deuxième personne : la page le dit clairement, et le compte se crée
+    # quand même — on ne punit personne d'être arrivé second.
+    assert client.get(f"/api/don/{jeton}").status_code == 404
+    r = client.post("/api/auth/inscription",
+                    json={"email": "p2@test.com", "mot_de_passe": "motdepasse123",
+                          "don": jeton})
+    assert r.status_code == 201
+    ev2 = client.post("/api/evenements", headers=_auth(r.get_json()["jeton"]),
+                      json={}).get_json()
+    assert ev2["plan"] == "gratuit"
+
+
+def test_don_jeton_forge_refuse(client):
+    """On ne fabrique pas un cadeau : le lien est signé."""
+    assert client.get("/api/don/nimportequoi").status_code == 404
+    assert client.get("/api/don/YWJjZGVm.invalide").status_code == 404
+
+
+def test_don_isolation_multitenant(client):
+    ja = _inscrire(client, "don-a@test.com")
+    jb = _inscrire(client, "don-b@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja), json={}).get_json()
+    assert client.get(f"/api/evenements/{ev['id']}/dons",
+                      headers=_auth(jb)).status_code == 404
+    assert client.post(f"/api/evenements/{ev['id']}/dons", headers=_auth(jb),
+                       json={"pour": "X"}).status_code == 404

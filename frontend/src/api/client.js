@@ -361,6 +361,20 @@ export function rsvpPagne(eventId, code, confirme) {
   return reqPublic("POST", `/api/rsvp/${eventId}/${code}/pagne`, { confirme });
 }
 
+// --- « À ton tour » : le cadeau des mariés ---
+export function listerDons(eventId) {
+  return req("GET", `/api/evenements/${eventId}/dons`);
+}
+
+export function creerDon(eventId, pour) {
+  return req("POST", `/api/evenements/${eventId}/dons`, { pour });
+}
+
+// Public : le filleul n'a pas encore de compte, c'est tout l'intérêt.
+export function voirDon(jeton) {
+  return reqPublic("GET", `/api/don/${encodeURIComponent(jeton)}`);
+}
+
 export function rsvpRepondre(eventId, code, payload) {
   return req("POST", `/api/rsvp/${eventId}/${code}`, payload);
 }

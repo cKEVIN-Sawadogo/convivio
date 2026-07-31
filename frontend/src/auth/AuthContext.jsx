@@ -20,8 +20,10 @@ export function AuthProvider({ children }) {
     _appliquer(await api.connexion({ email, mot_de_passe: mdp }));
   }, [_appliquer]);
 
-  const inscription = useCallback(async (email, mdp, nom) => {
-    _appliquer(await api.inscription({ email, mot_de_passe: mdp, nom }));
+  // `don` : jeton « À ton tour » quand le filleul arrive avec un cadeau.
+  // Il n'est pas consommé ici — il se pose sur son premier événement.
+  const inscription = useCallback(async (email, mdp, nom, don) => {
+    _appliquer(await api.inscription({ email, mot_de_passe: mdp, nom, don }));
   }, [_appliquer]);
 
   const majCompte = useCallback((nouveau) => {

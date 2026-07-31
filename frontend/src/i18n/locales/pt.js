@@ -102,6 +102,24 @@ export const pt = {
   "rsvp.viewProgram": "Ver o programa",
   "rsvp.greeting": "Olá {name}",
 
+  // «É a tua vez» — digitalizamos uma bênção, não um cupão.
+  "ed.tabGift": "É a tua vez",
+  "don.blessing": "{de} desejam que sejas o próximo.",
+  "don.blessingNamed": "{pour}, {de} desejam que sejas o próximo.",
+  "don.giftLine": "O teu primeiro Convivio é oferta deles.",
+  "don.accept": "Aceitar esta oferta",
+  "don.noCard": "Sem cartão. A oferta aplica-se ao teu primeiro evento.",
+  "don.panelIntro": "Ofereça o primeiro evento a {max} pessoas próximas que em breve organizarão o seu. Nem mais uma: é isso que faz dela uma honra.",
+  "don.forLabel": "Para quem?",
+  "don.forPlaceholder": "Kadi",
+  "don.offer": "Oferecer (faltam {n})",
+  "don.forSomeone": "Alguém próximo",
+  "don.pending": "Por entregar",
+  "don.accepted": "Aceite",
+  "don.organised": "Organizou a sua festa",
+  "don.panelEmpty": "Ainda não ofereceu nada.",
+  "don.panelNote": "Nunca lhe diremos que endereço aceitou a sua oferta: ofereceu, não comprou uma agenda.",
+
   // Passe vivo (E8) — o mesmo URL, conteúdo que muda de fase.
   "pass.seatSealed": "O seu lugar espera por si.",
   "pass.seatSealedHint": "Revela-se na manhã da festa.",

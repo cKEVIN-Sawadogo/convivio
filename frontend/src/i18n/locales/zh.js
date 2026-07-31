@@ -102,6 +102,24 @@ export const zh = {
   "rsvp.viewProgram": "查看日程",
   "rsvp.greeting": "您好 {name}",
 
+  // “轮到你了” —— 我们数字化的是一句祝福，而不是一张优惠券。
+  "ed.tabGift": "轮到你了",
+  "don.blessing": "{de} 祝愿您成为下一位。",
+  "don.blessingNamed": "{pour}，{de} 祝愿您成为下一位。",
+  "don.giftLine": "您的第一场 Convivio 由他们相赠。",
+  "don.accept": "接受这份心意",
+  "don.noCard": "无需银行卡。这份心意将用于您的第一场活动。",
+  "don.panelIntro": "把第一场活动赠予 {max} 位即将筹备自己喜事的亲友。不多不少——正因如此才是一份荣耀。",
+  "don.forLabel": "赠予谁？",
+  "don.forPlaceholder": "卡迪",
+  "don.offer": "赠予（还剩 {n} 份）",
+  "don.forSomeone": "一位亲友",
+  "don.pending": "待转交",
+  "don.accepted": "已接受",
+  "don.organised": "已筹办自己的喜事",
+  "don.panelEmpty": "您还没有赠出任何心意。",
+  "don.panelNote": "我们绝不会告诉您是哪个邮箱接受了您的心意：您赠予的是祝福，而不是买下一本通讯录。",
+
   // 活的通行证（E8）—— 同一个链接，内容随阶段而变。
   "pass.seatSealed": "您的座位正在等您。",
   "pass.seatSealedHint": "将于喜庆当天早上揭晓。",

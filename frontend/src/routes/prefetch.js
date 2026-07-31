@@ -31,6 +31,7 @@ export const importeurs = {
   Conditions: () => import("../pages/Conditions"),
   Landing: () => import("../pages/Landing"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
+  ATonTour: () => import("../pages/ATonTour"),
   ClePorte: () => import("../pages/ClePorte"),
 };
 

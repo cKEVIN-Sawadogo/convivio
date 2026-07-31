@@ -80,6 +80,12 @@ export default function EventCreate() {
         pin_orga: form.pin_orga,
         devise,
         langue,
+        // Le fuseau du navigateur de l'organisateur : c'est le sien, donc
+        // celui de la fête dans l'immense majorité des cas. Le serveur le
+        // refuse s'il n'est pas un nom IANA valide — mieux vaut vide
+        // qu'approximatif (backend/fuseaux.py). Sans lui, une veille jour J
+        // sonnerait quatre heures trop tôt pour un mariage à Ouagadougou.
+        fuseau: Intl.DateTimeFormat().resolvedOptions().timeZone || "",
         date_ceremonie: date.format("YYYY-MM-DD"),
         heure_ceremonie: heure ? heure.format("HH:mm") : "",
         heure_reception: heureReception ? heureReception.format("HH:mm") : "",

@@ -87,7 +87,7 @@ def creer(session, evenement_id, nom):
     return cle
 
 
-def invitation(cle, date_ceremonie=""):
+def invitation(cle, date_ceremonie="", fuseau=""):
     """La charge du QR que l'organisateur affiche sur son écran.
 
     Elle ne contient qu'un identifiant de clé et sa version : rien de secret
@@ -95,7 +95,7 @@ def invitation(cle, date_ceremonie=""):
     une fois la clé liée à un appareil.
     """
     charge = {"ev": cle.evenement_id, "cle": cle.id, "v": int(cle.cle_version or 0)}
-    fin = sec._echeance_evenement(date_ceremonie)
+    fin = sec._echeance_evenement(date_ceremonie, fuseau)
     if fin is not None:
         charge["fin"] = int(fin)
     return _serializer.dumps(charge)
@@ -141,7 +141,7 @@ def reclamer(session, jeton, empreinte_brute):
     return cle, None
 
 
-def jeton_scanner(cle, date_ceremonie=""):
+def jeton_scanner(cle, date_ceremonie="", fuseau=""):
     """Le jeton de travail de l'agent, une fois sa clé reconnue.
 
     On réutilise TEL QUEL le jeton scanner existant (avec sa double borne :
@@ -149,7 +149,8 @@ def jeton_scanner(cle, date_ceremonie=""):
     la clé. Aucune mécanique nouvelle à maintenir.
     """
     return sec.generer_jeton_scanner(cle.evenement_id, date_ceremonie,
-                                     cle_id=cle.id, cle_version=cle.cle_version)
+                                     cle_id=cle.id, cle_version=cle.cle_version,
+                                     fuseau=fuseau)
 
 
 def valider_porteur(session, cle_id, cle_version):

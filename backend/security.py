@@ -72,33 +72,33 @@ def lire_jeton_reset(jeton: str):
 # Désormais le jeton porte aussi une échéance calée sur la fête elle-même :
 # il meurt à la fin de la nuit, et pas plus tard.
 #
-# Le fuseau horaire n'est pas encore en base (`date_ceremonie` est une chaîne
-# nue) : on prend donc une marge franche de part et d'autre plutôt que de
-# deviner. Mieux vaut un jeton qui vit quelques heures de trop qu'un agent
-# bloqué à la porte — la règle d'or du registre A.
-# Marge après l'événement : assez large pour couvrir la nuit dans n'importe
-# quel fuseau (UTC−12 à UTC+14). On ne borne PAS l'ouverture anticipée : un
-# organisateur teste son matériel des semaines avant, et la durée fixe de 16 h
-# depuis l'émission suffit déjà à tuer un jeton ouvert trop tôt.
-_MARGE_APRES_H = 36
+# Depuis la migration 0025, `Evenement.fuseau` permet de caler cette échéance
+# sur la nuit LOCALE de la fête plutôt que sur une marge forfaitaire. Sans
+# fuseau (événements antérieurs), on garde la marge large d'origine.
+#
+# On ne borne PAS l'ouverture anticipée : un organisateur teste son matériel
+# des semaines avant, et la durée fixe de TOKEN_SCANNER_TTL depuis l'émission
+# suffit déjà à tuer un jeton ouvert trop tôt. Mieux vaut un jeton qui vit
+# quelques heures de trop qu'un agent bloqué à la porte — règle d'or du
+# registre A.
+_MARGE_APRES_H = 12   # la fête déborde sur la nuit, jamais sur le lendemain
 
-def _echeance_evenement(date_ceremonie):
+
+def _echeance_evenement(date_ceremonie, fuseau=""):
     """Horodatage (epoch) de fin de validité d'après la date de l'événement.
 
     Retourne None si la date est absente ou illisible : on retombe alors sur
     le comportement historique (durée fixe), jamais sur un refus.
     """
-    from datetime import datetime, timezone, timedelta
-    try:
-        annee, mois, jour = (int(x) for x in str(date_ceremonie).split("-"))
-        minuit = datetime(annee, mois, jour, tzinfo=timezone.utc)
-    except (ValueError, AttributeError, TypeError):
-        return None
-    return (minuit + timedelta(hours=_MARGE_APRES_H)).timestamp()
+    import fuseaux
+    _, fin = fuseaux.fenetre_journee(date_ceremonie, fuseau,
+                                     marge_apres_h=_MARGE_APRES_H)
+    return fin.timestamp() if fin else None
 
 
 def generer_jeton_scanner(evenement_id: str, date_ceremonie: str = "",
-                          cle_id: str = "", cle_version: int = 0) -> str:
+                          cle_id: str = "", cle_version: int = 0,
+                          fuseau: str = "") -> str:
     """Jeton de pointage. `cle_id` est renseigné quand il vient du trousseau.
 
     Un jeton SANS clé reste parfaitement valide : c'est le chemin du PIN
@@ -106,7 +106,7 @@ def generer_jeton_scanner(evenement_id: str, date_ceremonie: str = "",
     ne ferme pas la porte).
     """
     charge = {"ev": evenement_id}
-    fin = _echeance_evenement(date_ceremonie)
+    fin = _echeance_evenement(date_ceremonie, fuseau)
     if fin is not None:
         charge["fin"] = int(fin)
     if cle_id:

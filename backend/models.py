@@ -86,6 +86,11 @@ class Evenement(Base):
     theme_id: Mapped[str] = mapped_column(String(50), default="classique")
     police: Mapped[str] = mapped_column(String(20), default="serif")  # serif | sans
     langue: Mapped[str] = mapped_column(String(5), default="fr")  # langue carte + e-mails
+    # Fuseau IANA de l'événement (« Africa/Ouagadougou », « America/Toronto »),
+    # rempli à la création depuis le navigateur. Vide = fuseau inconnu, on
+    # retombe sur des marges larges. Voir fuseaux.py — pré-requis de la veille
+    # jour J, du pass vivant et de l'extinction des jetons de porte.
+    fuseau: Mapped[str] = mapped_column(String(64), default="")
     couleur_primaire: Mapped[str] = mapped_column(String(9), default="")   # accent, ex #C9A96E
     couleur_secondaire: Mapped[str] = mapped_column(String(9), default="") # fond, ex #23190F
     # Textes personnalisables par l'organisateur (vides = textes par défaut)
@@ -160,6 +165,7 @@ class Evenement(Base):
             "theme_id": self.theme_id,
             "police": self.police or "serif",
             "langue": self.langue or "fr",
+            "fuseau": self.fuseau or "",
             "couleur_primaire": self.couleur_primaire,
             "couleur_secondaire": self.couleur_secondaire,
             "texte_intro": self.texte_intro,

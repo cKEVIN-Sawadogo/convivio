@@ -34,6 +34,7 @@ import types_evenement
 import mailer
 import notif_i18n
 import pin_porte
+import fuseaux
 
 
 def create_app():
@@ -332,6 +333,10 @@ def create_app():
             lieu_reception=data.get("lieu_reception", ""),
             theme_id=data.get("theme_id") or dsg["theme"],
             langue=(data.get("langue") or "fr"),
+            # Le navigateur connaît le fuseau de l'organisateur : on le prend
+            # plutôt que de le deviner. Refusé s'il n'est pas un nom IANA
+            # valide — mieux vaut vide qu'approximatif (fuseaux.py).
+            fuseau=fuseaux.normaliser(data.get("fuseau")),
             couleur_primaire=data.get("couleur_primaire") or dsg["primaire"],
             couleur_secondaire=data.get("couleur_secondaire") or dsg["secondaire"],
             # Le vrai correctif de l'hygiène de porte : on ne donne JAMAIS la
@@ -360,6 +365,8 @@ def create_app():
         # Code de porte : on refuse les codes triviaux AVANT l'événement, avec
         # un message qui explique pourquoi (un refus incompris se contourne).
         # Jamais de blocage le jour J — voir pin_porte.py.
+        if "fuseau" in data:
+            data["fuseau"] = fuseaux.normaliser(data["fuseau"])
         if "pin_orga" in data:
             ok, message = pin_porte.valider(data["pin_orga"])
             if not ok:
@@ -367,7 +374,7 @@ def create_app():
         for champ in ("type", "titre", "sous_titre",
                      "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
                      "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id", "police",
-                     "langue",
+                     "langue", "fuseau",
                      "couleur_primaire", "couleur_secondaire", "devise",
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
@@ -752,7 +759,8 @@ def create_app():
         cle = trousseau.creer(db(), evenement_id, data.get("nom"))
         return jsonify({**cle.to_dict(),
                         "invitation": trousseau.invitation(
-                            cle, g.evenement.date_ceremonie)}), 201
+                            cle, g.evenement.date_ceremonie,
+                            g.evenement.fuseau)}), 201
 
     @app.get("/api/evenements/<evenement_id>/cles/<cle_id>/qr.png")
     @sec.tenant_required
@@ -774,7 +782,8 @@ def create_app():
         # l'appareil photo de son téléphone, la page s'ouvre, le scanner
         # démarre — déjà nommé. Aucune application à installer, aucune
         # explication à donner à 19h15 dans un hall bondé.
-        jeton = trousseau.invitation(cle, g.evenement.date_ceremonie)
+        jeton = trousseau.invitation(cle, g.evenement.date_ceremonie,
+                                     g.evenement.fuseau)
         url = f"{config.PUBLIC_BASE_URL}/cle/{evenement_id}?i={jeton}"
         img = qrcode.make(url, box_size=8, border=2)
         buf = _io.BytesIO()
@@ -818,7 +827,8 @@ def create_app():
         ev = s.get(Evenement, evenement_id)
         total = s.scalar(select(func.count()).select_from(Invite)
                          .where(Invite.evenement_id == evenement_id)) or 0
-        return jsonify({"token": trousseau.jeton_scanner(cle, ev.date_ceremonie),
+        return jsonify({"token": trousseau.jeton_scanner(cle, ev.date_ceremonie,
+                                                          ev.fuseau),
                         "nom": cle.nom,
                         "titre": types_evenement.titre_evenement(ev.to_dict()),
                         "total": total})
@@ -841,7 +851,8 @@ def create_app():
         # TOKEN_SCANNER_TTL après son émission : un code de porte qui fuite
         # trois mois avant n'ouvre plus une session pleine et entière.
         return jsonify({"token": sec.generer_jeton_scanner(evenement_id,
-                                                           ev.date_ceremonie),
+                                                           ev.date_ceremonie,
+                                                           fuseau=ev.fuseau),
                         "titre": types_evenement.titre_evenement(ev.to_dict()),
                         "total": total})
 
@@ -1757,8 +1768,8 @@ def create_app():
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
         # Pass vivant (E8) : la même URL, un contenu qui change de phase.
         import pass_vivant
-        ph = pass_vivant.phase(ev.date_ceremonie)
-        devoilee = pass_vivant.place_devoilee(ev.date_ceremonie)
+        ph = pass_vivant.phase(ev.date_ceremonie, ev.fuseau)
+        devoilee = pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
         return jsonify({
             "phase": ph,
             "evenement": {
@@ -1914,7 +1925,7 @@ def create_app():
         # RSVP pour l'ouvrir en avance.
         import pass_vivant
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
-        devoilee = pass_vivant.place_devoilee(ev.date_ceremonie)
+        devoilee = pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
         return jsonify({"ok": True,
                         # « La Place » (E8) : la table n'est révélée qu'à
                         # partir du jour J — y compris ici, sinon le RSVP

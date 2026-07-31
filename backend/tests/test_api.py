@@ -1675,3 +1675,80 @@ def test_trousseau_isolation_multitenant(client):
                       headers=_auth(jb)).status_code == 404
     assert client.post(f"/api/evenements/{ev['id']}/cles/{cle['id']}/reprendre",
                        headers=_auth(jb)).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Fuseau horaire (fuseaux.py) — le pré-requis de la veille jour J
+# ---------------------------------------------------------------------------
+def test_fuseau_normalise_ou_refuse(client):
+    """Un nom IANA valide est gardé ; tout le reste devient vide.
+
+    Mieux vaut un fuseau inconnu (marges larges, comportement assumé) qu'un
+    fuseau supposé (erreur invisible de plusieurs heures).
+    """
+    j = _inscrire(client, "fuseau-norm@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"fuseau": "Africa/Ouagadougou"}).get_json()
+    assert ev["fuseau"] == "Africa/Ouagadougou"
+
+    for mauvais in ("UTC+3", "Paris", "", "n'importe quoi", None):
+        r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                         json={"fuseau": mauvais})
+        assert r.status_code == 200
+        assert r.get_json()["fuseau"] == "", f"{mauvais!r} aurait dû être rejeté"
+
+
+def test_fuseau_resserre_la_fenetre_du_jour_j(client):
+    """Avec un fuseau connu, « La Place » ne se dévoile plus 14 h trop tôt."""
+    import fuseaux
+    from datetime import datetime, timedelta
+
+    fete = "2026-08-15"
+    # 10 h UTC LA VEILLE de la fête. Sans fuseau, la marge de 14 h a déjà
+    # ouvert la fenêtre (14 h avant minuit = 10 h la veille) — la place se
+    # dévoilerait ce soir-là. À Ouagadougou (UTC+0), on est encore « avant ».
+    veille = datetime.fromisoformat(f"{fete}T00:00:00+00:00") - timedelta(hours=14)
+    assert fuseaux.phase(fete, "", veille) == "jour_j"
+    assert fuseaux.phase(fete, "Africa/Ouagadougou", veille) == "avant"
+
+    # Le matin de la fête, elle est ouverte des deux côtés.
+    matin = datetime.fromisoformat(f"{fete}T09:00:00+00:00")
+    assert fuseaux.phase(fete, "", matin) == "jour_j"
+    assert fuseaux.phase(fete, "Africa/Ouagadougou", matin) == "jour_j"
+
+    # Trois jours après, c'est fini partout.
+    apres = datetime.fromisoformat(f"{fete}T00:00:00+00:00") + timedelta(days=3)
+    assert fuseaux.phase(fete, "", apres) == "apres"
+    assert fuseaux.phase(fete, "America/Toronto", apres) == "apres"
+
+
+def test_fuseau_decalage_montreal_vs_ouaga(client):
+    """Quatre heures d'écart : c'est exactement ce que la colonne évite."""
+    import fuseaux
+    # Minuit local n'est pas le même instant selon le fuseau.
+    ouaga = fuseaux.instant("2026-08-15", "19:00", "Africa/Ouagadougou")
+    mtl = fuseaux.instant("2026-08-15", "19:00", "America/Toronto")
+    ecart_h = (mtl - ouaga).total_seconds() / 3600
+    assert ecart_h == 4, f"écart attendu 4 h, obtenu {ecart_h}"
+
+
+def test_fuseau_absent_garde_le_comportement_historique(client):
+    """Un événement créé avant la colonne ne change pas de comportement."""
+    import fuseaux
+    debut, fin = fuseaux.fenetre_journee("2026-08-15", "")
+    # Marge large de part et d'autre : 14 h avant, 24+14 h après.
+    assert (fin - debut).total_seconds() / 3600 == 24 + 2 * fuseaux.MARGE_INCONNU_H
+    # Date illisible : aucun appelant ne doit échouer.
+    assert fuseaux.fenetre_journee("pas une date", "") == (None, None)
+    assert fuseaux.phase("", "") == "avant"
+
+
+def test_fuseau_borne_le_jeton_de_porte(client):
+    """Le jeton scanner meurt à la fin de la nuit LOCALE de la fête."""
+    import security as sec
+    # Avec fuseau : la fenêtre est serrée sur la journée locale.
+    avec = sec._echeance_evenement("2026-08-15", "Africa/Ouagadougou")
+    sans = sec._echeance_evenement("2026-08-15", "")
+    assert avec is not None and sans is not None
+    # Sans fuseau, on garde une marge plus large (donc une échéance plus tard).
+    assert sans > avec

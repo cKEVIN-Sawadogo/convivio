@@ -33,50 +33,35 @@ Le scellement est fait **côté serveur** : avant le jour J, le nom de la table
 ne quitte pas la base. Un dévoilement qu'on peut lire dans la réponse réseau
 n'est pas un dévoilement, c'est une animation.
 
-Fuseau horaire — la limite, dite franchement
----------------------------------------------
-`date_ceremonie` est une chaîne nue, sans fuseau (le sujet est ouvert dans
-l'idée du 2026-07-28, qui propose une colonne `fuseau`). En attendant, on
-compare des dates civiles et on ouvre la phase « jour J » avec une marge d'une
-demi-journée de part et d'autre. Conséquence assumée : dans le pire fuseau, la
-place se dévoile quelques heures trop tôt. Se dévoiler trop tôt est un petit
-défaut ; se dévoiler trop tard, le matin où l'invité cherche sa table, serait
-une faute.
+Fuseau horaire
+--------------
+La phase est calculée par `fuseaux.py`, source unique de vérité depuis que
+`Evenement.fuseau` existe (migration 0025). Avec un fuseau connu, la fenêtre
+du jour J est serrée sur la journée locale réelle : « La Place » se dévoile le
+matin de la fête, pas quatorze heures avant.
+
+Pour un événement créé avant cette colonne (fuseau vide), on retombe sur les
+marges larges d'origine. Conséquence assumée : la place peut se dévoiler
+quelques heures trop tôt. Se dévoiler trop tôt est un petit défaut ; se
+dévoiler trop tard, le matin où l'invité cherche sa table, serait une faute.
 """
 
-from datetime import datetime, timezone, timedelta
-
-# Marge autour de la date civile pendant laquelle on considère qu'on est
-# « le jour J », tous fuseaux confondus (UTC−12 à UTC+14).
-_MARGE_H = 14
+import fuseaux
 
 
-def phase(date_ceremonie, maintenant=None):
+def phase(date_ceremonie, fuseau="", maintenant=None):
     """Retourne 'avant', 'jour_j', 'apres' — ou 'avant' si la date est absente.
 
     Repli volontaire sur 'avant' : sans date, le pass reste un formulaire
     d'invitation classique. On ne fait jamais disparaître le RSVP par accident.
     """
-    now = maintenant or datetime.now(timezone.utc)
-    try:
-        annee, mois, jour = (int(x) for x in str(date_ceremonie).split("-"))
-        minuit = datetime(annee, mois, jour, tzinfo=timezone.utc)
-    except (ValueError, AttributeError, TypeError):
-        return "avant"
-
-    debut = minuit - timedelta(hours=_MARGE_H)
-    fin = minuit + timedelta(hours=24 + _MARGE_H)
-    if now < debut:
-        return "avant"
-    if now > fin:
-        return "apres"
-    return "jour_j"
+    return fuseaux.phase(date_ceremonie, fuseau, maintenant)
 
 
-def place_devoilee(date_ceremonie, maintenant=None):
+def place_devoilee(date_ceremonie, fuseau="", maintenant=None):
     """La place est-elle dévoilée ? Le jour J et après — jamais avant.
 
     C'est tout le sel de « La Place » : avant, on sait qu'une place existe ;
     on ne sait pas laquelle.
     """
-    return phase(date_ceremonie, maintenant) in ("jour_j", "apres")
+    return phase(date_ceremonie, fuseau, maintenant) in ("jour_j", "apres")

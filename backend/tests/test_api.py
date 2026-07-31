@@ -26,6 +26,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from app import create_app  # noqa: E402
 import qr_signing  # noqa: E402
 import config  # noqa: E402
+from sqlalchemy import select  # noqa: E402
 
 
 @pytest.fixture()
@@ -1862,3 +1863,141 @@ def test_don_isolation_multitenant(client):
                       headers=_auth(jb)).status_code == 404
     assert client.post(f"/api/evenements/{ev['id']}/dons", headers=_auth(jb),
                        json={"pour": "X"}).status_code == 404
+
+# Le carton d'honneur (carton_honneur.py) — inerte tant que la marge n'est pas
+# chiffrée. C'est le comportement attendu, pas un bug.
+# ---------------------------------------------------------------------------
+def test_carton_inerte_par_defaut(client):
+    """Sans prix validé par un devis réel, le bouton reste éteint."""
+    j = _inscrire(client, "carton-off@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(90)}).get_json()
+    etat = client.get(f"/api/evenements/{ev['id']}/cartons",
+                      headers=_auth(j)).get_json()
+    assert etat["ouvert"] is False
+    assert etat["raison"] == "indisponible"
+    # Et on ne peut pas contourner par l'API.
+    r = client.post(f"/api/evenements/{ev['id']}/cartons", headers=_auth(j),
+                    json={"codes": ["A"], "adresse": {}})
+    assert r.status_code == 409
+
+
+def _carton_ouvert(monkeypatch):
+    """Simule les deux verrous levés : prix chiffré + partenaire configuré."""
+    import config, print_provider
+    monkeypatch.setattr(config, "CARTON_ACTIF", True, raising=False)
+    monkeypatch.setattr(config, "CARTON_PRIX", {"CAD": 4.5}, raising=False)
+    monkeypatch.setattr(print_provider, "get_print_provider",
+                        lambda: print_provider.FakePrintProvider())
+
+
+def test_carton_date_pivot_eteint_le_bouton(client, monkeypatch):
+    """Un carton livré après la noce est un désastre : on refuse la vente."""
+    _carton_ouvert(monkeypatch)
+    import carton_honneur
+    j = _inscrire(client, "carton-pivot@test.com")
+
+    # Assez tôt : ouvert.
+    tot = client.post("/api/evenements", headers=_auth(j),
+                      json={"date_ceremonie": _dans_j(carton_honneur.DELAI_JOURS + 10),
+                            "fuseau": "America/Toronto"}).get_json()
+    e = client.get(f"/api/evenements/{tot['id']}/cartons", headers=_auth(j)).get_json()
+    assert e["ouvert"] is True and e["date_pivot"]
+
+    # Trop tard : éteint, et il DIT pourquoi.
+    tard = client.post("/api/evenements", headers=_auth(j),
+                       json={"date_ceremonie": _dans_j(3)}).get_json()
+    e = client.get(f"/api/evenements/{tard['id']}/cartons", headers=_auth(j)).get_json()
+    assert e["ouvert"] is False and e["raison"] == "trop_tard"
+    r = client.post(f"/api/evenements/{tard['id']}/cartons", headers=_auth(j),
+                    json={"codes": [], "adresse": {}})
+    assert r.status_code == 409 and r.get_json()["raison"] == "trop_tard"
+
+
+def test_carton_commande_nominative(client, monkeypatch):
+    """Ce n'est pas 20 fois une carte : c'est 20 cartes différentes."""
+    _carton_ouvert(monkeypatch)
+    import carton_honneur
+    j = _inscrire(client, "carton-cmd@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(60)}).get_json()
+    codes = []
+    for i in range(carton_honneur.MIN_CARTONS):
+        c = f"CH{i}"
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"Aine{i}", "code": c})
+        codes.append(c)
+
+    adresse = {"nom": "Awa Traore", "ligne1": "12 rue des Lilas",
+               "ville": "Montreal", "code_postal": "H2X 1Y4", "pays": "CA"}
+    r = client.post(f"/api/evenements/{ev['id']}/cartons", headers=_auth(j),
+                    json={"codes": codes, "adresse": adresse})
+    assert r.status_code == 201, r.get_json()
+    cmd = r.get_json()
+    assert cmd["nb_cartons"] == carton_honneur.MIN_CARTONS
+    assert cmd["montant"] == 4.5 * carton_honneur.MIN_CARTONS
+    # L'adresse ne ressort jamais en entier d'une lecture : de quoi se
+    # reconnaître, pas de quoi la recopier.
+    assert cmd["livre_a"] == "Awa Traore, Montreal"
+    for interdit in ("dest_ligne1", "dest_code_postal", "adresse"):
+        assert interdit not in cmd
+
+
+def test_carton_refuse_selection_et_adresse_incompletes(client, monkeypatch):
+    _carton_ouvert(monkeypatch)
+    import carton_honneur
+    j = _inscrire(client, "carton-refus@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(60)}).get_json()
+    for i in range(carton_honneur.MIN_CARTONS):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"N{i}", "code": f"CR{i}"})
+    codes = [f"CR{i}" for i in range(carton_honneur.MIN_CARTONS)]
+    adresse = {"nom": "X", "ligne1": "Y", "ville": "Z", "pays": "CA"}
+
+    # Trop peu de cartons.
+    r = client.post(f"/api/evenements/{ev['id']}/cartons", headers=_auth(j),
+                    json={"codes": codes[:1], "adresse": adresse})
+    assert r.status_code == 400
+    # Un invité qui n'est plus de la fête.
+    r = client.post(f"/api/evenements/{ev['id']}/cartons", headers=_auth(j),
+                    json={"codes": codes + ["INCONNU"], "adresse": adresse})
+    assert r.status_code == 400
+    # Adresse incomplète : on n'expédie pas dans le vide.
+    r = client.post(f"/api/evenements/{ev['id']}/cartons", headers=_auth(j),
+                    json={"codes": codes, "adresse": {"nom": "X"}})
+    assert r.status_code == 400
+
+
+def test_carton_adresse_purgee_avec_les_invites(client, monkeypatch):
+    """L'adresse entre pour expédier un colis. Cette raison a une fin."""
+    _carton_ouvert(monkeypatch)
+    import carton_honneur, purge_rgpd
+    from db import get_session
+    from models import CommandeCarton, Evenement
+    from datetime import date
+
+    j = _inscrire(client, "carton-purge@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(60)}).get_json()
+    for i in range(carton_honneur.MIN_CARTONS):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"P{i}", "code": f"CP{i}"})
+    client.post(f"/api/evenements/{ev['id']}/cartons", headers=_auth(j),
+                json={"codes": [f"CP{i}" for i in range(carton_honneur.MIN_CARTONS)],
+                      "adresse": {"nom": "Awa", "ligne1": "12 rue", "ville": "Ouaga",
+                                  "pays": "BF"}})
+
+    # On ramène la fête loin dans le passé pour déclencher la purge.
+    s = get_session()
+    s.get(Evenement, ev["id"]).date_ceremonie = "2020-01-01"
+    s.commit()
+    purge_rgpd.executer(s, aujourd_hui=date(2026, 7, 30))
+
+    cmd = s.scalar(select(CommandeCarton).where(
+        CommandeCarton.evenement_id == ev["id"]))
+    # L'adresse est effacée...
+    assert cmd.dest_nom == "" and cmd.dest_ligne1 == "" and cmd.dest_ville == ""
+    assert cmd.adresse_purgee_le is not None
+    # ... mais la pièce comptable survit : un montant n'est pas un contact.
+    assert float(cmd.montant) > 0

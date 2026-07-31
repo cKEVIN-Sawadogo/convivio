@@ -233,3 +233,36 @@ def tarif(plan: str, devise: str = None) -> int:
 def cle_hmac_nouvelle() -> str:
     """Genere une cle HMAC unique (256 bits) pour un nouvel evenement."""
     return secrets.token_hex(32)
+
+
+# ---------------------------------------------------------------------------
+# Le carton d'honneur (idée du 2026-07-27) — vente INERTE par défaut.
+#
+# Deux verrous hors du code, tant qu'ils tiennent la fonction ne s'allume pas :
+#   1. la marge, à chiffrer par un devis Gelato réel (20 exemplaires TOUS
+#      DIFFÉRENTS, pas 20 fois la même carte) — voir devis_gelato.py ;
+#   2. le verdict du pilote BIZ-01 (fin août).
+#
+# Aucun prix par défaut, volontairement : un prix inventé qui traîne dans un
+# fichier de configuration finit toujours par être facturé à quelqu'un.
+# ---------------------------------------------------------------------------
+CARTON_ACTIF = os.environ.get("CARTON_ACTIF", "0") == "1"
+
+# UID produit chez l'imprimeur (carte nominative). À renseigner avec le devis.
+CARTON_GELATO_UID = os.environ.get("CARTON_GELATO_UID", "")
+
+# Prix UNITAIRE par devise. Vide = pas de vente possible (cf. carton_prix).
+CARTON_PRIX = {
+    "CAD": float(os.environ.get("CARTON_PRIX_CAD", "0") or 0),
+    "EUR": float(os.environ.get("CARTON_PRIX_EUR", "0") or 0),
+    "USD": float(os.environ.get("CARTON_PRIX_USD", "0") or 0),
+}
+
+
+def carton_prix(devise=None):
+    """Prix unitaire dans la devise, ou 0 s'il n'est pas configuré.
+
+    0 n'est pas « gratuit » : c'est « pas à vendre ». `carton_honneur.disponible()`
+    s'en sert pour garder le bouton éteint.
+    """
+    return float(CARTON_PRIX.get((devise or DEVISE).upper(), 0) or 0)

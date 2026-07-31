@@ -25,7 +25,7 @@ from sqlalchemy.exc import IntegrityError
 import config
 from db import engine, get_session, init_db
 from models import (Compte, Evenement, Invite, Arrivee, Paiement, Table,
-                    Contribution, PrintOrder, ClePorte, Don)
+                    Contribution, PrintOrder, ClePorte, Don, CommandeCarton)
 import security as sec
 import payments
 import qr_signing
@@ -736,6 +736,66 @@ def create_app():
         if erreur:
             return jsonify({"erreur": erreur}), 404
         return jsonify(infos)
+    # ---------------------------------------------------------------
+    # Le carton d'honneur : le seul carton imprimé qui OUVRE une porte.
+    # Voir carton_honneur.py. Inerte tant que la marge n'est pas chiffrée.
+    # ---------------------------------------------------------------
+    @app.get("/api/evenements/<evenement_id>/cartons")
+    @sec.tenant_required
+    def carton_etat(evenement_id):
+        """État de la vente + invités éligibles + commandes passées.
+
+        `raison` accompagne toujours un bouton éteint : « indisponible »,
+        « date_manquante », « trop_tard ». Un bouton grisé sans explication
+        est une insulte polie.
+        """
+        import carton_honneur
+        s = db()
+        etat = carton_honneur.etat(s, g.evenement)
+        commandes = s.scalars(select(CommandeCarton).where(
+            CommandeCarton.evenement_id == evenement_id)
+            .order_by(CommandeCarton.cree_le)).all()
+        return jsonify({**etat,
+                        "invites": carton_honneur.invites_eligibles(s, evenement_id),
+                        "commandes": [c.to_dict() for c in commandes]})
+
+    @app.post("/api/evenements/<evenement_id>/cartons")
+    @sec.tenant_required
+    def carton_commander(evenement_id):
+        """Prépare la commande. N'encaisse rien : le paiement est une étape à part.
+
+        Trois refus possibles, tous explicites — on ne prend jamais l'argent
+        de quelqu'un qu'on ne pourra pas servir (esprit PAY-02 / EXCELLENCE §4).
+        """
+        import carton_honneur
+        s = db()
+        etat = carton_honneur.etat(s, g.evenement)
+        if not etat["ouvert"]:
+            return jsonify({"erreur": "commande_fermee", "raison": etat["raison"],
+                            "date_pivot": etat.get("date_pivot")}), 409
+
+        data = request.get_json(force=True, silent=True) or {}
+        codes, erreur = carton_honneur.valider_selection(
+            s, evenement_id, data.get("codes"))
+        if erreur:
+            return jsonify({"erreur": erreur}), 400
+        adresse, erreur = carton_honneur.adresse_depuis(data.get("adresse") or {})
+        if erreur:
+            return jsonify({"erreur": erreur}), 400
+
+        total = carton_honneur.montant(codes, g.evenement.devise)
+        if total <= 0:
+            # Ceinture et bretelles : jamais de commande à zéro, même si un
+            # réglage a été mal renseigné.
+            return jsonify({"erreur": "commande_fermee", "raison": "prix_absent"}), 409
+
+        commande = CommandeCarton(
+            evenement_id=evenement_id,
+            codes=json.dumps(codes, ensure_ascii=False),
+            montant=total, devise=g.evenement.devise, **adresse)
+        s.add(commande)
+        s.commit()
+        return jsonify(commande.to_dict()), 201
 
     # ---------------------------------------------------------------
     # Design : themes, palette auto, apercu live

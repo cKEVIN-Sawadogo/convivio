@@ -4,6 +4,11 @@ on:
   push:
     branches: [ main, master ]
   pull_request:
+  # Audit hebdomadaire : une dependance devient vulnerable sans qu'on y
+  # touche. Sans ce rendez-vous, on ne l'apprend qu'au prochain commit —
+  # c'est-a-dire potentiellement jamais pendant un mois calme.
+  schedule:
+    - cron: "0 6 * * 1"
 
 jobs:
   backend:
@@ -13,10 +18,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: Installer les dependances
+      - name: Installer les dependances (versions EPINGLEES)
         working-directory: backend
-        # pytest n'est pas dans requirements.txt (dependance de dev uniquement)
-        run: pip install -r requirements.txt pytest
+        # requirements.lock, pas requirements.txt : la CI doit tester
+        # exactement ce qui partira en production. pytest n'est pas dans le
+        # lock (dependance de developpement uniquement).
+        run: pip install -r requirements.lock pytest
       - name: Tests (SQLite en memoire)
         working-directory: backend
         env:
@@ -31,9 +38,38 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+          cache: npm
+          cache-dependency-path: frontend/package-lock.json
       - name: Installer et builder
         working-directory: frontend
+        # `npm ci` et non `npm install` : `install` peut MODIFIER le lockfile
+        # et installer des versions que personne n'a revues. `ci` echoue si le
+        # lockfile ne correspond pas au manifeste — c'est tout l'interet.
         run: |
-          npm install
+          npm ci
           npm test
           npm run build
+
+  securite:
+    runs-on: ubuntu-latest
+    # Ne bloque pas la fusion : un avis publie ce matin ne doit pas arreter un
+    # correctif urgent. Mais il est VISIBLE, et c'est ce qui manquait.
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Audit des dependances Python
+        working-directory: backend
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.lock --desc
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Audit des dependances npm
+        working-directory: frontend
+        # `--omit=dev` : une faille dans un outil de build ne s'execute pas
+        # chez nos utilisateurs. On regarde d'abord ce qui part en production.
+        run: npm audit --omit=dev --audit-level=high

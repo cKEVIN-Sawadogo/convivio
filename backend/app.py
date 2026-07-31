@@ -63,6 +63,18 @@ def create_app():
     CORS(app, origins=origins)
     # Taille maximale des televersements (photo / import).
     app.config["MAX_CONTENT_LENGTH"] = config.MAX_UPLOAD
+
+    # SECU : un plafond global de 12 Mo protège tous les endpoints publics,
+    # mais il rejetterait les fichiers d'un photographe professionnel (un
+    # export JPEG de reflex pèse couramment 8 à 20 Mo). Plutôt que de relever
+    # le plafond POUR TOUT LE MONDE — ce qui rouvrirait l'abus sur la galerie
+    # invités et l'import de fichiers — on l'élargit uniquement sur le chemin
+    # de livraison professionnelle, qui est par ailleurs borné en nombre de
+    # photos et fermable d'un clic par l'organisateur.
+    @app.before_request
+    def _plafond_par_chemin():
+        if request.path.startswith("/api/livraison/") and request.path.endswith("/photo"):
+            request.max_content_length = config.LIVRAISON_MAX_UPLOAD
     # Rate limiting (anti-bruteforce / anti-abus).
     # Si RATE_LIMIT_STORAGE_URI (ex. redis://redis:6379) est défini, les limites
     # sont partagées entre tous les workers ; sinon repli mémoire (par worker).
@@ -883,7 +895,7 @@ def create_app():
         })
 
     @app.post("/api/livraison/<jeton>/photo")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
     def deposer_livraison(jeton):
         """Le dépôt professionnel — couloir SÉPARÉ de celui des invités.
 
@@ -1109,7 +1121,7 @@ def create_app():
                         "total": total})
 
     @app.get("/api/scan/<evenement_id>/codes")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
+    @limiter.limit(config.RATE_LIMIT_CODES)
     def scan_codes(evenement_id):
         ev = _ev_via_scanner(evenement_id)
         if not ev:
@@ -1639,7 +1651,7 @@ def create_app():
     # Galerie photo live (public : les invités déposent leurs photos)
     # ---------------------------------------------------------------
     @app.post("/api/galerie/<evenement_id>")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
     def galerie_upload(evenement_id):
         import uuid as _uuid
         s = db()
@@ -2581,6 +2593,12 @@ def create_app():
     def _erreur_non_geree(e):
         if isinstance(e, HTTPException):
             return e
+        # Clé de stockage refusée (traversée, antislash, chemin absolu) : c'est
+        # une requête malformée, pas une panne. On répond 404 comme pour un
+        # fichier absent — un attaquant n'apprend rien de la différence.
+        if isinstance(e, storage.CleInvalide):
+            app.logger.warning("Cle de stockage refusee")
+            return jsonify({"erreur": "Introuvable"}), 404
         get_session().rollback()
         app.logger.exception("Erreur non gérée")
         # En production : message générique (ne pas exposer les détails internes).

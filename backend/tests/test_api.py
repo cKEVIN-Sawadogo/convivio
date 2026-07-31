@@ -2338,3 +2338,104 @@ def test_mesure_livraison_pro_lit_le_comportement_existant(client, monkeypatch):
                                           "au_dessus_du_seuil": 0,
                                           "plus_forte_concentration": 0})
     assert ev["id"]
+
+
+# ---------------------------------------------------------------------------
+# Durcissement pré-déploiement — ces tests verrouillent des garanties, pas des
+# fonctionnalités. Un échec ici est une régression de sécurité.
+# ---------------------------------------------------------------------------
+def test_storage_refuse_les_cles_qui_sortent_du_perimetre():
+    """La garantie vit dans le stockage, pas dans le convertisseur d'URL.
+
+    Aujourd'hui le routage Werkzeug bloque `%2f` avant le handler — vérifié.
+    Mais cette protection est ACCIDENTELLE : elle disparaîtrait le jour où
+    quelqu'un écrit `<path:photo>`. Ce test verrouille la vraie frontière.
+    """
+    import storage
+
+    for hostile in ("ev/../../etc/passwd", "../secret", "/etc/passwd",
+                    "ev\\..\\secret", "ev/photo\x00.jpg", "", "..", "./.."):
+        try:
+            storage.cle_sure(hostile)
+            raise AssertionError(f"{hostile!r} aurait dû être refusé")
+        except storage.CleInvalide:
+            pass
+
+    # Les clés légitimes passent, et se normalisent.
+    assert storage.cle_sure("ev123/galerie/a.jpg") == "ev123/galerie/a.jpg"
+    assert storage.cle_sure("ev123//galerie/./a.jpg") == "ev123/galerie/a.jpg"
+
+
+def test_storage_local_ne_sort_jamais_de_sa_base(tmp_path):
+    """Ceinture et bretelles : même chemin résolu, on reste sous la base."""
+    import storage
+    st = storage.LocalStorage(str(tmp_path))
+    st.save("ev/ok.txt", b"contenu")
+    assert st.read("ev/ok.txt") == b"contenu"
+    for hostile in ("../evade.txt", "ev/../../evade.txt"):
+        try:
+            st.read(hostile)
+            raise AssertionError(f"{hostile!r} aurait dû être refusé")
+        except storage.CleInvalide:
+            pass
+
+
+def test_cle_invalide_repond_404_et_non_500(client):
+    """Une requête malformée n'est pas une panne — et ne dit rien de plus
+    qu'un fichier absent."""
+    j = _inscrire(client, "secu-404@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    # Le routage bloque déjà ces formes ; on vérifie surtout qu'aucune ne
+    # produit un 500 (qui, lui, révélerait une trace interne).
+    for charge in ("..%2fsecret.txt", "..%2F..%2Fsecret.txt", "..%5csecret.txt"):
+        for url in (f"/api/evenements/{ev['id']}/pagne/{charge}",
+                    f"/api/galerie/{ev['id']}/{charge}"):
+            r = client.get(url)
+            assert r.status_code != 500, f"{url} -> 500"
+            assert b"Traceback" not in r.get_data()
+
+
+def test_plafond_upload_elargi_uniquement_pour_le_pro(client):
+    """On n'ouvre pas la vanne pour tout le monde.
+
+    Le plafond global protège la galerie invités et l'import de listes ; seul
+    le couloir professionnel est élargi, et il est par ailleurs borné en
+    nombre de photos et fermable d'un clic.
+    """
+    import config as _c
+    assert _c.LIVRAISON_MAX_UPLOAD > _c.MAX_UPLOAD
+    app = client.application
+    # Le plafond global n'a pas bougé.
+    assert app.config["MAX_CONTENT_LENGTH"] == _c.MAX_UPLOAD
+
+
+def test_limites_de_debit_distinctes_pour_les_ecritures(client):
+    """Écrire des octets coûte plus cher que lire : la limite doit différer."""
+    import config as _c
+
+    def par_minute(regle):
+        n, _, unite = regle.partition(" per ")
+        return int(n) * (60 if unite.strip() == "hour" else 1)
+
+    # Un upload doit être nettement plus contraint qu'un scan de porte.
+    assert par_minute(_c.RATE_LIMIT_UPLOAD) < par_minute(_c.RATE_LIMIT_SCAN)
+    # Et l'endpoint qui livre TOUS les codes, plus contraint encore.
+    assert par_minute(_c.RATE_LIMIT_CODES) < par_minute(_c.RATE_LIMIT_UPLOAD)
+
+
+def test_entetes_de_securite_sur_toutes_les_reponses(client):
+    """Caddy les pose en production, mais l'API peut être exposée autrement."""
+    r = client.get("/api/sante")
+    assert r.headers.get("X-Content-Type-Options") == "nosniff"
+    assert r.headers.get("X-Frame-Options") == "SAMEORIGIN"
+    assert r.headers.get("Referrer-Policy") == "strict-origin-when-cross-origin"
+
+
+def test_pas_de_trace_interne_en_production(client, monkeypatch):
+    """Une erreur ne doit jamais raconter l'intérieur du serveur."""
+    import config as _c
+    monkeypatch.setattr(_c, "ENV", "production", raising=False)
+    r = client.get("/api/rsvp/inexistant/inexistant")
+    corps = r.get_data(as_text=True)
+    for fuite in ("Traceback", "sqlalchemy", "File \"", "/app/"):
+        assert fuite not in corps

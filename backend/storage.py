@@ -14,9 +14,51 @@ Les "cles" sont des chemins logiques type "evenementId/code/recto.png".
 
 import io
 import os
+import posixpath
 import shutil
 
 import config
+
+
+class CleInvalide(ValueError):
+    """Clé de stockage refusée : elle sortirait du périmètre autorisé."""
+
+
+def cle_sure(key: str) -> str:
+    """Normalise une clé et REFUSE tout ce qui pourrait s'échapper du dossier.
+
+    Défense en profondeur, à la frontière plutôt qu'au cas par cas
+    ---------------------------------------------------------------
+    Plusieurs routes construisent une clé à partir d'un morceau d'URL
+    (`galerie_image`, `voir_pagne`, `galerie_supprimer`). Aujourd'hui aucune
+    n'est exploitable : le routage Werkzeug rejette `%2f` avant d'atteindre le
+    handler, et le convertisseur de segment par défaut ne laisse pas passer de
+    `/`. Vérifié plutôt que supposé.
+
+    Mais cette sécurité est **accidentelle** : elle tient au convertisseur
+    d'URL, pas au stockage. Le jour où quelqu'un écrit `<path:photo>` pour
+    permettre des sous-dossiers, la traversée s'ouvre en silence, et rien dans
+    le code ne l'aura signalé. On protège donc à l'endroit où la garantie doit
+    vivre — la couche de stockage — pour que ce ne soit plus jamais la question
+    de l'appelant.
+
+    Refuse : segments `..`, chemins absolus, antislash (Windows), octet nul.
+    """
+    brut = str(key or "")
+    if not brut or "\x00" in brut:
+        raise CleInvalide("Clé de stockage vide ou invalide")
+    # Un antislash est un séparateur sous Windows : on ne le tolère jamais
+    # dans une clé, même « au milieu d'un nom de fichier ».
+    if "\\" in brut or brut.startswith("/"):
+        raise CleInvalide(f"Clé de stockage refusée : {brut[:60]!r}")
+
+    segments = [s for s in brut.split("/") if s not in ("", ".")]
+    if any(s == ".." for s in segments):
+        raise CleInvalide(f"Clé de stockage refusée : {brut[:60]!r}")
+    propre = posixpath.join(*segments) if segments else ""
+    if not propre:
+        raise CleInvalide("Clé de stockage vide après normalisation")
+    return propre
 
 
 class Storage:
@@ -44,7 +86,17 @@ class LocalStorage(Storage):
         self.base = base_dir
 
     def _chemin(self, key: str) -> str:
-        return os.path.join(self.base, *key.split("/"))
+        # `cle_sure` lève si la clé pourrait sortir du dossier de base. Le
+        # contrôle est ici, pas chez l'appelant : c'est le seul endroit par
+        # lequel tout passe.
+        chemin = os.path.join(self.base, *cle_sure(key).split("/"))
+        # Ceinture et bretelles : même après normalisation, on vérifie que le
+        # chemin résolu reste bien sous la base (liens symboliques, cas
+        # exotiques de casse ou d'Unicode selon le système de fichiers).
+        base_reelle = os.path.realpath(self.base)
+        if os.path.commonpath([base_reelle, os.path.realpath(chemin)]) != base_reelle:
+            raise CleInvalide(f"Clé de stockage hors périmètre : {key[:60]!r}")
+        return chemin
 
     def save(self, key, data, content_type="image/png"):
         p = self._chemin(key)
@@ -96,20 +148,31 @@ class S3Storage(Storage):
             aws_secret_access_key=config.S3_SECRET_KEY or None,
         )
 
+    # Sur S3/R2, « .. » n'est qu'un caractère de nom d'objet : il n'y a pas de
+    # traversée de système de fichiers. Mais une clé mal formée créerait des
+    # objets fantômes impossibles à purger par préfixe (`delete_prefix` ne les
+    # retrouverait pas), et surtout : la même règle des deux côtés évite qu'un
+    # comportement diverge selon le backend. On applique donc `cle_sure` ici
+    # aussi — la cohérence est une propriété de sécurité.
     def save(self, key, data, content_type="image/png"):
-        self.client.put_object(Bucket=self.bucket, Key=key, Body=data, ContentType=content_type)
+        self.client.put_object(Bucket=self.bucket, Key=cle_sure(key),
+                               Body=data, ContentType=content_type)
 
     def read(self, key):
         try:
-            obj = self.client.get_object(Bucket=self.bucket, Key=key)
+            obj = self.client.get_object(Bucket=self.bucket, Key=cle_sure(key))
             return obj["Body"].read()
+        except CleInvalide:
+            raise
         except Exception:
             return None
 
     def exists(self, key):
         try:
-            self.client.head_object(Bucket=self.bucket, Key=key)
+            self.client.head_object(Bucket=self.bucket, Key=cle_sure(key))
             return True
+        except CleInvalide:
+            raise
         except Exception:
             return False
 

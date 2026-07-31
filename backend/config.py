@@ -110,6 +110,19 @@ RATE_LIMIT_SCAN = os.environ.get("RATE_LIMIT_SCAN", "120 per minute")
 # compteurs, sondée toutes les ~3 s. Limite généreuse — plusieurs invités
 # derrière le même Wi-Fi de salle partagent une IP publique.
 RATE_LIMIT_POULS = os.environ.get("RATE_LIMIT_POULS", "1000 per minute")
+
+# SECU : les endpoints qui ÉCRIVENT des octets coûtent bien plus cher qu'une
+# lecture (CPU de ré-encodage Pillow, stockage, egress). RATE_LIMIT_SCAN
+# (120/min) est taillé pour le scan à la porte — un geste de lecture, répété
+# vite. L'appliquer à un upload laisse un lien fuité brûler un quota entier en
+# quelques minutes. Limite dédiée, volontairement plus basse.
+RATE_LIMIT_UPLOAD = os.environ.get("RATE_LIMIT_UPLOAD", "30 per minute")
+
+# SECU : /api/scan/<ev>/codes renvoie TOUS les codes d'invités (nécessaire au
+# mode hors-ligne). C'est le seul endpoint qui livre un jeu de données complet.
+# L'agent l'appelle une fois en début de soirée, pas cent : une limite basse ne
+# gêne personne et transforme une fuite de jeton en nuisance bornée.
+RATE_LIMIT_CODES = os.environ.get("RATE_LIMIT_CODES", "10 per minute")
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 # ARCH-02 : en production multi-workers, un stockage mémoire par worker rend
@@ -291,3 +304,10 @@ ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")
 # ---------------------------------------------------------------------------
 LIVRAISON_PRO_ACTIF = os.environ.get("LIVRAISON_PRO_ACTIF", "0") == "1"
 LIVRAISON_MAX_PHOTOS = int(os.environ.get("LIVRAISON_MAX_PHOTOS", "300"))
+
+# Plafond de taille PAR FICHIER sur le seul chemin professionnel. Un export
+# JPEG de reflex pèse couramment 8 à 20 Mo : le plafond global de 12 Mo
+# (MAX_UPLOAD) les rejetterait. On élargit ici et nulle part ailleurs — la
+# galerie invités et l'import de listes restent à 12 Mo.
+LIVRAISON_MAX_UPLOAD = int(os.environ.get(
+    "LIVRAISON_MAX_UPLOAD", str(30 * 1024 * 1024)))  # 30 Mo

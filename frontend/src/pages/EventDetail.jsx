@@ -33,6 +33,7 @@ import LieuPicker from "../components/LieuPicker";
 import GaleriePanel from "../components/GaleriePanel";
 import BenedictionsPanel from "../components/BenedictionsPanel";
 import CotesPanel from "../components/CotesPanel";
+import TrousseauPanel from "../components/TrousseauPanel";
 import PlanTable from "../components/PlanTable";
 import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
@@ -152,6 +153,7 @@ export default function EventDetail() {
           <Tab label={t("ed.tabGallery")} />
           <Tab label={t("ed.tabBlessings")} />
           <Tab label={t("ed.tabPagne")} />
+          <Tab label={t("ed.tabKeys")} />
         </Tabs>
         <Box p={3}>
           {onglet === 0 && <OngletInfos ev={ev} onSave={recharger} onNext={() => setOnglet(1)} />}
@@ -166,6 +168,8 @@ export default function EventDetail() {
           {onglet === 8 && <BenedictionsPanel id={id} />}
           {/* « Aux couleurs des tiens » : l'aso-ebi, groupe par groupe. */}
           {onglet === 9 && <CotesPanel id={id} />}
+          {/* Le trousseau : confier la porte sans donner un code partagé. */}
+          {onglet === 10 && <TrousseauPanel id={id} />}
         </Box>
       </Paper>
     </Box>

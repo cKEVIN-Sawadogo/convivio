@@ -45,6 +45,12 @@ def _auth(jeton):
     return {"Authorization": f"Bearer {jeton}"}
 
 
+def _dans_j(jours):
+    """Date au format YYYY-MM-DD, decalee de N jours (UTC)."""
+    from datetime import datetime, timezone, timedelta
+    return (datetime.now(timezone.utc) + timedelta(days=jours)).strftime("%Y-%m-%d")
+
+
 def test_sante(client):
     assert client.get("/api/sante").get_json()["statut"] == "ok"
 
@@ -1549,3 +1555,123 @@ def test_cotes_isolation_multitenant(client):
                       headers=_auth(jb)).status_code == 404
     assert client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(jb),
                       json={"config": {"x": {"couleur": "#FFFFFF"}}}).status_code == 404
+
+
+# ---------------------------------------------------------------------------
+# Le trousseau (trousseau.py) — la clé qu'on tend, pas le code qu'on donne
+# ---------------------------------------------------------------------------
+def _cle_tendue(client, jeton, ev_id, nom="Ali - entree principale"):
+    r = client.post(f"/api/evenements/{ev_id}/cles", headers=_auth(jeton),
+                    json={"nom": nom})
+    assert r.status_code == 201, r.get_json()
+    return r.get_json()
+
+
+def test_trousseau_cle_se_lie_a_un_appareil(client):
+    """La capture d'écran renvoyée dans un groupe WhatsApp n'ouvre rien."""
+    j = _inscrire(client, "trousseau-lien@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(0)}).get_json()
+    cle = _cle_tendue(client, j, ev["id"])
+    assert cle["liee"] is False   # elle n'a pas encore trouvé son téléphone
+
+    # L'agent scanne : la clé adopte SON appareil.
+    r = client.post(f"/api/cle/{ev['id']}/reclamer",
+                    json={"invitation": cle["invitation"], "empreinte": "tel-ali"})
+    assert r.status_code == 200
+    assert r.get_json()["nom"] == "Ali - entree principale"
+
+    # Le même appareil peut recharger sa page.
+    assert client.post(f"/api/cle/{ev['id']}/reclamer",
+                       json={"invitation": cle["invitation"],
+                             "empreinte": "tel-ali"}).status_code == 200
+    # Un AUTRE téléphone est refusé : c'est le cas de la capture partagée.
+    r = client.post(f"/api/cle/{ev['id']}/reclamer",
+                    json={"invitation": cle["invitation"], "empreinte": "tel-inconnu"})
+    assert r.status_code == 403
+
+
+def test_trousseau_reprise_immediate_et_silencieuse(client):
+    """Reprendre UNE clé n'oblige personne à changer de code."""
+    j = _inscrire(client, "trousseau-reprise@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(0)}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"pin_orga": "8305"})
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "TR1"})
+    cle = _cle_tendue(client, j, ev["id"])
+    token = client.post(f"/api/cle/{ev['id']}/reclamer",
+                        json={"invitation": cle["invitation"],
+                              "empreinte": "tel-ali"}).get_json()["token"]
+    # La clé scanne normalement.
+    assert client.get(f"/api/scan/{ev['id']}/codes",
+                      headers={"X-Scanner-Token": token}).status_code == 200
+
+    # L'organisateur la reprend.
+    client.post(f"/api/evenements/{ev['id']}/cles/{cle['id']}/reprendre",
+                headers=_auth(j))
+    # Effet immédiat en ligne.
+    assert client.get(f"/api/scan/{ev['id']}/codes",
+                      headers={"X-Scanner-Token": token}).status_code == 403
+    # ... et le PIN des AUTRES n'a pas bougé d'un chiffre : personne n'est vexé.
+    assert client.post(f"/api/scan/{ev['id']}/ouvrir",
+                       json={"pin": "8305"}).status_code == 200
+
+
+def test_trousseau_une_cle_qui_tombe_ne_ferme_pas_la_porte(client):
+    """Garde-fou non négociable : le chemin du PIN reste intact."""
+    j = _inscrire(client, "trousseau-secours@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(0)}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"pin_orga": "8305"})
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "TR2"})
+    cle = _cle_tendue(client, j, ev["id"])
+    client.post(f"/api/cle/{ev['id']}/reclamer",
+                json={"invitation": cle["invitation"], "empreinte": "tel-perdu"})
+    client.post(f"/api/evenements/{ev['id']}/cles/{cle['id']}/reprendre",
+                headers=_auth(j))
+
+    # Téléphone perdu, clé reprise : l'organisateur ouvre le scanner en 10 s.
+    token = client.post(f"/api/scan/{ev['id']}/ouvrir",
+                        json={"pin": "8305"}).get_json()["token"]
+    r = client.post(f"/api/scan/{ev['id']}/confirmer",
+                    json={"code": "TR2"}, headers={"X-Scanner-Token": token})
+    assert r.get_json().get("confirme") is True
+    # Et il peut re-tendre une clé neuve dans la foulée.
+    assert _cle_tendue(client, j, ev["id"], "Secours")["id"] != cle["id"]
+
+
+def test_trousseau_arrivee_porte_sa_cle(client):
+    """« Qui a fait entrer ces gens ? » a une réponse le lendemain."""
+    from db import get_session
+    from models import Arrivee
+    from sqlalchemy import select as _select
+    j = _inscrire(client, "trousseau-attrib@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(0)}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "TR3"})
+    cle = _cle_tendue(client, j, ev["id"])
+    token = client.post(f"/api/cle/{ev['id']}/reclamer",
+                        json={"invitation": cle["invitation"],
+                              "empreinte": "tel-ali"}).get_json()["token"]
+    client.post(f"/api/scan/{ev['id']}/confirmer", json={"code": "TR3"},
+                headers={"X-Scanner-Token": token})
+    arr = get_session().scalar(_select(Arrivee).where(
+        Arrivee.evenement_id == ev["id"]))
+    assert arr.cle_id == cle["id"]
+
+
+def test_trousseau_isolation_multitenant(client):
+    ja = _inscrire(client, "trousseau-a@test.com")
+    jb = _inscrire(client, "trousseau-b@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja),
+                     json={"date_ceremonie": _dans_j(0)}).get_json()
+    cle = _cle_tendue(client, ja, ev["id"])
+    assert client.get(f"/api/evenements/{ev['id']}/cles",
+                      headers=_auth(jb)).status_code == 404
+    assert client.post(f"/api/evenements/{ev['id']}/cles/{cle['id']}/reprendre",
+                       headers=_auth(jb)).status_code == 404

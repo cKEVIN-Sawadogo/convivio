@@ -475,6 +475,57 @@ class PrintOrder(Base):
         }
 
 
+class ClePorte(Base):
+    """Une clé de porte confiée à quelqu'un (« Le trousseau », 2026-07-29 volet b).
+
+    Remplace « le code qu'on donne » par « la clé qu'on tend ». L'organisateur
+    nomme une clé, un QR s'affiche sur SON écran, l'agent le scanne avec son
+    téléphone — et la clé se lie à cet appareil au premier scan.
+
+    Ce que ça change, et qui n'est pas technique : **la révocation sans
+    humiliation.** Retirer un PIN partagé oblige à le changer pour tout le
+    monde et à dire tout haut qu'on ne fait plus confiance à quelqu'un.
+    Retirer UNE clé est silencieux, personnel, et ne vexe personne. Convivio
+    ne sécurise pas seulement une porte : il permet de faire confiance à un
+    cousin, et de la retirer, sans scène.
+
+    Limites à dire franchement, jamais à survendre :
+      - L'empreinte d'appareil **n'est pas une serrure**, c'est un
+        ralentisseur : elle arrête la capture d'écran transférée, pas un
+        adversaire décidé.
+      - En mode hors-ligne, une clé révoquée déjà partie avec son cache de
+        codes continue de scanner jusqu'à sa reconnexion. C'est inhérent à
+        l'hors-ligne-d'abord — écrit noir sur blanc plutôt qu'ignoré.
+    """
+    __tablename__ = "cles_porte"
+    __table_args__ = (Index("ix_cles_porte_evenement", "evenement_id"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    # Donnée personnelle. Base légale : intérêt légitime de l'organisateur
+    # (responsable de traitement). Finalité écrite : ATTRIBUTION, jamais
+    # surveillance — aucun écran de « productivité par agent ».
+    nom: Mapped[str] = mapped_column(String(80), default="")
+    empreinte: Mapped[str] = mapped_column(String(64), default="")
+    cle_version: Mapped[int] = mapped_column(Integer, default=0)
+    revoquee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    derniere_vue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            "nom": self.nom,
+            "liee": bool(self.empreinte),      # a-t-elle trouvé son téléphone ?
+            "revoquee": self.revoquee_le is not None,
+            "derniere_vue_le": self.derniere_vue_le.isoformat()
+            if self.derniere_vue_le else None,
+            "cree_le": self.cree_le.isoformat() if self.cree_le else None,
+        }
+
+
 class Arrivee(Base):
     __tablename__ = "arrivees"
     __table_args__ = (
@@ -491,6 +542,11 @@ class Arrivee(Base):
     invite_id: Mapped[str] = mapped_column(
         ForeignKey("invites.id", ondelete="CASCADE"), nullable=False
     )
+    # La clé qui a laissé entrer cette personne. Le lendemain, « qui a fait
+    # entrer les 14 personnes hors liste ? » a une réponse. Vide si le
+    # pointage vient de l'organisateur lui-même ou d'un PIN historique.
+    # Pas de ForeignKey : une arrivée doit survivre à la suppression de sa clé.
+    cle_id: Mapped[str] = mapped_column(String(32), default="")
     heure_arrivee: Mapped[str] = mapped_column(String(10), default="")
     # Nombre de personnes réellement entrées sous ce QR (invité principal inclus).
     # Permet à l'agent de porte de confirmer combien d'accompagnants sont vraiment là.

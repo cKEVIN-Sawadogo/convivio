@@ -12,29 +12,20 @@ Aucune donnée personnelle nouvelle : une couleur de tissu n'en est pas une, et
 `pagne_confirme` est un booléen déclaratif de plus sur une fiche qui en porte
 déjà (RSVP, accompagnants). Il part avec la purge des invités.
 
-⚠ À LIRE AVANT DE FUSIONNER
----------------------------
-Cette branche part de `main`, dont la dernière migration est
-`0021_consentement_impression` — c'est donc là que pointe `down_revision`.
-La migration `0022_benediction` vit sur la branche `idee/parole-des-absents`,
-qui n'est pas fusionnée.
-
-Si `idee/parole-des-absents` est fusionnée AVANT celle-ci, alembic se
-retrouvera avec deux têtes (0022 et 0023 pointant tous deux vers 0021).
-Correctif : une ligne — remplacer ci-dessous par
-`down_revision = "0022_benediction"`. À faire au moment de la fusion, pas
-avant : tant que les branches sont indépendantes, chacune doit pouvoir
-tourner seule.
+Rechaînée à la fusion (2026-07-30) : elle pointait vers
+`0021_consentement_impression` tant que la branche `idee/couleurs-des-tiens`
+vivait à côté de `main`. Les branches ayant été fusionnées dans l'ordre
+0022 → 0023 → 0024, elle suit désormais `0022_benediction`. Une seule tête.
 
 Revision ID: 0023_cotes_pagne
-Revises: 0021_consentement_impression (à rechaîner à la fusion — voir ci-dessus)
+Revises: 0022_benediction
 Create Date: 2026-07-30
 """
 import sqlalchemy as sa
 from alembic import op
 
 revision = "0023_cotes_pagne"
-down_revision = "0021_consentement_impression"
+down_revision = "0022_benediction"
 branch_labels = None
 depends_on = None
 

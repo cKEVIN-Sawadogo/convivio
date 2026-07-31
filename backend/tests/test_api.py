@@ -2001,3 +2001,157 @@ def test_carton_adresse_purgee_avec_les_invites(client, monkeypatch):
     assert cmd.adresse_purgee_le is not None
     # ... mais la pièce comptable survit : un montant n'est pas un contact.
     assert float(cmd.montant) > 0
+
+
+# ---------------------------------------------------------------------------
+# Le pré-vol J-2 (veille_jour_j.py) — ce qui ne se répare qu'avant
+# ---------------------------------------------------------------------------
+def test_prevol_semaine_vide_donne_le_droit_de_debrancher(client):
+    """Le seul monitoring qui sait dire « rien ne PEUT arriver ».
+
+    On interroge une fenêtre volontairement déserte (2019) plutôt que
+    « aujourd'hui » : la base de test est partagée entre les tests, et un
+    voisin qui crée un événement ne doit pas faire échouer celui-ci.
+    """
+    import veille_jour_j
+    from db import get_session
+    from datetime import date
+
+    j = _inscrire(client, "prevol-vide@test.com")
+    client.post("/api/evenements", headers=_auth(j),
+                json={"date_ceremonie": _dans_j(200)})   # loin devant
+
+    d = veille_jour_j.digest_ops(get_session(), aujourd_hui=date(2019, 1, 1))
+    assert d["semaine_vide"] is True and d["evenements"] == 0
+    assert "Déploie, dors, pars" in veille_jour_j._texte_ops(d)
+
+
+def test_prevol_detecte_ce_qui_ne_se_repare_quavant(client):
+    """PIN faible, quota dépassé, fuseau absent : tout se corrige le mardi."""
+    import veille_jour_j
+    from db import get_session
+    from models import Evenement
+    from datetime import date
+
+    j = _inscrire(client, "prevol-anomalies@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(3)}).get_json()
+    s = get_session()
+    # On force un PIN faible en base (l'API le refuserait, c'est le but).
+    s.get(Evenement, ev["id"]).pin_orga = "0000"
+    s.commit()
+    for i in range(3):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"N{i}", "code": f"PV{i}"})
+
+    codes = {a["code"] for a in veille_jour_j.controler(s, s.get(Evenement, ev["id"]))}
+    assert "pin_faible" in codes
+    assert "fuseau_absent" in codes          # créé sans fuseau
+    assert "quota_depasse" not in codes      # 3 invités < quota gratuit
+
+
+def test_prevol_quota_depasse_et_liste_vide(client):
+    import veille_jour_j
+    from db import get_session
+    from models import Evenement
+
+    j = _inscrire(client, "prevol-quota@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(2),
+                           "fuseau": "America/Toronto"}).get_json()
+    s = get_session()
+    objet = s.get(Evenement, ev["id"])
+
+    # Liste vide : on s'arrête là, rien d'autre n'a de sens.
+    assert [a["code"] for a in veille_jour_j.controler(s, objet)] == ["liste_vide"]
+
+    for i in range(3):
+        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                    json={"nom": f"Q{i}", "code": f"PQ{i}"})
+    objet.quota_invites = 2      # simule un plan trop petit
+    objet.pin_orga = "8305"
+    s.commit()
+    anomalies = {a["code"]: a for a in veille_jour_j.controler(s, objet)}
+    assert anomalies["quota_depasse"]["n"] == 1
+    assert "pin_faible" not in anomalies and "fuseau_absent" not in anomalies
+
+
+def test_prevol_ne_nomme_jamais_personne(client):
+    """Charte §2 : les alertes comptent, elles ne nomment jamais."""
+    import veille_jour_j, json as _json
+    from db import get_session
+    from datetime import date
+
+    j = _inscrire(client, "prevol-pii@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(2)}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Traore", "prenom": "Awa", "code": "PII1",
+                      "telephone": "+22670000000"})
+
+    d = veille_jour_j.digest_ops(get_session(), aujourd_hui=date.today())
+    brut = _json.dumps(d, ensure_ascii=False)
+    for pii in ("Traore", "Awa", "+22670000000", "prevol-pii@test.com"):
+        assert pii not in brut, f"{pii} ne doit pas apparaître dans le digest"
+    # Mais le COMPTE, lui, est bien là. (La base de test est partagée entre
+    # les tests : d'autres événements peuvent tomber dans la même fenêtre.)
+    assert d["invites_attendus"] >= 1
+    assert d["evenements"] >= 1
+
+
+def test_prevol_dry_run_n_envoie_rien(client, monkeypatch):
+    """Un cron doit pouvoir se répéter à blanc sans conséquence."""
+    import veille_jour_j, mailer
+    from db import get_session
+    from datetime import date
+
+    envois = []
+    class _Faux:
+        def envoyer(self, *a, **k):
+            envois.append(a)
+    monkeypatch.setattr(mailer, "get_mailer", lambda: _Faux())
+
+    j = _inscrire(client, "prevol-dry@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(2)}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "X", "code": "PD1"})
+
+    bilan = veille_jour_j.executer(get_session(), aujourd_hui=date.today(),
+                                   dry_run=True)
+    assert envois == []
+    assert bilan["evenements"] >= 1 and bilan["erreurs"] == 0
+
+
+def test_prevol_evenement_sain_ne_recoit_rien(client, monkeypatch):
+    """Un e-mail hebdomadaire « tout va bien » finit en dossier spam."""
+    import veille_jour_j, mailer
+    from db import get_session
+    from models import Evenement
+    from datetime import date
+
+    envois = []
+    class _Faux:
+        def envoyer(self, dest, *a, **k):
+            envois.append(dest)
+    monkeypatch.setattr(mailer, "get_mailer", lambda: _Faux())
+    monkeypatch.setattr(config, "ADMIN_EMAIL", "", raising=False)
+
+    j = _inscrire(client, "prevol-sain@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"date_ceremonie": _dans_j(2),
+                           "fuseau": "America/Toronto"}).get_json()
+    s = get_session()
+    objet = s.get(Evenement, ev["id"])
+    objet.pin_orga = "8305"
+    s.commit()
+    # Aucun invité -> « liste_vide » est une anomalie légitime : on en ajoute un
+    # et on neutralise la vérification de stockage (pas de fichiers en test).
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "S", "code": "PS9"})
+    monkeypatch.setattr(veille_jour_j, "_invitations_manquantes",
+                        lambda s_, e_: (0, 1))
+
+    assert veille_jour_j.controler(s, s.get(Evenement, ev["id"])) == []
+    veille_jour_j.executer(s, aujourd_hui=date.today())
+    assert "prevol-sain@test.com" not in envois

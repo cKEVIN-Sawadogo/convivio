@@ -266,3 +266,10 @@ def carton_prix(devise=None):
     s'en sert pour garder le bouton éteint.
     """
     return float(CARTON_PRIX.get((devise or DEVISE).upper(), 0) or 0)
+
+
+# Destinataire du digest ops (pré-vol J-2, veille_jour_j.py). Vide = pas
+# d'envoi. À cette échelle, un e-mail à soi-même suffit : pas de PagerDuty,
+# pas de Grafana — payer un superviseur pour un VPS et onze événements serait
+# la dépendance gratuite que la charte interdit.
+ADMIN_EMAIL = os.environ.get("ADMIN_EMAIL", "")

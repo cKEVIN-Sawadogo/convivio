@@ -42,16 +42,13 @@ requests==2.32.5
 sentry-sdk[flask]==2.61.1
 SQLAlchemy==2.0.50
 
-# ⚠ À COMPLÉTER — ces deux paquets ne sont PAS installés dans l'environnement
-# de développement local : ils ne servent qu'au rendu de la carte en arabe,
-# exercé uniquement dans l'image Docker. Je n'invente pas leurs versions.
+# Rendu de la carte en arabe. Ces deux paquets ne sont PAS installés dans
+# l'environnement de développement Windows — versions relevées le 2026-08-04
+# depuis une image `python:3.11-slim` propre, la même base que le Dockerfile.
 #
-# À récupérer depuis le conteneur qui tourne, puis à coller ici :
-#
-#     docker compose -f docker-compose.prod.yml exec -T backend \
-#       pip freeze | grep -iE "arabic-reshaper|python-bidi"
-#
-# Conséquence à noter au passage : la suite de tests locale passe SANS ces
-# paquets, donc le chemin de rendu arabe n'est jamais exercé hors Docker.
-# arabic-reshaper==?
-# python-bidi==?
+# ⚠ Conséquence à garder en tête : la suite de tests locale passe SANS eux,
+# donc le chemin de rendu arabe n'est jamais exercé hors Docker. Un test qui
+# ne peut pas échouer localement finira par casser en production sans que
+# personne ne s'en aperçoive avant un client arabophone.
+arabic-reshaper==3.0.1
+python-bidi==0.6.11

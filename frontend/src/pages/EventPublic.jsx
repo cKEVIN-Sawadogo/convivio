@@ -21,7 +21,7 @@ import LangSwitcher from "../components/LangSwitcher";
 import { SkeletonPublic } from "../components/Loaders";
 import {
   publicEvenement, galerieListe, galerieImageUrl,
-  cagnottePublique, cagnotteContribuer,
+  cagnottePublique, cagnotteContribuer, cagnotteDecompte,
   rsvpInfo, rsvpRepondre, publicInviteApercuUrl,
 } from "../api/client";
 
@@ -424,9 +424,24 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
   const pct = cagnotte.objectif > 0
     ? Math.min(100, Math.round((cagnotte.total / cagnotte.objectif) * 100)) : null;
 
-  const minimum = ["XOF", "XAF"].includes(cagnotte.devise) ? 100 : 1;
+  // Décompte en direct : le donateur doit voir ce qu'il paie AVANT de cliquer.
+  // Un écart découvert sur un relevé bancaire est une trahison, même de 4 $.
+  const [decompte, setDecompte] = useState(null);
+  const minimum = decompte?.minimum
+    ?? (["XOF", "XAF"].includes(cagnotte.devise) ? 1000 : 5);
+
+  useEffect(() => {
+    const m = parseFloat(montant || "0");
+    if (!m) { setDecompte(null); return undefined; }
+    // On laisse le temps de finir de taper avant d'interroger le serveur.
+    const t0 = setTimeout(() => {
+      cagnotteDecompte(id, m).then(setDecompte).catch(() => setDecompte(null));
+    }, 350);
+    return () => clearTimeout(t0);
+  }, [id, montant]);
+
   const contribuer = async () => {
-    const m = parseInt(montant || "0", 10);
+    const m = parseFloat(montant || "0");
     if (!m || m < minimum) { setErr(t("cagnotte.minError", { min: minimum, devise: cagnotte.devise })); return; }
     setEnvoi(true); setErr("");
     try {
@@ -461,8 +476,38 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
       <Stack spacing={1.5} mt={2}>
         <TextField size="small" label={t("cagnotte.name")} value={donateur}
           onChange={(e) => setDonateur(e.target.value)} />
-        <TextField size="small" label={t("cagnotte.amount", { devise: cagnotte.devise })} type="number" value={montant}
+        <TextField size="small" type="number" value={montant}
+          label={decompte?.frais_donateur === false
+            ? t("cagnotte.amount", { devise: cagnotte.devise })
+            : t("cagnotte.amountToCouple", { devise: cagnotte.devise })}
           onChange={(e) => setMontant(e.target.value)} inputProps={{ min: minimum }} />
+
+        {/* Le décompte, en clair. Trois lignes, aucune surprise possible. */}
+        {decompte?.paye > 0 && (
+          <Box sx={{ px: 1.5, py: 1, bgcolor: "action.hover", borderRadius: 2 }}>
+            <Stack direction="row" justifyContent="space-between">
+              <Typography variant="caption" color="text.secondary">
+                {t("cagnotte.breakdownCouple")}
+              </Typography>
+              <Typography variant="caption" fontWeight={700}>{fmt(decompte.net)}</Typography>
+            </Stack>
+            <Stack direction="row" justifyContent="space-between">
+              <Typography variant="caption" color="text.secondary">
+                {t("cagnotte.breakdownFees")}
+              </Typography>
+              <Typography variant="caption">{fmt(decompte.frais)}</Typography>
+            </Stack>
+            <Stack direction="row" justifyContent="space-between"
+              sx={{ mt: 0.5, pt: 0.5, borderTop: "1px solid", borderColor: "divider" }}>
+              <Typography variant="body2" fontWeight={700}>
+                {t("cagnotte.breakdownYouPay")}
+              </Typography>
+              <Typography variant="body2" fontWeight={700} sx={{ color: couleur }}>
+                {fmt(decompte.paye)}
+              </Typography>
+            </Stack>
+          </Box>
+        )}
         <TextField size="small" label={t("cagnotte.note")} value={message} multiline minRows={2}
           onChange={(e) => setMessage(e.target.value)} />
         <Button variant="contained" disabled={envoi} onClick={contribuer}

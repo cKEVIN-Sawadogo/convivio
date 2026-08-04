@@ -464,6 +464,13 @@ export function souscrireAbonnement(periode) {
 export function cagnottePublique(eventId) {
   return req("GET", `/api/cagnotte/${eventId}`);
 }
+// Le décompte AVANT de payer : ce que le donateur paie, ce que les mariés
+// reçoivent. Simple estimation — la valeur qui fait foi est recalculée côté
+// serveur à la contribution, par la même fonction. Elles ne peuvent pas diverger.
+export function cagnotteDecompte(eventId, montant) {
+  return reqPublic("GET", `/api/cagnotte/${eventId}/decompte?montant=${encodeURIComponent(montant)}`);
+}
+
 export function cagnotteContribuer(eventId, p) {
   return req("POST", `/api/cagnotte/${eventId}/contribuer`, p);
 }

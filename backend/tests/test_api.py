@@ -929,7 +929,13 @@ def test_cagnotte(client):
     client.post("/api/paiement/webhook", json={"transaction_id": ref})
     # Le total reflète la contribution réussie
     suivi = client.get(f"/api/evenements/{ev['id']}/cagnotte", headers=_auth(j)).get_json()
-    assert suivi["total"] == 5000
+    # CHANGEMENT DE SEMANTIQUE (2026-08-01) : par defaut le donateur couvre les
+    # frais, donc il est debite d'un peu plus que ce que les maries recoivent.
+    # `total` = ce qui a ete debite ; `net` = ce qui leur revient. Avant, la
+    # plateforme comblait la difference de sa poche a chaque contribution.
+    import frais as _f
+    assert suivi["total"] == _f.decompte(5000, "XOF")["paye"]
+    assert suivi["net"] == 5000
     assert suivi["nb_contributions"] == 1
     assert suivi["contributions"][0]["donateur"] == "Tonton"
     # Webhook idempotent sur la contribution
@@ -952,8 +958,14 @@ def test_devise_par_evenement(client):
     ref = r.get_json()["ref"]
     client.post("/api/paiement/webhook", json={"transaction_id": ref})
     suivi = client.get(f"/api/evenements/{ev['id']}/cagnotte", headers=_auth(j)).get_json()
+    # CHANGEMENT DE SEMANTIQUE (2026-08-01) : par defaut le donateur couvre les
+    # frais, donc il est debite d'un peu plus que ce que les maries recoivent.
+    # `total` = ce qui a ete debite ; `net` = ce qui leur revient. Avant, la
+    # plateforme comblait la difference de sa poche a chaque contribution.
+    import frais as _f
     assert suivi["devise"] == "CAD"
-    assert suivi["total"] == 5000
+    assert suivi["total"] == _f.decompte(5000, "CAD")["paye"]
+    assert suivi["net"] == 5000
 
 
 def test_tarif_par_devise():
@@ -994,8 +1006,14 @@ def test_stripe_webhook_simule(client):
            "data": {"object": {"client_reference_id": ref, "payment_status": "paid"}}}
     w = client.post("/api/paiement/stripe-webhook", json=evt)
     assert w.status_code == 200
+    # CHANGEMENT DE SEMANTIQUE (2026-08-01) : par defaut le donateur couvre les
+    # frais, donc il est debite d'un peu plus que ce que les maries recoivent.
+    # `total` = ce qui a ete debite ; `net` = ce qui leur revient. Avant, la
+    # plateforme comblait la difference de sa poche a chaque contribution.
+    import frais as _f
     suivi = client.get(f"/api/evenements/{ev['id']}/cagnotte", headers=_auth(j)).get_json()
-    assert suivi["total"] == 2500
+    assert suivi["total"] == _f.decompte(2500, "CAD")["paye"]
+    assert suivi["net"] == 2500
 
 
 def test_gabarit_perso(client):
@@ -2439,3 +2457,133 @@ def test_pas_de_trace_interne_en_production(client, monkeypatch):
     corps = r.get_data(as_text=True)
     for fuite in ("Traceback", "sqlalchemy", "File \"", "/app/"):
         assert fuite not in corps
+
+
+# ---------------------------------------------------------------------------
+# Frais de cagnotte (frais.py) — la plateforme ne comble plus la différence
+# ---------------------------------------------------------------------------
+def test_frais_la_plateforme_est_neutre_dans_les_deux_politiques():
+    """L'invariant qui compte : payé == net + frais + commission.
+
+    S'il est faux, quelqu'un paie la différence — et jusqu'ici c'était la
+    plateforme, à chaque contribution.
+    """
+    import frais
+    for devise in ("CAD", "EUR", "XOF"):
+        for montant in (10, 20, 50, 125, 1000, 25000):
+            for donateur_paie in (True, False):
+                d = frais.decompte(montant, devise, donateur_paie)
+                ecart = d["paye"] - d["net"] - d["frais"] - d["commission"]
+                # Tolérance d'un centime : l'arrondi va toujours DANS LE SENS
+                # de la plateforme, jamais contre elle.
+                assert ecart >= -0.005, (devise, montant, donateur_paie, ecart)
+                assert ecart <= 0.02, (devise, montant, donateur_paie, ecart)
+
+
+def test_frais_donateur_les_maries_touchent_le_compte_rond():
+    """C'est tout l'intérêt : on donne 125 aux mariés, ils reçoivent 125."""
+    import frais
+    d = frais.decompte(125, "CAD", frais_donateur=True)
+    assert d["net"] == 125.00
+    assert d["paye"] > 125.00
+    assert round(d["paye"] - d["frais"], 2) == 125.00
+
+
+def test_frais_deduits_le_donateur_paie_le_compte_rond():
+    import frais
+    d = frais.decompte(125, "CAD", frais_donateur=False)
+    assert d["paye"] == 125.00
+    assert d["net"] < 125.00
+    assert round(d["net"] + d["frais"], 2) == 125.00
+
+
+def test_frais_la_part_fixe_ecrase_les_petits_dons():
+    """Le vrai problème : ce n'est pas 3 %, c'est la part fixe.
+
+    Ce test documente pourquoi la politique par défaut compte. Si un jour
+    quelqu'un le trouve « inutile », c'est qu'il n'a pas vu le cas d'usage :
+    cent personnes qui donnent vingt dollars, pas seize qui en donnent cent.
+    """
+    import frais
+    petit = frais.decompte(10, "CAD", frais_donateur=False)
+    gros = frais.decompte(125, "CAD", frais_donateur=False)
+    taux_petit = petit["frais"] / petit["paye"]
+    taux_gros = gros["frais"] / gros["paye"]
+    assert taux_petit > taux_gros * 1.5, "la part fixe devrait dominer sur un petit don"
+
+
+def test_frais_commission_a_zero_par_defaut():
+    """Zéro commission : on couvre nos coûts, rien de plus."""
+    import frais, config as _c
+    assert _c.COMMISSION_POURCENT == 0
+    assert frais.decompte(100, "CAD")["commission"] == 0
+
+
+def test_cagnotte_decompte_et_contribution_concordent(client, monkeypatch):
+    """L'estimation montrée au donateur DOIT être ce qui est débité."""
+    import payments
+    j = _inscrire(client, "frais-flux@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"devise": "CAD"}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"cagnotte_active": True, "cagnotte_frais_donateur": True})
+
+    estime = client.get(f"/api/cagnotte/{ev['id']}/decompte?montant=125").get_json()
+    assert estime["net"] == 125.00 and estime["paye"] > 125
+
+    debite = {}
+    vrai = payments.get_provider
+
+    def _espion(devise):
+        p = vrai(devise)
+        creer = p.creer_paiement
+
+        def _creer(montant, **kw):
+            debite["montant"] = montant
+            return creer(montant=montant, **kw)
+        p.creer_paiement = _creer
+        return p
+    monkeypatch.setattr(payments, "get_provider", _espion)
+
+    r = client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                    json={"montant": 125, "donateur": "Awa"}).get_json()
+    assert r["decompte"]["paye"] == estime["paye"]
+    assert debite["montant"] == estime["paye"], "on débite autre chose que l'annoncé"
+
+
+def test_cagnotte_le_donateur_ne_choisit_pas_qui_paie(client):
+    """La politique vient de l'événement, pas de la requête."""
+    j = _inscrire(client, "frais-politique@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"devise": "CAD"}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"cagnotte_active": True, "cagnotte_frais_donateur": False})
+    # Le client tente d'imposer l'autre politique : ignoré.
+    r = client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                    json={"montant": 125, "frais_donateur": True,
+                          "cagnotte_frais_donateur": True}).get_json()
+    assert r["decompte"]["paye"] == 125.00      # politique « déduits »
+    assert r["decompte"]["net"] < 125.00
+
+
+def test_cagnotte_resume_montre_le_net_aux_maries_pas_au_public(client):
+    """Le décompte est une affaire entre les mariés et la plateforme."""
+    j = _inscrire(client, "frais-resume@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j),
+                     json={"devise": "CAD"}).get_json()
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                 json={"cagnotte_active": True, "cagnotte_frais_donateur": False})
+    ref = client.post(f"/api/cagnotte/{ev['id']}/contribuer",
+                      json={"montant": 125}).get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
+
+    prive = client.get(f"/api/evenements/{ev['id']}/cagnotte",
+                       headers=_auth(j)).get_json()
+    assert prive["total"] == 125.00
+    assert prive["frais"] > 0
+    assert prive["net"] == round(125.00 - prive["frais"], 2)
+
+    public = client.get(f"/api/cagnotte/{ev['id']}").get_json()
+    assert public["total"] == 125.00
+    for interdit in ("frais", "net"):
+        assert interdit not in public

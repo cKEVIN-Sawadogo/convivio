@@ -119,6 +119,11 @@ class Evenement(Base):
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
     cagnotte_message: Mapped[str] = mapped_column(Text, default="")
     cagnotte_objectif: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    # Qui porte les frais de transaction. True (défaut) = le donateur les
+    # couvre et les mariés reçoivent le compte rond ; False = déduits du don,
+    # et l'écran le dit. Dans les deux cas la plateforme est neutre — elle ne
+    # comble plus la différence de sa poche. Voir frais.py.
+    cagnotte_frais_donateur: Mapped[bool] = mapped_column(Boolean, default=True)
     # Gabarit personnel importé par l'organisateur (recto/verso + placement QR/nom). JSON.
     gabarit_config: Mapped[str] = mapped_column(Text, default="")
     # « Aux couleurs des tiens » (aso-ebi) : identité visuelle par groupe.
@@ -347,23 +352,43 @@ class Contribution(Base):
     )
     donateur: Mapped[str] = mapped_column(String(120), default="")
     message: Mapped[str] = mapped_column(Text, default="")
+    # Ce qui est DÉBITÉ au donateur.
     montant: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    # Ce que le fournisseur a prélevé sur cette contribution. Sans cette
+    # colonne, impossible de rapprocher un versement d'un relevé Stripe.
+    # 0 pour l'historique — et c'est exact : la plateforme absorbait alors les
+    # frais et reversait le brut, donc les mariés recevaient bien `montant`.
+    frais: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    # La politique EN VIGUEUR au moment du don. On ne la déduit pas de
+    # l'événement : elle peut changer entre deux contributions, et une trace
+    # comptable ne se recalcule pas après coup.
+    frais_donateur: Mapped[bool] = mapped_column(Boolean, default=False)
     devise: Mapped[str] = mapped_column(String(10), default="XOF")
     ref_externe: Mapped[str] = mapped_column(String(120), default="", index=True)
     statut: Mapped[str] = mapped_column(String(20), default="en_attente")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    @property
+    def net(self):
+        """Ce qui revient réellement aux mariés."""
+        return float(self.montant or 0) - float(self.frais or 0)
 
     def to_dict(self, public=False):
         d = {
             "id": self.id,
             "donateur": self.donateur or "Anonyme",
             "message": self.message,
+            # `montant` reste ce que le donateur a donné — c'est le geste, et
+            # c'est ce qu'on montre publiquement. Le décompte détaillé est une
+            # affaire entre les mariés et la plateforme.
             "montant": float(self.montant or 0),
             "devise": self.devise,
             "statut": self.statut,
         }
         if not public:
             d["cree_le"] = self.cree_le.isoformat() if self.cree_le else None
+            d["frais"] = float(self.frais or 0)
+            d["net"] = self.net
         return d
 
 

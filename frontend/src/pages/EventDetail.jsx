@@ -309,6 +309,11 @@ function CagnotteOrga({ id, ev, onChange }) {
   const [titre, setTitre] = useState(ev?.cagnotte_titre || "");
   const [message, setMessage] = useState(ev?.cagnotte_message || "");
   const [objectif, setObjectif] = useState(ev?.cagnotte_objectif || 0);
+  // Qui porte les frais de transaction. Par défaut le donateur les couvre :
+  // les mariés reçoivent le compte rond, et la plateforme ne comble plus la
+  // différence de sa poche.
+  const [fraisDonateur, setFraisDonateur] = useState(
+    ev?.cagnotte_frais_donateur !== false);
   const [suivi, setSuivi] = useState(null);
   const [enreg, setEnreg] = useState(false);
 
@@ -317,6 +322,7 @@ function CagnotteOrga({ id, ev, onChange }) {
     setTitre(ev?.cagnotte_titre || "");
     setMessage(ev?.cagnotte_message || "");
     setObjectif(ev?.cagnotte_objectif || 0);
+    setFraisDonateur(ev?.cagnotte_frais_donateur !== false);
   }, [ev]);
 
   useEffect(() => { cagnotteSuivi(id).then(setSuivi).catch(() => {}); }, [id]);
@@ -327,6 +333,7 @@ function CagnotteOrga({ id, ev, onChange }) {
       await api.modifierEvenement(id, {
         cagnotte_active: active, cagnotte_titre: titre,
         cagnotte_message: message, cagnotte_objectif: Number(objectif) || 0,
+        cagnotte_frais_donateur: fraisDonateur,
       });
       toast(t("ed.cagnotteSaved"));
       onChange?.();
@@ -352,6 +359,28 @@ function CagnotteOrga({ id, ev, onChange }) {
           onChange={(e) => setMessage(e.target.value)} />
         <TextField size="small" label={t("ed.cagnotteGoal", { devise: ev?.devise || "CAD" })} type="number" value={objectif}
           onChange={(e) => setObjectif(e.target.value)} inputProps={{ min: 0 }} />
+
+        {/* Le choix qui décide qui paie les frais bancaires. Formulé du point
+            de vue des mariés — « ce que vous recevez » — parce que c'est la
+            seule chose qui les intéresse. */}
+        <TextField select size="small" label={t("ed.cagnotteFees")}
+          value={fraisDonateur ? "1" : "0"}
+          onChange={(e) => setFraisDonateur(e.target.value === "1")}
+          helperText={fraisDonateur ? t("ed.cagnotteFeesOnHelp") : t("ed.cagnotteFeesOffHelp")}>
+          <MenuItem value="1">{t("ed.cagnotteFeesOn")}</MenuItem>
+          <MenuItem value="0">{t("ed.cagnotteFeesOff")}</MenuItem>
+        </TextField>
+
+        {/* Le décompte réel : brut, frais, net. Les mariés doivent savoir ce
+            qui arrive vraiment sur leur compte, pas ce qui a été promis. */}
+        {suivi?.nb_contributions > 0 && (
+          <Alert severity="info" icon={false}>
+            {t("ed.cagnotteNet", {
+              brut: suivi.total, frais: suivi.frais ?? 0,
+              net: suivi.net ?? suivi.total, devise: suivi.devise,
+            })}
+          </Alert>
+        )}
         <Box>
           <Button variant="contained" onClick={enregistrer} disabled={enreg}>
             {enreg ? t("ed.saving") : t("ed.save")}

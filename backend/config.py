@@ -311,3 +311,43 @@ LIVRAISON_MAX_PHOTOS = int(os.environ.get("LIVRAISON_MAX_PHOTOS", "300"))
 # galerie invités et l'import de listes restent à 12 Mo.
 LIVRAISON_MAX_UPLOAD = int(os.environ.get(
     "LIVRAISON_MAX_UPLOAD", str(30 * 1024 * 1024)))  # 30 Mo
+
+
+# ---------------------------------------------------------------------------
+# Frais de transaction (voir frais.py).
+#
+# ⚠ CES TAUX NE SONT PAS UNE VERITE UNIVERSELLE. Ils dependent du contrat, du
+# pays, du type de carte (une carte internationale coute plus cher qu'une carte
+# domestique) et du fournisseur. Les valeurs ci-dessous sont celles du tarif
+# Stripe canadien standard — A VERIFIER SUR UN VRAI RELEVE avant de s'y fier.
+#
+# Tout est surchargeable par variable d'environnement, precisement pour qu'on
+# n'ait jamais a toucher au code pour corriger un chiffre.
+# ---------------------------------------------------------------------------
+FRAIS_POURCENT = {
+    "CAD": float(os.environ.get("FRAIS_POURCENT_CAD", "0.029")),
+    "USD": float(os.environ.get("FRAIS_POURCENT_USD", "0.029")),
+    "EUR": float(os.environ.get("FRAIS_POURCENT_EUR", "0.015")),
+    # CinetPay / mobile money : structure differente, souvent plus chere.
+    "XOF": float(os.environ.get("FRAIS_POURCENT_XOF", "0.035")),
+    "_defaut": float(os.environ.get("FRAIS_POURCENT_DEFAUT", "0.029")),
+}
+
+FRAIS_FIXE = {
+    "CAD": float(os.environ.get("FRAIS_FIXE_CAD", "0.30")),
+    "USD": float(os.environ.get("FRAIS_FIXE_USD", "0.30")),
+    "EUR": float(os.environ.get("FRAIS_FIXE_EUR", "0.25")),
+    # Devise sans decimale : la part fixe s'exprime en unites entieres.
+    "XOF": float(os.environ.get("FRAIS_FIXE_XOF", "0")),
+    "_defaut": float(os.environ.get("FRAIS_FIXE_DEFAUT", "0.30")),
+}
+
+# Commission de la plateforme sur la cagnotte. ZERO aujourd'hui, et c'est un
+# choix : on couvre nos couts, rien de plus. C'est un argument de vente face
+# aux cagnottes qui se servent, et on ne justifie pas une commission avant
+# d'avoir des preuves d'usage.
+#
+# Le jour ou cette valeur passe au-dessus de zero, elle doit apparaitre EN
+# TOUTES LETTRES dans l'ecran du donateur. Une commission cachee finit
+# toujours par se decouvrir, et alors c'est la confiance qui part.
+COMMISSION_POURCENT = float(os.environ.get("COMMISSION_POURCENT", "0"))

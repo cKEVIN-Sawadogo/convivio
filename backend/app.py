@@ -403,7 +403,8 @@ def create_app():
                      "texte_intro", "texte_familles", "message_verso",
                      "photo_offset", "photo_zoom", "pin_orga",
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
-                     "cagnotte_objectif", "galerie_active", "conservation_etendue"):
+                     "cagnotte_objectif", "cagnotte_frais_donateur",
+                     "galerie_active", "conservation_etendue"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Gabarit personnel (placement QR/nom) : stocké en JSON.
@@ -2522,7 +2523,8 @@ def create_app():
             Contribution.evenement_id == ev.id,
             Contribution.statut == "reussi").order_by(Contribution.cree_le.desc())).all()
         total = sum(float(c.montant or 0) for c in contribs)
-        return {
+        total_frais = sum(float(c.frais or 0) for c in contribs)
+        resume = {
             "active": bool(ev.cagnotte_active),
             "titre": ev.cagnotte_titre or "Cagnotte",
             "message": ev.cagnotte_message,
@@ -2532,6 +2534,13 @@ def create_app():
             "nb_contributions": len(contribs),
             "contributions": [c.to_dict(public=public) for c in contribs],
         }
+        if not public:
+            # Le décompte n'est montré qu'aux mariés. Publiquement, on affiche
+            # le geste (ce qui a été donné), pas la plomberie bancaire.
+            resume["frais"] = round(total_frais, 2)
+            resume["net"] = round(total - total_frais, 2)
+            resume["frais_donateur"] = bool(ev.cagnotte_frais_donateur)
+        return resume
 
     @app.get("/api/cagnotte/<evenement_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -2542,6 +2551,40 @@ def create_app():
             return jsonify({"erreur": "Cagnotte indisponible"}), 404
         return jsonify(_cagnotte_resume(s, ev, public=True))
 
+    @app.get("/api/cagnotte/<evenement_id>/decompte")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def cagnotte_decompte(evenement_id):
+        """Le décompte d'un montant, AVANT de payer.
+
+        Le donateur doit voir exactement ce qu'il va payer et ce que les mariés
+        vont toucher, sur le même écran, avant de cliquer. Un écart découvert
+        sur un relevé bancaire est une trahison, même de quatre dollars.
+
+        C'est une simple estimation : la valeur qui fait foi est recalculée à
+        la contribution. Les deux passent par `frais.decompte`, donc elles ne
+        peuvent pas diverger.
+        """
+        import frais as _frais
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        if not ev or not ev.cagnotte_active:
+            return jsonify({"erreur": "Cagnotte indisponible"}), 404
+        devise = (ev.devise or config.DEVISE).upper()
+        frais_donateur = bool(ev.cagnotte_frais_donateur)
+        try:
+            montant = float(request.args.get("montant", 0))
+        except (TypeError, ValueError):
+            montant = 0
+        mini = _frais.minimum(devise, frais_donateur)
+        if montant < mini:
+            return jsonify({"minimum": mini, "devise": devise,
+                            "frais_donateur": frais_donateur}), 200
+        try:
+            d = _frais.decompte(montant, devise, frais_donateur)
+        except ValueError:
+            return jsonify({"erreur": "Contribution indisponible"}), 503
+        return jsonify({**d, "minimum": mini})
+
     @app.post("/api/cagnotte/<evenement_id>/contribuer")
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def cagnotte_contribuer(evenement_id):
@@ -2550,26 +2593,41 @@ def create_app():
         ev = s.get(Evenement, evenement_id)
         if not ev or not ev.cagnotte_active:
             return jsonify({"erreur": "Cagnotte indisponible"}), 404
+        import frais as _frais
         try:
-            montant = int(data.get("montant", 0))
+            montant = float(data.get("montant", 0))
         except (TypeError, ValueError):
             montant = 0
         devise = (ev.devise or config.DEVISE).upper()
-        # Montant minimal : 100 pour les devises sans décimale (FCFA), 1 sinon (dollars/euros).
-        minimum = 100 if devise in config.DEVISES_ZERO_DECIMALE else 1
+        # La politique de frais vient de l'ÉVÉNEMENT, jamais de la requête :
+        # un donateur ne décide pas qui paie les frais.
+        frais_donateur = bool(ev.cagnotte_frais_donateur)
+        minimum = _frais.minimum(devise, frais_donateur)
         if montant < minimum:
-            return jsonify({"erreur": f"Montant invalide (minimum {minimum})"}), 400
+            return jsonify({"erreur": f"Montant invalide (minimum {minimum:g})"}), 400
+
+        # Décompte calculé CÔTÉ SERVEUR. Le client affiche une estimation pour
+        # que le donateur sache ce qu'il paie, mais c'est cette valeur-ci qui
+        # est débitée — sinon n'importe qui règle son propre prix.
+        try:
+            d = _frais.decompte(montant, devise, frais_donateur)
+        except ValueError as e:
+            app.logger.error("Configuration de frais invalide : %s", e)
+            return jsonify({"erreur": "Contribution indisponible"}), 503
+
         donateur = str(data.get("donateur", "")).strip()[:120]
         message = str(data.get("message", "")).strip()[:300]
         ref = payments.nouvelle_reference()
         c = Contribution(evenement_id=evenement_id, donateur=donateur, message=message,
-                         montant=montant, devise=devise, ref_externe=ref,
+                         montant=d["paye"], frais=d["frais"],
+                         frais_donateur=frais_donateur,
+                         devise=devise, ref_externe=ref,
                          statut="en_attente")
         s.add(c)
         s.commit()
         try:
             init = payments.get_provider(devise).creer_paiement(
-                montant=montant, devise=devise, ref=ref,
+                montant=d["paye"], devise=devise, ref=ref,
                 description=f"Cagnotte - {types_evenement.titre_evenement(ev.to_dict())}",
                 return_url=f"{config.PUBLIC_BASE_URL}/paiement/retour",
                 notify_url=f"{config.PUBLIC_BASE_URL}/api/paiement/webhook",
@@ -2579,7 +2637,9 @@ def create_app():
             s.commit()
             app.logger.exception("Echec initialisation contribution")
             return jsonify({"erreur": f"Initialisation impossible : {e}"}), 502
-        return jsonify({"url_paiement": init["url"], "ref": ref})
+        # Le décompte voyage avec la réponse : le client peut vérifier que ce
+        # qu'on lui a annoncé est bien ce qui sera débité.
+        return jsonify({"url_paiement": init["url"], "ref": ref, "decompte": d})
 
     @app.get("/api/evenements/<evenement_id>/cagnotte")
     @sec.tenant_required

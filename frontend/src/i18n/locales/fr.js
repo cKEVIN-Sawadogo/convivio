@@ -102,6 +102,18 @@ export const fr = {
   "rsvp.viewProgram": "Voir le programme",
   "rsvp.greeting": "Bonjour {name}",
 
+  // Frais de cagnotte — qui les paie, et combien. Aucune surprise possible.
+  "cagnotte.amountToCouple": "Montant que les mariés reçoivent ({devise})",
+  "cagnotte.breakdownCouple": "Les mariés reçoivent",
+  "cagnotte.breakdownFees": "Frais bancaires",
+  "cagnotte.breakdownYouPay": "Vous payez",
+  "ed.cagnotteFees": "Frais bancaires",
+  "ed.cagnotteFeesOn": "À la charge du donateur",
+  "ed.cagnotteFeesOff": "Déduits de chaque don",
+  "ed.cagnotteFeesOnHelp": "Vos invités paient un peu plus, et vous recevez exactement le montant annoncé.",
+  "ed.cagnotteFeesOffHelp": "Vos invités paient le montant rond, et les frais sont retirés de ce que vous recevez.",
+  "ed.cagnotteNet": "{brut} {devise} collectés · {frais} {devise} de frais bancaires · vous recevez {net} {devise}.",
+
   // Livraison pro — on ne livre pas à une personne, on livre à une salle.
   "ed.tabDelivery": "Livraison photos",
   "livr.audience": "{n} personnes ont franchi la porte ce jour-là. Elles verront vos photos, chacune par son propre lien.",

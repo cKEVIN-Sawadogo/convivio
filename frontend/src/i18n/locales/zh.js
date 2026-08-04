@@ -102,6 +102,18 @@ export const zh = {
   "rsvp.viewProgram": "查看日程",
   "rsvp.greeting": "您好 {name}",
 
+  // 礼金池手续费 —— 谁付、付多少。绝无意外。
+  "cagnotte.amountToCouple": "新人收到的金额（{devise}）",
+  "cagnotte.breakdownCouple": "新人收到",
+  "cagnotte.breakdownFees": "银行手续费",
+  "cagnotte.breakdownYouPay": "您支付",
+  "ed.cagnotteFees": "银行手续费",
+  "ed.cagnotteFeesOn": "由赠礼人承担",
+  "ed.cagnotteFeesOff": "从每笔礼金中扣除",
+  "ed.cagnotteFeesOnHelp": "宾客多付一点点，您收到的正是所显示的金额。",
+  "ed.cagnotteFeesOffHelp": "宾客支付整数金额，手续费从您收到的部分扣除。",
+  "ed.cagnotteNet": "已收 {brut} {devise} · 手续费 {frais} {devise} · 您实收 {net} {devise}。",
+
   // 专业交付 —— 交付的不是给一个人，而是给整个会场。
   "ed.tabDelivery": "照片交付",
   "livr.audience": "那天有 {n} 位宾客走进了门。他们将各自通过自己的链接看到您的照片。",

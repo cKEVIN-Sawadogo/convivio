@@ -102,6 +102,18 @@ export const en = {
   "rsvp.viewProgram": "View the schedule",
   "rsvp.greeting": "Hello {name}",
 
+  // Gift-fund fees — who pays them, and how much. No surprises possible.
+  "cagnotte.amountToCouple": "Amount the couple receives ({devise})",
+  "cagnotte.breakdownCouple": "The couple receives",
+  "cagnotte.breakdownFees": "Bank fees",
+  "cagnotte.breakdownYouPay": "You pay",
+  "ed.cagnotteFees": "Bank fees",
+  "ed.cagnotteFeesOn": "Paid by the giver",
+  "ed.cagnotteFeesOff": "Deducted from each gift",
+  "ed.cagnotteFeesOnHelp": "Your guests pay a little more, and you receive exactly the amount shown.",
+  "ed.cagnotteFeesOffHelp": "Your guests pay the round amount, and fees come out of what you receive.",
+  "ed.cagnotteNet": "{brut} {devise} collected · {frais} {devise} in bank fees · you receive {net} {devise}.",
+
   // Pro delivery — you don't deliver to a person, you deliver to a room.
   "ed.tabDelivery": "Photo delivery",
   "livr.audience": "{n} people walked through the door that day. They will see your photos, each through their own link.",

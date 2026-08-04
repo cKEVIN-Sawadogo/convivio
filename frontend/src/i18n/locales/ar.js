@@ -102,6 +102,18 @@ export const ar = {
   "rsvp.viewProgram": "عرض البرنامج",
   "rsvp.greeting": "مرحبًا {name}",
 
+  // رسوم صندوق الهدايا — من يدفعها وكم. لا مفاجآت.
+  "cagnotte.amountToCouple": "المبلغ الذي يصل العروسين ({devise})",
+  "cagnotte.breakdownCouple": "يصل العروسين",
+  "cagnotte.breakdownFees": "رسوم مصرفية",
+  "cagnotte.breakdownYouPay": "تدفع أنت",
+  "ed.cagnotteFees": "الرسوم المصرفية",
+  "ed.cagnotteFeesOn": "على المتبرّع",
+  "ed.cagnotteFeesOff": "تُخصم من كل مساهمة",
+  "ed.cagnotteFeesOnHelp": "يدفع ضيوفك قليلًا أكثر، وتستلم أنت المبلغ المعلن بالضبط.",
+  "ed.cagnotteFeesOffHelp": "يدفع ضيوفك المبلغ الكامل، وتُقتطع الرسوم مما تستلمه.",
+  "ed.cagnotteNet": "جُمع {brut} {devise} · رسوم {frais} {devise} · تستلم {net} {devise}.",
+
   // التسليم المهني — لا نسلّم إلى شخص، بل إلى قاعة بأكملها.
   "ed.tabDelivery": "تسليم الصور",
   "livr.audience": "عبَر {n} شخصًا الباب ذلك اليوم. سيرون صورك، كلٌّ عبر رابطه الخاص.",

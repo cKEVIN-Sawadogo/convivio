@@ -102,6 +102,18 @@ export const es = {
   "rsvp.viewProgram": "Ver el programa",
   "rsvp.greeting": "Hola {name}",
 
+  // Comisiones del fondo — quién las paga y cuánto. Sin sorpresas.
+  "cagnotte.amountToCouple": "Importe que reciben los novios ({devise})",
+  "cagnotte.breakdownCouple": "Los novios reciben",
+  "cagnotte.breakdownFees": "Comisiones bancarias",
+  "cagnotte.breakdownYouPay": "Tú pagas",
+  "ed.cagnotteFees": "Comisiones bancarias",
+  "ed.cagnotteFeesOn": "A cargo del donante",
+  "ed.cagnotteFeesOff": "Deducidas de cada aporte",
+  "ed.cagnotteFeesOnHelp": "Tus invitados pagan un poco más y tú recibes exactamente el importe indicado.",
+  "ed.cagnotteFeesOffHelp": "Tus invitados pagan el importe redondo y las comisiones salen de lo que recibes.",
+  "ed.cagnotteNet": "{brut} {devise} recaudados · {frais} {devise} de comisiones · recibes {net} {devise}.",
+
   // Entrega pro — no se entrega a una persona, se entrega a una sala.
   "ed.tabDelivery": "Entrega de fotos",
   "livr.audience": "{n} personas cruzaron la puerta ese día. Verán tus fotos, cada una por su propio enlace.",

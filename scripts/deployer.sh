@@ -1,0 +1,159 @@
+#!/usr/bin/env bash
+# ==========================================================================
+# Déploiement de Convivio — avec filet.
+#
+#   ./scripts/deployer.sh                 déploiement complet
+#   ./scripts/deployer.sh --verif-seule   contrôles préalables, sans rien changer
+#
+# Ce que ce script apporte par rapport à `docker compose up -d --build`
+# ---------------------------------------------------------------------
+# 1. Il SAUVEGARDE avant de toucher à quoi que ce soit, et vérifie que la
+#    sauvegarde n'est pas vide. Une sauvegarde qu'on n'a pas vérifiée n'est
+#    pas une sauvegarde.
+#
+# 2. Il MIGRE EXPLICITEMENT, dans un conteneur jetable, AVANT de basculer.
+#    Aujourd'hui la migration est dans la commande de démarrage du backend
+#    (`alembic upgrade head && gunicorn`). C'est pratique, mais ça veut dire
+#    qu'un échec de migration survient APRÈS l'arrêt de l'ancienne version :
+#    le conteneur boucle, et le site est déjà par terre. Ici, si la migration
+#    échoue, l'ancienne version tourne toujours et personne n'a rien vu.
+#
+# 3. Il note le commit d'AVANT et affiche la procédure de retour arrière.
+#
+# 4. Il lance les tests de fumée à la fin, et le dit clairement si ça rate.
+# ==========================================================================
+set -euo pipefail
+
+DIR_PROJET="$(cd "$(dirname "$0")/.." && pwd)"
+cd "$DIR_PROJET"
+COMPOSE="docker compose -f docker-compose.prod.yml"
+VERIF_SEULE="${1:-}"
+
+vert()  { printf '\033[32m%s\033[0m\n' "$*"; }
+rouge() { printf '\033[31m%s\033[0m\n' "$*"; }
+jaune() { printf '\033[33m%s\033[0m\n' "$*"; }
+titre() { echo; echo "── $* ──"; }
+
+echec() { rouge "ÉCHEC : $*"; exit 1; }
+
+# --------------------------------------------------------------------------
+titre "1. Contrôles préalables"
+# --------------------------------------------------------------------------
+[ -f .env ] || echec "Aucun fichier .env — le déploiement s'arrête ici."
+
+# Les variables sans lesquelles l'application refuse de démarrer, ou démarre
+# mal. On préfère échouer maintenant, à froid, qu'à la bascule.
+OBLIGATOIRES="DOMAIN ACME_EMAIL APP_SECRET_KEY POSTGRES_PASSWORD"
+for v in $OBLIGATOIRES; do
+  grep -qE "^${v}=.+" .env || echec "$v manquant ou vide dans .env"
+done
+vert "  ✓ variables obligatoires présentes"
+
+# Les trois interrupteurs qui doivent rester éteints tant que leurs verrous
+# métier ne sont pas levés. Un flag allumé par accident, c'est une fonction
+# vendue qu'on ne peut pas honorer.
+for f in CARTON_ACTIF LIVRAISON_PRO_ACTIF MUR_SOUVENIRS_ACTIF; do
+  valeur="$(grep -E "^${f}=" .env | cut -d= -f2- || true)"
+  if [ "${valeur:-0}" = "1" ]; then
+    jaune "  ⚠ $f=1 — vérifie que ses verrous sont bien levés (docs/SECURITE.md)"
+  fi
+done
+
+# Un secret trop court ou laissé à une valeur d'exemple.
+SECRET="$(grep -E '^APP_SECRET_KEY=' .env | cut -d= -f2-)"
+[ "${#SECRET}" -ge 32 ] || echec "APP_SECRET_KEY fait moins de 32 caractères"
+case "$SECRET" in
+  *change*|*exemple*|*secret*|*test*) echec "APP_SECRET_KEY ressemble à une valeur d'exemple" ;;
+esac
+vert "  ✓ APP_SECRET_KEY sérieuse"
+
+# Caddyfile : une erreur ici et le site ne répond plus du tout.
+if $COMPOSE run --rm --no-deps -T caddy caddy validate --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+  vert "  ✓ Caddyfile valide"
+else
+  echec "Caddyfile invalide — le reverse-proxy ne démarrerait pas."
+fi
+
+# De la place pour l'image ET la sauvegarde.
+LIBRE_MO=$(df -Pm . | awk 'NR==2 {print $4}')
+[ "$LIBRE_MO" -gt 2048 ] || echec "Moins de 2 Go libres (${LIBRE_MO} Mo) — build et sauvegarde risquent d'échouer"
+vert "  ✓ ${LIBRE_MO} Mo libres"
+
+COMMIT_ACTUEL="$(git rev-parse --short HEAD)"
+echo "  commit courant : $COMMIT_ACTUEL"
+
+if [ "$VERIF_SEULE" = "--verif-seule" ]; then
+  vert "Contrôles préalables OK. Rien n'a été modifié."
+  exit 0
+fi
+
+# --------------------------------------------------------------------------
+titre "2. Sauvegarde AVANT tout"
+# --------------------------------------------------------------------------
+./scripts/backup.sh
+DERNIERE="$(ls -t backups/convivio-*.sql.gz 2>/dev/null | head -1 || true)"
+[ -n "$DERNIERE" ] || echec "Aucune sauvegarde produite"
+TAILLE=$(stat -c%s "$DERNIERE")
+[ "$TAILLE" -gt 1024 ] || echec "Sauvegarde suspecte (${TAILLE} octets) — on ne déploie pas là-dessus"
+vert "  ✓ $DERNIERE ($((TAILLE / 1024)) Ko)"
+
+# --------------------------------------------------------------------------
+titre "3. Construction des images"
+# --------------------------------------------------------------------------
+# Sans --no-cache : on veut un build rapide. Le lockfile garantit déjà que les
+# dépendances sont les mêmes qu'en CI.
+$COMPOSE build backend frontend
+vert "  ✓ images construites"
+
+# --------------------------------------------------------------------------
+titre "4. Migrations — AVANT la bascule, dans un conteneur jetable"
+# --------------------------------------------------------------------------
+echo "  révision actuelle :"
+$COMPOSE run --rm -T backend alembic current 2>&1 | grep -v "^INFO" || true
+
+if ! $COMPOSE run --rm -T backend alembic upgrade head; then
+  rouge "La migration a échoué. L'ancienne version tourne TOUJOURS."
+  echo
+  echo "  Pour restaurer la base dans l'état d'avant :"
+  echo "    gunzip -c $DERNIERE | $COMPOSE exec -T db psql -U convivio convivio"
+  exit 1
+fi
+vert "  ✓ base à jour"
+
+# --------------------------------------------------------------------------
+titre "5. Bascule"
+# --------------------------------------------------------------------------
+$COMPOSE up -d
+vert "  ✓ conteneurs relancés"
+
+echo -n "  attente du backend"
+for _ in $(seq 1 60); do
+  if $COMPOSE exec -T backend python -c "import urllib.request as u; u.urlopen('http://localhost:5000/api/sante')" >/dev/null 2>&1; then
+    echo " prêt"; break
+  fi
+  echo -n "."; sleep 2
+done
+
+# --------------------------------------------------------------------------
+titre "6. Tests de fumée"
+# --------------------------------------------------------------------------
+DOMAINE="$(grep -E '^DOMAIN=' .env | cut -d= -f2-)"
+if ./scripts/fumee.sh "https://$DOMAINE"; then
+  echo
+  vert "═══ DÉPLOIEMENT RÉUSSI ═══"
+  echo "  commit : $COMMIT_ACTUEL"
+  echo "  sauvegarde d'avant : $DERNIERE"
+else
+  echo
+  rouge "═══ LES TESTS DE FUMÉE ONT ÉCHOUÉ ═══"
+  echo
+  echo "  Le site est déployé mais quelque chose ne répond pas correctement."
+  echo "  Regarde d'abord les journaux :"
+  echo "    $COMPOSE logs --tail=80 backend"
+  echo
+  echo "  Pour revenir en arrière :"
+  echo "    git checkout $COMMIT_ACTUEL"
+  echo "    gunzip -c $DERNIERE | $COMPOSE exec -T db psql -U convivio convivio"
+  echo "    $COMPOSE up -d --build"
+  exit 1
+fi

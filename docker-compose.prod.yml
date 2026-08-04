@@ -105,10 +105,19 @@ services:
         condition: service_healthy
       redis:
         condition: service_started
-    command: >
-      sh -c "alembic upgrade head &&
-             gunicorn 'app:create_app()' --bind 0.0.0.0:5000 --workers 3 --timeout 120
-             --access-logfile - --error-logfile - --capture-output --log-level info"
+    # ⚠ NE PAS repasser à un scalaire YAML « > » ici.
+    # Le bloc replié conserve les retours à la ligne des lignes PLUS indentées :
+    # `sh` recevait donc un script de trois lignes et exécutait la troisième
+    # comme une commande à part. Résultat, gunicorn démarrait SANS
+    # --access-logfile : aucun journal d'accès HTTP en production, découvert le
+    # 2026-08-04 en montant la pile pour de vrai. La forme liste ci-dessous est
+    # sans ambiguïté possible.
+    command:
+      - sh
+      - -c
+      - alembic upgrade head && exec gunicorn 'app:create_app()' --bind 0.0.0.0:5000
+        --workers 3 --timeout 120 --access-logfile - --error-logfile -
+        --capture-output --log-level info
 
   frontend:
     build:

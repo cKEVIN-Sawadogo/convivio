@@ -98,6 +98,50 @@ services:
       PURGE_INVITES_MOIS: ${PURGE_INVITES_MOIS:-6}
       PURGE_PHOTOS_MOIS: ${PURGE_PHOTOS_MOIS:-13}
       PURGE_AVERTISSEMENT_JOURS: ${PURGE_AVERTISSEMENT_JOURS:-14}
+      # --- Frais de cagnotte — la seule chose qui coûte de l'argent réel ---
+      # Ces taux DOIVENT être réglables sans reconstruire l'image : le jour où
+      # Stripe change sa grille, ou révèle un écart (un relevé à 120,90 $ pour
+      # 125 $ encaissés fait ~3,3 %, pas les 2,9 % affichés), on corrige le
+      # `.env` et on relance. Sans ces lignes, config.py retombait sur ses
+      # valeurs par défaut quoi qu'on écrive — la plateforme repartait à perte
+      # en silence. Vérifier ces taux sur le VRAI relevé, pas sur la grille
+      # publique : elle ignore la conversion de devise et les cartes étrangères.
+      FRAIS_POURCENT_CAD: ${FRAIS_POURCENT_CAD:-0.029}
+      FRAIS_POURCENT_USD: ${FRAIS_POURCENT_USD:-0.029}
+      FRAIS_POURCENT_EUR: ${FRAIS_POURCENT_EUR:-0.015}
+      FRAIS_POURCENT_XOF: ${FRAIS_POURCENT_XOF:-0.035}
+      FRAIS_POURCENT_DEFAUT: ${FRAIS_POURCENT_DEFAUT:-0.029}
+      FRAIS_FIXE_CAD: ${FRAIS_FIXE_CAD:-0.30}
+      FRAIS_FIXE_USD: ${FRAIS_FIXE_USD:-0.30}
+      FRAIS_FIXE_EUR: ${FRAIS_FIXE_EUR:-0.25}
+      FRAIS_FIXE_XOF: ${FRAIS_FIXE_XOF:-0}
+      FRAIS_FIXE_DEFAUT: ${FRAIS_FIXE_DEFAUT:-0.30}
+      COMMISSION_POURCENT: ${COMMISSION_POURCENT:-0}
+      # --- Interrupteurs de fonctionnalité ---
+      # Sans ces deux lignes, les allumer dans .env ne faisait rien : le
+      # déployeur avertissait sur un drapeau sans effet, ce qui est pire que
+      # pas d'avertissement du tout.
+      CARTON_ACTIF: ${CARTON_ACTIF:-0}
+      CARTON_GELATO_UID: ${CARTON_GELATO_UID:-}
+      CARTON_PRIX_CAD: ${CARTON_PRIX_CAD:-0}
+      CARTON_PRIX_USD: ${CARTON_PRIX_USD:-0}
+      CARTON_PRIX_EUR: ${CARTON_PRIX_EUR:-0}
+      LIVRAISON_PRO_ACTIF: ${LIVRAISON_PRO_ACTIF:-0}
+      LIVRAISON_MAX_PHOTOS: ${LIVRAISON_MAX_PHOTOS:-300}
+      LIVRAISON_MAX_UPLOAD: ${LIVRAISON_MAX_UPLOAD:-31457280}
+      # --- Limites, à resserrer pendant un incident sans redéployer ---
+      MAX_UPLOAD: ${MAX_UPLOAD:-12582912}
+      RATE_LIMIT_DEFAUT: ${RATE_LIMIT_DEFAUT:-1200 per hour}
+      RATE_LIMIT_AUTH: ${RATE_LIMIT_AUTH:-10 per minute}
+      RATE_LIMIT_SCAN: ${RATE_LIMIT_SCAN:-120 per minute}
+      RATE_LIMIT_UPLOAD: ${RATE_LIMIT_UPLOAD:-30 per minute}
+      RATE_LIMIT_CODES: ${RATE_LIMIT_CODES:-10 per minute}
+      MODERATION_IMAGES: ${MODERATION_IMAGES:-}
+      ADMIN_EMAIL: ${ADMIN_EMAIL:-}
+      # ALLOW_MEMORY_RATE_LIMIT n'est DÉLIBÉRÉMENT pas exposé ici. C'est la
+      # trappe qui laisse démarrer sans Redis, avec un compteur par worker —
+      # donc une limitation trois fois plus permissive qu'annoncée. Elle doit
+      # rester un geste conscient, pas une variable qu'on hérite d'un .env.
     volumes:
       - storage_data:/data/storage
     depends_on:

@@ -41,13 +41,37 @@ titre "1. Contrôles préalables"
 # --------------------------------------------------------------------------
 [ -f .env ] || echec "Aucun fichier .env — le déploiement s'arrête ici."
 
-# Les variables sans lesquelles l'application refuse de démarrer, ou démarre
-# mal. On préfère échouer maintenant, à froid, qu'à la bascule.
-OBLIGATOIRES="DOMAIN ACME_EMAIL APP_SECRET_KEY POSTGRES_PASSWORD"
+# Les variables obligatoires ne sont PAS écrites en dur ici : elles sont lues
+# depuis le fichier compose lui-même.
+#
+# Pourquoi cette gymnastique plutôt qu'une simple liste
+# ------------------------------------------------------
+# La première version de ce script listait `POSTGRES_PASSWORD`, un nom que ce
+# projet n'utilise nulle part — le compose attend `DB_PASSWORD`. Le déploiement
+# s'arrêtait donc sur une variable imaginaire, en accusant un `.env` correct.
+# Une liste recopiée à la main diverge toujours, tôt ou tard, de la vérité.
+#
+# Dans un fichier compose, `${VAR}` sans `:-` signifie « obligatoire » : si elle
+# manque, Docker substitue une chaîne vide en silence et le conteneur démarre
+# mal. `${VAR:-defaut}` signifie « facultative ». On extrait exactement les
+# premières.
+OBLIGATOIRES="$(grep -oE '\$\{[A-Z_][A-Z0-9_]*\}' docker-compose.prod.yml \
+                | tr -d '${}' | sort -u)"
+[ -n "$OBLIGATOIRES" ] || echec "Impossible de lire les variables de docker-compose.prod.yml"
+
+MANQUANTES=""
 for v in $OBLIGATOIRES; do
-  grep -qE "^${v}=.+" .env || echec "$v manquant ou vide dans .env"
+  grep -qE "^${v}=.+" .env || MANQUANTES="$MANQUANTES $v"
 done
-vert "  ✓ variables obligatoires présentes"
+if [ -n "$MANQUANTES" ]; then
+  rouge "ÉCHEC : variables absentes ou vides dans .env :"
+  for v in $MANQUANTES; do echo "    $v"; done
+  echo
+  echo "  Ces noms sont ceux qu'attend docker-compose.prod.yml. Une variable"
+  echo "  manquante y devient une chaîne vide sans le moindre avertissement."
+  exit 1
+fi
+vert "  ✓ variables obligatoires présentes ($(echo "$OBLIGATOIRES" | wc -w) lues depuis le compose)"
 
 # Les trois interrupteurs qui doivent rester éteints tant que leurs verrous
 # métier ne sont pas levés. Un flag allumé par accident, c'est une fonction

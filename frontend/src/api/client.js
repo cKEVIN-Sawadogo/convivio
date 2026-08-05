@@ -314,9 +314,13 @@ export function empreinteVisiteur(eventId) {
 export function livreStatut(eventId) {
   return req("GET", `/api/evenements/${eventId}/livre`);
 }
-export function livreCheckout(eventId, droitImage) {
+export function livreCheckout(eventId, droitImage, adresse) {
   // droit_image : attestation obligatoire du droit à l'image (impression).
-  return req("POST", `/api/evenements/${eventId}/livre/checkout`, { droit_image: droitImage });
+  // adresse : destination COMPLÈTE, exigée avant tout débit. Le serveur
+  // demande un devis d'expédition réel pour ce pays et refuse proprement
+  // (409) s'il n'est pas desservi — plutôt que d'encaisser puis d'échouer.
+  return req("POST", `/api/evenements/${eventId}/livre/checkout`,
+    { droit_image: droitImage, adresse });
 }
 
 // --- RSVP public (l'invité répond via son lien) ---

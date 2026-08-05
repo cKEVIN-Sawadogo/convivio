@@ -584,9 +584,27 @@ def test_livre_photo_flux_complet(client, monkeypatch):
                         json={})
     assert refus.status_code == 400
     assert refus.get_json()["erreur"] == "consentement_impression_requis"
-    # Avec attestation : checkout accepté, consentement horodaté, puis webhook.
+
+    # Attestation fournie mais AUCUNE adresse : refus également, et toujours
+    # sans débit. On ne prend pas l'argent avant de savoir où livrer.
+    import expedition as _exp
+    sans_adr = client.post(f"/api/evenements/{ev['id']}/livre/checkout",
+                           headers=_auth(j), json={"droit_image": True})
+    assert sans_adr.status_code == 400
+    assert sans_adr.get_json()["erreur"] == "adresse_incomplete"
+
+    # Le devis d'expédition est un appel réseau chez l'imprimeur : on le
+    # simule, mais on garde la forme exacte de sa réponse.
+    monkeypatch.setattr(_exp, "devis", lambda *a, **k: {
+        "uid": "express_ca", "nom": "Purolator Ground",
+        "cout": 9.23, "devise": "CAD"})
+    adresse = {"nom": "Awa Traore", "ligne1": "1200 rue Sherbrooke O",
+               "ville": "Montreal", "region": "QC", "code_postal": "H3A 1H6",
+               "pays": "CA", "telephone": "+15140000000"}
+
+    # Avec attestation ET adresse : checkout accepté, consentement horodaté.
     ck = client.post(f"/api/evenements/{ev['id']}/livre/checkout", headers=_auth(j),
-                     json={"droit_image": True})
+                     json={"droit_image": True, "adresse": adresse})
     assert ck.status_code == 200
     assert client.get(f"/api/evenements/{ev['id']}/livre",
                       headers=_auth(j)).get_json()["commande"]["consentement"] is not None
@@ -623,16 +641,30 @@ def test_livre_checkout_refuse_sans_partenaire(client, monkeypatch):
                 data={"photo": (_photo_bruit(61), "p.png")}, content_type="multipart/form-data")
     s = SessionLocal()
     try:
-        livre_photo.executer(s)  # le brouillon peut se préparer…
+        # Sans imprimeur, la passe quotidienne ne propose RIEN et n'envoie
+        # aucun e-mail. Auparavant elle préparait le PDF et annonçait
+        # « votre livre est prêt » à un organisateur qui ne trouvait ensuite
+        # aucun bouton : une promesse en l'air, plus coûteuse en confiance
+        # qu'un silence.
+        bilan = livre_photo.executer(s)
+        assert bilan["proposes"] == 0 and bilan.get("flag") == "sans_imprimeur"
+        # Le garde-fou de la caisse se vérifie sur un brouillon créé à la main :
+        # c'est l'état d'une commande préparée AVANT que l'imprimeur ne tombe.
+        from models import Evenement
+        livre_photo.preparer_livre(s, s.get(Evenement, ev["id"]))
     finally:
         SessionLocal.remove()
-    # …mais le statut indique « non commandable » et le checkout est refusé (503,
-    # jamais de débit) tant que l'imprimeur n'est pas branché.
+
+    # Le statut indique « non commandable », et le checkout refuse en 503 —
+    # jamais de débit tant que l'imprimeur n'est pas branché.
     st = client.get(f"/api/evenements/{ev['id']}/livre", headers=_auth(j)).get_json()
     assert st["disponible"] is True and st["commandable"] is False
-    # Attestation fournie : on atteint bien le garde-fou partenaire (503).
-    assert client.post(f"/api/evenements/{ev['id']}/livre/checkout",
-                       headers=_auth(j), json={"droit_image": True}).status_code == 503
+    # Attestation ET adresse fournies : on atteint bien le garde-fou partenaire.
+    assert client.post(
+        f"/api/evenements/{ev['id']}/livre/checkout", headers=_auth(j),
+        json={"droit_image": True,
+              "adresse": {"nom": "Awa Traore", "ligne1": "1200 rue Sherbrooke O",
+                          "ville": "Montreal", "pays": "CA"}}).status_code == 503
 
 
 def test_livre_devise_non_couverte(client, monkeypatch):

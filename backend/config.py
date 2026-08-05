@@ -182,6 +182,15 @@ LIVRE_GELATO_UID = os.environ.get(
     "_cpt_130-gsm-65-lb-cover-coated-silk_ver")
 # Côté du livre en mm (doit correspondre au format du produit ci-dessus).
 LIVRE_COTE_MM = int(os.environ.get("LIVRE_COTE_MM", "200"))
+# Coût de production observé au devis Gelato du 2026-08-04 : 24,31 CAD pour
+# 60 pages en 20×20. Sert au garde-fou de marge du checkout, qui refuse une
+# commande dont l'expédition mangerait tout le bénéfice.
+#
+# ⚠ Cette valeur est en CAD et n'est PAS convertie. Tant que le livre ne se
+# vend qu'en CAD/USD/EUR à des prix proches, l'approximation reste du bon côté
+# (elle surestime le coût pour l'EUR, donc protège). À reprendre le jour où
+# les écarts de change deviennent significatifs.
+LIVRE_COUT_PRODUCTION = float(os.environ.get("LIVRE_COUT_PRODUCTION", "24.31"))
 
 # --- Mur de Souvenirs Phase 3 : interactions + filtre qualité ---
 # Likes/commentaires (endpoints publics — plafonds anti-abus).

@@ -54,19 +54,33 @@ class GelatoPrintProvider(PrintProvider):
 
     def creer_commande(self, commande):
         import requests
+        # L'adresse est OBLIGATOIRE et vient de la commande, où elle a été
+        # enregistrée au checkout après avoir obtenu un devis d'expédition réel.
+        # On refuse ici plutôt que de laisser Gelato refuser : l'appelant a
+        # déjà encaissé à ce stade, autant que le message dise la vérité.
+        destinataire = commande.get("destinataire") or {}
+        if not destinataire.get("addressLine1") or not destinataire.get("country"):
+            raise RuntimeError(
+                "Commande sans adresse de livraison — refusée avant envoi. "
+                "L'adresse doit être collectée au checkout (cf. expedition.py)."
+            )
         payload = {
             "orderType": "order",
             "orderReferenceId": commande["ref"],
             "currency": commande.get("devise", "CAD"),
+            "shippingAddress": destinataire,
             "items": [{
                 "itemReferenceId": commande["ref"] + "-livre",
                 "productUid": commande.get("produit") or config.LIVRE_GELATO_UID,
+                "pageCount": commande.get("nb_pages"),
                 "quantity": 1,
                 "files": [{"type": "default", "url": commande["pdf_url"]}],
             }],
-            # Adresse de livraison : à collecter au checkout (Stripe la fournit
-            # via shipping_details) — champ à compléter au branchement réel.
         }
+        # Méthode figée au devis : le client paie l'expédition sur laquelle la
+        # marge a été calculée, pas une autre choisie plus tard par défaut.
+        if commande.get("expedition_uid"):
+            payload["shipmentMethodUid"] = commande["expedition_uid"]
         r = requests.post(self.URL, json=payload, timeout=30,
                           headers={"X-API-KEY": self.api_key})
         out = r.json()

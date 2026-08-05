@@ -495,6 +495,37 @@ class PrintOrder(Base):
     # « accountability ») — on doit pouvoir démontrer le consentement.
     consentement_impression_le: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), nullable=True)
+    # --- Destination, collectée AVANT le paiement ---
+    #
+    # Pourquoi avant et pas après (via les shipping_details de Stripe, comme le
+    # prévoyait le premier squelette) : après paiement, si la destination n'est
+    # pas desservie, l'argent est déjà pris et on ne peut plus honorer. Or la
+    # clientèle visée, ce sont des Québécois qui offrent à une famille à
+    # Ouagadougou ou Abidjan — la destination lointaine est le cas courant, pas
+    # le cas limite. On demande l'adresse, on obtient un devis d'expédition
+    # réel pour CE pays, et on n'encaisse que si un transporteur répond.
+    #
+    # Données personnelles : purgées avec l'événement (CASCADE) et par la purge
+    # photos à 13 mois. Ne jamais renvoyer l'adresse complète dans to_dict().
+    dest_nom: Mapped[str] = mapped_column(String(120), default="")
+    dest_ligne1: Mapped[str] = mapped_column(String(160), default="")
+    dest_ligne2: Mapped[str] = mapped_column(String(160), default="")
+    dest_ville: Mapped[str] = mapped_column(String(80), default="")
+    dest_region: Mapped[str] = mapped_column(String(80), default="")
+    dest_code_postal: Mapped[str] = mapped_column(String(20), default="")
+    dest_pays: Mapped[str] = mapped_column(String(2), default="")      # ISO 3166-1 alpha-2
+    dest_email: Mapped[str] = mapped_column(String(160), default="")
+    dest_telephone: Mapped[str] = mapped_column(String(40), default="")
+    # Méthode retenue au devis, figée au moment du checkout : le prix affiché
+    # au client doit être celui qu'on a réellement obtenu, pas un autre plus
+    # tard.
+    expedition_uid: Mapped[str] = mapped_column(String(120), default="")
+    expedition_nom: Mapped[str] = mapped_column(String(80), default="")
+    expedition_cout: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
+    # Trace d'un échec APRÈS encaissement : le client a payé, l'imprimeur a
+    # refusé. Cette colonne existe pour que l'incident soit visible en base et
+    # pas seulement dans un fichier de log que personne ne lit.
+    echec_partenaire: Mapped[str] = mapped_column(Text, default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -505,6 +536,11 @@ class PrintOrder(Base):
             "montant": float(self.montant or 0), "devise": self.devise,
             "consentement": self.consentement_impression_le.isoformat()
             if self.consentement_impression_le else None,
+            # Rappel de destination volontairement partiel : de quoi se
+            # rassurer sur le pays d'envoi, jamais l'adresse en clair.
+            "destination": (f"{self.dest_ville}, {self.dest_pays}"
+                            if self.dest_pays else ""),
+            "expedition": self.expedition_nom or "",
             "cree_le": self.cree_le.isoformat() if self.cree_le else None,
         }
 

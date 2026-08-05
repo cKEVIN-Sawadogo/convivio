@@ -1974,6 +1974,61 @@ def create_app():
         except Exception:
             app.logger.warning("Checkout livre refusé : partenaire print non configuré")
             return jsonify({"erreur": "Commande temporairement indisponible"}), 503
+
+        # --- Destination : demandée AVANT le paiement, et vérifiée ---
+        #
+        # On n'encaisse jamais ce qu'on ne sait pas livrer. La clientèle de
+        # Convivio, ce sont des familles de la diaspora qui offrent à des
+        # proches restés au pays : la destination lointaine est le cas
+        # COURANT. Encaisser d'abord et découvrir ensuite que personne ne
+        # dessert Ouagadougou, c'est promettre un livre qui n'arrivera pas.
+        import expedition
+        try:
+            adr = expedition.normaliser(data.get("adresse"))
+        except expedition.AdresseIncomplete as e:
+            return jsonify({"erreur": "adresse_incomplete",
+                            "champs": str(e),
+                            "message": "Adresse de livraison incomplète."}), 400
+        nb_pages = len(json.loads(commande.media_noms or "[]")) + 1
+        try:
+            methode = expedition.devis(
+                adr, config.LIVRE_GELATO_UID, commande.devise, nb_pages,
+                f"{config.PUBLIC_BASE_URL}/api/evenements/{evenement_id}/livre/pdf")
+        except expedition.DestinationNonDesservie as e:
+            app.logger.warning("Checkout livre refusé (destination %s) : %s",
+                               adr["dest_pays"], e)
+            return jsonify({
+                "erreur": "destination_non_desservie",
+                "message": "Nous ne pouvons pas encore livrer à cette adresse. "
+                           "Aucun montant n'a été prélevé.",
+            }), 409
+        except Exception:
+            app.logger.exception("Devis d'expedition indisponible")
+            return jsonify({"erreur": "Commande temporairement indisponible"}), 503
+
+        # Garde-fou de dernier recours : si l'expédition vers ce pays coûte
+        # plus que la marge, on vend à perte. Mieux vaut refuser une commande
+        # que de la subir — et le journal dit exactement combien il manque.
+        reste = expedition.marge_restante(
+            float(commande.montant or 0), float(config.LIVRE_COUT_PRODUCTION),
+            methode["cout"], commande.devise)
+        if reste < 0:
+            app.logger.error(
+                "Checkout livre refusé : marge négative (%.2f %s) vers %s, "
+                "expédition %.2f", reste, commande.devise, adr["dest_pays"],
+                methode["cout"])
+            return jsonify({
+                "erreur": "destination_non_desservie",
+                "message": "Nous ne pouvons pas encore livrer à cette adresse. "
+                           "Aucun montant n'a été prélevé.",
+            }), 409
+
+        for champ, valeur in adr.items():
+            setattr(commande, champ, valeur)
+        commande.expedition_uid = methode["uid"]
+        commande.expedition_nom = methode["nom"]
+        commande.expedition_cout = methode["cout"]
+
         from datetime import datetime as _dt, timezone as _tz
         ref = "LIV-" + payments.nouvelle_reference()[3:]
         commande.ref_paiement = ref

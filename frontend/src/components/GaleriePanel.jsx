@@ -2,7 +2,7 @@ import { useEffect, useState, useCallback } from "react";
 import {
   Box, Typography, Button, Stack, ImageList, ImageListItem, Grid, Paper,
   Switch, FormControlLabel, IconButton, Dialog, DialogTitle, DialogContent,
-  DialogActions, Tooltip, Checkbox,
+  DialogActions, Tooltip, Checkbox, TextField,
 } from "@mui/material";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
@@ -34,6 +34,13 @@ export default function GaleriePanel({ id, ev, onChange }) {
   const [commentairesDe, setCommentairesDe] = useState(null);
   // Verrou juridique : attestation du droit à l'image avant de commander.
   const [droitImage, setDroitImage] = useState(false);
+  // Destination du livre. Vide au départ : on ne pré-remplit RIEN à partir du
+  // compte de l'organisateur, parce que le livre part très souvent chez
+  // quelqu'un d'autre — c'est un cadeau, pas un achat pour soi.
+  const [adr, setAdr] = useState({
+    nom: "", ligne1: "", ligne2: "", ville: "", region: "",
+    code_postal: "", pays: "", telephone: "",
+  });
   const lien = `${window.location.origin}/galerie/${id}`;
 
   useEffect(() => { setActive(ev?.galerie_active !== false); }, [ev?.galerie_active]);
@@ -130,6 +137,51 @@ export default function GaleriePanel({ id, ev, onChange }) {
                     {t("gp.livreConsent")}
                   </Typography>} />
               )}
+              {/* Adresse de livraison. Demandée AVANT le paiement : le
+                  serveur s'en sert pour obtenir un devis d'expédition réel et
+                  refuser une destination non desservie sans rien débiter.
+                  Ni code postal ni région ne sont obligatoires — beaucoup
+                  d'adresses en Afrique de l'Ouest n'en ont pas, et l'exiger
+                  rendrait le produit incommandable là où il compte le plus. */}
+              {livre.commandable !== false && (
+                <Stack spacing={1} sx={{ mb: 1.5 }}>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("gp.livreAdresseTitle")}
+                  </Typography>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                    <TextField size="small" fullWidth required
+                      label={t("gp.livreAdrNom")} value={adr.nom}
+                      onChange={(e) => setAdr({ ...adr, nom: e.target.value })} />
+                    <TextField size="small" fullWidth
+                      label={t("gp.livreAdrTel")} value={adr.telephone}
+                      onChange={(e) => setAdr({ ...adr, telephone: e.target.value })} />
+                  </Stack>
+                  <TextField size="small" fullWidth required
+                    label={t("gp.livreAdrLigne1")} value={adr.ligne1}
+                    onChange={(e) => setAdr({ ...adr, ligne1: e.target.value })} />
+                  <TextField size="small" fullWidth
+                    label={t("gp.livreAdrLigne2")} value={adr.ligne2}
+                    onChange={(e) => setAdr({ ...adr, ligne2: e.target.value })} />
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                    <TextField size="small" fullWidth required
+                      label={t("gp.livreAdrVille")} value={adr.ville}
+                      onChange={(e) => setAdr({ ...adr, ville: e.target.value })} />
+                    <TextField size="small" fullWidth
+                      label={t("gp.livreAdrRegion")} value={adr.region}
+                      onChange={(e) => setAdr({ ...adr, region: e.target.value })} />
+                  </Stack>
+                  <Stack direction={{ xs: "column", sm: "row" }} spacing={1}>
+                    <TextField size="small" fullWidth
+                      label={t("gp.livreAdrCP")} value={adr.code_postal}
+                      onChange={(e) => setAdr({ ...adr, code_postal: e.target.value })} />
+                    <TextField size="small" fullWidth required
+                      label={t("gp.livreAdrPays")} value={adr.pays}
+                      inputProps={{ maxLength: 2, style: { textTransform: "uppercase" } }}
+                      helperText={t("gp.livreAdrPaysAide")}
+                      onChange={(e) => setAdr({ ...adr, pays: e.target.value.toUpperCase() })} />
+                  </Stack>
+                </Stack>
+              )}
               <Stack direction="row" spacing={1}>
                 <Button size="small" variant="outlined" onClick={async () => {
                   try {
@@ -138,10 +190,11 @@ export default function GaleriePanel({ id, ev, onChange }) {
                   } catch (x) { toast(x.message, "error"); }
                 }}>{t("gp.livreView")}</Button>
                 <Button size="small" variant="contained"
-                  disabled={livre.commandable === false || !droitImage}
+                  disabled={livre.commandable === false || !droitImage
+                    || !adr.nom || !adr.ligne1 || !adr.ville || adr.pays.length !== 2}
                   onClick={async () => {
                   try {
-                    const r = await livreCheckout(id, droitImage);
+                    const r = await livreCheckout(id, droitImage, adr);
                     window.location.href = r.url_paiement;
                   } catch (x) { toast(x.message, "error"); }
                 }}>{t("gp.livreOrder")}</Button>

@@ -218,29 +218,78 @@ def executer(s, aujourd_hui=None, dry_run=False):
 def appliquer_paiement_livre(s, commande):
     """Paiement confirmé (webhook) : commande payée puis envoyée au partenaire."""
     import print_provider
+    import expedition
     commande.statut = "paye"
     commande.maj_le = datetime.now(timezone.utc)
     s.commit()
     try:
         provider = print_provider.get_print_provider()
-        ev = s.get(Evenement, commande.evenement_id)
+        adr = {c: getattr(commande, c, "") for c in (
+            "dest_nom", "dest_ligne1", "dest_ligne2", "dest_ville",
+            "dest_region", "dest_code_postal", "dest_pays",
+            "dest_email", "dest_telephone")}
         commande.ref_partenaire = provider.creer_commande({
             "ref": commande.ref_paiement or commande.id,
             "devise": commande.devise,
             "pdf_url": f"{config.PUBLIC_BASE_URL}/api/evenements/{commande.evenement_id}/livre/pdf",
             "nb_pages": len(json.loads(commande.media_noms)) + 1,
             "produit": config.LIVRE_GELATO_UID,
-            "destinataire": {"nom": (ev.titre or "") if ev else ""},
+            "expedition_uid": commande.expedition_uid,
+            "destinataire": expedition._destinataire_gelato(adr),
         })
         commande.partenaire = "gelato" if config.GELATO_API_KEY else "fake"
         commande.statut = "envoye_partenaire"
+        commande.echec_partenaire = ""
         commande.maj_le = datetime.now(timezone.utc)
         s.commit()
+    except Exception as e:
+        _echec_apres_encaissement(s, commande, e)
+
+
+def _echec_apres_encaissement(s, commande, erreur):
+    """Le client a payé et l'imprimeur n'a pas pris. Faire du bruit.
+
+    L'ancienne version se contentait d'un `log.exception` et d'un commentaire
+    « sera rejoué à la main ». Personne ne relit un fichier de log, et rien ne
+    disait à quiconque qu'un rejeu était nécessaire : la commande dormait au
+    statut « payé » indéfiniment, argent encaissé, client sans livre.
+
+    Trois traces, parce qu'une seule finit toujours par être manquée :
+      1. un statut DISTINCT (`paye_bloque`) — repérable par une requête SQL ;
+      2. la raison en base, à côté de la commande concernée ;
+      3. un e-mail à l'exploitant, le seul canal qui interrompt quelqu'un.
+
+    On ne rembourse pas automatiquement : un remboursement décidé par une
+    machine sur une erreur transitoire (l'imprimeur indisponible dix minutes)
+    annulerait une commande parfaitement valide. C'est un geste humain, pris
+    en connaissance de cause — mais il faut que l'humain soit prévenu.
+    """
+    commande.statut = "paye_bloque"
+    commande.echec_partenaire = f"{type(erreur).__name__}: {erreur}"[:2000]
+    commande.maj_le = datetime.now(timezone.utc)
+    s.commit()
+    log.error("COMMANDE PAYEE NON HONOREE %s (%s %s) : %s", commande.id,
+              commande.montant, commande.devise, commande.echec_partenaire)
+    if not config.ADMIN_EMAIL:
+        log.error("ADMIN_EMAIL non configure : personne ne sera prevenu.")
+        return
+    try:
+        import mailer
+        mailer.get_mailer().envoyer(
+            config.ADMIN_EMAIL,
+            "Convivio — livre payé mais NON envoyé à l'imprimeur",
+            "Un client a été débité et sa commande n'est pas partie.\n\n"
+            f"Commande   : {commande.id}\n"
+            f"Événement  : {commande.evenement_id}\n"
+            f"Montant    : {commande.montant} {commande.devise}\n"
+            f"Paiement   : {commande.ref_paiement}\n"
+            f"Destination: {commande.dest_ville}, {commande.dest_pays}\n"
+            f"Cause      : {commande.echec_partenaire}\n\n"
+            "À faire : corriger la cause, puis rejouer l'envoi. Si ce n'est "
+            "pas possible, rembourser le client — il a payé pour un livre "
+            "qu'il n'aura pas.\n")
     except Exception:
-        # Le paiement reste acquis ; l'envoi partenaire sera rejoué à la main.
-        s.commit()
-        log.exception("Envoi partenaire en echec pour la commande %s (statut reste 'paye')",
-                      commande.id)
+        log.exception("Alerte d'echec non delivree pour la commande %s", commande.id)
 
 
 def main():

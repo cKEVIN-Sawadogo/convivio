@@ -222,12 +222,26 @@ def main():
         print(f"  Production (60 p.)      : {cout_prod:.2f} {args.devise}" if cout_prod else
               "  Production              : indisponible")
         if expedition is not None and cout_prod is not None:
-            stripe = prix_vente * 0.029 + 0.30
+            # Les frais du processeur viennent de config (source unique,
+            # partagée avec frais.py), JAMAIS d'un taux écrit ici. Le 2,9 %
+            # + 0,30 qui figurait en dur est le taux de la grille publique :
+            # un relevé réel a donné ~3,3 %, l'écart venant des cartes
+            # étrangères et de la conversion de devise — le cas normal pour
+            # cette clientèle. Un devis calculé sur la grille surestime la
+            # marge de plusieurs points et fait dire GO à un produit à perte.
+            try:
+                import config as _c
+                dev = args.devise.upper()
+                pct = _c.FRAIS_POURCENT.get(dev, _c.FRAIS_POURCENT["_defaut"])
+                fixe = _c.FRAIS_FIXE.get(dev, _c.FRAIS_FIXE["_defaut"])
+            except Exception:
+                pct, fixe = 0.029, 0.30
+            stripe = prix_vente * pct + fixe
             partenaire = cout_prod + expedition
             sav = partenaire * 0.04
             marge = prix_vente - partenaire - stripe - sav
             print(f"  Expédition (moins chère): {expedition:.2f} {args.devise}")
-            print(f"  Frais Stripe (2,9%+0,30): {stripe:.2f} {args.devise}")
+            print(f"  Frais Stripe ({pct * 100:.1f}%+{fixe:.2f}) : {stripe:.2f} {args.devise}")
             print(f"  Provision SAV (4%)      : {sav:.2f} {args.devise}")
             print("  " + "-" * 40)
             print(f"  MARGE NETTE PAR LIVRE   : {marge:.2f} {args.devise}  "

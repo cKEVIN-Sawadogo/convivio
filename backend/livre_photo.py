@@ -138,10 +138,52 @@ def preparer_livre(s, ev):
     return commande
 
 
+def commandable(devise=""):
+    """Peut-on RÉELLEMENT vendre un livre aujourd'hui ? (même patron que
+    carton_honneur.disponible et livraison_pro.disponible)
+
+    Pourquoi cette fonction existe
+    -------------------------------
+    Le chemin de PAIEMENT était déjà bien verrouillé : sans partenaire
+    d'impression, `get_print_provider()` lève, la route de statut renvoie
+    `commandable: false` et le checkout refuse en 503 avant d'encaisser. Rien
+    ne pouvait être débité sans pouvoir être livré.
+
+    Le chemin de PROPOSITION, lui, ne vérifiait rien. La passe quotidienne
+    fabriquait le PDF et envoyait « votre livre souvenir est prêt » même sans
+    imprimeur branché. L'organisateur cliquait, ne trouvait aucun bouton, et
+    restait avec une promesse en l'air. Aucune perte d'argent — une perte de
+    confiance, ce qui pour ce produit coûte plus cher.
+
+    Règle : **on ne propose que ce qu'on peut honorer.** Le verrou doit être
+    sur l'annonce autant que sur la caisse.
+    """
+    if not config.MUR_SOUVENIRS_ACTIF:
+        return False
+    if (devise or "").upper() not in config.LIVRE_PRIX:
+        return False
+    try:
+        import print_provider
+        print_provider.get_print_provider()
+    except Exception:
+        return False
+    return True
+
+
 def executer(s, aujourd_hui=None, dry_run=False):
     """Passe quotidienne : propose le livre aux événements éligibles à J+7."""
     if not config.MUR_SOUVENIRS_ACTIF:
         return {"proposes": 0, "erreurs": 0, "flag": "inactif"}
+    # Un imprimeur non configuré n'est pas une erreur : c'est un état normal
+    # tant que le devis n'est pas validé. On se tait et on ne promet rien.
+    try:
+        import print_provider
+        print_provider.get_print_provider()
+    except Exception:
+        log.info("Livre photo : aucun partenaire d'impression configure — "
+                 "aucune proposition envoyee (on ne promet pas ce qu'on ne "
+                 "peut pas livrer).")
+        return {"proposes": 0, "erreurs": 0, "flag": "sans_imprimeur"}
     aujourd_hui = aujourd_hui or date.today()
     bilan = {"proposes": 0, "erreurs": 0}
     for ev in s.scalars(select(Evenement)).all():

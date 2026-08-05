@@ -98,6 +98,16 @@ else
   echec "Caddyfile invalide — le reverse-proxy ne démarrerait pas."
 fi
 
+# Les scripts dont ce déploiement dépend. Un contrôle préalable qui ne vérifie
+# pas ses propres outils n'est pas un contrôle préalable : la première version
+# est tombée sur un `backup.sh` non exécutable À L'ÉTAPE 2, juste après avoir
+# affiché « Sauvegarde AVANT tout ». Découvrir un outil manquant au moment de
+# s'en servir, c'est le découvrir trop tard.
+for s in scripts/backup.sh scripts/fumee.sh; do
+  [ -r "$s" ] || echec "$s introuvable ou illisible"
+done
+vert "  ✓ scripts auxiliaires lisibles"
+
 # De la place pour l'image ET la sauvegarde.
 LIBRE_MO=$(df -Pm . | awk 'NR==2 {print $4}')
 [ "$LIBRE_MO" -gt 2048 ] || echec "Moins de 2 Go libres (${LIBRE_MO} Mo) — build et sauvegarde risquent d'échouer"
@@ -114,7 +124,18 @@ fi
 # --------------------------------------------------------------------------
 titre "2. Sauvegarde AVANT tout"
 # --------------------------------------------------------------------------
-./scripts/backup.sh
+# Appelé via `bash` et non `./` DÉLIBÉRÉMENT.
+#
+# Le dépôt est développé sous Windows, qui ne suit pas le bit d'exécution.
+# Les scripts arrivaient donc en 100644 sur le VPS et le déploiement mourait
+# sur « Permission denied » — juste après avoir annoncé « Sauvegarde AVANT
+# tout », c'est-à-dire à l'endroit le plus inquiétant possible.
+#
+# Le bit est désormais correct dans l'index git (100755), ce qui règle le cas
+# du clone neuf. Mais un `chmod` local, un `unzip`, une copie via un partage
+# réseau ou un `umask` restrictif le reperdent sans prévenir. Invoquer
+# l'interpréteur explicitement rend la question sans objet.
+bash ./scripts/backup.sh
 DERNIERE="$(ls -t backups/convivio-*.sql.gz 2>/dev/null | head -1 || true)"
 [ -n "$DERNIERE" ] || echec "Aucune sauvegarde produite"
 TAILLE=$(stat -c%s "$DERNIERE")
@@ -162,7 +183,7 @@ done
 titre "6. Tests de fumée"
 # --------------------------------------------------------------------------
 DOMAINE="$(grep -E '^DOMAIN=' .env | cut -d= -f2-)"
-if ./scripts/fumee.sh "https://$DOMAINE"; then
+if bash ./scripts/fumee.sh "https://$DOMAINE"; then
   echo
   vert "═══ DÉPLOIEMENT RÉUSSI ═══"
   echo "  commit : $COMMIT_ACTUEL"

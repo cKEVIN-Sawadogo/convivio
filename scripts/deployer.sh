@@ -171,6 +171,31 @@ titre "5. Bascule"
 $COMPOSE up -d
 vert "  ✓ conteneurs relancés"
 
+# Caddy doit être rechargé EXPLICITEMENT, et c'est contre-intuitif.
+#
+# Le Caddyfile est monté en volume (`./Caddyfile:/etc/caddy/Caddyfile:ro`).
+# `docker compose up -d` compare la DÉFINITION des services, jamais le contenu
+# d'un fichier monté : la définition étant inchangée, Compose laisse le
+# conteneur tel quel, avec la configuration qu'il a chargée en mémoire à son
+# dernier démarrage.
+#
+# Conséquence observée le 2026-08-05 : le déploiement s'annonçait réussi, mais
+# les en-têtes COOP/CORP, la CSP resserrée et security.txt restaient absents en
+# production. Le fichier était correct sur le disque, validé par les contrôles
+# préalables, et sans effet. Un durcissement invisible est pire qu'un
+# durcissement absent : on croit être protégé.
+#
+# `reload` recharge à chaud, sans coupure ni perte de connexion. La config a
+# déjà été validée à l'étape 1, donc un échec ici signale autre chose (Caddy
+# injoignable) et ne doit pas passer sous silence.
+if $COMPOSE exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
+  vert "  ✓ Caddy rechargé (en-têtes et CSP à jour)"
+else
+  rouge "  ✗ rechargement de Caddy en échec — les en-têtes de sécurité"
+  rouge "    peuvent rester ceux de la version précédente. À vérifier :"
+  echo  "      $COMPOSE exec caddy caddy reload --config /etc/caddy/Caddyfile"
+fi
+
 echo -n "  attente du backend"
 for _ in $(seq 1 60); do
   if $COMPOSE exec -T backend python -c "import urllib.request as u; u.urlopen('http://localhost:5000/api/sante')" >/dev/null 2>&1; then
@@ -192,13 +217,30 @@ else
   echo
   rouge "═══ LES TESTS DE FUMÉE ONT ÉCHOUÉ ═══"
   echo
-  echo "  Le site est déployé mais quelque chose ne répond pas correctement."
-  echo "  Regarde d'abord les journaux :"
+  echo "  Le site est DÉPLOYÉ. Un test de fumée rouge ne veut pas dire qu'il"
+  echo "  est par terre : relis les lignes ci-dessus avant toute décision."
+  echo
+  echo "  ── D'abord : de quoi s'agit-il ? ──"
+  echo
+  echo "  Si « l'API répond » est au VERT, le site fonctionne. Des en-têtes"
+  echo "  manquants, une CSP trop large ou un security.txt absent sont des"
+  echo "  défauts de configuration du reverse-proxy — pas une panne."
+  echo "  Le plus souvent, Caddy tourne encore avec son ancienne config :"
+  echo "    $COMPOSE exec caddy caddy reload --config /etc/caddy/Caddyfile"
+  echo
+  echo "  Si « l'API ne répond pas » est au ROUGE, regarde les journaux :"
   echo "    $COMPOSE logs --tail=80 backend"
   echo
-  echo "  Pour revenir en arrière :"
-  echo "    git checkout $COMMIT_ACTUEL"
+  echo "  ── Retour arrière ──"
+  echo
+  echo "  Le code seul (sans toucher aux données) suffit dans la plupart"
+  echo "  des cas, et se tente en premier :"
+  echo "    git checkout $COMMIT_ACTUEL && $COMPOSE up -d --build"
+  echo
+  rouge "  ⚠ NE RESTAURE LA BASE QUE SI LES DONNÉES SONT CORROMPUES."
+  echo "  La restauration ci-dessous ÉCRASE tout ce qui a été écrit depuis"
+  echo "  $DERNIERE : RSVP, arrivées, contributions. Sur un simple en-tête"
+  echo "  manquant, elle détruirait des données parfaitement saines."
   echo "    gunzip -c $DERNIERE | $COMPOSE exec -T db psql -U convivio convivio"
-  echo "    $COMPOSE up -d --build"
   exit 1
 fi

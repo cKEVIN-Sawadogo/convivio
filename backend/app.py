@@ -1700,8 +1700,23 @@ def create_app():
                 s.commit()
             except Exception:
                 s.rollback()
-                app.logger.exception("Indexation media en echec (photo servie quand meme)")
-        return jsonify({"ok": True, "photo": nom, "publie": publie})
+                # Choix assumé : en cas de panne du filtre, on PUBLIE.
+                # Bloquer les dépôts parce qu'un service tiers est indisponible
+                # reviendrait à éteindre la galerie au milieu d'une noce — une
+                # panne bien pire que le risque évité. Mais c'est une décision,
+                # pas un accident : elle est journalisée en avertissement.
+                app.logger.warning(
+                    "Filtre indisponible sur %s : photo PUBLIEE sans controle",
+                    evenement_id, exc_info=True)
+        # On ne rend le nom du fichier QUE s'il est publié.
+        #
+        # Sinon la réponse livrait à l'auteur du dépôt l'adresse exacte de ce
+        # qu'on venait de lui refuser. Refuser puis tendre l'URL, c'est ne pas
+        # refuser du tout.
+        reponse = {"ok": True, "publie": publie}
+        if publie:
+            reponse["photo"] = nom
+        return jsonify(reponse)
 
     @app.get("/api/galerie/<evenement_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -1763,6 +1778,32 @@ def create_app():
     def galerie_image(evenement_id, photo):
         if "/" in photo or ".." in photo:
             return jsonify({"erreur": "Invalide"}), 400
+        # Le refus doit être RÉEL, et c'est ici qu'il se joue.
+        #
+        # Le filtre (flou, NSFW) marquait le média `statut="rejete"` et le
+        # listage l'excluait — mais cette route servait n'importe quel fichier
+        # par son nom, sans regarder son statut. Une image interdite déposée
+        # sur la galerie d'un mariage restait donc hébergée et téléchargeable
+        # sur le domaine des mariés, invisible dans la galerie : exactement ce
+        # qu'un hébergement discret et déniable demande. Le refus n'était
+        # qu'un masquage.
+        #
+        # Activer une IA de modération sans corriger ça aurait AGGRAVÉ les
+        # choses : on aurait fabriqué l'illusion d'une protection.
+        #
+        # L'organisateur, lui, doit voir ce qui a été écarté : c'est le
+        # responsable de traitement, c'est lui qui arbitre un faux positif.
+        if config.MUR_SOUVENIRS_ACTIF:
+            from models import Media
+            s = db()
+            media = s.scalar(select(Media).where(
+                Media.evenement_id == evenement_id,
+                Media.nom_fichier == photo))
+            if media is not None and media.statut != "publie" \
+                    and not sec.est_proprietaire(evenement_id):
+                # Même réponse que pour un fichier absent : on ne confirme même
+                # pas l'existence de ce qu'on refuse.
+                return jsonify({"erreur": "Introuvable"}), 404
         data = storage.get_storage().read(f"{evenement_id}/galerie/{photo}")
         if data is None:
             return jsonify({"erreur": "Introuvable"}), 404

@@ -172,6 +172,39 @@ def auth_required(fn):
     return wrapper
 
 
+def est_proprietaire(evenement_id):
+    """L'appelant est-il le propriétaire de cet événement ? Sans jamais échouer.
+
+    Variante SILENCIEUSE de `tenant_required`, pour les routes PUBLIQUES qui
+    doivent servir plus de choses au propriétaire qu'aux invités — la galerie
+    en est le cas type : un invité ne voit que les photos publiées, tandis que
+    l'organisateur, responsable de traitement, doit pouvoir consulter ce que le
+    filtre a écarté pour arbitrer.
+
+    Retourne un booléen et n'interrompt jamais la requête : un jeton absent,
+    expiré ou étranger vaut simplement « non », sans 401. Une route publique
+    qui répondrait 401 à un invité anonyme serait cassée.
+    """
+    try:
+        jeton = _extraire_jeton()
+        if not jeton:
+            return False
+        compte_id, version = lire_jeton(jeton)
+        if not compte_id:
+            return False
+        session = get_session()
+        compte = session.get(Compte, compte_id)
+        if not compte:
+            return False
+        if int(version or 0) != int(getattr(compte, "jeton_version", 0) or 0):
+            return False
+        evenement = session.get(Evenement, evenement_id)
+        return bool(evenement and evenement.compte_id == compte.id)
+    except Exception:
+        # En cas de doute, on n'accorde rien de plus qu'à un anonyme.
+        return False
+
+
 def tenant_required(fn):
     """
     Comme auth_required, et verifie que l'evenement (route param

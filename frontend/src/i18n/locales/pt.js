@@ -618,6 +618,12 @@ export const pt = {
   "gp.livreAdrPays": "País",
   "gp.livreAdrPaysAide": "Código de 2 letras (CA, FR, BF, CI…)",
   "gp.livreConsent": "Declaro ter o direito de reproduzir estas fotos num livro impresso (consentimento das pessoas mostradas). O livro é produzido por um parceiro de impressão.",
+  "gp.signalTitre": "Fotos postas de lado ({n})",
+  "gp.signalDesc": "Estas fotos já não são visíveis para os seus convidados. Só você pode vê-las. Nada foi eliminado — a decisão é sua.",
+  "gp.signalParInvites": "Denunciada por {n} convidados",
+  "gp.signalParFiltre": "Posta de lado automaticamente",
+  "gp.signalRetablir": "Restaurar",
+  "gp.signalRetabli": "Foto restaurada",
 
   "pu.title": "Foto do evento",
   "pu.desc": "Usada no topo dos convites. Recomenda-se o formato horizontal.",
@@ -682,6 +688,10 @@ export const pt = {
   "lb.download": "Baixar",
   "lb.prev": "Anterior",
   "lb.next": "Seguinte",
+  "lb.signalerTitre": "Denunciar esta foto",
+  "lb.signalerTexte": "Esta foto parece-lhe inadequada? Os noivos serão informados e poderão retirá-la. A sua denúncia é anónima: ninguém saberá que veio de si.",
+  "lb.signalerAnnuler": "Cancelar",
+  "lb.signalerConfirmer": "Denunciar",
 
   "scan.back": "Voltar",
   "scan.title": "Scanner — registo",

@@ -297,6 +297,23 @@ export function galerieCommenter(eventId, nom, payload) {
 export function commentaireSupprimer(eventId, interactionId) {
   return req("DELETE", `/api/galerie/${eventId}/commentaire/${interactionId}`);
 }
+// Signalement d'une photo déplacée, par un invité.
+//
+// La réponse est toujours `{ok: true}`, quoi qu'il arrive — jamais de
+// compteur, jamais de statut. L'appelant ne doit RIEN pouvoir en déduire :
+// une réponse qui varierait apprendrait à l'auteur d'un abus combien de
+// signalements il a placés, et à l'auteur d'une photo qu'elle vient d'être
+// masquée, en pleine réception.
+export function galerieSignaler(eventId, nom, empreinte, motif) {
+  return req("POST", `/api/galerie/${eventId}/${nom}/signaler`, { empreinte, motif });
+}
+// Côté organisateur : ce qui a été écarté, et le rétablissement.
+export function signalementsListe(eventId) {
+  return req("GET", `/api/evenements/${eventId}/signalements`);
+}
+export function signalementRetablir(eventId, mediaId) {
+  return req("POST", `/api/evenements/${eventId}/signalements/${mediaId}/retablir`);
+}
 // Empreinte visiteur anonyme, stable par événement (localStorage, sans cookie).
 export function empreinteVisiteur(eventId) {
   const cle = `convivio_empreinte_${eventId}`;

@@ -417,7 +417,12 @@ class Media(Base):
     nettete: Mapped[float] = mapped_column(Numeric(12, 2), default=0)
     largeur: Mapped[int] = mapped_column(Integer, default=0)
     hauteur: Mapped[int] = mapped_column(Integer, default=0)
-    # 'publie' | 'rejete' (réservé aux filtres qualité/NSFW de la Phase 3)
+    # 'publie' | 'rejete' (filtres qualité/NSFW) | 'signale' (invités)
+    #
+    # Les deux causes de retrait sont DISTINCTES à dessein. « rejeté » dit
+    # « la machine a écarté » — souvent un faux positif à revoir. « signalé »
+    # dit « des humains présents ont trouvé ça déplacé », ce qui n'appelle ni
+    # le même arbitrage ni la même urgence.
     statut: Mapped[str] = mapped_column(String(15), default="publie")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
@@ -463,6 +468,54 @@ class Interaction(Base):
             "texte": self.texte,
             "cree_le": self.cree_le.isoformat() if self.cree_le else None,
         }
+
+
+class Signalement(Base):
+    """Un invité signale une photo déplacée.
+
+    Pourquoi une table à part, et pas un `type` de plus dans `interactions`
+    ---------------------------------------------------------------------
+    Un signalement n'est pas une interaction. Un like et un commentaire sont
+    faits pour être VUS ; un signalement ne doit l'être par personne, sauf
+    l'organisateur. Rangé dans `interactions`, il aurait fallu penser à
+    l'exclure du listage public, du compteur du « pouls » live (qui fait
+    vibrer la galerie à chaque nouvelle ligne), et de tout affichage futur.
+    Chaque oubli aurait produit exactement la scène qu'on veut éviter : un
+    invité qui apprend qu'une photo a été signalée, ou pire, son auteur.
+
+    Une table séparée rend la fuite impossible plutôt qu'improbable.
+
+    Ce que ce dispositif est vraiment
+    ---------------------------------
+    L'organisateur est à son propre mariage. Si quelque chose d'ignoble
+    apparaît à 21 h pendant la réception, personne ne surveille l'écran. Cent
+    invités le voient, eux. On leur donne le seul geste utile.
+
+    `empreinte` est le même jeton anonyme de navigateur que les likes. Un
+    signalement par (photo, empreinte). **Ce n'est pas une protection forte** :
+    vider son stockage local suffit à en émettre plusieurs. C'est assumé — le
+    masquage est RÉVERSIBLE et l'organisateur est prévenu, donc le coût d'un
+    abus reste borné, alors que le coût d'une photo ignoble laissée en place
+    pendant une noce ne l'est pas.
+    """
+    __tablename__ = "signalements"
+    __table_args__ = (
+        Index("ix_signalements_media", "media_id"),
+        Index("ix_signalements_evenement", "evenement_id"),
+    )
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    media_id: Mapped[str] = mapped_column(
+        ForeignKey("medias.id", ondelete="CASCADE"), nullable=False
+    )
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False
+    )
+    empreinte: Mapped[str] = mapped_column(String(40), default="", index=True)
+    # Motif libre et court, facultatif. Sert à l'organisateur pour arbitrer,
+    # jamais affiché publiquement.
+    motif: Mapped[str] = mapped_column(String(40), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class PrintOrder(Base):

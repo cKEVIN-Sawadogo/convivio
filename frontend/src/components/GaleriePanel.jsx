@@ -7,7 +7,8 @@ import {
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import { api, galerieListe, galerieImageUrl, galerieSupprimer, fetchImageObjectURL,
-  livreStatut, livreCheckout, galerieInteractions } from "../api/client";
+  livreStatut, livreCheckout, galerieInteractions,
+  signalementsListe, signalementRetablir } from "../api/client";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import { Chip, Badge } from "@mui/material";
 import { useToast } from "./Toast";
@@ -33,6 +34,7 @@ export default function GaleriePanel({ id, ev, onChange }) {
   const [inter, setInter] = useState(null);
   const [commentairesDe, setCommentairesDe] = useState(null);
   // Verrou juridique : attestation du droit à l'image avant de commander.
+  const [ecartees, setEcartees] = useState([]); // photos signalées ou rejetées
   const [droitImage, setDroitImage] = useState(false);
   // Destination du livre. Vide au départ : on ne pré-remplit RIEN à partir du
   // compte de l'organisateur, parce que le livre part très souvent chez
@@ -57,14 +59,23 @@ export default function GaleriePanel({ id, ev, onChange }) {
     } catch { /* */ }
   }, [id]);
 
+  // Photos écartées (signalées par les invités, ou rejetées par le filtre).
+  // Silencieux en cas d'erreur : le flag Mur peut être éteint, l'écran
+  // disparaît alors simplement au lieu d'afficher une erreur inutile.
+  const chargerEcartees = useCallback(async () => {
+    try { setEcartees((await signalementsListe(id)).photos || []); }
+    catch { setEcartees([]); }
+  }, [id]);
+
   useEffect(() => {
     rafraichir();
+    chargerEcartees();
     const iv = setInterval(rafraichir, 15000);
     let obj;
     fetchImageObjectURL(`/api/evenements/${id}/galerie-qr`)
       .then((u) => { obj = u; setQr(u); }).catch(() => {});
     return () => { clearInterval(iv); if (obj) URL.revokeObjectURL(obj); };
-  }, [id, rafraichir]);
+  }, [id, rafraichir, chargerEcartees]);
 
   const basculer = async (_e, v) => {
     setActive(v); // optimiste
@@ -116,6 +127,49 @@ export default function GaleriePanel({ id, ev, onChange }) {
           {t("gp.coffreDesc")}
         </Typography>
       </Paper>
+
+      {/* Photos écartées — l'écran d'arbitrage.
+          Sans lui, un faux positif serait définitif : une tenue
+          traditionnelle prise pour de la nudité, ou trois invités qui se
+          trompent. C'est l'organisateur qui tranche, pas le compteur. */}
+      {ecartees.length > 0 && (
+        <Paper variant="outlined" sx={{ p: 2, mb: 2, borderColor: "warning.main" }}>
+          <Typography variant="subtitle2" gutterBottom>
+            {t("gp.signalTitre", { n: ecartees.length })}
+          </Typography>
+          <Typography variant="body2" color="text.secondary" mb={1.5}>
+            {t("gp.signalDesc")}
+          </Typography>
+          <Stack spacing={1}>
+            {ecartees.map((p) => (
+              <Stack key={p.id} direction="row" spacing={1.5} alignItems="center">
+                <Box component="img" src={galerieImageUrl(id, p.nom)} alt=""
+                  sx={{ width: 56, height: 56, objectFit: "cover", borderRadius: 1,
+                    cursor: "pointer" }}
+                  onClick={() => window.open(galerieImageUrl(id, p.nom), "_blank", "noopener")} />
+                <Box sx={{ flexGrow: 1, minWidth: 0 }}>
+                  <Chip size="small"
+                    color={p.origine === "invites" ? "warning" : "default"}
+                    label={p.origine === "invites"
+                      ? t("gp.signalParInvites", { n: p.signalements })
+                      : t("gp.signalParFiltre")} />
+                  {/* On affiche un NOMBRE. Jamais qui. Un mariage où l'on
+                      saurait qui a signalé la photo de qui deviendrait une
+                      brouille de famille pour dix ans. */}
+                </Box>
+                <Button size="small" variant="outlined" onClick={async () => {
+                  try {
+                    await signalementRetablir(id, p.id);
+                    toast(t("gp.signalRetabli"), "success");
+                    chargerEcartees();
+                    rafraichir();
+                  } catch (x) { toast(x.message, "error"); }
+                }}>{t("gp.signalRetablir")}</Button>
+              </Stack>
+            ))}
+          </Stack>
+        </Paper>
+      )}
 
       {/* P2 : livre souvenir proposé à J+7 (si le backend l'a préparé) */}
       {livre?.disponible && (

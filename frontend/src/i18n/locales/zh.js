@@ -618,6 +618,12 @@ export const zh = {
   "gp.livreAdrPays": "国家",
   "gp.livreAdrPaysAide": "两位字母代码（CA、FR、BF、CI…）",
   "gp.livreConsent": "我确认拥有将这些照片印制成书的权利（已获照片中人物同意）。相册由印刷合作伙伴制作。",
+  "gp.signalTitre": "已撤下的照片（{n}）",
+  "gp.signalDesc": "这些照片宾客已看不到，只有您可以查看。没有任何内容被删除——由您决定。",
+  "gp.signalParInvites": "{n} 位宾客举报",
+  "gp.signalParFiltre": "自动撤下",
+  "gp.signalRetablir": "恢复",
+  "gp.signalRetabli": "照片已恢复",
 
   "pu.title": "活动照片",
   "pu.desc": "用于邀请函顶部。建议使用横向格式。",
@@ -682,6 +688,10 @@ export const zh = {
   "lb.download": "下载",
   "lb.prev": "上一张",
   "lb.next": "下一张",
+  "lb.signalerTitre": "举报这张照片",
+  "lb.signalerTexte": "您认为这张照片不合适吗？新人将收到通知并可将其移除。您的举报保持匿名：没有人会知道来自您。",
+  "lb.signalerAnnuler": "取消",
+  "lb.signalerConfirmer": "举报",
 
   "scan.back": "返回",
   "scan.title": "扫描器 — 签到",

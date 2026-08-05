@@ -617,6 +617,12 @@ export const ar = {
   "gp.livreAdrPays": "البلد",
   "gp.livreAdrPaysAide": "رمز من حرفين (CA، FR، BF، CI…)",
   "gp.livreConsent": "أُقرّ بأنني أملك حق إعادة إنتاج هذه الصور في كتاب مطبوع (بموافقة الأشخاص الظاهرين). يُصنَع الكتاب لدى شريك طباعة.",
+  "gp.signalTitre": "صور مستبعدة ({n})",
+  "gp.signalDesc": "لم تعد هذه الصور مرئية لضيوفك. أنت وحدك من يمكنه رؤيتها. لم يُحذف شيء — القرار لك.",
+  "gp.signalParInvites": "أبلغ عنها {n} من الضيوف",
+  "gp.signalParFiltre": "استُبعدت تلقائيًا",
+  "gp.signalRetablir": "استعادة",
+  "gp.signalRetabli": "تمت استعادة الصورة",
 
   "pu.title": "صورة المناسبة",
   "pu.desc": "تُستخدم أعلى الدعوات. يُنصح بالتنسيق الأفقي.",
@@ -681,6 +687,10 @@ export const ar = {
   "lb.download": "تنزيل",
   "lb.prev": "السابقة",
   "lb.next": "التالية",
+  "lb.signalerTitre": "الإبلاغ عن هذه الصورة",
+  "lb.signalerTexte": "هل تبدو لك هذه الصورة غير لائقة؟ سيتم إبلاغ العروسين ويمكنهما إزالتها. يبقى بلاغك مجهولًا: لن يعرف أحد أنه صدر منك.",
+  "lb.signalerAnnuler": "إلغاء",
+  "lb.signalerConfirmer": "إبلاغ",
 
   "scan.back": "رجوع",
   "scan.title": "الماسح — تسجيل الدخول",

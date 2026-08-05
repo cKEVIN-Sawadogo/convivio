@@ -618,6 +618,12 @@ export const es = {
   "gp.livreAdrPays": "País",
   "gp.livreAdrPaysAide": "Código de 2 letras (CA, FR, BF, CI…)",
   "gp.livreConsent": "Declaro tener el derecho de reproducir estas fotos en un libro impreso (consentimiento de las personas que aparecen). El libro lo produce un socio de impresión.",
+  "gp.signalTitre": "Fotos apartadas ({n})",
+  "gp.signalDesc": "Estas fotos ya no son visibles para sus invitados. Solo usted puede verlas. No se ha borrado nada: usted decide.",
+  "gp.signalParInvites": "Denunciada por {n} invitados",
+  "gp.signalParFiltre": "Apartada automáticamente",
+  "gp.signalRetablir": "Restaurar",
+  "gp.signalRetabli": "Foto restaurada",
 
   "pu.title": "Foto del evento",
   "pu.desc": "Se usa en la parte superior de las invitaciones. Se recomienda formato horizontal.",
@@ -682,6 +688,10 @@ export const es = {
   "lb.download": "Descargar",
   "lb.prev": "Anterior",
   "lb.next": "Siguiente",
+  "lb.signalerTitre": "Denunciar esta foto",
+  "lb.signalerTexte": "¿Esta foto le parece inapropiada? Los novios serán informados y podrán retirarla. Su denuncia es anónima: nadie sabrá que viene de usted.",
+  "lb.signalerAnnuler": "Cancelar",
+  "lb.signalerConfirmer": "Denunciar",
 
   "scan.back": "Volver",
   "scan.title": "Escáner — registro",

@@ -9,7 +9,7 @@ import FavoriteBorderIcon from "@mui/icons-material/FavoriteBorder";
 import ChatBubbleOutlineIcon from "@mui/icons-material/ChatBubbleOutline";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { galerieListe, galerieUpload, galerieImageUrl, galerieInteractions,
-  galerieLike, galeriePouls, empreinteVisiteur } from "../api/client";
+  galerieLike, galeriePouls, empreinteVisiteur, galerieSignaler } from "../api/client";
 import Lightbox from "../components/Lightbox";
 import CommentairesDialog from "../components/CommentairesDialog";
 import { useT } from "../i18n";
@@ -253,8 +253,14 @@ export default function Galerie() {
         </Button>
       </Paper>
 
+      {/* `onSignaler` n'est fourni QUE sur la page invité. L'organisateur, lui,
+          a le bouton « supprimer » : il n'a pas à se signaler à lui-même.
+          On ne rafraîchit PAS la galerie après un signalement — une photo qui
+          disparaîtrait sous les yeux de celui qui vient de la signaler lui
+          confirmerait son effet, et l'auteur assis à côté le verrait aussi. */}
       <Lightbox photos={photos} index={actif} setIndex={setActif}
-        srcFor={(nom) => galerieImageUrl(id, nom)} />
+        srcFor={(nom) => galerieImageUrl(id, nom)}
+        onSignaler={(nom) => galerieSignaler(id, nom, empreinteVisiteur(id))} />
       <CommentairesDialog id={id} photo={commentairesDe}
         onClose={() => { setCommentairesDe(null); rafraichir(); }} />
     </Box>

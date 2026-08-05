@@ -619,6 +619,12 @@ export const fr = {
   "gp.livreAdrPays": "Pays",
   "gp.livreAdrPaysAide": "Code à 2 lettres (CA, FR, BF, CI…)",
   "gp.livreConsent": "J'atteste détenir le droit de reproduire ces photos dans un livre imprimé (accord des personnes visibles). Le livre est fabriqué par un imprimeur partenaire.",
+  "gp.signalTitre": "Photos écartées ({n})",
+  "gp.signalDesc": "Ces photos ne sont plus visibles par vos invités. Vous seul pouvez les voir. Rien n'a été supprimé — à vous de décider.",
+  "gp.signalParInvites": "Signalée par {n} invités",
+  "gp.signalParFiltre": "Écartée automatiquement",
+  "gp.signalRetablir": "Rétablir",
+  "gp.signalRetabli": "Photo rétablie",
 
   "pu.title": "Photo de l'événement",
   "pu.desc": "Utilisée en haut des invitations. Format paysage conseillé.",
@@ -683,6 +689,10 @@ export const fr = {
   "lb.download": "Télécharger",
   "lb.prev": "Précédente",
   "lb.next": "Suivante",
+  "lb.signalerTitre": "Signaler cette photo",
+  "lb.signalerTexte": "Cette photo vous semble déplacée ? Les mariés en seront informés et pourront la retirer. Votre signalement reste anonyme : personne ne saura qu'il vient de vous.",
+  "lb.signalerAnnuler": "Annuler",
+  "lb.signalerConfirmer": "Signaler",
 
   "scan.back": "Retour",
   "scan.title": "Scanner — pointage",

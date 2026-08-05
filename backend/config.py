@@ -205,6 +205,16 @@ NETTETE_MIN = float(os.environ.get("NETTETE_MIN", "0"))
 # Un adaptateur réel (API tierce) se branchera dans moderation_provider.py.
 MODERATION_IMAGES = os.environ.get("MODERATION_IMAGES", "")
 
+# Nombre de signalements distincts avant masquage automatique d'une photo.
+#
+# Seuil BAS assumé, à cause de l'asymétrie des deux erreurs possibles :
+# masquer à tort est RÉVERSIBLE (l'organisateur est prévenu et rétablit d'un
+# geste, quelques heures d'absence) ; laisser une photo ignoble pendant la
+# réception ne se répare pas. Trois invités qui signalent la même photo,
+# indépendamment, pendant une noce, ne se trompent presque jamais tous les
+# trois.
+SIGNALEMENTS_MASQUAGE = int(os.environ.get("SIGNALEMENTS_MASQUAGE", "3"))
+
 # --- Stockage des invitations generees ---
 # En production : monter un volume persistant ou utiliser un bucket objet (S3/R2).
 STORAGE_DIR = os.environ.get(

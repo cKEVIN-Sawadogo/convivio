@@ -618,6 +618,12 @@ export const en = {
   "gp.livreAdrPays": "Country",
   "gp.livreAdrPaysAide": "2-letter code (CA, FR, BF, CI…)",
   "gp.livreConsent": "I confirm I have the right to reproduce these photos in a printed book (consent of the people shown). The book is produced by a print partner.",
+  "gp.signalTitre": "Set-aside photos ({n})",
+  "gp.signalDesc": "These photos are no longer visible to your guests. Only you can see them. Nothing has been deleted — the decision is yours.",
+  "gp.signalParInvites": "Reported by {n} guests",
+  "gp.signalParFiltre": "Set aside automatically",
+  "gp.signalRetablir": "Restore",
+  "gp.signalRetabli": "Photo restored",
 
   "pu.title": "Event photo",
   "pu.desc": "Used at the top of the invitations. Landscape format recommended.",
@@ -682,6 +688,10 @@ export const en = {
   "lb.download": "Download",
   "lb.prev": "Previous",
   "lb.next": "Next",
+  "lb.signalerTitre": "Report this photo",
+  "lb.signalerTexte": "Does this photo seem inappropriate? The couple will be notified and can remove it. Your report stays anonymous: no one will know it came from you.",
+  "lb.signalerAnnuler": "Cancel",
+  "lb.signalerConfirmer": "Report",
 
   "scan.back": "Back",
   "scan.title": "Scanner — check-in",

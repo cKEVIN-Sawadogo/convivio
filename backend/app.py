@@ -1899,6 +1899,47 @@ def create_app():
         s.commit()
         return jsonify({"ok": True, "like": True})
 
+    @app.post("/api/galerie/<evenement_id>/<photo>/signaler")
+    @limiter.limit(config.RATE_LIMIT_CODES)
+    def galerie_signaler(evenement_id, photo):
+        """Un invité signale une photo déplacée. Public, anonyme, silencieux.
+
+        La réponse est TOUJOURS la même — succès — que le signalement soit
+        nouveau, déjà émis, ou qu'il vienne de faire basculer la photo. Sinon
+        l'auteur d'un abus apprendrait, en réessayant, combien de signalements
+        il a réussi à placer, et l'auteur d'une photo saurait qu'elle vient
+        d'être masquée.
+        """
+        if "/" in photo or ".." in photo:
+            return jsonify({"erreur": "Invalide"}), 400
+        import signalements as _sig
+        s = db()
+        data = request.get_json(force=True, silent=True) or {}
+        ok, erreur = _sig.signaler(s, evenement_id, photo,
+                                   data.get("empreinte"), data.get("motif"))
+        if not ok:
+            return jsonify({"erreur": erreur}), 400
+        # Volontairement muet sur la suite : ni compteur, ni statut.
+        return jsonify({"ok": True})
+
+    @app.get("/api/evenements/<evenement_id>/signalements")
+    @sec.tenant_required
+    def signalements_lister(evenement_id):
+        """Ce que l'organisateur doit voir pour arbitrer : des nombres, pas des noms."""
+        import signalements as _sig
+        return jsonify({"photos": _sig.lister(db(), evenement_id),
+                        "seuil": config.SIGNALEMENTS_MASQUAGE})
+
+    @app.post("/api/evenements/<evenement_id>/signalements/<media_id>/retablir")
+    @sec.tenant_required
+    def signalements_retablir(evenement_id, media_id):
+        """L'organisateur tranche : la photo revient, et les signalements tombent."""
+        import signalements as _sig
+        ok, erreur = _sig.retablir(db(), evenement_id, media_id)
+        if not ok:
+            return jsonify({"erreur": erreur}), 404
+        return jsonify({"ok": True})
+
     @app.get("/api/galerie/<evenement_id>/<photo>/commentaires")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def galerie_commentaires(evenement_id, photo):

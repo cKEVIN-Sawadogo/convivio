@@ -1,0 +1,47 @@
+# Contexte de construction — RACINE du dépôt.
+#
+# Pourquoi ce fichier existe (2026-08-11)
+# ----------------------------------------
+# Deux images se construisent désormais depuis la racine : `rendu/` (qui a
+# besoin de `polices/` et `ornements/`) et `backend/` (qui a besoin en plus de
+# `modeles/`). Docker ne lit le `.dockerignore` qu'à la racine du CONTEXTE :
+# `backend/.dockerignore` a donc cessé de s'appliquer le jour où le contexte du
+# backend est remonté d'un cran.
+#
+# Sans ce fichier, chaque `docker build` envoyait au démon 186 Mo de
+# `backend/.venv` et 11 Mo de photos d'essai dans `backend/storage/` — pour les
+# jeter ensuite. Un envoi lent, un cache invalidé au moindre fichier touché, et
+# le risque bien plus sérieux de faire entrer des photos d'invités dans une
+# image que l'on pousse ensuite quelque part.
+#
+# `backend/.dockerignore` est conservé : il sert encore à qui construit
+# l'image depuis `backend/`.
+
+# Environnements et artefacts Python
+**/__pycache__/
+**/*.pyc
+backend/.venv/
+backend/.pytest_cache/
+.pytest_cache/
+
+# DONNÉES. Photos d'invités, bases locales : jamais dans une image.
+backend/storage/
+backend/storage_design/
+backend/*.db
+data/
+
+# Secrets et configuration locale
+.env
+.env.*
+!.env.production.example
+
+# Dépendances installées dans l'image (npm ci / pip install)
+**/node_modules/
+
+# Historique et outillage de développement
+.git/
+.github/
+*.xlsx
+*.docx
+*.pdf
+sortie_fumee/

@@ -18,6 +18,20 @@ backend/storage_design/
 # Node / build
 frontend/node_modules/
 frontend/dist/
+rendu/node_modules/
+# Le motif général, parce que la liste nominative avait déjà un trou :
+# `scripts/essai-rendu/node_modules` (77 Mo) n'y figurait pas et serait parti
+# dans l'historique au premier `git add .`. Une liste de dossiers à ignorer se
+# périme à chaque `npm install` ailleurs ; un motif, non.
+**/node_modules/
+
+# Sorties du test de fumée : régénérées à chaque exécution, jamais lues par
+# personne d'autre que l'œil qui vient de les produire.
+sortie_fumee/
+
+# En revanche `references_rendu/` EST versionné, et ce n'est pas un oubli :
+# c'est la non-régression visuelle (ADR-004 §13). Une référence hors de git ne
+# protège que la machine qui l'a produite.
 
 # Sauvegardes
 backups/

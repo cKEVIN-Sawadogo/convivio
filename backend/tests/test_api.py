@@ -1048,33 +1048,55 @@ def test_stripe_webhook_simule(client):
     assert suivi["net"] == 2500
 
 
-def test_gabarit_perso(client):
+def test_le_mode_mon_visuel_n_existe_plus(client):
+    """§11.1 étape 4 — le code est parti, et on le vérifie à la frontière.
+
+    Le mode gabarit court-circuitait la bibliothèque, laissait sortir des cartes
+    dont nous ne répondions pas, et dédoublait la surface de test du QR : deux
+    moteurs, deux jeux d'invariants pour ce qui ouvre la porte. C'est la raison
+    n°1 de sa suppression (§11), et elle ne se réalise que le jour où le code
+    s'en va vraiment — pas le jour où l'on cache le bouton.
+
+    L'ordre de §11.1 a été suivi : mesurer (aucun organisateur concerné),
+    fermer l'entrée, prévenir (sans objet), supprimer.
+    """
     import io as _io
     from PIL import Image
-    j = _inscrire(client, "gab-perso@test.com")
+    j = _inscrire(client, "gab-parti@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                      json={"nom": "Lawani", "prenom": "Awa", "code": "GP1"}).get_json()
-    # Téléverse un recto (image factice)
+
+    # Le champ n'est plus accepté — même pour l'éteindre. 410 et non 400 : ce
+    # n'est pas une entrée invalide, c'est une porte qui a existé.
+    r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
+                     json={"gabarit_config": {"actif": False}})
+    assert r.status_code == 410
+    assert "studio" in r.get_json()["erreur"].lower()
+
+    # Les routes de dépôt et de lecture n'existent plus du tout.
     buf = _io.BytesIO()
     Image.new("RGB", (600, 800), (240, 240, 240)).save(buf, format="PNG")
     buf.seek(0)
-    up = client.post(f"/api/evenements/{ev['id']}/gabarit/recto", headers=_auth(j),
-                     data={"image": (buf, "recto.png")}, content_type="multipart/form-data")
-    assert up.status_code == 200
-    # Active le mode gabarit + placement
-    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"gabarit_config": {
-        "actif": True,
-        "qr": {"actif": True, "face": "recto", "x": 80, "y": 80, "taille": 22},
-        "nom": {"actif": True, "face": "recto", "x": 50, "y": 90, "taille": 5, "couleur": "#000000"},
-    }})
-    # Génère et vérifie que l'aperçu existe
+    assert client.post(f"/api/evenements/{ev['id']}/gabarit/recto", headers=_auth(j),
+                       data={"image": (buf, "recto.png")},
+                       content_type="multipart/form-data").status_code == 404
+    assert client.get(f"/api/evenements/{ev['id']}/gabarit/recto",
+                      headers=_auth(j)).status_code == 404
+
+    # Et l'événement ne porte plus trace du mode.
+    detail = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
+    assert "gabarit" not in detail
+
+    # Le moteur historique, lui, marche exactement comme avant : c'est la
+    # moitié qu'on oublie de vérifier en supprimant quelque chose.
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Lawani", "prenom": "Awa", "code": "GP1"})
     r = client.post(f"/api/evenements/{ev['id']}/generer", headers=_auth(j))
     assert r.status_code == 200 and r.get_json()["genere"] == 1
+    assert r.get_json()["moteur"] == "historique"
+
     img = client.get(f"/api/evenements/{ev['id']}/invites/GP1/apercu", headers=_auth(j))
-    assert img.status_code == 200
-    assert img.get_data()[:4] == b"\x89PNG"
-    # L'invité accède à SON invitation publiquement via son code (sans authentification)
+    assert img.status_code == 200 and img.get_data()[:4] == b"\x89PNG"
+    # L'invité accède à SON invitation publiquement via son code.
     pub = client.get(f"/api/public/evenement/{ev['id']}/invite/GP1/apercu")
     assert pub.status_code == 200 and pub.get_data()[:4] == b"\x89PNG"
     assert client.get(f"/api/public/evenement/{ev['id']}/invite/INCONNU/apercu").status_code == 404

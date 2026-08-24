@@ -1,0 +1,325 @@
+{
+  "_lisez_moi": "SOURCE UNIQUE des polices. Lu par le backend Python (carte_document) ET par le service de rendu Node (serveur.mjs). Deux listes séparées auraient dérivé : une police autorisée d'un côté et absente de l'autre fait retomber fabric sur une autre fonte, en silence, et le rendu cesse de correspondre à ce que l'organisateur a validé. Voir polices/README.md avant d'ajouter quoi que ce soit.",
+  "version": 1,
+  "polices": {
+    "cormorant": {
+      "fichier": "Cormorant-Regular.ttf",
+      "famille": "Cormorant",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Cormorant",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 23.8,
+      "survie_whatsapp": 0.929
+    },
+    "cormorant_bold": {
+      "fichier": "Cormorant-Bold.ttf",
+      "famille": "Cormorant",
+      "graisse": "bold",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Cormorant",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 19.8,
+      "survie_whatsapp": 0.961
+    },
+    "cormorant_italic": {
+      "fichier": "Cormorant-Italic.ttf",
+      "famille": "Cormorant",
+      "graisse": "normal",
+      "style": "italic",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Cormorant",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 39.7,
+      "survie_whatsapp": 0.94
+    },
+    "eb_garamond": {
+      "fichier": "EBGaramond-Regular.ttf",
+      "famille": "EB Garamond",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — EB Garamond",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 14.9,
+      "survie_whatsapp": 0.93
+    },
+    "eb_garamond_italic": {
+      "fichier": "EBGaramond-Italic.ttf",
+      "famille": "EB Garamond",
+      "graisse": "normal",
+      "style": "italic",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — EB Garamond",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 17.0,
+      "survie_whatsapp": 0.935
+    },
+    "playfair": {
+      "fichier": "PlayfairDisplay-Regular.ttf",
+      "famille": "Playfair Display",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Playfair Display",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 23.8,
+      "survie_whatsapp": 0.978
+    },
+    "playfair_bold": {
+      "fichier": "PlayfairDisplay-Bold.ttf",
+      "famille": "Playfair Display",
+      "graisse": "bold",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Playfair Display",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 23.8,
+      "survie_whatsapp": 0.961
+    },
+    "inter": {
+      "fichier": "Inter-Regular.ttf",
+      "famille": "Inter",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "sans",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Inter",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 6.0,
+      "survie_whatsapp": 0.946
+    },
+    "inter_bold": {
+      "fichier": "Inter-Bold.ttf",
+      "famille": "Inter",
+      "graisse": "bold",
+      "style": "normal",
+      "genre": "sans",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Inter",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 3.8,
+      "survie_whatsapp": 0.988
+    },
+    "jost": {
+      "fichier": "Jost-Regular.ttf",
+      "famille": "Jost",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "sans",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Jost",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 8.5,
+      "survie_whatsapp": 0.931
+    },
+    "nunito": {
+      "fichier": "Nunito-Regular.ttf",
+      "famille": "Nunito",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "sans",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Nunito",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 7.9,
+      "survie_whatsapp": 0.925
+    },
+    "montserrat": {
+      "fichier": "Montserrat-Regular.ttf",
+      "famille": "Montserrat",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "sans",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Montserrat",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 7.4,
+      "survie_whatsapp": 0.942
+    },
+    "bebas": {
+      "fichier": "BebasNeue-Regular.ttf",
+      "famille": "Bebas Neue",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "display",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Bebas Neue",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 6.3,
+      "survie_whatsapp": 0.981
+    },
+    "noto_naskh_ar": {
+      "fichier": "NotoNaskhArabic-Regular.ttf",
+      "famille": "Noto Naskh Arabic",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Noto Naskh Arabic",
+      "scripts": [
+        "arabe"
+      ]
+    },
+    "noto_naskh_ar_bold": {
+      "fichier": "NotoNaskhArabic-Bold.ttf",
+      "famille": "Noto Naskh Arabic",
+      "graisse": "bold",
+      "style": "normal",
+      "genre": "serif",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Noto Naskh Arabic",
+      "scripts": [
+        "arabe"
+      ]
+    },
+    "noto_sc": {
+      "fichier": "NotoSansSC-Regular.ttf",
+      "famille": "Noto Sans SC",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "sans",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Noto Sans SC",
+      "scripts": [
+        "chinois"
+      ]
+    },
+    "great_vibes": {
+      "fichier": "GreatVibes-Regular.ttf",
+      "famille": "Great Vibes",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "script",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Great Vibes",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 29.8,
+      "survie_whatsapp": 0.941
+    },
+    "dancing_script": {
+      "fichier": "DancingScript-Regular.ttf",
+      "famille": "Dancing Script",
+      "graisse": "normal",
+      "style": "normal",
+      "genre": "script",
+      "licence": "OFL-1.1",
+      "palier": "libre",
+      "source": "Google Fonts — Dancing Script",
+      "scripts": [
+        "latin"
+      ],
+      "corps_min_pt": 23.8,
+      "survie_whatsapp": 0.959
+    }
+  },
+  "_appariements": "Le couple titre/texte propose par defaut pour chaque type d'evenement (types_evenement.py). `noms` est le role des prenoms quand ils dominent la carte — c'est le code visuel de la papeterie de mariage. Absent la ou une calligraphie n'a pas sa place (conference, concert). L'organisateur peut tout changer.",
+  "appariements": {
+    "mariage": {
+      "titre": "cormorant_bold",
+      "texte": "jost",
+      "accent": "eb_garamond_italic",
+      "pourquoi": "Les prenoms en calligraphie : c'est LA signature de la categorie, verifiee sur un echantillon de cartes reelles. Cormorant Bold tient les libelles (20 pt mini), Jost les informations pratiques (9 pt mini). L'accent passe en EB Garamond Italique : Cormorant Italique demande 40 pt, mesure a l'appui, et un accent se compose bien plus bas.",
+      "noms": "great_vibes"
+    },
+    "anniversaire": {
+      "titre": "playfair_bold",
+      "texte": "nunito",
+      "accent": "eb_garamond_italic",
+      "pourquoi": "Dancing Script est une calligraphie monolineaire : chaleureuse sans solennite, et ses traits epais survivent a la recompression. Playfair pour les libelles, Nunito et ses terminaisons rondes pour le reste.",
+      "noms": "dancing_script"
+    },
+    "bapteme": {
+      "titre": "eb_garamond",
+      "texte": "nunito",
+      "accent": "eb_garamond_italic",
+      "pourquoi": "Le prenom de l'enfant est tout le sujet : il domine, en calligraphie douce. Garamond sans emphase, Nunito arrondi. On annonce un commencement, pas une institution.",
+      "noms": "dancing_script"
+    },
+    "gala": {
+      "titre": "playfair_bold",
+      "texte": "montserrat",
+      "accent": "eb_garamond_italic",
+      "pourquoi": "Le contraste appuye de Playfair est le code visuel du noir et blanc ; Montserrat tient la ligne des informations pratiques. Accent en EB Garamond Italique, la seule italique du registre utilisable sous 20 pt."
+    },
+    "conference": {
+      "titre": "inter_bold",
+      "texte": "inter",
+      "accent": "inter",
+      "pourquoi": "Une seule famille, deux graisses. Une invitation professionnelle n'a pas à être décorée — sa qualité est sa lisibilité."
+    },
+    "concert": {
+      "titre": "bebas",
+      "texte": "inter",
+      "accent": "montserrat",
+      "pourquoi": "Bebas est une capitale condensée : l'affiche, le talon, l'énergie. Inter assure la lisibilité des mentions du billet."
+    }
+  },
+  "_replis": "Pour les alphabets non latins, la police du palier ne s'applique pas : on prend celle qui couvre le script, sinon les glyphes sortent en carrés vides. Le choix esthétique cède devant la lisibilité (registre A).",
+  "replis": {
+    "ar": {
+      "titre": "noto_naskh_ar_bold",
+      "texte": "noto_naskh_ar"
+    },
+    "zh": {
+      "titre": "noto_sc",
+      "texte": "noto_sc"
+    }
+  },
+  "_polices_note": "`famille` est le nom REEL lu dans le fichier : c'est par lui que fontconfig retrouve la police une fois installee dans le systeme. `registerFont` de node-canvas ne fonctionne pas de facon fiable (verifie le 2026-08-06) : il parse le fichier mais ne l'ajoute pas a la carte des fontes de Pango.",
+  "_corps_min": "`corps_min_pt` et `survie_whatsapp` sont MESURES par scripts/mesurer_polices.py --ecrire, jamais saisis a la main. corps_min_pt = taille en deca de laquelle les delies passent sous le plancher d'impression. survie_whatsapp = part du trait plein conservee apres reduction et recompression JPEG — le voyage reel de la carte, par ou passent neuf invites sur dix."
+}

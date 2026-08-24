@@ -1,0 +1,19 @@
+{
+  "name": "convivio-rendu",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Rend la zone d'annonce d'une carte d'invitation en PNG (ADR-004)",
+  "main": "serveur.mjs",
+  "scripts": {
+    "start": "node serveur.mjs",
+    "test": "node --test test-*.mjs",
+    "audit": "npm audit --audit-level=moderate"
+  },
+  "engines": {
+    "node": ">=22"
+  },
+  "dependencies": {
+    "fabric": "^7.4.0"
+  }
+}

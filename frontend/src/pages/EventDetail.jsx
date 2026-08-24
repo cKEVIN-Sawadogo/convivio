@@ -41,11 +41,15 @@ import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
 import { useT } from "../i18n";
 
+// « Gabarits » est devenu « modèles » : le mot désignait le mode « mon visuel »
+// autant que la bibliothèque, et le mode n'existe plus (ADR-004 §11). Les
+// paliers sont ceux de MODELES_CARTE.md §4 — le socle est inclus partout, y
+// compris dans le plan gratuit ; ce qui se paie est la collection Signature.
 const PLANS = [
   { id: "essentiel", nom: "Essentiel", prix: "20 000 FCFA", reco: false,
-    features: ["Jusqu'à 150 invités", "Tous les gabarits", "QR sécurisé", "Pointage le jour J"] },
+    features: ["Jusqu'à 150 invités", "Les 64 modèles du socle", "QR sécurisé", "Pointage le jour J"] },
   { id: "prestige", nom: "Prestige", prix: "49 000 FCFA", reco: true,
-    features: ["Invités illimités", "Gabarits premium", "QR sécurisé", "Pointage + support"] },
+    features: ["Invités illimités", "Collection Signature", "QR sécurisé", "Pointage + support"] },
 ];
 
 export default function EventDetail() {

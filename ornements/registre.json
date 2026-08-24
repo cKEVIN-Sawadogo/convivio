@@ -1,0 +1,153 @@
+{
+  "_lisez_moi": "SOURCE UNIQUE des ornements. Lu par le backend Python (carte_document, liste blanche) ET par le service de rendu Node. Un SVG est un document EXECUTABLE : `backend/ornements.verifier_svg` refuse tout ce qui sort du sous-ensemble « formes seulement ». Voir ornements/README.md.",
+  "version": 1,
+  "_couleur": "Aucun ornement ne declare de couleur : fill et stroke ne valent que none ou currentColor. Le rendu applique la couleur du document a tout. Le recolorage est donc total, et un ornement ne peut pas faire entrer une couleur en fraude.",
+  "_nommage": "REGLE : on ne nomme jamais un motif d'apres une culture qu'il n'imite pas. Une premiere version portait « bande_kente » et « losange_adinkra » — ni l'un ni l'autre ne ressemblait a un kente ou a un adinkra, qui sont des motifs precis. Un pastiche se voit d'abord par ceux a qui il pretend s'adresser. De vrais motifs ouest-africains viendront de graphistes qui les connaissent (collections Signature, ADR-004 §9).",
+  "ornements": {
+    "cadre_double": {
+      "fichier": "cadre_double.svg",
+      "viewBox": "0 0 100 140",
+      "type": "cadre",
+      "usage": "Le cadre a double filet : l'ornement le plus courant de la papeterie de mariage. Se pose sur toute la carte.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.03,
+        "y": 0.0225,
+        "largeur": 0.945,
+        "hauteur": 0.9575
+      },
+      "mise_a_l_echelle": "remplir"
+    },
+    "cadre_coins": {
+      "fichier": "cadre_coins.svg",
+      "viewBox": "0 0 100 140",
+      "type": "cadre",
+      "usage": "Equerres d'angle seules, les bords restent ouverts. Plus moderne, laisse respirer une photo pleine largeur.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.04,
+        "y": 0.03,
+        "largeur": 0.9225,
+        "hauteur": 0.9425
+      },
+      "mise_a_l_echelle": "remplir"
+    },
+    "angle_feuillage": {
+      "fichier": "angle_feuillage.svg",
+      "viewBox": "0 0 100 100",
+      "type": "angle",
+      "usage": "Rameau d'angle : un arc et trois feuilles. A poser dans un coin, et a refleter dans les autres.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.43,
+        "y": 0.43,
+        "largeur": 0.5675,
+        "hauteur": 0.5675
+      },
+      "mise_a_l_echelle": "uniforme"
+    },
+    "losange_fin": {
+      "fichier": "losange_fin.svg",
+      "viewBox": "0 0 100 100",
+      "type": "figure",
+      "usage": "Losange filiforme. Encadre les prenoms ou une date.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.2725,
+        "y": 0.275,
+        "largeur": 0.4575,
+        "hauteur": 0.4525
+      },
+      "mise_a_l_echelle": "uniforme"
+    },
+    "hexagone_fin": {
+      "fichier": "hexagone_fin.svg",
+      "viewBox": "0 0 100 100",
+      "type": "figure",
+      "usage": "Hexagone filiforme — le code visuel geometrique des annees 2020.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.21,
+        "y": 0.21,
+        "largeur": 0.5825,
+        "hauteur": 0.58
+      },
+      "mise_a_l_echelle": "uniforme"
+    },
+    "losange_orne": {
+      "fichier": "losange_orne.svg",
+      "viewBox": "0 0 100 100",
+      "type": "figure",
+      "usage": "Losange a double contour et croix centrale. Figure centrale forte.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.5,
+        "y": 0.5,
+        "largeur": 0.0,
+        "hauteur": 0.0
+      },
+      "mise_a_l_echelle": "uniforme"
+    },
+    "separateur_losange": {
+      "fichier": "separateur_losange.svg",
+      "viewBox": "0 0 100 12",
+      "type": "separateur",
+      "usage": "Filet interrompu d'un losange. Entre deux blocs de texte.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.5,
+        "y": 0.5,
+        "largeur": 0.0,
+        "hauteur": 0.0
+      },
+      "mise_a_l_echelle": "uniforme"
+    },
+    "separateur_feuilles": {
+      "fichier": "separateur_feuilles.svg",
+      "viewBox": "0 0 100 20",
+      "type": "separateur",
+      "usage": "Filet interrompu de deux feuilles opposees, en laurier.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.4975,
+        "y": 0.155,
+        "largeur": 0.005,
+        "hauteur": 0.35
+      },
+      "mise_a_l_echelle": "uniforme"
+    },
+    "bande_losanges": {
+      "fichier": "bande_losanges.svg",
+      "viewBox": "0 0 100 14",
+      "type": "bande",
+      "usage": "Bande de losanges alternes, pleins et evides. En pied ou en tete de carte.",
+      "licence": "CC0-1.0",
+      "palier": "libre",
+      "source": "Convivio — dessine pour le produit",
+      "zone_libre": {
+        "x": 0.49,
+        "y": 0.0,
+        "largeur": 0.0175,
+        "hauteur": 0.505
+      },
+      "mise_a_l_echelle": "remplir"
+    }
+  },
+  "_mise_a_l_echelle": "`remplir` : l'ornement epouse exactement sa boite, quitte a etre etire. `uniforme` (defaut) : il garde ses proportions et se centre, quitte a laisser une bande vide. Un CADRE doit remplir — letterboxe, il laisse des marges inegales visibles, et son interieur ne descend plus la ou le modele l'attend. Une FIGURE doit rester uniforme — etiree, ses cercles s'ovalisent et ses traits prennent deux epaisseurs. Verifie le 2026-08-07 : les equerres de cadre_coins etirees de 93x136 ont des bras a 4 % pres, imperceptible ; un hexagone etire du meme rapport se voit immediatement."
+}

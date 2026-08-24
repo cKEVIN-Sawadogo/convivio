@@ -1,0 +1,144 @@
+{
+  "_lisez_moi": "Les APPARENCES, sans aucune composition. Un habillage donne une valeur a chaque role et ne fait rien d'autre : il ne deplace rien, ne change aucun corps, n'ajoute ni ne retire d'objet. S'il a besoin de l'une de ces trois choses, c'est une NOUVELLE STRUCTURE. Voir docs/STRUCTURES_ET_HABILLAGES.md §6.",
+  "_appariement": "Les quatre roles de police (noms, titre, texte, accent) sont HERITES de polices/registre.json > appariements, ou ils sont raisonnes type par type et mesures. On les redefinit ici seulement quand il y a une raison ecrite. Heriter de l'appariement « gala » ne reserve pas l'habillage au gala : `types` dit ce qu'il montre en premier, jamais ce qu'il interdit (§7).",
+  "_types": "Ce a quoi l'habillage CONVIENT, pas ce a quoi il est reserve. Un organisateur de bapteme qui veut l'habillage du gala l'obtient.",
+  "_contraste": "Les encres sont MESUREES contre leur fond (carte_document.CONTRASTE_MIN), pas choisies a l'oeil. Trois habillages ont ete assombris le 2026-08-08 : leur encre secondaire vivait entre 3,0 et 3,9:1, en dessous du plancher de 4,5. C'est elle qui porte la ville et l'heure — ce qu'un invite plisse les yeux pour lire, sur un telephone, apres la recompression de WhatsApp. Les teintes ont ete gardees, seule la clarte est descendue.",
+  "version": 1,
+  "habillages": {
+    "or_ivoire": {
+      "nom": "Or sur ivoire",
+      "types": ["mariage", "bapteme", "gala"],
+      "palier_rang": 0,
+      "appariement": "mariage",
+      "_pourquoi": "L'or sur ivoire est le code de la papeterie de mariage en Afrique de l'Ouest comme au Quebec — c'est celui qu'on reconnait sans le nommer. Le filet plus clair que l'encre : il structure sans reclamer.",
+      "roles": {
+        "fond": "#FBF7F0",
+        "encre": "#2B2118",
+        "encre_douce": "#7F7057",
+        "filet": "#B08D57",
+        "nom_propre": "eb_garamond",
+        "cadre": "cadre_coins",
+        "separateur": "separateur_losange"
+      }
+    },
+
+    "nuit_or": {
+      "nom": "Nuit et or",
+      "types": ["gala", "concert", "mariage"],
+      "palier_rang": 0,
+      "appariement": "gala",
+      "_pourquoi": "Le fond sombre est le seul endroit ou la chaine complete se prouve : contraste_suffisant le signale, et carte_tampon pose le cartouche clair sous le QR. Un habillage sombre au socle n'est donc pas une coquetterie, c'est ce qui empeche la correction automatique de dormir jusqu'au jour ou quelqu'un s'en sert.",
+      "roles": {
+        "fond": "#10141A",
+        "encre": "#F2E7D0",
+        "encre_douce": "#B9A98A",
+        "filet": "#C8A24B",
+        "nom_propre": "eb_garamond",
+        "cadre": "cadre_double",
+        "separateur": "losange_orne"
+      }
+    },
+
+    "ciel_clair": {
+      "nom": "Ciel clair",
+      "types": ["bapteme", "anniversaire", "mariage"],
+      "palier_rang": 0,
+      "appariement": "bapteme",
+      "_pourquoi": "Sans cadre — le depouillement fait partie du sujet : on annonce un commencement, pas une institution. C'est aussi la preuve qu'un role d'ornement vide fait DISPARAITRE l'objet au lieu de laisser un trou.",
+      "roles": {
+        "fond": "#F7FAFD",
+        "encre": "#1F2D3D",
+        "encre_douce": "#5D768D",
+        "filet": "#6FA8DC",
+        "nom_propre": "eb_garamond",
+        "separateur": "separateur_feuilles"
+      }
+    },
+
+    "encre_moderne": {
+      "nom": "Encre moderne",
+      "types": ["conference", "gala", "anniversaire"],
+      "palier_rang": 0,
+      "appariement": "conference",
+      "_pourquoi": "Une seule famille, deux graisses, aucun ornement. Une invitation professionnelle n'a pas a etre decoree — sa qualite est sa lisibilite. Le nom du lieu reste en Inter : sur une carte moderne, une serif serait la seule note nostalgique et se verrait.",
+      "roles": {
+        "fond": "#FFFFFF",
+        "encre": "#0F172A",
+        "encre_douce": "#64748B",
+        "filet": "#2563EB",
+        "nom_propre": "inter",
+        "separateur": "losange_fin"
+      }
+    },
+
+    "terre_brulee": {
+      "nom": "Terre brûlée",
+      "types": ["mariage", "anniversaire", "concert"],
+      "palier_rang": 0,
+      "appariement": "anniversaire",
+      "_pourquoi": "Les ocres et le brun sont les couleurs du bogolan et du kola sans en citer aucun motif — un habillage n'emprunte pas un signe culturel qu'il ne sait pas porter (meme raison que le renommage de bande_kente en bande_losanges).",
+      "roles": {
+        "fond": "#FDF6EE",
+        "encre": "#3B2314",
+        "encre_douce": "#886C54",
+        "filet": "#C2703D",
+        "nom_propre": "eb_garamond",
+        "cadre": "cadre_double",
+        "separateur": "hexagone_fin"
+      }
+    },
+
+    "affiche": {
+      "nom": "Affiche",
+      "types": ["concert", "conference", "gala"],
+      "palier_rang": 0,
+      "appariement": "concert",
+      "_pourquoi": "L'appariement « concert » etait raisonne et mesure dans polices/registre.json depuis le debut, et AUCUN habillage n'en heritait : Bebas Neue — la capitale condensee, « l'affiche, le talon, l'energie » — n'etait employee nulle part. Un appariement que rien n'emploie est un travail fait pour rien, et surtout une police que personne ne verifie jamais en conditions reelles.",
+      "_couleur": "Papier d'affiche et rouge de signalisation. Le fond n'est pas blanc — le blanc pur appartient deja a « Encre moderne », et deux habillages qui ne se distinguent que par leur accent sont une palette repeinte. Le rouge tient a 3,89:1 : au-dessus du plancher des filets (2,0), et il ne porte aucun texte.",
+      "_sans_cadre": "Une affiche ne s'encadre pas, elle se colle. Le role $cadre reste vide, ce qui fait DISPARAITRE l'objet au lieu de laisser un trou — meme mecanisme que « Ciel clair ».",
+      "roles": {
+        "fond": "#F2F0EB",
+        "encre": "#14110F",
+        "encre_douce": "#6B625A",
+        "filet": "#D6452B",
+        "nom_propre": "montserrat",
+        "separateur": "bande_losanges"
+      }
+    },
+
+    "ardoise": {
+      "nom": "Ardoise",
+      "types": ["conference", "gala", "concert"],
+      "palier_rang": 0,
+      "appariement": "conference",
+      "_pourquoi": "La conference n'avait qu'UN habillage qui lui convienne, sur cinq — huit modeles sur quarante. C'etait le type le plus pauvre du catalogue, et le moins cher a nourrir : un habillage est de la donnee pure (STRUCTURES_ET_HABILLAGES §8).",
+      "_sombre": "Le second fond sombre du socle, et ce n'est pas un doublon de « Nuit et or » : celui-la est chaud, dore, ceremonieux ; celui-ci est froid, gris, professionnel. Ils n'ouvrent pas la meme soiree. Un second sombre a aussi une valeur technique — il a montre que le test du bloc d'acces reconnaissait les fonds sombres par une LISTE de teintes ecrite a la main, laquelle aurait cesse de proteger au premier habillage ajoute.",
+      "roles": {
+        "fond": "#1C1F24",
+        "encre": "#EDEFF2",
+        "encre_douce": "#A6ADB8",
+        "filet": "#7C8B9E",
+        "nom_propre": "inter",
+        "separateur": "losange_fin"
+      }
+    },
+
+    "feuille_tendre": {
+      "nom": "Feuille tendre",
+      "types": ["bapteme", "anniversaire", "mariage"],
+      "palier_rang": 0,
+      "appariement": "bapteme",
+      "_pourquoi": "Le bapteme n'avait que deux habillages, dont un — « Or sur ivoire » — qui parle d'institution la ou l'on annonce un commencement. Il fallait un second registre doux qui ne soit pas le bleu de « Ciel clair » : la moitie des familles ne veulent pas de la couleur qu'on associe a un garcon.",
+      "_couleur": "Un vert de feuillage tres degrade, pas un vert d'enseigne. L'encre secondaire tient a 4,83:1 — au-dessus du plancher de 4,5, et de peu : c'est elle qui porte la ville et l'heure sur un telephone, apres la recompression de WhatsApp.",
+      "roles": {
+        "fond": "#F6F8F4",
+        "encre": "#22301F",
+        "encre_douce": "#5E7358",
+        "filet": "#8FA98A",
+        "nom_propre": "eb_garamond",
+        "cadre": "cadre_coins",
+        "separateur": "separateur_feuilles"
+      }
+    }
+  }
+}

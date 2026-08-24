@@ -123,6 +123,15 @@ RATE_LIMIT_UPLOAD = os.environ.get("RATE_LIMIT_UPLOAD", "30 per minute")
 # L'agent l'appelle une fois en début de soirée, pas cent : une limite basse ne
 # gêne personne et transforme une fuite de jeton en nuisance bornée.
 RATE_LIMIT_CODES = os.environ.get("RATE_LIMIT_CODES", "10 per minute")
+
+# SECU : l'aperçu du studio est l'endpoint le plus cher du produit. Un appel =
+# un rendu Node complet (fabric, polices, images décodées) + un tampon Pillow.
+# Ce n'est pas une lecture, c'est un calcul, et il est déclenché par une seule
+# requête authentifiée. Limite dédiée, calée sur l'usage réel d'un éditeur :
+# on regarde un aperçu, on modifie, on regarde à nouveau — pas dix fois par
+# seconde. Voir ADR-004 §12 : la génération de masse ne passera JAMAIS par là,
+# elle attend le worker.
+RATE_LIMIT_APERCU = os.environ.get("RATE_LIMIT_APERCU", "20 per minute")
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 # ARCH-02 : en production multi-workers, un stockage mémoire par worker rend
@@ -370,3 +379,37 @@ FRAIS_FIXE = {
 # TOUTES LETTRES dans l'ecran du donateur. Une commission cachee finit
 # toujours par se decouvrir, et alors c'est la confiance qui part.
 COMMISSION_POURCENT = float(os.environ.get("COMMISSION_POURCENT", "0"))
+
+# --------------------------------------------------------------------------
+# Studio de cartes (ADR-004)
+# --------------------------------------------------------------------------
+# Le service de rendu Node. En production il vit sur un reseau `internal` de
+# docker-compose : joignable depuis le backend, et depuis rien d'autre. Il n'a
+# ni acces a la base, ni aux secrets, ni a Internet (ADR-004 §2.1).
+URL_RENDU = os.environ.get("URL_RENDU", "http://rendu:5001")
+
+# Delai d'attente d'un rendu. Genereux a dessein : un A5 a 300 ppp avec des
+# images en base64 n'est pas instantane, et un delai trop court transformerait
+# une carte lente en carte impossible.
+DELAI_RENDU_S = int(os.environ.get("DELAI_RENDU_S", "30"))
+
+# Le studio est-il ouvert aux organisateurs ? ETEINT PAR DEFAUT.
+#
+# Meme discipline que CARTON_ACTIF et LIVRAISON_PRO_ACTIF : une fonctionnalite
+# qui depend d'un fournisseur exterieur -- ici un conteneur Node avec des
+# dependances natives Cairo -- s'allume quand ce fournisseur a fait ses
+# preuves, pas le jour ou le code est ecrit. Un studio dont l'apercu ne
+# s'affiche jamais est pire que pas de studio du tout.
+STUDIO_ACTIF = os.environ.get("STUDIO_ACTIF", "0") == "1"
+
+# Studio : resolution des invitations REELLES et taille des lots.
+#
+# 260 ppp est celui du moteur historique (1080 x 1530 px pour un A6, soit
+# 261 ppp). Livrer le studio a la resolution de l'apercu aurait degrade le
+# produit d'un tiers sans que personne ne le decide.
+#
+# Six invites par requete : une carte de studio coute DEUX rendus Node plus un
+# tampon Pillow, un ordre de grandeur au-dessus d'une carte Pillow. Le front
+# boucle deja ; il suffit de lui donner un lot a la mesure de ce moteur-ci.
+STUDIO_PPP_GENERATION = int(os.environ.get("STUDIO_PPP_GENERATION", "260"))
+STUDIO_LOT_MAX = int(os.environ.get("STUDIO_LOT_MAX", "6"))

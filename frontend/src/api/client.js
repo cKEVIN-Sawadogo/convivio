@@ -80,6 +80,22 @@ export const api = {
   // Génération des invitations
   genererInvitations: (id, offset = 0, limite = 12) =>
     req("POST", `/api/evenements/${id}/generer?offset=${offset}&limite=${limite}`),
+  // Studio de cartes (ADR-004). Toutes ces routes répondent 503 tant que
+  // STUDIO_ACTIF n'est pas allumé côté serveur — l'interface doit le lire et
+  // se taire, pas afficher une erreur.
+  studioModeles: (type, format) => {
+    const q = new URLSearchParams();
+    if (type) q.set("type", type);
+    if (format) { q.set("largeur_mm", format[0]); q.set("hauteur_mm", format[1]); }
+    return req("GET", `/api/studio/modeles${q.toString() ? "?" + q : ""}`);
+  },
+  studioPalette: () => req("GET", "/api/studio/palette"),
+  carteLire: (id) => req("GET", `/api/evenements/${id}/carte`),
+  carteDepuisModele: (id, modele, remplacer = false) =>
+    req("POST", `/api/evenements/${id}/carte/depuis-modele`, { modele, remplacer }),
+  carteFormat: (id, largeur_mm, hauteur_mm) =>
+    req("POST", `/api/evenements/${id}/carte/format`, { largeur_mm, hauteur_mm }),
+  carteSupprimer: (id) => req("DELETE", `/api/evenements/${id}/carte?confirmer=1`),
   // Stats & paiement
   statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
   payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),
@@ -99,6 +115,31 @@ export async function fetchImageObjectURL(path) {
   return URL.createObjectURL(blob);
 }
 
+// L'aperçu du studio : un POST qui rend une IMAGE, pas du JSON.
+//
+// Et il rapporte `X-Ajustements` — ce que l'ajustement du texte a dû faire pour
+// que tout tienne : rétrécir, replier, ou COUPER. Le troisième perd un morceau
+// de nom et ne se voit dans aucun code 200 : « Awa Ouédraogo » sorti « Awa… ».
+// Un aperçu qui se tait là-dessus est un aperçu qui ment, d'où cette fonction
+// à part plutôt que `fetchImageObjectURL`.
+export async function carteApercu(eventId, corps = {}) {
+  const headers = { "Content-Type": "application/json" };
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}/api/evenements/${eventId}/carte/apercu`, {
+    method: "POST", headers, body: JSON.stringify(corps),
+  });
+  if (!res.ok) {
+    const d = await res.json().catch(() => ({}));
+    throw new Error(d.erreur || `Aperçu indisponible (${res.status})`);
+  }
+  let ajustements = [];
+  const entete = res.headers.get("X-Ajustements");
+  if (entete) {
+    try { ajustements = JSON.parse(atob(entete)); } catch { /* illisible : on n'en fait rien */ }
+  }
+  return { url: URL.createObjectURL(await res.blob()), ajustements };
+}
+
 // --- Envois multipart (photo, import de fichier) ---
 async function postForm(path, formData) {
   const headers = {};
@@ -113,12 +154,6 @@ export function televerserPhoto(eventId, file) {
   const fd = new FormData();
   fd.append("photo", file);
   return postForm(`/api/evenements/${eventId}/photo`, fd);
-}
-
-export function televerserGabarit(eventId, face, file) {
-  const fd = new FormData();
-  fd.append("image", file);
-  return postForm(`/api/evenements/${eventId}/gabarit/${face}`, fd);
 }
 
 export function importerApercu(eventId, file) {
@@ -151,8 +186,11 @@ export function carnetApercu(eventId, sourceId, filtre = "venus") {
 export function verifierQr(eventId, qr) {
   return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr });
 }
-export function confirmerArrivee(eventId, code, heure, presents = 1) {
-  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure, presents });
+// `qr` (facultatif) : la chaîne d'origine du scan. Le serveur en DÉDUIT le
+// mode d'admission — seul un payload correctement signé vaut « scanné »
+// (SCAN-01). On ne déclare jamais le mode, on le prouve.
+export function confirmerArrivee(eventId, code, heure, presents = 1, qr) {
+  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure, presents, qr });
 }
 
 // --- Scanner délégué (accès par PIN, sans compte) ---
@@ -211,8 +249,8 @@ export function scanCodes(eventId, token) {
 export function scanVerifier(eventId, qr, token) {
   return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr }, token);
 }
-export function scanConfirmer(eventId, code, heure, token, presents = 1) {
-  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, presents }, token);
+export function scanConfirmer(eventId, code, heure, token, presents = 1, qr) {
+  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, presents, qr }, token);
 }
 
 // --- Design / personnalisation ---

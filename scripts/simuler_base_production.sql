@@ -43,4 +43,37 @@ ALTER TABLE evenements    DROP COLUMN IF EXISTS cagnotte_frais_donateur;
 ALTER TABLE contributions DROP COLUMN IF EXISTS frais;
 ALTER TABLE contributions DROP COLUMN IF EXISTS frais_donateur;
 
+-- 0030 — adresse de livraison et expédition du livre photo (13 colonnes)
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_nom;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_ligne1;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_ligne2;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_ville;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_region;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_code_postal;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_pays;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_email;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS dest_telephone;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS expedition_uid;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS expedition_nom;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS expedition_cout;
+ALTER TABLE print_orders DROP COLUMN IF EXISTS echec_partenaire;
+
+-- 0031 — signalement d'une photo par les invités
+DROP TABLE IF EXISTS signalements;
+
+-- 0032 — mode d'admission à la porte (SCAN-01)
+ALTER TABLE arrivees DROP COLUMN IF EXISTS mode_admission;
+
+-- 0033 — le document de carte du studio (ADR-004)
+ALTER TABLE evenements DROP COLUMN IF EXISTS carte_doc;
+ALTER TABLE evenements DROP COLUMN IF EXISTS carte_maj_le;
+
+-- 0034 — d'où la carte est partie (structure et habillage)
+ALTER TABLE evenements DROP COLUMN IF EXISTS carte_structure;
+ALTER TABLE evenements DROP COLUMN IF EXISTS carte_habillage;
+
+-- 0035 — retrait du mode « mon visuel ». La migration SUPPRIME cette colonne :
+-- pour rejouer le vrai chemin, il faut donc la REMETTRE, pas la retirer.
+ALTER TABLE evenements ADD COLUMN IF NOT EXISTS gabarit_config TEXT NOT NULL DEFAULT '';
+
 UPDATE alembic_version SET version_num = '0021_consentement_impression';

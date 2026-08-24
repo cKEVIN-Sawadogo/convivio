@@ -1,0 +1,651 @@
+{
+  "_lisez_moi": "Les COMPOSITIONS, sans leurs couleurs ni leurs polices. Un jeton « $role » est resolu par un habillage (modeles/habillages.json). Une structure ne porte aucune apparence : si on a besoin d'en changer une pour un habillage donne, c'est qu'il faut une NOUVELLE structure. Voir docs/STRUCTURES_ET_HABILLAGES.md §6.",
+  "version": 1,
+  "structures": {
+    "croix": {
+      "nom": "La croix",
+      "palier_rang": 0,
+      "_pourquoi": "La forme classique de la papeterie de mariage : le quantieme au centre, grand, entre deux filets, le mois et l'annee de part et d'autre. C'est le seul chiffre qu'un invite repetera a quelqu'un d'autre (docs/DATES_ET_LIEUX.md §3). Elle etait inconstructible avant carte_dates, qui donne acces a chaque rang de la date separement.",
+      "_blancs": "Gradues 1 · 1,6 · 2,6, jamais egaux : des ecarts egaux donnent une liste, des ecarts gradues donnent une composition.",
+      "_qr": "y=121,5, taille 21, ancrage centre. LE NOMBRE QUI COMPTE ICI N'EST PAS 21 : c'est 28,2. L'empreinte reelle du bloc d'acces vaut taille x 1,344 — le code ecrit sous le QR, la zone de silence, puis le cartouche clair. Un auteur de structure qui raisonne avec 21 se trompe d'un tiers. La premiere version de cette structure posait le QR a y=125 et son cartouche s'arretait a 139,11 mm quand l'interieur de cadre_coins commence a 138,26 : il traversait le filet et mordait sur la ligne de la ville. Rien ne le signalait avant que rect_acces ne compte le cartouche (2026-08-08). On se cale sur l'interieur le plus etroit du registre pour que la position vaille quel que soit l'ornement pose en $cadre — y compris aucun.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 105, "hauteur": 148, "fond_perdu": 3, "marge": 6},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "ornement", "id": "$cadre", "couleur": "$filet",
+               "x": 6, "y": 6, "largeur": 93, "hauteur": 136},
+
+              {"t": "texte", "x": 12, "y": 14, "largeur": 81, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}", "police": "$noms",
+               "corps": 32, "interligne": 0.95, "couleur": "$encre",
+               "align": "centre", "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "texte", "x": 27, "y": 43, "largeur": 51, "hauteur": 6,
+               "contenu": "{{jour_semaine}}", "police": "$texte", "corps": 9,
+               "interlettre": 3.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+              {"t": "forme", "forme": "rect", "x": 30, "y": 50.4,
+               "largeur": 45, "hauteur": 0, "trait": "$filet", "epaisseur": 0.3},
+
+              {"t": "texte", "x": 22, "y": 56.5, "largeur": 24, "hauteur": 7,
+               "contenu": "{{mois}}", "police": "$texte", "corps": 9,
+               "interlettre": 1.2, "couleur": "$encre_douce", "align": "droite",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 46, "y": 53, "largeur": 13, "hauteur": 14,
+               "contenu": "{{jour}}", "police": "$titre", "corps": 30,
+               "couleur": "$encre", "align": "centre", "ajustement": "retrecir",
+               "corps_min": 26},
+              {"t": "texte", "x": 59, "y": 56.5, "largeur": 24, "hauteur": 7,
+               "contenu": "{{annee}}", "police": "$texte", "corps": 9,
+               "interlettre": 1.2, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+
+              {"t": "forme", "forme": "rect", "x": 30, "y": 68.4,
+               "largeur": 45, "hauteur": 0, "trait": "$filet", "epaisseur": 0.3},
+              {"t": "texte", "x": 27, "y": 71, "largeur": 51, "hauteur": 6,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 1.6, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+
+              {"t": "ornement", "id": "$separateur", "x": 37.5, "y": 80,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet",
+               "depend_de": ["lieu"]},
+              {"t": "texte", "x": 12, "y": 86, "largeur": 81, "hauteur": 12.5,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 16,
+               "interligne": 1.05,
+               "couleur": "$encre", "align": "centre", "ajustement": "retrecir",
+               "corps_min": 15},
+              {"t": "texte", "x": 12, "y": 99.5, "largeur": 81, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "ornement", "id": "$separateur", "x": 37.5, "y": 42,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet"},
+              {"t": "texte", "x": 16, "y": 54, "largeur": 73, "hauteur": 34,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 17},
+              {"t": "texte", "x": 16, "y": 92, "largeur": 73, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper", "depend_de": ["table"]},
+              {"t": "ornement", "id": "$separateur", "x": 37.5, "y": 104,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet",
+               "miroir_y": true}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 52.5, "y": 121.5, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "deux_colonnes": {
+      "nom": "Les deux colonnes",
+      "palier_rang": 0,
+      "_pourquoi": "Ceremonie et reception a deux endroits. Deux lieux ne se composent pas l'un sous l'autre en deux paragraphes : ca fait une liste. La double colonne dit visuellement ce qu'elle dit — deux moments d'une meme journee, pas deux evenements (docs/DATES_ET_LIEUX.md §4).",
+      "_repli": "ELLE DOIT SAVOIR SE REPLIER. Au Burkina, le cas le plus frequent n'est pas deux lieux : c'est un seul. Une double colonne dont la droite est vide ne donne pas une carte plus simple, elle donne une carte cassee — libelle « RECEPTION » suspendu au-dessus de rien, filet separant une colonne d'un vide. Ni l'un ni l'autre ne porte de marqueur : la regle de la ligne vide ne les atteint pas, il faut `depend_de`. Une composition doit valoir pour les deux cas, ou elle ne vaut pour aucun.",
+      "_villes": "La ligne de ville porte DEUX lignes (7,5 mm) et non une. La colonne fait 38 mm : « Notre-Dame-de-Grace » y demande 47 mm et « Saint-Jean-sur-Richelieu » 54. Ce sont deux vraies villes de la region de Montreal — le marche principal du produit. Une composition eprouvee sur « Ouagadougou » ne l'est pas.",
+      "_gouttiere": "6 mm entre deux colonnes de 38. Elle doit etre plus large que l'interlettrage des libelles, sinon les deux colonnes se lisent d'un trait et on obtient « CEREMONIE RECEPTION » sur une ligne.",
+      "_typographie": "Seul le NOM du lieu est en serif : c'est un nom propre, une promesse. Tout le reste de la colonne — ville, heure, libelle — est en lineale, parce que ce sont des renseignements pratiques. L'heure ne prend pas $titre : plusieurs appariements y mettent une police de titrage dont le plancher (23,8 pt) interdirait le corps de 11 que cette colonne demande.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 105, "hauteur": 148, "fond_perdu": 3, "marge": 6},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "ornement", "id": "$cadre", "couleur": "$filet",
+               "x": 6, "y": 6, "largeur": 93, "hauteur": 136},
+
+              {"t": "texte", "x": 12, "y": 22, "largeur": 81, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}", "police": "$noms",
+               "corps": 32, "interligne": 0.95, "couleur": "$encre",
+               "align": "centre", "ajustement": "retrecir", "corps_min": 22},
+              {"t": "texte", "x": 12, "y": 50, "largeur": 81, "hauteur": 6,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 9, "interlettre": 1.4,
+               "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 8.5},
+
+              {"t": "texte", "x": 13.5, "y": 62, "largeur": 38, "hauteur": 5,
+               "contenu": "CÉRÉMONIE", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.2, "couleur": "$encre_douce",
+               "align": "centre", "ajustement": "couper"},
+              {"t": "texte", "x": 13.5, "y": 68, "largeur": 38, "hauteur": 18.6,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 15,
+               "interligne": 1.05, "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 13.5, "y": 88, "largeur": 38, "hauteur": 7.5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.0, "couleur": "$encre_douce",
+               "align": "centre", "ajustement": "couper"},
+              {"t": "texte", "x": 13.5, "y": 97, "largeur": 38, "hauteur": 6,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 11,
+               "interlettre": 1.0, "couleur": "$encre", "align": "centre",
+               "ajustement": "couper"},
+
+              {"t": "forme", "forme": "rect", "x": 52.5, "y": 64,
+               "largeur": 0, "hauteur": 39, "trait": "$filet",
+               "epaisseur": 0.3, "depend_de": ["lieu_reception"]},
+
+              {"t": "texte", "x": 55, "y": 62, "largeur": 38, "hauteur": 5,
+               "contenu": "RÉCEPTION", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.2, "couleur": "$encre_douce",
+               "align": "centre", "ajustement": "couper",
+               "depend_de": ["lieu_reception"]},
+              {"t": "texte", "x": 55, "y": 68, "largeur": 38, "hauteur": 18.6,
+               "contenu": "{{lieu_reception}}", "police": "$nom_propre",
+               "corps": 15, "interligne": 1.05, "couleur": "$encre",
+               "align": "centre", "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 55, "y": 88, "largeur": 38, "hauteur": 7.5,
+               "contenu": "{{ville_reception}}", "police": "$texte",
+               "corps": 8.5, "interlettre": 2.0, "couleur": "$encre_douce",
+               "align": "centre", "ajustement": "couper"},
+              {"t": "texte", "x": 55, "y": 97, "largeur": 38, "hauteur": 6,
+               "contenu": "{{heure_reception}}", "police": "$texte",
+               "corps": 11, "interlettre": 1.0, "couleur": "$encre",
+               "align": "centre", "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "ornement", "id": "$separateur", "x": 37.5, "y": 42,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet"},
+              {"t": "texte", "x": 16, "y": 54, "largeur": 73, "hauteur": 34,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 17},
+              {"t": "texte", "x": 16, "y": 92, "largeur": 73, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper", "depend_de": ["table"]},
+              {"t": "ornement", "id": "$separateur", "x": 37.5, "y": 104,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet",
+               "miroir_y": true}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 52.5, "y": 121.5, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "bandeau": {
+      "nom": "Le bandeau",
+      "palier_rang": 0,
+      "_pourquoi": "Un aplat pleine largeur en haut, les prenoms en reserve dedans. C'est le vocabulaire de l'anniversaire, du gala et du concert — types_evenement.py le nomme deja « bandeau » pour deux de ces types. Et c'est la premiere structure du socle qui ne soit ni centree-encadree ni symetrique de haut en bas : elle a un POIDS en haut, ce qu'aucune des deux autres n'a.",
+      "_reserve": "L'APLAT EST LA CARTE RETOURNEE : il prend $encre, le texte dedans prend $fond. Rien d'autre.\n\nCe choix a remplace une premiere idee : ajouter deux roles, $aplat et $encre_sur_aplat, avec leur propre plancher de contraste a verifier. C'aurait ete deux concepts de plus, un invariant de plus, et une facon de plus de se tromper — pour un resultat MOINS sur. En inversant les deux roles existants, le contraste du bandeau est exactement celui de $encre sur $fond, deja mesure et deja plancher a 7:1 (carte_document.CONTRASTE_MIN). La garantie est gratuite parce qu'elle existait deja.\n\nOn n'a pas pris $filet pour l'aplat, bien qu'un bandeau colore soit plus gai : le plancher de $filet est a 2,0, parce que c'est de la decoration. Du texte pose dessus n'aurait aucune garantie de se lire.",
+      "_fond_perdu": "L'aplat deborde de 3 mm sur trois cotes — c'est le fond perdu. Un aplat qui s'arreterait pile au trait de coupe laisserait un filet blanc au massicot, sur une carte imprimee a 300 exemplaires.",
+      "_bas_calme": "Sous le bandeau, rien ne crie. La premiere version y posait la date en $titre a 20 pt : refusee chez le gala et l'anniversaire, ou l'appariement met Playfair Display (plancher 23,8 pt). La monter a 24 aurait fait deborder l'espagnol — « sabado 12 de septiembre de 2026 » fait 31 signes contre 24 en francais.\n\nLa date passe donc en $texte a 11 pt, et c'est mieux que le compromis : l'equilibre d'un bandeau vient du POIDS EN HAUT contre du blanc en bas, pas d'un second element qui lui dispute la vedette. C'est aussi ce qui le distingue de la croix, qui elle fait crier la date.\n\nRegle generale tiree de ce refus : $titre ne descend pas sous 23,8 pt (modeles.planchers_des_roles). C'est un role de TITRAGE au sens propre. Une date, une heure, un libelle se composent en $texte.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 105, "hauteur": 148, "fond_perdu": 3, "marge": 6},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "forme", "forme": "rect", "x": -3, "y": -3,
+               "largeur": 111, "hauteur": 61, "remplissage": "$encre"},
+
+              {"t": "texte", "x": 12, "y": 12, "largeur": 81, "hauteur": 5,
+               "contenu": "INVITATION", "police": "$texte", "corps": 8.5,
+               "interlettre": 3.4, "couleur": "$fond", "align": "centre",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 10, "y": 21, "largeur": 85, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}", "police": "$noms",
+               "corps": 32, "interligne": 0.95, "couleur": "$fond",
+               "align": "centre", "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "texte", "x": 12, "y": 66, "largeur": 81, "hauteur": 7,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 11, "interlettre": 1.6,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 12, "y": 76, "largeur": 81, "hauteur": 5,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.6, "couleur": "$encre_douce",
+               "align": "centre", "ajustement": "couper"},
+
+              {"t": "ornement", "id": "$separateur", "x": 45, "y": 85,
+               "largeur": 15, "hauteur": 3, "couleur": "$filet",
+               "depend_de": ["lieu"]},
+
+              {"t": "texte", "x": 12, "y": 90, "largeur": 81, "hauteur": 12.5,
+               "interligne": 1.05,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 16,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 12, "y": 103.5, "largeur": 81, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.4, "couleur": "$encre_douce",
+               "align": "centre", "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "forme", "forme": "rect", "x": -3, "y": -3,
+               "largeur": 111, "hauteur": 14, "remplissage": "$encre"},
+              {"t": "texte", "x": 16, "y": 54, "largeur": 73, "hauteur": 34,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 17},
+              {"t": "texte", "x": 16, "y": 92, "largeur": 73, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper", "depend_de": ["table"]},
+              {"t": "forme", "forme": "rect", "x": -3, "y": 137,
+               "largeur": 111, "hauteur": 14, "remplissage": "$encre"}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 52.5, "y": 125, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "laterale": {
+      "nom": "La latérale",
+      "palier_rang": 0,
+      "_pourquoi": "Les trois premieres structures partagent toutes le meme axe : tout est centre, tout est symetrique. Une variation de couleurs ne cache pas une symetrie identique — c'est le risque signale des le depart, cinq cartes qui ne sont qu'une carte repeinte.\n\nCelle-ci rompt l'axe. Une bande verticale pleine hauteur a gauche, et TOUT le texte ferre a gauche contre elle. C'est le registre editorial : moderne, assurance, aucune dentelle. Il convient a la conference et au gala, et il donne au catalogue son premier contraste de COMPOSITION et non de palette.",
+      "_axe": "Un seul axe, et tout y pend — y compris le bloc d'acces. Le QR n'est pas centre sur la carte : son bord gauche est cale sur la colonne de texte, a 26 mm. C'est la discipline du ferre a gauche : un element centre au milieu d'une page ferree a gauche detruit l'effet, et un QR est un element comme un autre.\n\nSon empreinte fait 28,2 mm de large (taille x 1,344), donc son centre est a 26 + 14,1 = 40,1 mm — un nombre qu'on ne devine pas, qu'on calcule.",
+      "_largeur": "La colonne fait 73 mm et non 69 : elle va jusqu'a la marge. Le portugais l'exige — « segunda-feira, 16 de fevereiro de 2026 » demande 72,2 mm en Montserrat au corps plancher, et 69 mm la faisait passer sur deux lignes qui ne tenaient pas dans la boite. La boite de la date fait d'ailleurs 10 mm, de quoi porter DEUX lignes : un pays dont les jours de semaine sont longs a le droit d'avoir une date sur deux lignes plutot qu'une date rognee.",
+      "_bande": "Pleine hauteur, en fond perdu sur trois cotes. Elle prend $encre comme le bandeau, pour la meme raison : c'est la carte retournee, et le contraste est celui deja mesure a 7:1. Aucun texte ne s'y pose — elle est un aplat muet, un poids. Y ecrire aurait demande de verifier une largeur de 18 mm pour un nom, ce qu'aucun nom ne garantit.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 105, "hauteur": 148, "fond_perdu": 3, "marge": 6},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "forme", "forme": "rect", "x": -3, "y": -3,
+               "largeur": 19, "hauteur": 154, "remplissage": "$encre"},
+
+              {"t": "texte", "x": 22, "y": 20, "largeur": 77, "hauteur": 5,
+               "contenu": "INVITATION", "police": "$texte", "corps": 8.5,
+               "interlettre": 3.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 22, "y": 29, "largeur": 77, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}", "police": "$noms",
+               "corps": 32, "interligne": 0.95, "couleur": "$encre",
+               "align": "gauche", "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "forme", "forme": "rect", "x": 22, "y": 60,
+               "largeur": 22, "hauteur": 0, "trait": "$filet", "epaisseur": 0.4},
+
+              {"t": "texte", "x": 22, "y": 64, "largeur": 77, "hauteur": 10,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 11, "interlettre": 1.2,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 22, "y": 76, "largeur": 77, "hauteur": 5,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+
+              {"t": "texte", "x": 22, "y": 85, "largeur": 77, "hauteur": 12.5,
+               "interligne": 1.05,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 16,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 22, "y": 98.5, "largeur": 77, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "forme", "forme": "rect", "x": -3, "y": -3,
+               "largeur": 19, "hauteur": 154, "remplissage": "$encre"},
+              {"t": "texte", "x": 22, "y": 56, "largeur": 77, "hauteur": 30,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 17},
+              {"t": "forme", "forme": "rect", "x": 22, "y": 92,
+               "largeur": 22, "hauteur": 0, "trait": "$filet", "epaisseur": 0.4},
+              {"t": "texte", "x": 22, "y": 98, "largeur": 77, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper", "depend_de": ["table"]}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 40.112, "y": 122, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "paysage": {
+      "nom": "La paysage",
+      "palier_rang": 0,
+      "format_note": "148 x 105 — la SEULE du socle a ne pas etre en portrait.",
+      "_pourquoi": "Le critere d'entree au socle est severe : posee a cote des autres EN NIVEAUX DE GRIS, une structure doit rester reconnaissable. Une couleur differente ne fait pas une composition differente.\n\nLes quatre premieres sont toutes en portrait. Quelle que soit leur mise en page, elles partagent une silhouette. Celle-ci ne peut se confondre avec aucune : c'est la forme de la carte qui change, avant tout le reste.\n\nElle sert aussi un besoin reel du produit : le marque-place d'un gala, le badge d'une conference, et l'apercu WhatsApp d'une image large.",
+      "_noms": "La boite des prenoms fait 26 mm, comme dans croix et laterale, et PAS 23. A 23 elle coupait : deux lignes a 32 pt demandent 21,4 mm de corps plus les jambages, et corps_min a 30 ne laissait presque pas de quoi retrecir. Resultat, « Awa Ouedraogo » sortait « Awa... » — le patronyme de l'invite, disparu, sur les trois habillages, tous les controles au vert. Vu par l'oeil de Christian le 2026-08-08 ; depuis, le service RAPPORTE ses coupes et le test de fumee echoue dessus.",
+      "_partage": "Annonce a gauche, porte a droite. Sur 105 mm de haut, l'empreinte du bloc d'acces occupe 28,2 mm — plus du quart. L'empiler sous le texte comme en portrait ne laisserait rien. On le pose donc A COTE, ce qui est la vraie raison d'etre de ce format : la largeur qu'on gagne, on la donne au QR.",
+      "_qr": "x=120 et non 127. Cale a droite, l'empreinte irait a 138,1 mm alors que l'interieur de cadre_coins s'arrete a 136,9 : elle traverserait le filet. On se cale sur l'interieur le plus etroit du registre, comme partout ailleurs — la lecon du 2026-08-08 appliquee des l'ecriture, au lieu d'etre apprise au rendu.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 148, "hauteur": 105, "fond_perdu": 3, "marge": 6},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "ornement", "id": "$cadre", "couleur": "$filet",
+               "x": 6, "y": 6, "largeur": 136, "hauteur": 93},
+
+              {"t": "texte", "x": 14, "y": 14, "largeur": 86, "hauteur": 5,
+               "contenu": "INVITATION", "police": "$texte", "corps": 8.5,
+               "interlettre": 3.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 14, "y": 23, "largeur": 86, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}", "police": "$noms",
+               "corps": 32, "interligne": 0.95, "couleur": "$encre",
+               "align": "gauche", "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "forme", "forme": "rect", "x": 14, "y": 53,
+               "largeur": 22, "hauteur": 0, "trait": "$filet", "epaisseur": 0.4},
+
+              {"t": "texte", "x": 14, "y": 58, "largeur": 86, "hauteur": 7,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 11, "interlettre": 1.2,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 14, "y": 66, "largeur": 86, "hauteur": 5,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+
+              {"t": "texte", "x": 14, "y": 74, "largeur": 86, "hauteur": 12.5,
+               "interligne": 1.05,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 16,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 14, "y": 87.5, "largeur": 86, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "ornement", "id": "$separateur", "x": 59, "y": 30,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet"},
+              {"t": "texte", "x": 24, "y": 42, "largeur": 100, "hauteur": 24,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 17},
+              {"t": "texte", "x": 24, "y": 70, "largeur": 100, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper", "depend_de": ["table"]}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 120, "y": 52.5, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "carre": {
+      "nom": "Le carré",
+      "palier_rang": 0,
+      "_pourquoi": "Les cinq premieres structures se disputent le meme A6 portrait, et il est SATURE : entre la marge, l'empreinte du bloc d'acces (28,2 mm) et l'ensemble des renseignements, il reste une vingtaine de millimetres de blanc. Une sixieme composition en A6 portrait ne pouvait plus etre qu'une des cinq repeinte — exactement ce que le §1 nous interdit. Le catalogue grandit donc en changeant de FORMAT, pas en serrant davantage. Le carre n'a aucun axe dominant : il n'y a ni haut long ni cote long pour porter la lecture, et c'est ce qui en fait un probleme de composition different et non une variante.",
+      "_diagonale": "Tout le texte est ferre a gauche, le bloc d'acces est dans l'angle bas-droit. La tension nait de la diagonale entre la masse de texte et le QR, et des deux angles laisses vides. C'est la reponse propre a l'absence d'axe : quand aucune direction ne s'impose, on en construit une.",
+      "_filet": "Le filet coupe la carte de bord a bord, en fond perdu des deux cotes. Aucune des cinq autres n'a ce geste — elles bordent ou separent a l'interieur des marges. Un trait qui sort de la carte dit que la composition continue au-dela, et c'est ce qui empeche un carre de ressembler a une etiquette.",
+      "_largeur": "124 mm utiles, contre 81 en A6 : c'est la premiere structure ou « Ouedraogo-Kabore » tient sans que rien ne retrecisse, dans les quatre polices de $noms. Le retrecissement reste declare — il sert aux noms qu'on n'a pas encore vus, pas a ceux qu'on a mesures.",
+      "_qr": "Empreinte 28,2 mm (taille x 1,344), centre a 115,5 et non 117,888. La premiere version le collait a la marge, et la structure ne survivait geometriquement qu'a 140 mm de cote exactement : mise a l'echelle vers un carre plus petit, la POSITION retrecit alors que le QR garde son plancher absolu, et le bloc sortait de la marge. Rentre de 2,4 mm, la borne geometrique descend a 123 mm — mesure, pas estime. Ce qui l'arrete plus haut est TYPOGRAPHIQUE : sous 140 mm, seuls les habillages a lineale restent au catalogue, les calligraphies ayant atteint leur plancher d'impression. C'est le systeme qui fonctionne, pas une limite a contourner. Le nom du lieu et la ville s'arretent a 98 mm — ils partagent les lignes du QR, pas sa colonne.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 140, "hauteur": 140, "fond_perdu": 3, "marge": 8},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "texte", "x": 14, "y": 16, "largeur": 110, "hauteur": 5,
+               "contenu": "INVITATION", "police": "$texte", "corps": 8.5,
+               "interlettre": 3.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 14, "y": 26, "largeur": 112, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}",
+               "police": "$noms", "corps": 32, "interligne": 0.95,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "forme", "forme": "rect", "x": -3, "y": 58,
+               "largeur": 146, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.5},
+
+              {"t": "texte", "x": 14, "y": 64, "largeur": 110, "hauteur": 10,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 11, "interlettre": 1.2,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 14, "y": 76, "largeur": 110, "hauteur": 5,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"},
+
+              {"t": "ornement", "id": "$separateur", "x": 14, "y": 84,
+               "largeur": 24, "hauteur": 4, "couleur": "$filet"},
+
+              {"t": "texte", "x": 14, "y": 92, "largeur": 84, "hauteur": 19,
+               "interligne": 1.05,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 16,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 14, "y": 113, "largeur": 84, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "texte", "x": 14, "y": 44, "largeur": 112, "hauteur": 28,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "gauche",
+               "ajustement": "retrecir", "corps_min": 17},
+
+              {"t": "forme", "forme": "rect", "x": -3, "y": 84,
+               "largeur": 146, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.5},
+
+              {"t": "texte", "x": 14, "y": 90, "largeur": 112, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "gauche",
+               "ajustement": "couper", "depend_de": ["table"]}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 115.5, "y": 115.5, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "talon": {
+      "nom": "Le talon",
+      "palier_rang": 0,
+      "_pourquoi": "Le billet a souche. Un filet en fond perdu coupe la carte en deux a 140 mm : au-dessus l'annonce, en dessous le coupon qui porte le QR, le code et le nom. C'est la premiere structure ou le bloc d'acces est ISOLE par un trait au lieu d'etre simplement pose quelque part — et c'est un changement de nature, pas de position. Une carte se garde ; un coupon se presente. Le geste de le tendre a l'entree est deja dans le dessin.",
+      "_deux_registres": "L'annonce et le coupon ne se lisent pas de la meme facon, et la composition le dit : au-dessus tout est centre et respire, en dessous tout est serre autour du QR. C'est le seul endroit du socle ou une meme carte porte deux densites.",
+      "_perforation": "Un filet plein, et non pointille : le format de document ne connait pas les traits discontinus, et on ne va pas en inventer un pour une seule structure. Un imprimeur qui perfore se cale sur le trait ; un organisateur qui ne perfore pas garde une carte coupee par une ligne, ce qui reste une composition. La ligne fait 0,3 mm — la plus fine du socle, juste au-dessus du plancher d'impression (0,25).",
+      "_largeur": "78 mm utiles pour les noms, contre 81 en A6 : c'est le format le plus etroit du socle et c'est lui qui decide. « Ouedraogo-Kabore » y demande 75,1 mm en Playfair Display a son plancher de 23,8 pt — il reste 2,9 mm. En dessous de 90 mm de large, cette structure cesse d'exister, et c'est `tient_au_format` qui le dira.",
+      "_qr": "Empreinte 28,2 mm, centre a y=170,112 : 4 mm sous le libelle du coupon, et 1,8 mm au-dessus du nom. La souche fait 54 mm de haut pour 28,2 mm d'empreinte — le reste est ce qui rend un coupon lisible d'un coup d'oeil dans une file.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 90, "hauteur": 200, "fond_perdu": 3, "marge": 6},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "texte", "x": 8, "y": 18, "largeur": 74, "hauteur": 5,
+               "contenu": "INVITATION", "police": "$texte", "corps": 8.5,
+               "interlettre": 3.4, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 6, "y": 30, "largeur": 78, "hauteur": 26,
+               "contenu": "{{prenom}}\n{{nom}}",
+               "police": "$noms", "corps": 32, "interligne": 0.95,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "forme", "forme": "rect", "x": -3, "y": 64,
+               "largeur": 96, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.4},
+
+              {"t": "texte", "x": 8, "y": 72, "largeur": 74, "hauteur": 10,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 11, "interlettre": 1.2,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 8, "y": 85, "largeur": 74, "hauteur": 5,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+
+              {"t": "ornement", "id": "$separateur", "x": 33, "y": 96,
+               "largeur": 24, "hauteur": 4, "couleur": "$filet"},
+
+              {"t": "texte", "x": 8, "y": 106, "largeur": 74, "hauteur": 19,
+               "interligne": 1.05,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 16,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 8, "y": 128, "largeur": 74, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 8.5,
+               "interlettre": 2.4, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+
+              {"t": "forme", "forme": "rect", "x": -3, "y": 140,
+               "largeur": 96, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.3},
+
+              {"t": "texte", "x": 8, "y": 147, "largeur": 74, "hauteur": 5,
+               "contenu": "ENTRÉE", "police": "$texte", "corps": 8.5,
+               "interlettre": 3.4, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 8, "y": 186, "largeur": 74, "hauteur": 8,
+               "contenu": "{{prenom}} {{nom}}", "police": "$texte", "corps": 9,
+               "interlettre": 1.5, "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 8.5}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "texte", "x": 8, "y": 46, "largeur": 74, "hauteur": 38,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 17},
+
+              {"t": "ornement", "id": "$separateur", "x": 33, "y": 96,
+               "largeur": 24, "hauteur": 4, "couleur": "$filet"},
+
+              {"t": "texte", "x": 8, "y": 106, "largeur": 74, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper", "depend_de": ["table"]},
+
+              {"t": "forme", "forme": "rect", "x": -3, "y": 140,
+               "largeur": 96, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.3}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 45, "y": 170.112, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    },
+
+    "ample": {
+      "nom": "L'ample",
+      "palier_rang": 0,
+      "_pourquoi": "La marge haute. Quarante-deux millimetres de silence — trois fois une marge ordinaire — fermes par un filet en fond perdu, et tout le contenu en dessous. C'est la seule composition du socle ou le vide est le sujet et non le reste.",
+      "_format": "A5, 148 x 210. LE CHOIX SE MESURE, il ne se decrete pas. En A6 portrait, une fois otes l'empreinte du bloc d'acces (28,2 mm) et l'ensemble des renseignements, il reste une vingtaine de millimetres de blanc : un champ silencieux y est arithmetiquement impossible, comme l'etait la photo (docs/STRUCTURES_ET_HABILLAGES.md §5.4). L'A5 est le premier format ou l'air existe, et il reste un format standard — meme enveloppe, meme machine, pas de surprise a l'impression.",
+      "_lecon": "Ce qui remplit une carte n'est pas son format, c'est son jeu de renseignements. Passer de l'A6 a l'A5 double la surface et ne donne que 42 mm de silence, parce que les prenoms, la date, l'heure, le lieu, la ville et le QR grandissent avec elle. Un champ vraiment vaste exigerait de renoncer a une ligne, pas d'agrandir la carte.",
+      "_qr": "Taille 21 et non 24, alors que la carte est deux fois plus grande. Ce n'est pas une timidite : l'empreinte de 24 vaut 32,3 mm, et entre la ville et la marge basse il n'en reste que 32,0. Trois dixiemes de millimetre decident, et on ne les emprunte pas au massicot.",
+      "document": {
+        "v": 1,
+        "format": {"largeur": 148, "hauteur": 210, "fond_perdu": 3, "marge": 10},
+        "fond": {"couleur": "$fond"},
+        "faces": {
+          "recto": {
+            "objets": [
+              {"t": "forme", "forme": "rect", "x": -3, "y": 52,
+               "largeur": 154, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.6},
+
+              {"t": "texte", "x": 20, "y": 60, "largeur": 108, "hauteur": 5,
+               "contenu": "INVITATION", "police": "$texte", "corps": 8.5,
+               "interlettre": 4.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+              {"t": "texte", "x": 10, "y": 70, "largeur": 128, "hauteur": 32,
+               "contenu": "{{prenom}}\n{{nom}}",
+               "police": "$noms", "corps": 40, "interligne": 0.95,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 22},
+
+              {"t": "ornement", "id": "$separateur", "x": 59, "y": 108,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet"},
+
+              {"t": "texte", "x": 20, "y": 118, "largeur": 108, "hauteur": 11,
+               "contenu": "{{date}}",
+               "police": "$texte", "corps": 12, "interlettre": 1.4,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 8.5},
+              {"t": "texte", "x": 20, "y": 132, "largeur": 108, "hauteur": 5,
+               "contenu": "{{heure}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.6, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"},
+
+              {"t": "texte", "x": 20, "y": 140, "largeur": 108, "hauteur": 22,
+               "interligne": 1.05,
+               "contenu": "{{lieu}}", "police": "$nom_propre", "corps": 18,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 15},
+              {"t": "texte", "x": 20, "y": 165, "largeur": 108, "hauteur": 5,
+               "contenu": "{{ville}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.6, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper"}
+            ]
+          },
+          "verso": {
+            "objets": [
+              {"t": "forme", "forme": "rect", "x": -3, "y": 52,
+               "largeur": 154, "hauteur": 0, "trait": "$filet",
+               "epaisseur": 0.6},
+
+              {"t": "texte", "x": 24, "y": 70, "largeur": 100, "hauteur": 40,
+               "contenu": "Votre présence est le plus beau des cadeaux.",
+               "police": "$accent", "corps": 17, "interligne": 1.5,
+               "couleur": "$encre", "align": "centre",
+               "ajustement": "retrecir", "corps_min": 17},
+
+              {"t": "ornement", "id": "$separateur", "x": 59, "y": 120,
+               "largeur": 30, "hauteur": 4, "couleur": "$filet"},
+
+              {"t": "texte", "x": 24, "y": 132, "largeur": 100, "hauteur": 6,
+               "contenu": "Table {{table}}", "police": "$texte", "corps": 9,
+               "interlettre": 2.0, "couleur": "$encre_douce", "align": "centre",
+               "ajustement": "couper", "depend_de": ["table"]}
+            ]
+          }
+        },
+        "acces": {"face": "recto", "x": 74, "y": 185.5, "taille": 21,
+                  "ancrage": "centre"}
+      }
+    }
+  }
+}

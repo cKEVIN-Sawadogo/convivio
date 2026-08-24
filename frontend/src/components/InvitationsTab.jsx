@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import {
   Box, Button, Alert, Stack, Grid, Card, CardContent, Typography,
-  CircularProgress, Link, Chip, ToggleButton, ToggleButtonGroup,
+  CircularProgress, Link, Chip,
 } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
@@ -11,7 +11,7 @@ import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { api, fetchImageObjectURL } from "../api/client";
 import SendIcon from "@mui/icons-material/Send";
 import DesignPanel from "./DesignPanel";
-import GabaritPerso from "./GabaritPerso";
+import StudioPanel from "./StudioPanel";
 import FlipCard from "./FlipCard";
 import EnvoiGroupe from "./EnvoiGroupe";
 import { useToast } from "./Toast";
@@ -68,19 +68,6 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
   const [err, setErr] = useState("");
   const [version, setVersion] = useState(0); // force le rechargement des vignettes
   const [envoiOuvert, setEnvoiOuvert] = useState(false);
-  const [mode, setMode] = useState(ev?.gabarit?.actif ? "perso" : "auto");
-
-  const changerMode = async (_, m) => {
-    if (!m) return;
-    setMode(m);
-    // Repasser en mode Convivio désactive le gabarit perso côté serveur.
-    if (m === "auto" && ev?.gabarit?.actif) {
-      try {
-        await api.modifierEvenement(id, { gabarit_config: { ...(ev.gabarit || {}), actif: false } });
-        onChange && onChange();
-      } catch { /* ignore */ }
-    }
-  };
 
   const generer = async () => {
     setErr(""); setMsg(""); setCharge(true);
@@ -117,16 +104,18 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
     return tel ? `https://wa.me/${tel}?text=${texte}` : `https://wa.me/?text=${texte}`;
   };
 
+  // Le choix « thème Convivio / mon visuel » a disparu avec le mode gabarit
+  // (ADR-004 §11, supprimé le 2026-08-11). Il n'y a plus qu'un chemin vers une
+  // carte, et c'est ce que l'ADR voulait : un seul module, une seule qualité,
+  // une seule chose à maintenir.
+  //
+  // `StudioPanel` ne s'affiche que si le studio est ouvert côté serveur ; il
+  // renvoie `null` sinon. Tant qu'il est fermé, `DesignPanel` est seul, et
+  // l'écran est exactement celui d'avant.
   return (
     <Box>
-      <ToggleButtonGroup exclusive value={mode} onChange={changerMode} size="small" sx={{ mb: 2 }}>
-        <ToggleButton value="auto">{t("it.modeAuto")}</ToggleButton>
-        <ToggleButton value="perso">{t("it.modePerso")}</ToggleButton>
-      </ToggleButtonGroup>
-
-      {mode === "auto"
-        ? <DesignPanel id={id} ev={ev} onChange={onChange} />
-        : <GabaritPerso id={id} ev={ev} onChange={onChange} />}
+      <StudioPanel id={id} ev={ev} onChange={onChange} />
+      <DesignPanel id={id} ev={ev} onChange={onChange} />
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
         <Box>
           <Typography variant="body2" color="text.secondary">

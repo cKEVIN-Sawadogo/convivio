@@ -43,6 +43,14 @@ def decoder_qr(qr_string: str, cle: str) -> dict:
         return {"valide": False, "donnees": None, "erreur": "Format QR invalide"}
 
     donnees, signature = payload["d"], payload["s"]
+    # Les TYPES, pas seulement la présence des clés. Sans ce contrôle,
+    # `{"d": 1, "s": 2}` traverse jusqu'à `hmac.compare_digest(2, "...")` qui
+    # lève un TypeError — donc un 500 la ou un refus propre etait attendu.
+    # Trouvé le 2026-08-06 par les tests de SCAN-01 : les deux endpoints de
+    # pointage appellent cette fonction directement, sur une entrée publique.
+    if not isinstance(donnees, dict) or not isinstance(signature, str):
+        return {"valide": False, "donnees": None, "erreur": "Format QR invalide"}
+
     if verifier_signature(donnees, signature, cle):
         return {
             "valide": True,

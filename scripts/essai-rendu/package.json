@@ -1,0 +1,15 @@
+{
+  "name": "essai-rendu",
+  "version": "1.0.0",
+  "description": "Prouver, ou infirmer, le pari central de l'ADR-004 : **le même document JSON rendu par `fabric/node` et par `fabric.js` produit la même image.**",
+  "main": "index.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "dependencies": {
+    "fabric": "^7.4.0"
+  }
+}

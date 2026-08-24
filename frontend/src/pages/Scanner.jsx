@@ -24,7 +24,7 @@ export default function Scanner() {
       onRetour={() => nav(`/evenements/${id}`)}
       fnCodes={() => api.listerInvites(id)}
       fnVerifier={(qr) => verifierQr(id, qr)}
-      fnConfirmer={(code, heure, presents) => confirmerArrivee(id, code, heure, presents)}
+      fnConfirmer={(code, heure, presents, qr) => confirmerArrivee(id, code, heure, presents, qr)}
     />
   );
 }
@@ -130,18 +130,26 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
   }, []);
 
   // Enregistre l'arrivée pour de bon (en ligne ou hors-ligne), avec le nombre réel de présents.
-  const finaliser = useCallback(async ({ code, heure, presents, offline, nom }) => {
+  // `qr` est la chaîne d'origine : payload signé si la caméra a lu un QR,
+  // code nu si l'agent l'a tapé. On la transmet au serveur, qui en DÉDUIT le
+  // mode d'admission (SCAN-01). Un simple drapeau « scanné » aurait été une
+  // déclaration ; ici, seul un payload correctement signé prouve le scan.
+  const finaliser = useCallback(async ({ code, heure, presents, offline, nom, qr }) => {
     if (offline) {
       const done = lire(kDone(id), {});
       done[code] = heure; ecrire(kDone(id), done);
-      const q = lire(kQueue(id), []); q.push({ code, heure, presents }); ecrire(kQueue(id), q);
+      // La file d'attente garde le QR : au retour du réseau, le serveur peut
+      // encore vérifier la signature. Sans lui, une soirée entière pointée
+      // hors-ligne serait consignée comme « saisie » alors qu'elle a bien été
+      // scannée.
+      const q = lire(kQueue(id), []); q.push({ code, heure, presents, qr }); ecrire(kQueue(id), q);
       setASync(q.length);
       setResultat({
         couleur: "success.main", titre: t("scan.authorizedOffline"),
         detail: nom || code, presents, async: true,
       });
     } else {
-      await fnsRef.current.fnConfirmer(code, heure, presents);
+      await fnsRef.current.fnConfirmer(code, heure, presents, qr);
       setResultat({
         couleur: "success.main", titre: t("scan.entryAuthorized"),
         detail: nom || code, presents,
@@ -170,10 +178,10 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
           if (nb > 0) {
             // On demande à l'agent combien de personnes entrent réellement.
             enAttenteRef.current = true;
-            setEnAttente({ code, heure, nom, table: r.table, max: nb + 1, offline: false });
+            setEnAttente({ code, heure, nom, table: r.table, max: nb + 1, offline: false, qr });
             feedback(true);
           } else {
-            await finaliser({ code, heure, presents: 1, offline: false, nom });
+            await finaliser({ code, heure, presents: 1, offline: false, nom, qr });
           }
         } else if (r.raison === "deja_scanne") {
           setResultat({ couleur: "warning.main", titre: t("scan.alreadyChecked"), detail: nom });
@@ -202,10 +210,10 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     }
     if ((info.nb || 0) > 0) {
       enAttenteRef.current = true;
-      setEnAttente({ code, heure, nom: info.nom, table: null, max: info.nb + 1, offline: true });
+      setEnAttente({ code, heure, nom: info.nom, table: null, max: info.nb + 1, offline: true, qr });
       feedback(true);
     } else {
-      await finaliser({ code, heure, presents: 1, offline: true, nom: info.nom });
+      await finaliser({ code, heure, presents: 1, offline: true, nom: info.nom, qr });
     }
   }, [id, invMap, finaliser, t, langue]);
 
@@ -215,7 +223,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     setEnAttente(null);
     enAttenteRef.current = false;
     if (!e) return;
-    await finaliser({ code: e.code, heure: e.heure, presents: n, offline: e.offline, nom: e.nom });
+    await finaliser({ code: e.code, heure: e.heure, presents: n, offline: e.offline, nom: e.nom, qr: e.qr });
   };
 
   // Demarre la camera
@@ -277,7 +285,7 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     const q = lire(kQueue(id), []);
     const restants = [];
     for (const item of q) {
-      try { await fnConfirmer(item.code, item.heure, item.presents || 1); }
+      try { await fnConfirmer(item.code, item.heure, item.presents || 1, item.qr); }
       catch { restants.push(item); }
     }
     ecrire(kQueue(id), restants);

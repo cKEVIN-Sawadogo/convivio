@@ -17,7 +17,11 @@ services:
       retries: 10
 
   backend:
-    build: ./backend
+    build:
+      # Contexte à la racine : le backend a besoin de `polices/`,
+      # `ornements/` et `modeles/`. Voir backend/Dockerfile.
+      context: .
+      dockerfile: backend/Dockerfile
     environment:
       APP_ENV: production
       DATABASE_URL: postgresql://mariage:${DB_PASSWORD:-mariage_dev}@db:5432/mariage

@@ -102,6 +102,13 @@ def _purger_stockage_invites(ev):
 
     Les invitations générées contiennent les noms des invités dans les images
     et les chemins : elles relèvent de la même durée que la liste d'invités.
+
+    C'est aussi ce qui emporte `{evenement}/gabarit/` — les visuels du mode
+    « mon visuel », supprimé le 2026-08-11. L'ADR-004 §11.1 étape 5 demandait
+    que ces octets partent « dans la foulée de la purge RGPD, pas par un script
+    à part » : la règle « tout sauf la galerie » le faisait déjà. Un balayage
+    dédié aurait été un second endroit à tenir à jour, et le premier à être
+    oublié.
     """
     st = storage.get_storage()
     for cle in st.lister_prefix(f"{ev.id}/"):

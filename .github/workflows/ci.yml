@@ -68,8 +68,33 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Audit des dependances npm
+      - name: Audit des dependances npm (front)
         working-directory: frontend
         # `--omit=dev` : une faille dans un outil de build ne s'execute pas
         # chez nos utilisateurs. On regarde d'abord ce qui part en production.
-        run: npm audit --omit=dev --audit-level=high
+        #
+        # `--audit-level=high` A ETE RETIRE le 2026-08-24, et voici pourquoi.
+        #
+        # Les deux filtres faisaient des choses differentes, et le second
+        # annulait le benefice du premier. `--omit=dev` separe deja ce qui part
+        # chez l'utilisateur de ce qui reste sur nos machines ; ajouter un seuil
+        # de severite jetait ensuite les trouvailles de PRODUCTION classees
+        # moderees.
+        #
+        # Constate ce jour-la : react-router 6.23.1, dependance de production,
+        # redirection ouverte via un antislash dans <Link> et useNavigate —
+        # classee MODEREE, donc invisible pour la CI. Or tout le produit repose
+        # sur des liens envoyes par WhatsApp et sur des invites a qui l'on dit
+        # de faire confiance a un lien conviviotech.com. Une redirection ouverte
+        # sur le vrai domaine est un outil d'hameconnage, pas une gene.
+        #
+        # La severite d'une base d'avis n'est pas la severite POUR CE PRODUIT.
+        run: npm audit --omit=dev
+
+      - name: Audit des dependances npm (service de rendu)
+        working-directory: rendu
+        # ADR-004 §2.1, regle 5 : « audit du lundi etendu au service de rendu ».
+        # Il etait ecrit et n'etait pas fait. Le service tourne avec un binaire
+        # natif (Cairo) et 68 paquets ; c'est la dependance la plus large du
+        # projet, et la seule qui rende des images pour des inconnus.
+        run: npm audit --omit=dev

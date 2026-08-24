@@ -1,4 +1,6 @@
-Flask>=3.0
+# Bornes relevees le 2026-08-24 : sous ces versions, pip-audit signale des
+# failles. Une borne basse qui admet une version vulnerable n'est pas une borne.
+Flask>=3.1.3
 flask-cors>=4.0
 Flask-Limiter>=3.5
 SQLAlchemy>=2.0
@@ -6,10 +8,15 @@ alembic>=1.13
 psycopg[binary]>=3.1
 gunicorn>=21.2
 qrcode[pil]>=7.4
+# Pillow arrive par `qrcode[pil]`, mais c'est LUI qui recoit les octets d'une
+# photo televersee par un invite (galerie, livraison pro, photo d'evenement) :
+# la plus grande surface d'attaque du produit. On l'epingle explicitement pour
+# que la borne basse soit une decision et non un effet de bord.
+pillow>=12.3.0
 openpyxl>=3.1
 pdfplumber>=0.11
 fpdf2>=2.7
-requests>=2.31
+requests>=2.33.0
 boto3>=1.34
 sentry-sdk[flask]>=2.0
 redis>=5.0

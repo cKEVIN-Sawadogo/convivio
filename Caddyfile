@@ -74,17 +74,48 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 # d'administration. Elle n'a aucune raison d'être encadrée dans une page
 # tierce, ni de laisser fuiter un référent. Un sous-domaine sans en-têtes
 # propres est le maillon faible classique d'un `includeSubDomains`.
+# ⚠ CE SOUS-DOMAINE SERT DEUX CHOSES DE NATURE OPPOSÉE. Corrigé le 2026-08-24.
+#
+#   /            une console d'administration — elle mérite la politique
+#                stricte ci-dessous, et le raisonnement d'origine est intact ;
+#   /script.js   un traqueur PUBLIC, dont le seul usage est d'être chargé par
+#   /api/send    une AUTRE origine : conviviotech.com.
+#
+# La politique stricte avait été écrite en pensant à la console, et elle
+# s'appliquait aussi au traqueur. `Cross-Origin-Resource-Policy: same-origin`
+# le rendait inchargeable depuis le site principal : le navigateur refusait le
+# script, et Umami a cessé de compter le moindre visiteur.
+#
+# CE QUI A RENDU LA PANNE INVISIBLE : `curl` n'applique pas CORP, seuls les
+# navigateurs le font. `curl -sI .../script.js` répondait 200, les conteneurs
+# étaient verts, le bundle contenait bien le traqueur, l'identifiant de site
+# était bon. Tous les contrôles serveur passaient, et rien n'était mesuré.
+#
+# La leçon dépasse Umami : un en-tête dont l'effet ne s'observe QUE dans un
+# navigateur ne se vérifie pas avec un client en ligne de commande.
 analytics.{$DOMAIN} {
 	encode gzip
+
+	# Le traqueur, et lui seul, est fait pour une autre origine.
+	@traqueur path /script.js /api/send*
+	header @traqueur Cross-Origin-Resource-Policy "cross-origin"
+
+	# La console : tout le reste. Politique inchangée.
+	@console not path /script.js /api/send*
+	header @console {
+		X-Frame-Options "DENY"
+		Cross-Origin-Opener-Policy "same-origin"
+		Cross-Origin-Resource-Policy "same-origin"
+	}
+
+	# Communs aux deux.
 	header {
 		Strict-Transport-Security "max-age=31536000; includeSubDomains"
 		X-Content-Type-Options "nosniff"
-		X-Frame-Options "DENY"
 		Referrer-Policy "no-referrer"
-		Cross-Origin-Opener-Policy "same-origin"
-		Cross-Origin-Resource-Policy "same-origin"
 		Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=(), usb=(), browsing-topics=()"
 		-Server
 	}
+
 	reverse_proxy umami:3000
 }

@@ -145,6 +145,49 @@ for charge in '..%2f..%2fetc%2fpasswd' '..%2f..%2f.env'; do
 done
 
 # --------------------------------------------------------------------------
+titre "Mesure d'audience (le traqueur est-il CHARGEABLE, pas seulement servi ?)"
+# --------------------------------------------------------------------------
+# Ajouté le 2026-08-24, après une panne qu'aucun contrôle existant ne voyait.
+#
+# `Cross-Origin-Resource-Policy: same-origin` avait été posé sur le sous-domaine
+# analytics — à juste titre pour la console, à tort pour le traqueur, qui n'a de
+# sens que chargé par une AUTRE origine. Umami a cessé de compter le moindre
+# visiteur.
+#
+# Ce qui a rendu la panne invisible pendant des jours : **curl n'applique pas
+# CORP, seuls les navigateurs le font.** Le script sortait en 200, les
+# conteneurs étaient verts, le bundle contenait le traqueur, l'identifiant de
+# site était bon. Tout passait, rien n'était mesuré.
+#
+# La leçon dépasse Umami : un en-tête dont l'effet ne s'observe QUE dans un
+# navigateur ne se vérifie pas en constatant que la ressource est servie. Il
+# faut regarder l'en-tête LUI-MÊME.
+# `DOMAINE_NU` est déjà calculé plus haut (le domaine sans le schéma).
+ANALYTICS="https://analytics.$DOMAINE_NU"
+CORP="$($C -I "$ANALYTICS/script.js" 2>/dev/null | grep -i '^cross-origin-resource-policy:' | tr -d '\r' || true)"
+
+if [ -z "$CORP" ]; then
+  vert "traqueur : aucun CORP déclaré (chargeable depuis une autre origine)"
+elif echo "$CORP" | grep -qi "cross-origin"; then
+  vert "traqueur : CORP cross-origin"
+else
+  rouge "traqueur : $CORP — le navigateur REFUSERA de le charger depuis le site"
+  rouge "  → Umami ne comptera plus rien, sans qu'aucun code HTTP ne le signale"
+fi
+
+# Et le pendant côté site : le traqueur est-il seulement DANS le bundle ?
+# Il est injecté au BUILD (VITE_UMAMI_SRC / VITE_UMAMI_WEBSITE_ID) et son
+# absence est silencieuse — `main.jsx` teste les deux variables et n'injecte
+# rien si l'une manque. Chaque reconstruction du front est une occasion de
+# perdre la mesure sans le savoir.
+BUNDLE="$($C -s "$BASE/" 2>/dev/null | grep -o 'assets/[^"]*\.js' | head -1 || true)"
+if [ -n "$BUNDLE" ] && $C -s "$BASE/$BUNDLE" 2>/dev/null | grep -q "analytics\."; then
+  vert "traqueur présent dans le bundle servi"
+else
+  rouge "traqueur ABSENT du bundle — VITE_UMAMI_* manquait au build du front"
+fi
+
+# --------------------------------------------------------------------------
 titre "Limitation de débit"
 # --------------------------------------------------------------------------
 # On tape volontairement sur l'authentification, qui est la plus contrainte

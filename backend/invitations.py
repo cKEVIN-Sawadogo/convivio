@@ -37,10 +37,11 @@ THEMES = {
 }
 
 
-def liste_themes():
-    return [{"id": k, "nom": v["nom"], "description": v["description"],
-             "primaire": v["primaire"], "fond": v["fond"], "photo": v["photo"]}
-            for k, v in THEMES.items()]
+# `liste_themes` vivait ici : le catalogue des themes, expose par
+# /api/themes pour DesignPanel. Retiree le 2026-08-24.
+#
+# Le dict THEMES ci-dessus RESTE : `_theme_de` en a besoin pour rendre
+# les cartes des evenements qui n'ont pas encore de carte de studio.
 
 
 def _hex_rgb(h, defaut=(0, 0, 0)):
@@ -74,76 +75,9 @@ def _hex(rgb):
     return "#%02X%02X%02X" % tuple(rgb)
 
 
-def extraire_palette(photo_bytes):
-    """Suggere {primaire, secondaire} a partir des couleurs dominantes de la photo (octets)."""
-    img = Image.open(io.BytesIO(photo_bytes)).convert("RGB")
-    img.thumbnail((120, 120))
-    pal = img.convert("P", palette=Image.ADAPTIVE, colors=8)
-    palette = pal.getpalette()
-    couleurs = []
-    for count, index in (pal.getcolors() or []):  # (compte, index)
-        rgb = tuple(palette[index * 3: index * 3 + 3])
-        if len(rgb) == 3:
-            couleurs.append((count, rgb))
-    couleurs.sort(reverse=True)
-    if not couleurs:
-        return {"primaire": "#C9A96E", "secondaire": "#23190F"}
-    sombre = min((c for _, c in couleurs), key=_luminance)
-    def sat(rgb):
-        return max(rgb) - min(rgb)
-    accent = max((c for _, c in couleurs), key=sat)
-    if sat(accent) < 25:
-        accent = (201, 169, 110)
-    return {"primaire": _hex(accent), "secondaire": _hex(_assombrir(sombre, 0.2))}
-
-
-# Famille de police active pour le rendu (choisie par l'organisateur).
-# "serif" (élégant, par défaut) ou "sans" (moderne). Mis à jour dans construire().
-_POLICE_ACTIVE = "serif"
-
-# Langue active du rendu (carte) : sélectionne la police adaptée à l'alphabet
-# (arabe / idéogrammes chinois) et déclenche la mise en forme de l'arabe.
-# Mise a jour dans construire().
-_LANGUE_ACTIVE = "fr"
-
-# Polices couvrant l'arabe et le chinois (Noto en production Linux ; polices
-# système en repli sur Windows pour le dev local). On essaie chaque chemin et
-# on retombe sur DejaVu si aucune n'est disponible.
-_AR_REG = [
-    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Regular.ttf",
-    "/usr/share/fonts/opentype/noto/NotoNaskhArabic-Regular.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSansArabic-Regular.ttf",
-    "C:/Windows/Fonts/arial.ttf", "C:/Windows/Fonts/tahoma.ttf",
-]
-_AR_BOLD = [
-    "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
-    "/usr/share/fonts/opentype/noto/NotoNaskhArabic-Bold.ttf",
-    "/usr/share/fonts/truetype/noto/NotoSansArabic-Bold.ttf",
-    "C:/Windows/Fonts/arialbd.ttf", "C:/Windows/Fonts/tahomabd.ttf",
-]
-_ZH_REG = [
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Regular.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSerifCJK-Regular.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Regular.ttc",
-    "C:/Windows/Fonts/msyh.ttc", "C:/Windows/Fonts/msyh.ttf", "C:/Windows/Fonts/simsun.ttc",
-]
-_ZH_BOLD = [
-    "/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
-    "/usr/share/fonts/opentype/noto/NotoSerifCJK-Bold.ttc",
-    "/usr/share/fonts/truetype/noto/NotoSansCJK-Bold.ttc",
-    "C:/Windows/Fonts/msyhbd.ttc", "C:/Windows/Fonts/simhei.ttf",
-]
-
-
-# Chemin de police « spécial » (arabe / chinois) résolu une seule fois par
-# (langue, gras) : liste explicite, puis découverte par motif si besoin.
-_FONT_SPECIAL_CACHE = {}
-_GLOBS = {
-    ("ar", False): ["/usr/share/fonts/**/Noto*Arabic*Regular*.ttf", "/usr/share/fonts/**/*Arabic*.ttf"],
-    ("ar", True): ["/usr/share/fonts/**/Noto*Arabic*Bold*.ttf", "/usr/share/fonts/**/*Arabic*.ttf"],
-    ("zh", False): ["/usr/share/fonts/**/NotoSansCJK*Regular*.ttc", "/usr/share/fonts/**/Noto*CJK*.ttc"],
-    ("zh", True): ["/usr/share/fonts/**/NotoSansCJK*Bold*.ttc", "/usr/share/fonts/**/Noto*CJK*.ttc"],
-}
+# `extraire_palette` vivait ici : elle deduisait une palette de la photo
+# pour DesignPanel. Retiree le 2026-08-24. Les helpers de couleur qu'elle
+# employait restent — ils servent encore au rendu des themes.
 
 
 def _resoudre_special(lang, gras):
@@ -530,9 +464,5 @@ def generer_images(event, invite, cle, photo_bytes=None, paye=True) -> dict:
 # second jeu d'invariants pour le QR qui ouvre la porte.
 
 
-def generer_apercu_demo_bytes(event, cle, photo_bytes=None) -> bytes:
-    """Aperçu d'exemple (octets) pour la prévisualisation live du design."""
-    invite_demo = {"code": "APERCU", "nom": "Exemple", "prenom": "Invite",
-                   "accompagnants": ["Accompagnant 1"]}
-    recto, verso = construire(event, invite_demo, cle, photo_bytes, paye=True)
-    return _apercu_bytes(recto, verso)
+# `generer_apercu_demo_bytes` vivait ici : l'apercu live de DesignPanel.
+# Retire le 2026-08-24 avec la configuration historique.

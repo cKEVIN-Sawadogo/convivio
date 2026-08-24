@@ -393,14 +393,15 @@ URL_RENDU = os.environ.get("URL_RENDU", "http://rendu:5001")
 # une carte lente en carte impossible.
 DELAI_RENDU_S = int(os.environ.get("DELAI_RENDU_S", "30"))
 
-# Le studio est-il ouvert aux organisateurs ? ETEINT PAR DEFAUT.
+# STUDIO_ACTIF a ete RETIRE le 2026-08-24.
 #
-# Meme discipline que CARTON_ACTIF et LIVRAISON_PRO_ACTIF : une fonctionnalite
-# qui depend d'un fournisseur exterieur -- ici un conteneur Node avec des
-# dependances natives Cairo -- s'allume quand ce fournisseur a fait ses
-# preuves, pas le jour ou le code est ecrit. Un studio dont l'apercu ne
-# s'affiche jamais est pire que pas de studio du tout.
-STUDIO_ACTIF = os.environ.get("STUDIO_ACTIF", "0") == "1"
+# Le drapeau avait un sens tant que le studio doublait un chemin qui marchait :
+# on pouvait l'eteindre et les organisateurs retombaient sur la configuration
+# historique. Celle-ci a ete supprimee — le studio est le seul chemin vers une
+# carte, et l'eteindre priverait tout le monde de toute configuration.
+#
+# Un interrupteur qui ne peut plus etre actionne sans casser le produit n'est
+# pas un interrupteur, c'est un piege qui attend une nuit d'incident.
 
 # Studio : resolution des invitations REELLES et taille des lots.
 #

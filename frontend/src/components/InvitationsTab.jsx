@@ -10,7 +10,6 @@ import VisibilityIcon from "@mui/icons-material/Visibility";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { api, fetchImageObjectURL } from "../api/client";
 import SendIcon from "@mui/icons-material/Send";
-import DesignPanel from "./DesignPanel";
 import StudioPanel from "./StudioPanel";
 import FlipCard from "./FlipCard";
 import EnvoiGroupe from "./EnvoiGroupe";
@@ -104,18 +103,15 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
     return tel ? `https://wa.me/${tel}?text=${texte}` : `https://wa.me/?text=${texte}`;
   };
 
-  // Le choix « thème Convivio / mon visuel » a disparu avec le mode gabarit
-  // (ADR-004 §11, supprimé le 2026-08-11). Il n'y a plus qu'un chemin vers une
-  // carte, et c'est ce que l'ADR voulait : un seul module, une seule qualité,
-  // une seule chose à maintenir.
+  // UN SEUL CHEMIN VERS UNE CARTE (ADR-004 §11).
   //
-  // `StudioPanel` ne s'affiche que si le studio est ouvert côté serveur ; il
-  // renvoie `null` sinon. Tant qu'il est fermé, `DesignPanel` est seul, et
-  // l'écran est exactement celui d'avant.
+  // Le choix « thème Convivio / mon visuel » est parti le 2026-08-11 avec le
+  // mode gabarit ; la configuration historique elle-même est partie le
+  // 2026-08-24. Il ne reste que le studio — « un seul module, une seule
+  // qualité, une seule chose à maintenir ».
   return (
     <Box>
       <StudioPanel id={id} ev={ev} onChange={onChange} />
-      <DesignPanel id={id} ev={ev} onChange={onChange} />
       <Stack direction="row" justifyContent="space-between" alignItems="center" mb={2} flexWrap="wrap" gap={1}>
         <Box>
           <Typography variant="body2" color="text.secondary">

@@ -52,10 +52,7 @@ import studio                     # noqa: E402
 
 
 @pytest.fixture()
-def client(monkeypatch):
-    # Le studio est éteint par défaut en production ; il est allumé ici, sinon
-    # tous ces tests vérifieraient la même chose : le 503.
-    monkeypatch.setattr(config, "STUDIO_ACTIF", True, raising=False)
+def client():
     app = create_app()
     app.testing = True
     with app.test_client() as c:
@@ -102,21 +99,24 @@ def _document(client, jeton, ev):
 
 # --- L'interrupteur ---------------------------------------------------------
 
-def test_studio_eteint_repond_503_et_le_dit(monkeypatch):
-    """Éteint, le studio répond 503 — pas 404.
+def test_le_studio_est_ouvert_sans_rien_demander(client):
+    """Plus de drapeau — 2026-08-24.
 
-    Un 404 laisserait croire à une erreur d'adresse, et l'on chercherait un bug
-    d'interface pendant une heure. La réponse porte `studio_actif: false` pour
-    que le front sache distinguer « pas encore ouvert » de « en panne ».
+    `STUDIO_ACTIF` avait un sens tant que le studio DOUBLAIT un chemin qui
+    marchait : on pouvait l'éteindre et les organisateurs retombaient sur la
+    configuration historique. Celle-ci a été retirée. L'éteindre priverait
+    désormais tout le monde de toute configuration — un interrupteur qu'on ne
+    peut plus actionner sans casser le produit n'en est pas un.
+
+    Ce test le verrouille : aucune variable d'environnement n'est posée ici, et
+    le studio répond quand même.
     """
-    monkeypatch.setattr(config, "STUDIO_ACTIF", False, raising=False)
-    app = create_app()
-    app.testing = True
-    with app.test_client() as c:
-        jeton = _inscrire(c, "eteint@test.com")
-        r = c.get("/api/studio/palette", headers=_auth(jeton))
-        assert r.status_code == 503
-        assert r.get_json()["studio_actif"] is False
+    assert not hasattr(config, "STUDIO_ACTIF"), (
+        "le drapeau est revenu : soit on assume qu'il peut fermer le seul "
+        "chemin vers une carte, soit on le retire")
+    jeton = _inscrire(client, "ouvert@test.com")
+    assert client.get("/api/studio/palette", headers=_auth(jeton)).status_code == 200
+    assert client.get("/api/studio/modeles", headers=_auth(jeton)).status_code == 200
 
 
 # --- La bibliothèque --------------------------------------------------------
@@ -806,17 +806,24 @@ def test_une_carte_de_studio_et_le_studio_ferme_refusent_de_deviner(client,
                                                                     monkeypatch):
     """PAS DE REPLI SILENCIEUX. C'est le cœur de la bascule.
 
-    Si le studio est fermé alors que l'organisateur a validé une carte de
-    studio, retomber sur le moteur historique enverrait à trois cents invités
-    une carte que personne n'a validée — et personne ne s'en apercevrait avant
-    l'impression. On refuse, et on dit pourquoi.
+    Si le studio devient indisponible alors que l'organisateur a validé une
+    carte de studio, retomber sur le moteur historique enverrait à trois cents
+    invités une carte que personne n'a validée — et personne ne s'en
+    apercevrait avant l'impression. On refuse, et on dit pourquoi.
+
+    `studio.actif()` renvoie vrai en dur depuis le 2026-08-24 : le drapeau a
+    disparu avec la configuration historique. La garde reste, et ce test avec
+    elle, parce que `actif()` demeure l'endroit où écrire une condition si le
+    studio devait un jour dépendre d'autre chose — un plan payant, un quota, un
+    incident sur le service de rendu. Le jour où cette condition s'écrira, on
+    veut que le refus soit déjà éprouvé.
     """
     jeton = _inscrire(client, "pas-de-repli@test.com")
     ev = _evenement(client, jeton)
     _document(client, jeton, ev)
     _invites(client, jeton, ev, 1)
 
-    monkeypatch.setattr(config, "STUDIO_ACTIF", False, raising=False)
+    monkeypatch.setattr(studio, "actif", lambda: False)
     r = client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton))
     assert r.status_code == 503
     assert r.get_json()["studio_actif"] is False

@@ -136,11 +136,11 @@ services:
       LIVRAISON_PRO_ACTIF: ${LIVRAISON_PRO_ACTIF:-0}
       LIVRAISON_MAX_PHOTOS: ${LIVRAISON_MAX_PHOTOS:-300}
       LIVRAISON_MAX_UPLOAD: ${LIVRAISON_MAX_UPLOAD:-31457280}
-      # Studio de cartes (ADR-004). ÉTEINT par défaut, même discipline que les
-      # deux drapeaux ci-dessus : on n'ouvre pas aux organisateurs une
-      # fonctionnalité dont la dépendance d'exploitation (le conteneur `rendu`,
-      # Node + Cairo) n'a pas encore tenu une semaine ici.
-      STUDIO_ACTIF: ${STUDIO_ACTIF:-0}
+      # Studio de cartes (ADR-004). Il n'y a plus de drapeau : le studio est le
+      # SEUL chemin vers une carte depuis le 2026-08-24, et l'éteindre
+      # priverait les organisateurs de toute configuration. Un interrupteur
+      # qu'on ne peut plus actionner sans casser le produit n'en est pas un.
+      #
       # Le nom du service dans ce fichier. Écrit explicitement pour que la
       # dépendance se voie en lisant le compose, et non seulement en lisant
       # la valeur par défaut de config.py.

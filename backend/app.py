@@ -1183,14 +1183,8 @@ def create_app():
                         "restantes": livraison_pro.place_restante(livraison)}), 201
 
     # ---------------------------------------------------------------
-    # Design : themes, palette auto, apercu live
+    # Types d'evenement (les themes historiques sont partis avec DesignPanel)
     # ---------------------------------------------------------------
-    @app.get("/api/themes")
-    @sec.auth_required
-    def lister_themes():
-        import invitations
-        return jsonify(invitations.liste_themes())
-
     @app.get("/api/types")
     @sec.auth_required
     def lister_types():
@@ -1442,45 +1436,16 @@ def create_app():
             return jsonify({"deja": True})
         return jsonify({"confirme": True})
 
-    @app.post("/api/evenements/<evenement_id>/palette")
-    @sec.tenant_required
-    def palette_auto(evenement_id):
-        """Suggere des couleurs a partir de la photo de l'evenement (ne sauve rien)."""
-        import invitations
-        photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
-        if not photo:
-            return jsonify({"erreur": "Aucune photo : televersez d'abord une photo"}), 400
-        return jsonify(invitations.extraire_palette(photo))
-
-    @app.get("/api/evenements/<evenement_id>/apercu-design")
-    @sec.tenant_required
-    def apercu_design(evenement_id):
-        """Genere une invitation d'exemple selon le theme/les couleurs (apercu live)."""
-        import invitations
-        ev = g.evenement.to_dict()
-        ev["id"] = g.evenement.id
-        # Surcharges eventuelles via query (avant enregistrement)
-        if request.args.get("theme"):
-            ev["theme_id"] = request.args["theme"]
-        if request.args.get("police"):
-            ev["police"] = request.args["police"]
-        if request.args.get("c1"):
-            ev["couleur_primaire"] = request.args["c1"]
-        if request.args.get("c2"):
-            ev["couleur_secondaire"] = request.args["c2"]
-        if request.args.get("off") is not None:
-            ev["photo_offset"] = request.args.get("off")
-        if request.args.get("zoom") is not None:
-            ev["photo_zoom"] = request.args.get("zoom")
-        if request.args.get("langue"):
-            ev["langue"] = request.args["langue"]
-        for q, champ in (("intro", "texte_intro"), ("familles", "texte_familles"),
-                         ("verso", "message_verso")):
-            if request.args.get(q) is not None:
-                ev[champ] = request.args.get(q)
-        photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
-        data = invitations.generer_apercu_demo_bytes(ev, g.evenement.cle_hmac, photo_bytes=photo)
-        return send_file(_io.BytesIO(data), mimetype="image/png", max_age=0)
+    # La CONFIGURATION historique de la carte a ete retiree le 2026-08-24 :
+    # /api/evenements/<id>/palette (couleurs deduites de la photo) et
+    # /api/evenements/<id>/apercu-design (apercu live du theme). Elles ne
+    # servaient qu'a DesignPanel, remplace par le studio.
+    #
+    # LE MOTEUR, LUI, RESTE. `invitations.generer_images` produit encore les
+    # cartes des evenements qui n'ont pas de carte de studio : ils continuent
+    # de generer exactement ce qu'ils ont. On leur retire le reglage, pas leurs
+    # invitations — un organisateur dont la fete est samedi ne doit pas
+    # decouvrir un lundi qu'il ne peut plus rien envoyer.
 
     # ---------------------------------------------------------------
     # QR : verification (le jour J, par le scanner)

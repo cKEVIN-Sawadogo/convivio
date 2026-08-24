@@ -130,7 +130,7 @@ export default function StudioPanel({ id, ev, onChange }) {
   };
 
   if (ouvert === null) return null;            // on ne sait pas encore
-  if (ouvert === false) return null;           // studio fermé : on se tait
+  if (ouvert === false) return null;           // le studio n'a pas repondu
 
   const coupes = ajustements.filter((a) => a.action === "couper");
   const formatCourant = carte && formats.find(
@@ -148,6 +148,25 @@ export default function StudioPanel({ id, ev, onChange }) {
       </Stack>
 
       {err && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setErr("")}>{err}</Alert>}
+
+      {/* LES ÉVÉNEMENTS D'AVANT LE STUDIO.
+          Douze existaient en production le jour de la bascule. Leur carte est
+          rendue par l'ancien moteur, avec le thème et les couleurs qu'ils
+          avaient réglés — et ce réglage a disparu de l'écran. Le leur dire est
+          la moindre des choses : sans ce message, ils constatent qu'un panneau
+          a disparu et ne savent pas si leurs invitations tiennent encore. */}
+      {!carte && (
+        <Alert severity="info" sx={{ mb: 2 }}>
+          <strong>Vos invitations actuelles restent valides.</strong> Elles sont
+          rendues avec le thème et les couleurs que vous aviez choisis, et vous
+          pouvez continuer à les générer et à les envoyer.
+          <br />
+          Le réglage par thèmes est remplacé par le studio : choisissez un
+          modèle ci-contre pour composer une carte que votre imprimeur acceptera
+          sans en redemander une autre. Tant que vous ne le faites pas, rien ne
+          change pour vous.
+        </Alert>
+      )}
 
       {/* Les COUPES d'abord : c'est la seule chose qui perde de l'information,
           et elle ne se voit pas sur l'image sans qu'on la cherche. */}

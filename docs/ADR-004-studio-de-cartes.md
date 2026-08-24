@@ -648,6 +648,50 @@ la dépasse : **ce qui remplit une carte n'est pas son format, c'est son jeu de
 renseignements** — l'A5 n'a dégagé que 42 mm de silence, parce que tout
 grandit avec la carte.
 
+### 12.4 — Le studio devient le SEUL chemin (2026-08-24)
+
+`DesignPanel` — thèmes, palette, police, recadrage photo, textes — est retiré,
+avec `/api/themes`, `/api/evenements/<id>/palette` et `/api/apercu-design`.
+`STUDIO_ACTIF` disparaît : un interrupteur qu'on ne peut plus actionner sans
+priver tout le monde de toute configuration n'est pas un interrupteur, c'est un
+piège qui attend une nuit d'incident.
+
+**Le MOTEUR historique reste.** Douze événements en production n'ont pas de
+carte de studio : ils continuent de générer exactement ce qu'ils ont, avec leur
+thème et leurs couleurs enregistrés. On leur retire le réglage, pas leurs
+invitations — un organisateur dont la fête est samedi ne doit pas découvrir un
+lundi qu'il ne peut plus rien envoyer. `StudioPanel` le leur dit en toutes
+lettres.
+
+#### Ce que l'audit des effets de bord a trouvé
+
+**Les couleurs ne servaient pas qu'à la carte.** `couleur_primaire` et
+`couleur_secondaire` habillent aussi la **page publique**, la **page RSVP** et
+la vignette du tableau de bord (`EventPublic.jsx`, `Dashboard.jsx`). Deux rôles
+avaient été regroupés par commodité dans le même panneau ; le studio a repris
+celui de la carte, celui de la PAGE n'appartenait à personne. Les retirer aurait
+supprimé un réglage sans que ce soit une décision. Elles vivent désormais avec
+le reste de l'identité de l'événement, séparées de la carte — ce qu'elles
+auraient toujours dû être.
+
+**Le téléversement de la photo survit** : `PhotoUpload` était monté à part.
+Seul le RECADRAGE (`photo_offset`, `photo_zoom`) disparaît, avec le panneau. Les
+valeurs enregistrées restent lues par le moteur ; on ne peut plus les ajuster.
+
+**Le backend ne dépend pas de `rendu`.** Vérifié : `depends_on` ne cite que la
+base et Redis. Un service de rendu mort donne des 503 sur le studio, pas un
+backend qui refuse de démarrer. C'est le bon couplage, et il devient critique
+maintenant que le studio est le seul chemin.
+
+**Le poids des images ne dérive pas.** À 260 ppp, un A6 fait 1,6 Mpx contre
+1,65 pour le moteur historique — identique. Un A5 monte à 3,3 Mpx : deux fois
+plus, parce que la carte est deux fois plus grande. C'est le prix du format, pas
+une régression du moteur.
+
+**39 clés i18n orphelines** (`dp.*`, `it.modeAuto`, `it.modePerso`) retirées des
+six langues, parité conservée à 669 clés. Une clé morte est moins grave qu'une
+colonne morte, mais elle se périme de la même façon.
+
 ## 13. Risques
 
 - **Taille du chantier.** C'est XL, le plus gros du projet à ce jour, et il

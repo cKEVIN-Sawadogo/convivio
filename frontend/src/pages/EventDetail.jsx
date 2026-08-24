@@ -620,6 +620,35 @@ function OngletInfos({ ev, onSave, onNext }) {
         {t("ed.infoHint")}
       </Typography>
 
+      {/* LES COULEURS ONT SURVECU AU RETRAIT DE DesignPanel — et il a fallu
+          s'en apercevoir. Elles y etaient reglees, mais elles ne servent PAS
+          qu'a la carte : `EventPublic.jsx` en habille la page publique et la
+          page RSVP, `Dashboard.jsx` en colore la vignette de l'evenement.
+
+          Deux roles avaient ete regroupes par commodite. Le studio a repris
+          celui de la carte ; celui de la PAGE n'appartenait a personne, et
+          retirer le panneau l'aurait supprime sans que ce soit une decision.
+
+          Elles vivent donc ici, avec le reste de l'identite de l'evenement. */}
+      <Typography variant="subtitle2" sx={{ mt: 4 }}>{t("ed.pageColors")}</Typography>
+      <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 1 }}>
+        {t("ed.pageColorsHint")}
+      </Typography>
+      <Grid container spacing={2}>
+        <Grid item xs={6} sm={3}>
+          <TextField type="color" label={t("ed.colorPrimary")} fullWidth
+                     InputLabelProps={{ shrink: true }}
+                     value={form.couleur_primaire || "#2563EB"}
+                     onChange={maj("couleur_primaire")} />
+        </Grid>
+        <Grid item xs={6} sm={3}>
+          <TextField type="color" label={t("ed.colorSecondary")} fullWidth
+                     InputLabelProps={{ shrink: true }}
+                     value={form.couleur_secondaire || "#0F172A"}
+                     onChange={maj("couleur_secondaire")} />
+        </Grid>
+      </Grid>
+
       <Button variant="contained" sx={{ mt: 3 }} onClick={sauver}>{t("ed.save")}</Button>
       <Box sx={{ mt: 4, pt: 3, borderTop: "1px solid #eee" }}>
         <PhotoUpload eventId={ev.id} />

@@ -513,11 +513,22 @@ def _iso(quand):
 # --- Interrupteur ------------------------------------------------------------
 
 def actif():
-    """Le studio est-il ouvert aux organisateurs ?
+    """Toujours vrai. `STUDIO_ACTIF` n'existe plus — 2026-08-24.
 
-    Éteint par défaut. Le service de rendu est une dépendance d'exploitation
-    neuve (Node, Cairo, un conteneur de plus) : tant qu'il n'a pas tourné une
-    semaine en production, une route qui renvoie 503 vaut mieux qu'un
-    organisateur devant un studio dont l'aperçu ne s'affiche jamais.
+    Le drapeau avait un sens tant que le studio DOUBLAIT un chemin qui
+    marchait : on pouvait l'éteindre et les organisateurs retombaient sur la
+    configuration historique. Ce n'est plus le cas — le studio est le seul
+    chemin vers une carte, et l'éteindre priverait tout le monde de toute
+    configuration.
+
+    Un interrupteur qui ne peut plus être actionné sans casser le produit n'est
+    pas un interrupteur, c'est un piège qui attend une nuit d'incident. On le
+    retire plutôt que de le laisser en place avec un commentaire disant de ne
+    pas y toucher.
+
+    La fonction demeure : une trentaine d'appels la citent, et surtout elle
+    reste l'endroit où écrire une condition si le studio devait un jour
+    dépendre d'autre chose — un plan payant, un quota, un incident sur le
+    service de rendu.
     """
-    return getattr(config, "STUDIO_ACTIF", False)
+    return True

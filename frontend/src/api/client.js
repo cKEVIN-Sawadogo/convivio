@@ -253,13 +253,9 @@ export function scanConfirmer(eventId, code, heure, token, presents = 1, qr) {
   return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, presents, qr }, token);
 }
 
-// --- Design / personnalisation ---
-export function listerThemes() {
-  return req("GET", "/api/themes");
-}
-export function paletteAuto(eventId) {
-  return req("POST", `/api/evenements/${eventId}/palette`);
-}
+// `listerThemes` et `paletteAuto` vivaient ici : le catalogue des thèmes et la
+// palette déduite de la photo, pour DesignPanel. Retirées le 2026-08-24 avec la
+// configuration historique — le studio est le seul chemin vers une carte.
 export function listerTypes() {
   return req("GET", "/api/types");
 }

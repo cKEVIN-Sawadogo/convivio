@@ -429,12 +429,25 @@ La charte impose la réversibilité : « toute action destructive prévient avan
 ou se défait après ». Retirer le code **avant** que le studio existe laisserait
 un organisateur sans carte du tout. L'ordre est donc :
 
-1. ~~**Mesurer**~~ **Fait le 2026-08-11** — `python -m mesure_gabarit`. La
-   requête distingue trois états qui n'appellent pas la même décision : mode
-   actif **avec** visuel (ceux-là recevront une carte différente : à prévenir),
-   mode actif **sans** visuel (leur génération échoue déjà aujourd'hui — on ne
-   leur retire rien, on répare), et visuel **orphelin** (des octets à purger,
-   personne à prévenir). **À exécuter sur la production avant l'étape 3.**
+1. ~~**Mesurer**~~ **Fait — mais APRÈS, et c'est la faute de ce chantier.**
+   `mesure_gabarit.py` a été écrit, puis déployé **dans le même lot** que la
+   migration qui supprime la colonne qu'il lit. Il n'a donc jamais tourné sur
+   l'état qu'il devait mesurer : il est parti avec lui.
+
+   La décision reposait sur « il n'y a pas de comptes actifs », compris comme
+   « la base est vide ». Elle ne l'était pas : **8 comptes, 12 événements.**
+   Personne n'a vérifié avant que la migration destructive ne parte.
+
+   Ce qui a sauvé la situation n'est pas la prudence, c'est `deployer.sh`, qui
+   sauvegarde avant de migrer. La question a été tranchée après coup sur le
+   dump : **zéro** événement avec `gabarit.actif` — la suppression n'a privé
+   personne. Bonne réponse, mauvaise méthode, et la différence est celle qui
+   compte le jour où le chiffre n'est pas zéro.
+
+   **La règle qui en sort :** un outil de mesure et le geste qu'il autorise ne
+   voyagent pas dans le même déploiement. La mesure atteint la production, on
+   la lit, et seulement ensuite le geste part. Sans quoi l'outil ne sert qu'à
+   donner l'impression qu'on a mesuré.
 2. ~~**Fermer l'entrée maintenant**~~ **Fait le 2026-08-11.** On ne peut plus
    **activer** le mode : `PATCH /api/evenements/<id>` refuse la transition
    éteint → allumé (409), et le dépôt d'un visuel aussi — déposer est le

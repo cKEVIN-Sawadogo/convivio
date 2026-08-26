@@ -1,0 +1,14 @@
+# Contexte de construction du front.
+#
+# Le Dockerfile fait `npm install` PUIS `COPY . .` : les modules installés dans
+# l'image sont donc écrasés par ceux du poste, quand ils existent — un
+# `node_modules` compilé pour Windows recopié dans une image Linux, et le build
+# casse pour une raison qui n'a rien à voir avec le code.
+#
+# Il faut aussi les exclure du CONTEXTE : sans ça, ce sont quelques centaines
+# de mégaoctets envoyés au démon Docker à chaque construction, pour être jetés
+# ensuite.
+node_modules/
+dist/
+.env
+.env.*

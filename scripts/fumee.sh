@@ -188,6 +188,50 @@ else
 fi
 
 # --------------------------------------------------------------------------
+titre "Formulaire de contact"
+# --------------------------------------------------------------------------
+# On ne peut pas prouver par HTTP que le courriel ARRIVE — seule une boîte de
+# réception le dit. Mais on peut prouver les deux choses qui cassent en
+# silence, et sans déclencher le moindre envoi.
+#
+# 1. La route est-elle montée ? Un message trop court doit être REFUSÉ par la
+#    validation (400). Un 404 signifierait que le formulaire de la page
+#    d'accueil parle dans le vide ; un 200 signifierait qu'elle ne valide rien.
+CODE="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+      -d '{"nom":"Fumee","email":"fumee@test.invalid","motif":"question","message":"court"}' \
+      "$BASE/api/contact" || true)"
+case "$CODE" in
+  400) vert "la route existe et refuse un message invalide" ;;
+  404) rouge "/api/contact absente — le formulaire d'accueil écrit dans le vide" ;;
+  200) rouge "un message invalide a été ACCEPTÉ — la validation ne s'applique pas" ;;
+  *)   rouge "/api/contact répond $CODE" ;;
+esac
+
+# 2. Le piège à robots répond-il comme si de rien n'était ? Il doit renvoyer un
+#    succès SANS envoyer : un robot qui apprend qu'il est repéré change de
+#    méthode. C'est aussi la seule sonde qui traverse la route de bout en bout
+#    sans consommer de quota d'envoi.
+CODE="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+      -d '{"nom":"Robot","email":"robot@test.invalid","motif":"question","site":"http://x.invalid","message":"un message assez long pour passer la validation"}' \
+      "$BASE/api/contact" || true)"
+[ "$CODE" = "200" ] \
+  && vert "le piège à robots répond 200 sans rien envoyer" \
+  || rouge "le piège à robots répond $CODE — il se trahit auprès des robots"
+
+# 3. CONTACT_EMAIL est-il renseigné ? Aucune requête publique ne peut le dire
+#    sans provoquer un envoi. La question se pose donc au conteneur, quand on
+#    tourne sur le serveur.
+if command -v docker >/dev/null 2>&1 && docker compose ps backend >/dev/null 2>&1; then
+  if docker compose exec -T backend python -c \
+       "import sys, config; sys.exit(0 if config.CONTACT_EMAIL else 1)" >/dev/null 2>&1; then
+    vert "CONTACT_EMAIL est renseigné dans le conteneur"
+  else
+    rouge "CONTACT_EMAIL est VIDE — la route répondra 503 et les messages seront perdus"
+    rouge "  → poser CONTACT_EMAIL dans le .env du serveur, puis redéployer"
+  fi
+fi
+
+# --------------------------------------------------------------------------
 titre "Limitation de débit"
 # --------------------------------------------------------------------------
 # On tape volontairement sur l'authentification, qui est la plus contrainte

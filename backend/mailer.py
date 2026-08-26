@@ -18,21 +18,32 @@ log = logging.getLogger("mailer")
 
 
 class Mailer:
-    def envoyer(self, destinataire: str, sujet: str, corps: str, html: str = None):
+    def envoyer(self, destinataire: str, sujet: str, corps: str, html: str = None,
+                repondre_a: str = None):
+        """`repondre_a` : l'adresse à laquelle la RÉPONSE doit partir.
+
+        L'expéditeur reste MAIL_FROM — c'est lui qui est authentifié par SPF et
+        DKIM. Mettre l'adresse d'un visiteur en `From` ferait tomber le message
+        dans les indésirables, quand il ne serait pas rejeté d'emblée. Le
+        Reply-To donne le bon comportement sans usurper personne : on clique
+        « Répondre », et ça part au visiteur.
+        """
         raise NotImplementedError
 
 
 class ConsoleMailer(Mailer):
-    def envoyer(self, destinataire, sujet, corps, html=None):
-        log.info("=== E-MAIL (console) ===\nÀ : %s\nSujet : %s\n\n%s\n========================",
-                 destinataire, sujet, corps)
+    def envoyer(self, destinataire, sujet, corps, html=None, repondre_a=None):
+        log.info("=== E-MAIL (console) ===\nÀ : %s\nRépondre à : %s\nSujet : %s\n\n%s\n========================",
+                 destinataire, repondre_a or "(aucun)", sujet, corps)
 
 
 class SmtpMailer(Mailer):
-    def envoyer(self, destinataire, sujet, corps, html=None):
+    def envoyer(self, destinataire, sujet, corps, html=None, repondre_a=None):
         msg = EmailMessage()
         msg["From"] = config.MAIL_FROM
         msg["To"] = destinataire
+        if repondre_a:
+            msg["Reply-To"] = repondre_a
         msg["Subject"] = sujet
         msg.set_content(corps)            # version texte (repli)
         if html:
@@ -50,7 +61,7 @@ class BrevoMailer(Mailer):
 
     URL = "https://api.brevo.com/v3/smtp/email"
 
-    def envoyer(self, destinataire, sujet, corps, html=None):
+    def envoyer(self, destinataire, sujet, corps, html=None, repondre_a=None):
         import requests
         # Expéditeur : "Nom <email>" ou juste l'email.
         exp = config.MAIL_FROM
@@ -66,6 +77,8 @@ class BrevoMailer(Mailer):
         }
         if html:
             payload["htmlContent"] = html
+        if repondre_a:
+            payload["replyTo"] = {"email": repondre_a}
         r = requests.post(self.URL, json=payload, timeout=20,
                           headers={"api-key": config.BREVO_API_KEY,
                                    "accept": "application/json",

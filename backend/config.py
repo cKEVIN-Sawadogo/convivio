@@ -414,3 +414,25 @@ DELAI_RENDU_S = int(os.environ.get("DELAI_RENDU_S", "30"))
 # boucle deja ; il suffit de lui donner un lot a la mesure de ce moteur-ci.
 STUDIO_PPP_GENERATION = int(os.environ.get("STUDIO_PPP_GENERATION", "260"))
 STUDIO_LOT_MAX = int(os.environ.get("STUDIO_LOT_MAX", "6"))
+
+# --------------------------------------------------------------------------
+# Formulaire de contact de la page d'accueil
+# --------------------------------------------------------------------------
+# Ou arrivent les messages. Rien n'est enregistre en base : le courriel part et
+# le message disparait. Un formulaire public qui ecrit en base donne une table
+# qui se remplit de pourriel et un stock de donnees personnelles a declarer, a
+# proteger et a purger — pour un besoin qu'une boite de reception couvre deja.
+#
+# PAS DE DEFAUT, ET C'EST VOULU. Une adresse personnelle ecrite en dur dans le
+# code entre dans l'historique git pour toujours : les moissonneurs de pourriel
+# lisent les depots publics, et on ne retire pas une adresse d'un historique.
+# Elle se pose dans le `.env` du serveur. Si elle manque, la route repond 503
+# avec une adresse de repli et le journal le dit — ce qui est preferable a un
+# message qui part silencieusement au mauvais endroit.
+CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
+
+# SECU : c'est le SEUL endpoint public qui declenche un envoi de courriel. Sans
+# limite dediee, un lien partage suffit a bruler un quota Brevo en une nuit, ou
+# a faire de Convivio un relais de pourriel. Basse a dessein : personne
+# n'ecrit huit fois en dix minutes.
+RATE_LIMIT_CONTACT = os.environ.get("RATE_LIMIT_CONTACT", "5 per hour")

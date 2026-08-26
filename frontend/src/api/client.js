@@ -115,6 +115,12 @@ export async function fetchImageObjectURL(path) {
   return URL.createObjectURL(blob);
 }
 
+// Formulaire de contact — PUBLIC, donc `reqPublic` : pas de jeton, et surtout
+// pas d'invalidation du cache applicatif (un visiteur non connecté n'en a pas).
+export function envoyerContact(message) {
+  return reqPublic("POST", "/api/contact", message);
+}
+
 // L'aperçu du studio : un POST qui rend une IMAGE, pas du JSON.
 //
 // Et il rapporte `X-Ajustements` — ce que l'ajustement du texte a dû faire pour

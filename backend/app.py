@@ -1191,6 +1191,55 @@ def create_app():
         return jsonify(types_evenement.liste())
 
     # ---------------------------------------------------------------
+    # Formulaire de contact (page d'accueil) — PUBLIC
+    # ---------------------------------------------------------------
+    @app.post("/api/contact")
+    @limiter.limit(config.RATE_LIMIT_CONTACT)
+    def contact_envoyer():
+        """Un message de la page d'accueil vers la boîte de l'organisateur.
+
+        RIEN N'EST ENREGISTRÉ. Le message part et disparaît. Un formulaire
+        public qui écrit en base donne une table qui se remplit de pourriel et
+        un stock de données personnelles à déclarer, protéger et purger — pour
+        un besoin qu'une boîte de réception couvre déjà.
+
+        C'est le SEUL endpoint public qui déclenche un envoi de courriel, d'où
+        une limite de débit dédiée et volontairement basse (RATE_LIMIT_CONTACT).
+        Sans elle, un lien partagé suffit à brûler un quota d'envoi en une nuit,
+        ou à faire de Convivio un relais de pourriel.
+        """
+        import contact
+        try:
+            message = contact.valider(request.get_json(silent=True) or {})
+        except contact.ContactIgnore:
+            # Le piège a fonctionné. On répond comme si tout allait bien : un
+            # robot qui apprend qu'il est repéré change de méthode.
+            return jsonify({"envoye": True})
+        except contact.ContactRefuse as e:
+            return jsonify({"erreur": str(e)}), 400
+
+        destinataire = config.CONTACT_EMAIL
+        if not destinataire:
+            logging.getLogger(__name__).error(
+                "CONTACT_EMAIL vide : un message du formulaire est perdu.")
+            return jsonify({"erreur": (
+                "Le formulaire n'est pas encore relié à une boîte de réception. "
+                "Écrivez-nous directement à contact@conviviotech.com.")}), 503
+
+        sujet, corps, repondre_a = contact.composer(message)
+        try:
+            mailer.get_mailer().envoyer(destinataire, sujet, corps,
+                                        repondre_a=repondre_a)
+        except Exception:
+            # Le détail part aux journaux : il porte l'adresse du visiteur et
+            # la réponse du fournisseur d'envoi.
+            logging.getLogger(__name__).exception("Envoi du formulaire de contact")
+            return jsonify({"erreur": (
+                "Le message n'a pas pu être envoyé. Réessayez, ou écrivez-nous "
+                "directement à contact@conviviotech.com.")}), 502
+        return jsonify({"envoye": True})
+
+    # ---------------------------------------------------------------
     # Scanner délégué : accès par PIN, limité au pointage d'UN événement
     # (la personne à l'entrée n'a pas accès au compte organisateur).
     # ---------------------------------------------------------------

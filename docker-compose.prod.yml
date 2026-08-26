@@ -85,6 +85,12 @@ services:
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      SMTP_TLS: ${SMTP_TLS:-true}
+      # Formulaire de contact de la page d'accueil.
+      # Sans CONTACT_EMAIL la route répond 503 et le journal le dit : un
+      # message perdu en silence serait pire qu'un formulaire qui refuse.
+      CONTACT_EMAIL: ${CONTACT_EMAIL:-}
+      RATE_LIMIT_CONTACT: ${RATE_LIMIT_CONTACT:-5 per hour}
       # Observabilité
       SENTRY_DSN: ${SENTRY_DSN:-}
       # Stockage

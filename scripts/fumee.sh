@@ -191,32 +191,47 @@ fi
 titre "Formulaire de contact"
 # --------------------------------------------------------------------------
 # On ne peut pas prouver par HTTP que le courriel ARRIVE — seule une boîte de
-# réception le dit. Mais on peut prouver les deux choses qui cassent en
-# silence, et sans déclencher le moindre envoi.
+# réception le dit. Mais on peut prouver les choses qui cassent en silence,
+# et sans déclencher le moindre envoi.
 #
-# 1. La route est-elle montée ? Un message trop court doit être REFUSÉ par la
-#    validation (400). Un 404 signifierait que le formulaire de la page
-#    d'accueil parle dans le vide ; un 200 signifierait qu'elle ne valide rien.
+# POURQUOI 429 EST UN SUCCÈS ICI, et pas une tolérance de complaisance
+# --------------------------------------------------------------------
+# `RATE_LIMIT_CONTACT` vaut 5/heure et compte AUSSI les requêtes refusées —
+# c'est tout l'intérêt d'une limite anti-abus. Ces sondes partent donc du même
+# budget que n'importe quel visiteur venant de l'IP du serveur. Au troisième
+# passage dans l'heure, le budget est épuisé.
+#
+# Un test qui échoue parce qu'on l'a répété ne mesure plus rien : il apprend à
+# ignorer le rouge, ce qui est exactement le contraire du but. Et un 429 est
+# une réponse RICHE : il prouve que la route existe ET que la limite tient. On
+# le compte comme un succès, en le disant.
+
+# 1. Le piège à robots. La sonde la plus informative : elle traverse la route
+#    de bout en bout et doit renvoyer un succès SANS rien poster — un robot
+#    qui apprend qu'il est repéré change de méthode. On la passe en premier,
+#    pour qu'elle soit celle qui bénéficie du budget s'il n'en reste qu'un.
+CODE="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+      -d '{"nom":"Robot","email":"robot@test.invalid","motif":"question","site":"http://x.invalid","message":"un message assez long pour passer la validation"}' \
+      "$BASE/api/contact" || true)"
+case "$CODE" in
+  200) vert "le piège à robots répond 200 sans rien envoyer" ;;
+  429) vert "budget de contact déjà consommé (429) — route et limite en place" ;;
+  404) rouge "/api/contact absente — le formulaire d'accueil écrit dans le vide" ;;
+  *)   rouge "le piège à robots répond $CODE — il se trahit auprès des robots" ;;
+esac
+
+# 2. La validation. Un message trop court doit être REFUSÉ (400). Un 200
+#    signifierait qu'on ne valide rien et qu'on relaie tout.
 CODE="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
       -d '{"nom":"Fumee","email":"fumee@test.invalid","motif":"question","message":"court"}' \
       "$BASE/api/contact" || true)"
 case "$CODE" in
-  400) vert "la route existe et refuse un message invalide" ;;
+  400) vert "un message invalide est refusé" ;;
+  429) vert "budget de contact épuisé (429) — validation non contrôlée ce tour-ci" ;;
   404) rouge "/api/contact absente — le formulaire d'accueil écrit dans le vide" ;;
   200) rouge "un message invalide a été ACCEPTÉ — la validation ne s'applique pas" ;;
   *)   rouge "/api/contact répond $CODE" ;;
 esac
-
-# 2. Le piège à robots répond-il comme si de rien n'était ? Il doit renvoyer un
-#    succès SANS envoyer : un robot qui apprend qu'il est repéré change de
-#    méthode. C'est aussi la seule sonde qui traverse la route de bout en bout
-#    sans consommer de quota d'envoi.
-CODE="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
-      -d '{"nom":"Robot","email":"robot@test.invalid","motif":"question","site":"http://x.invalid","message":"un message assez long pour passer la validation"}' \
-      "$BASE/api/contact" || true)"
-[ "$CODE" = "200" ] \
-  && vert "le piège à robots répond 200 sans rien envoyer" \
-  || rouge "le piège à robots répond $CODE — il se trahit auprès des robots"
 
 # 3. CONTACT_EMAIL est-il renseigné ? Aucune requête publique ne peut le dire
 #    sans provoquer un envoi. La question se pose donc au conteneur, quand on

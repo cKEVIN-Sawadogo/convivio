@@ -79,7 +79,11 @@ services:
       DEVISE: ${DEVISE:-XOF}
       # E-mail transactionnel
       MAIL_BACKEND: ${MAIL_BACKEND:-smtp}
-      MAIL_FROM: ${MAIL_FROM:-no-reply@${DOMAIN}}
+      # Expéditeur de TOUT le courriel : réinitialisations, invitations aux
+      # invités, reçus. Doit être sur le domaine authentifié auprès du
+      # fournisseur d'envoi — une adresse @gmail.com ici et Gmail met les
+      # messages en quarantaine. Voir docs/RUNBOOK_OPS.md §4.b.
+      MAIL_FROM: ${MAIL_FROM:-contact@${DOMAIN}}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}

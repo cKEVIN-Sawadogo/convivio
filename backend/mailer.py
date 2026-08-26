@@ -101,12 +101,25 @@ def gabarit_html(titre, paragraphes, bouton=None, pied=None):
     btn = ""
     if bouton:
         texte, url = bouton
+        # L'ADRESSE EN CLAIR SOUS LE BOUTON, ET CE N'EST PAS DE LA REDONDANCE.
+        #
+        # Un bouton ne s'ouvre pas toujours : client de messagerie dont
+        # l'association au navigateur par défaut est cassée, lecture dans un
+        # webmail qui bloque la fenêtre, mode texte, image désactivée. La
+        # personne se retrouve alors devant un bouton mort, sans aucun recours
+        # — et pour une réinitialisation de mot de passe, elle est dehors.
+        #
+        # `word-break` est indispensable : sans lui un jeton de 150 caractères
+        # déborde de la carte sur mobile et devient illisible.
         btn = (
-            f'<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 20px">'
+            f'<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 12px">'
             f'<tr><td style="border-radius:10px;background:#2563EB">'
             f'<a href="{url}" style="display:inline-block;padding:12px 22px;color:#ffffff;'
             f'text-decoration:none;font-weight:600;font-size:15px;border-radius:10px">{texte}</a>'
             f'</td></tr></table>'
+            f'<p style="margin:0 0 20px;color:#94a3b8;font-size:12px;line-height:1.5">'
+            f'Le bouton ne fonctionne pas ? Copiez cette adresse dans votre navigateur :<br>'
+            f'<a href="{url}" style="color:#2563EB;word-break:break-all">{url}</a></p>'
         )
     note = (f'<p style="margin:18px 0 0;color:#94a3b8;font-size:12px;line-height:1.5">{pied}</p>'
             if pied else "")

@@ -147,7 +147,22 @@ titre "3. Construction des images"
 # --------------------------------------------------------------------------
 # Sans --no-cache : on veut un build rapide. Le lockfile garantit déjà que les
 # dépendances sont les mêmes qu'en CI.
-$COMPOSE build backend frontend
+#
+# `rendu` FIGURE DANS LA LISTE DEPUIS LE 2026-10-28, ET N'Y ÉTAIT PAS.
+# La ligne disait `build backend frontend`. Le service de rendu n'était donc
+# jamais reconstruit, et `up -d` plus bas ne le fait pas non plus : Compose
+# compare la DÉFINITION du service, pas le code qu'il contient — la même
+# cause que le rechargement de Caddy, un peu plus bas. Toute modification de
+# `rendu/` restait sur le disque du serveur sans jamais tourner.
+#
+# Trouvé avant le déploiement du lot « emplacement photo » : le backend y
+# accepte `cle: ""`, l'ancien rendu levait dessus. L'aperçu de toute carte à
+# photo aurait répondu 503, le déploiement s'annonçant réussi.
+#
+# Le coût est faible : avec le cache, seule la couche qui copie les `.mjs`
+# se reconstruit. Cairo et node-canvas ne se recompilent que si le lockfile
+# change.
+$COMPOSE build backend frontend rendu
 vert "  ✓ images construites"
 
 # --------------------------------------------------------------------------

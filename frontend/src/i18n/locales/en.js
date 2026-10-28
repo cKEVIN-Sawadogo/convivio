@@ -882,4 +882,17 @@ export const en = {
   "studio.quitter.rester": "Stay",
   "studio.quitter.partir": "Close without saving",
   "studio.quitter.enregistrer": "Save and close",
+  // --- Studio : la photo (lot 2.1) ---
+  "studio.photo.ajouter": "Add a photo",
+  "studio.photo.deposer": "Upload a photo",
+  "studio.photo.remplacer": "Replace the photo",
+  "studio.photo.retirer": "Remove this photo",
+  "studio.photo.formats": "JPG, PNG or WEBP. A photo taken in portrait is straightened automatically.",
+  "studio.photo.cadrage": "Photo framing",
+  "studio.photo.couvrir": "Fill the frame",
+  "studio.photo.contenir": "Whole photo",
+  "studio.photo.zoom": "Zoom",
+  "studio.photo.horizontal": "Horizontal position",
+  "studio.photo.vertical": "Vertical position",
+  "studio.photo.vides": "This card is still waiting for {n} photo(s), in the hatched slots. Until each one is filled, invitations cannot be generated.",
 };

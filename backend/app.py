@@ -751,6 +751,28 @@ def create_app():
             return jsonify({"erreur": str(e)}), 400
         return jsonify(etat)
 
+    @app.post("/api/evenements/<evenement_id>/carte/images")
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    @sec.tenant_required
+    def studio_deposer_image(evenement_id):
+        """Dépose une photo pour un emplacement de la carte. Renvoie sa clé.
+
+        NE TOUCHE PAS AU DOCUMENT. L'éditeur pose la clé dans sa copie de
+        travail, et l'enregistrement repasse par `valider` et la garde
+        `maj_le`. Une route qui écrirait le document ici contournerait l'une
+        et l'autre. Voir `studio.deposer_image`.
+        """
+        ferme = _studio_ouvert()
+        if ferme:
+            return ferme
+        fichier = request.files.get("image")
+        if not fichier:
+            return jsonify({"erreur": "Aucune image reçue"}), 400
+        try:
+            return jsonify(studio.deposer_image(g.evenement, fichier.stream))
+        except studio.Refus as e:
+            return jsonify({"erreur": str(e)}), 400
+
     @app.delete("/api/evenements/<evenement_id>/carte")
     @sec.tenant_required
     def studio_supprimer_carte(evenement_id):
@@ -991,7 +1013,13 @@ def create_app():
         buf = _io.BytesIO()
         img.save(buf, format="JPEG", quality=85)
         nom = f"pagne_{abs(hash(cote)) % 10**8}.jpg"
-        storage.get_storage().write(f"{evenement_id}/pagnes/{nom}", buf.getvalue())
+        # `.save`, pas `.write` : AUCUN stockage du projet n'a de méthode
+        # `write`. Cette route répondait 500 à chaque envoi depuis sa création
+        # — la photo du pagne, celle qui habille le côté de la famille, ne
+        # pouvait pas être déposée. Aucun test ne l'envoyait (trouvé en revue
+        # le 2026-10-28, voir `test_un_pagne_se_depose`).
+        storage.get_storage().save(f"{evenement_id}/pagnes/{nom}", buf.getvalue(),
+                                   "image/jpeg")
 
         # NB : surtout pas `config` comme nom local — c'est le module importé
         # en haut du fichier, et l'ombrer ici serait un piège pour la suite.

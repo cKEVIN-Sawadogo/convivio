@@ -45,6 +45,7 @@ import carte_rendu
 import config
 import modeles
 import ornements
+import storage
 
 # La police du code écrit sous le QR — le repli de la porte quand un écran est
 # fissuré. `carte_tampon` refuse de rendre plutôt que de retomber en silence
@@ -583,6 +584,79 @@ def entete_rapport(rapport):
         return None
     brut = json.dumps(rapport, ensure_ascii=False, separators=(",", ":"))
     return base64.b64encode(brut.encode("utf-8")).decode("ascii")
+
+
+# --- Le dépôt d'une image dans un emplacement (lot 2.1, 2026-10-28) --------
+
+# Le côté long, en pixels. Le plus grand emplacement plausible couvre un A5 à
+# fond perdu (154 × 216 mm) ; à la résolution de génération (260 ppp) cela
+# fait 2 211 px. 2 600 laisse de la marge pour un zoom, sans stocker les
+# 4 000 px d'un téléphone — qui seraient lus et inlinés à CHAQUE rendu, une
+# fois par invité, et feraient sauter `carte_rendu.MAX_IMAGES_OCTETS`.
+DEPOT_COTE_MAX = int(getattr(config, "STUDIO_DEPOT_COTE_MAX", 2600))
+DEPOT_QUALITE = 88
+# Un plafond par événement : sans lui, une boucle de dépôts remplit le
+# stockage d'un seul compte. Quarante, c'est dix cartes refaites quatre fois.
+DEPOT_MAX_PAR_EVENEMENT = int(getattr(config, "STUDIO_DEPOT_MAX", 40))
+
+
+def _aplatir(img):
+    """Une image à transparence, posée sur du BLANC, pas sur du noir.
+
+    `convert("RGB")` jette simplement le canal alpha : les pixels
+    transparents d'un PNG gardent leur couleur cachée, presque toujours le
+    noir. Un portrait détouré deviendrait une silhouette sur fond noir.
+    """
+    from PIL import Image
+    if img.mode in ("RGBA", "LA") or (img.mode == "P" and "transparency" in img.info):
+        rgba = img.convert("RGBA")
+        fond = Image.new("RGB", rgba.size, (255, 255, 255))
+        fond.paste(rgba, mask=rgba.split()[-1])
+        return fond
+    return img.convert("RGB")
+
+
+def deposer_image(evenement, flux):
+    """Réencode une image téléversée et la range. Renvoie `{cle, largeur_px, hauteur_px}`.
+
+    La clé dérive du CONTENU réencodé (`{ev}/carte/<empreinte>.jpg`) :
+    déposer deux fois la même photo donne la même clé et un seul fichier.
+    C'est l'idempotence demandée par EXCELLENCE.md §2 — un double clic, une
+    connexion qui reprend, n'empilent rien.
+
+    Le document n'est PAS modifié ici. L'éditeur tient une copie de travail
+    et la garde de concurrence (`maj_le`) ; écrire le document depuis cette
+    route la contournerait. On renvoie une clé, l'éditeur la pose, et
+    l'enregistrement passe par `valider` comme tout le reste — qui vérifie
+    au passage que la clé appartient bien à CET événement.
+
+    Rangée sous `{ev}/carte/` : la purge RGPD efface tout `{ev}/` hors
+    galerie, ces images partent donc avec l'événement.
+    """
+    import hashlib
+    import images_sures
+    try:
+        img = images_sures.ouvrir(flux)
+        img = _aplatir(img)
+        img.thumbnail((DEPOT_COTE_MAX, DEPOT_COTE_MAX))
+    except Exception as e:
+        raise Refus("Cette image n'a pas pu être lue. Formats acceptés : "
+                    "JPG, PNG ou WEBP.") from e
+    tampon = io.BytesIO()
+    img.save(tampon, format="JPEG", quality=DEPOT_QUALITE)
+    octets = tampon.getvalue()
+    cle = f"{evenement.id}/carte/{hashlib.sha256(octets).hexdigest()[:32]}.jpg"
+
+    st = storage.get_storage()
+    deja = st.lister_prefix(f"{evenement.id}/carte/")
+    if cle not in deja:
+        if len(deja) >= DEPOT_MAX_PAR_EVENEMENT:
+            raise Refus(
+                f"Cet événement a déjà {len(deja)} images de carte, le maximum. "
+                "Elles sont effacées avec l'événement ; d'ici là, réutilisez "
+                "celles déjà déposées.")
+        st.save(cle, octets, "image/jpeg")
+    return {"cle": cle, "largeur_px": img.width, "hauteur_px": img.height}
 
 
 def entete_avertissements(avertissements):

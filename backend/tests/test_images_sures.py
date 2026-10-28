@@ -105,3 +105,17 @@ def test_la_photo_d_evenement_accepte_les_formats_d_une_photo(client, fmt):
                     data={"photo": (_octets(fmt), "photo")},
                     content_type="multipart/form-data")
     assert r.status_code == 200, (fmt, r.get_json())
+
+
+def test_la_photo_d_evenement_prise_en_portrait_n_est_plus_couchee(client):
+    """Le défaut était déjà en production sur les quatre routes d'envoi : le
+    réencodage jetait l'étiquette EXIF « Orientation », et une photo prise en
+    portrait ressortait couchée, définitivement."""
+    ev, h = _evenement(client, "sures-exif@test.com")
+    img = Image.new("RGB", (60, 30), (180, 90, 40))
+    exif = Image.Exif(); exif[0x0112] = 6          # « tourner de 90° »
+    b = io.BytesIO(); img.save(b, "JPEG", exif=exif.tobytes()); b.seek(0)
+    assert client.post(f"/api/evenements/{ev}/photo", headers=h, data={"photo": (b, "p.jpg")},
+                       content_type="multipart/form-data").status_code == 200
+    stockee = client.get(f"/api/evenements/{ev}/photo", headers=h)
+    assert Image.open(io.BytesIO(stockee.data)).size == (30, 60)

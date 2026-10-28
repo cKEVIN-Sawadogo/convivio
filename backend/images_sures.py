@@ -31,7 +31,7 @@ la planche, les aperçus) et les fichiers déjà réencodés par nous en JPEG
 s'ouvrent normalement.
 """
 
-from PIL import Image
+from PIL import Image, ImageOps
 
 # TROIS CLÉS, ET PAS QUATRE. « MPO » n'est pas un décodeur d'ouverture : un
 # fichier MPO s'ouvre par le décodeur JPEG, qui renvoie une image dont
@@ -44,11 +44,26 @@ FORMATS_ACCEPTES = ("JPEG", "PNG", "WEBP")
 
 
 def ouvrir(flux):
-    """`Image.open`, limité aux formats d'une photo.
+    """`Image.open`, limité aux formats d'une photo — et REDRESSÉE.
 
     Lève `PIL.UnidentifiedImageError` pour tout autre format — les routes
     l'attrapent déjà (`except Exception` → 400 « image illisible »). Le
     contrôle porte sur le décodeur réellement choisi par Pillow, pas sur
     l'extension du fichier ni sur son type MIME, que l'expéditeur choisit.
+
+    LE REDRESSEMENT (2026-10-28). Un téléphone tenu en portrait enregistre
+    très souvent l'image couchée, avec une simple étiquette EXIF
+    « Orientation » qui dit comment la tourner. Les navigateurs la lisent ; un
+    réencodage Pillow, non — et il JETTE l'étiquette en écrivant le JPEG. La
+    photo du couple, prise en portrait, ressortait couchée sur la page de
+    l'événement et dans la galerie, définitivement. `exif_transpose` applique
+    la rotation aux pixels avant que l'étiquette ne disparaisse.
     """
-    return Image.open(flux, formats=FORMATS_ACCEPTES)
+    img = Image.open(flux, formats=FORMATS_ACCEPTES)
+    try:
+        return ImageOps.exif_transpose(img)
+    except Exception:
+        # Un bloc EXIF abîmé ne doit pas faire refuser une photo lisible : on
+        # la garde telle qu'elle est, quitte à ce qu'elle reste couchée.
+        # Refuser serait pire — l'organisateur ne comprendrait pas pourquoi.
+        return img

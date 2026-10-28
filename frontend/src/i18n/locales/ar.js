@@ -881,4 +881,17 @@ export const ar = {
   "studio.quitter.rester": "البقاء",
   "studio.quitter.partir": "الإغلاق دون حفظ",
   "studio.quitter.enregistrer": "حفظ وإغلاق",
+  // --- Studio : la photo (lot 2.1) ---
+  "studio.photo.ajouter": "إضافة صورة",
+  "studio.photo.deposer": "رفع صورة",
+  "studio.photo.remplacer": "استبدال الصورة",
+  "studio.photo.retirer": "إزالة هذه الصورة",
+  "studio.photo.formats": "JPG أو PNG أو WEBP. تُعدَّل الصورة الملتقطة عموديًا تلقائيًا.",
+  "studio.photo.cadrage": "تأطير الصورة",
+  "studio.photo.couvrir": "ملء الإطار",
+  "studio.photo.contenir": "الصورة كاملة",
+  "studio.photo.zoom": "التكبير",
+  "studio.photo.horizontal": "الموضع الأفقي",
+  "studio.photo.vertical": "الموضع العمودي",
+  "studio.photo.vides": "لا تزال هذه البطاقة بانتظار {n} صورة في المواضع المخططة. ما دامت صورة واحدة ناقصة، لا يمكن إنشاء الدعوات.",
 };

@@ -882,4 +882,17 @@ export const zh = {
   "studio.quitter.rester": "留下",
   "studio.quitter.partir": "不保存并关闭",
   "studio.quitter.enregistrer": "保存并关闭",
+  // --- Studio : la photo (lot 2.1) ---
+  "studio.photo.ajouter": "添加照片",
+  "studio.photo.deposer": "上传照片",
+  "studio.photo.remplacer": "更换照片",
+  "studio.photo.retirer": "移除此照片",
+  "studio.photo.formats": "支持 JPG、PNG 或 WEBP。竖拍的照片会自动摆正。",
+  "studio.photo.cadrage": "照片取景",
+  "studio.photo.couvrir": "填满画框",
+  "studio.photo.contenir": "完整照片",
+  "studio.photo.zoom": "缩放",
+  "studio.photo.horizontal": "水平位置",
+  "studio.photo.vertical": "垂直位置",
+  "studio.photo.vides": "这张请柬仍有 {n} 处照片位（斜线区域）待填。只要还缺一张，就无法生成请柬。",
 };

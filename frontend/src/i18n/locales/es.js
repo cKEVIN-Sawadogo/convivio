@@ -882,4 +882,17 @@ export const es = {
   "studio.quitter.rester": "Quedarse",
   "studio.quitter.partir": "Cerrar sin guardar",
   "studio.quitter.enregistrer": "Guardar y cerrar",
+  // --- Studio : la photo (lot 2.1) ---
+  "studio.photo.ajouter": "Añadir una foto",
+  "studio.photo.deposer": "Subir una foto",
+  "studio.photo.remplacer": "Reemplazar la foto",
+  "studio.photo.retirer": "Quitar esta foto",
+  "studio.photo.formats": "JPG, PNG o WEBP. Una foto tomada en vertical se endereza automáticamente.",
+  "studio.photo.cadrage": "Encuadre de la foto",
+  "studio.photo.couvrir": "Llenar el marco",
+  "studio.photo.contenir": "Foto completa",
+  "studio.photo.zoom": "Zoom",
+  "studio.photo.horizontal": "Posición horizontal",
+  "studio.photo.vertical": "Posición vertical",
+  "studio.photo.vides": "Esta tarjeta aún espera {n} foto(s), en los espacios rayados. Mientras falte una, no se pueden generar las invitaciones.",
 };

@@ -883,4 +883,17 @@ export const fr = {
   "studio.quitter.rester": "Rester",
   "studio.quitter.partir": "Fermer sans enregistrer",
   "studio.quitter.enregistrer": "Enregistrer et fermer",
+  // --- Studio : la photo (lot 2.1) ---
+  "studio.photo.ajouter": "Ajouter une photo",
+  "studio.photo.deposer": "Déposer une photo",
+  "studio.photo.remplacer": "Remplacer la photo",
+  "studio.photo.retirer": "Retirer cette photo",
+  "studio.photo.formats": "JPG, PNG ou WEBP. Une photo prise en portrait est redressée automatiquement.",
+  "studio.photo.cadrage": "Cadrage de la photo",
+  "studio.photo.couvrir": "Remplir le cadre",
+  "studio.photo.contenir": "Photo entière",
+  "studio.photo.zoom": "Zoom",
+  "studio.photo.horizontal": "Position horizontale",
+  "studio.photo.vertical": "Position verticale",
+  "studio.photo.vides": "Cette carte attend encore {n} photo(s), dans les emplacements hachurés. Tant qu'il en manque une, les invitations ne peuvent pas être générées.",
 };

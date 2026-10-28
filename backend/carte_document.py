@@ -978,6 +978,51 @@ def emplacements_vides(doc):
     return trous
 
 
+def _textes_sur_photos(doc):
+    """Un texte qui chevauche une photo — registre B (2026-10-28).
+
+    STRUCTURES_ET_HABILLAGES §5.5 l'interdit aux AUTEURS de structures : les
+    couleurs d'une photo sont inconnues à l'écriture, donc aucun contraste ne
+    peut être garanti. Depuis que l'éditeur permet d'ajouter une photo, c'est
+    l'organisateur qui compose — et il peut poser son nom sur le visage de la
+    mariée. On ne le lui interdit pas (c'est sa carte) ; on le lui dit.
+
+    Deux situations, deux messages, et c'est l'ORDRE D'EMPILEMENT qui tranche :
+      · texte AU-DESSUS de la photo → lisible ou pas selon l'image ;
+      · texte EN DESSOUS → il est caché, purement et simplement.
+
+    Indépendant de l'impression : un nom illisible l'est aussi dans WhatsApp.
+    Les boîtes sont comparées sans tenir compte d'une éventuelle rotation —
+    un léger excès de prudence, jamais un oubli.
+    """
+    sorties = []
+    for face, contenu in doc["faces"].items():
+        objets = contenu["objets"]
+        photos = [(j, o) for j, o in enumerate(objets) if o["t"] == "image"]
+        if not photos:
+            continue
+        for i, o in enumerate(objets):
+            if o["t"] != "texte":
+                continue
+            ax1, ay1, ax2, ay2 = o["x"], o["y"], o["x"] + o["largeur"], o["y"] + o["hauteur"]
+            for j, p in photos:
+                bx1, by1, bx2, by2 = p["x"], p["y"], p["x"] + p["largeur"], p["y"] + p["hauteur"]
+                if not (ax1 < bx2 and bx1 < ax2 and ay1 < by2 and by1 < ay2):
+                    continue
+                cache = i < j
+                sorties.append({
+                    "face": face, "objet": i, "photo": j,
+                    "type": "texte_cache_par_photo" if cache else "texte_sur_photo",
+                    "message": (
+                        "Un texte est caché sous une photo : il ne sera pas visible."
+                        if cache else
+                        "Un texte est posé sur une photo : selon l'image, il peut "
+                        "devenir illisible. Vérifiez-le sur l'aperçu, ou déplacez-le."),
+                })
+                break
+    return sorties
+
+
 def avertissements(doc, pour_impression=True):
     """Ce qui abîme la carte sans l'empêcher de fonctionner.
 
@@ -996,10 +1041,10 @@ def avertissements(doc, pour_impression=True):
     `pour_impression` : sur un écran, un délié fin ne pose aucun problème. Le
     plancher vient du papier, pas du pixel.
     """
+    sorties = _textes_sur_photos(doc)
     if not pour_impression:
-        return []
+        return sorties
     registre = charger_registre()
-    sorties = []
     for face, contenu in doc["faces"].items():
         for i, o in enumerate(contenu["objets"]):
             if o["t"] != "texte":

@@ -501,3 +501,44 @@ def test_une_image_garde_sa_cle():
     })
     doc = cd.valider(brut, EV)
     assert doc["faces"]["recto"]["objets"][-1]["cle"] == f"{EV}/photo.jpg"
+
+
+# --- Registre B : un texte sur une photo (2026-10-28) ------------------------
+
+def _doc_avec_photo(position):
+    """Une structure du socle, plus une photo posée sur le bloc des prénoms
+    (objet 1 de « croix »), au fond (« dessous ») ou au premier plan."""
+    import modeles
+    doc = cd.valider(modeles.composer("croix", "or_ivoire"), "ev-photo")
+    noms = doc["faces"]["recto"]["objets"][1]
+    photo = {"t": "image", "cle": "", "x": noms["x"], "y": noms["y"],
+             "largeur": noms["largeur"], "hauteur": noms["hauteur"]}
+    objets = doc["faces"]["recto"]["objets"]
+    if position == "dessous":
+        objets.insert(0, photo)
+    else:
+        objets.append(photo)
+    return cd.valider(doc, "ev-photo")
+
+
+def test_un_texte_pose_sur_une_photo_est_signale():
+    avert = [a for a in cd.avertissements(_doc_avec_photo("dessous")) if a.get("type")]
+    assert any(a["type"] == "texte_sur_photo" for a in avert), avert
+
+
+def test_un_texte_cache_sous_une_photo_est_signale_autrement():
+    """Ce n'est pas le même défaut : là, le nom ne se voit plus du tout."""
+    avert = [a for a in cd.avertissements(_doc_avec_photo("dessus")) if a.get("type")]
+    assert any(a["type"] == "texte_cache_par_photo" for a in avert), avert
+
+
+def test_le_signalement_vaut_aussi_a_l_ecran():
+    """Un nom illisible l'est aussi dans WhatsApp : ce n'est pas un défaut
+    d'impression, il ne disparaît pas avec `pour_impression=False`."""
+    assert cd.avertissements(_doc_avec_photo("dessous"), pour_impression=False)
+
+
+def test_une_carte_sans_photo_ne_dit_rien_de_tel():
+    import modeles
+    doc = cd.valider(modeles.composer("croix", "or_ivoire"), "ev-photo")
+    assert not [a for a in cd.avertissements(doc) if a.get("type")]

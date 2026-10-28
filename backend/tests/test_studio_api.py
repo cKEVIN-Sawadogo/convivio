@@ -49,6 +49,7 @@ import carte_rendu                # noqa: E402
 import config                     # noqa: E402
 import modeles                    # noqa: E402
 import studio                     # noqa: E402
+import storage                    # noqa: E402
 
 
 @pytest.fixture()
@@ -1245,3 +1246,127 @@ def test_un_emplacement_vide_n_ouvre_aucune_porte(client, rendu_simule):
         r = client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
                        json={"document": mauvais})
         assert r.status_code == 400, f"« {cle} » est passée : {r.get_json()}"
+
+
+# --- Déposer une photo dans un emplacement (lot 2.1, 2026-10-28) ------------
+
+def _image(fmt="JPEG", taille=(64, 40), couleur=(180, 90, 40), orientation=None, mode="RGB"):
+    img = Image.new(mode, taille, couleur)
+    b = io.BytesIO()
+    if orientation:
+        exif = Image.Exif(); exif[0x0112] = orientation
+        img.save(b, fmt, exif=exif.tobytes())
+    else:
+        img.save(b, fmt)
+    b.seek(0)
+    return b
+
+
+def _deposer(client, jeton, ev, fichier, nom="photo.jpg"):
+    return client.post(f"/api/evenements/{ev}/carte/images", headers=_auth(jeton),
+                       data={"image": (fichier, nom)}, content_type="multipart/form-data")
+
+
+def test_une_photo_deposee_rend_une_cle_de_cet_evenement(client):
+    jeton = _inscrire(client, "depot-cle@test.com")
+    ev = _evenement(client, jeton)
+    r = _deposer(client, jeton, ev, _image())
+    assert r.status_code == 200, r.get_json()
+    d = r.get_json()
+    assert d["cle"].startswith(f"{ev}/carte/") and d["cle"].endswith(".jpg")
+    assert storage.get_storage().read(d["cle"]), "le fichier n'a pas été rangé"
+
+
+def test_deposer_deux_fois_la_meme_photo_ne_range_qu_un_fichier(client):
+    """Un double clic, une connexion qui reprend : rien ne s'empile."""
+    jeton = _inscrire(client, "depot-idem@test.com")
+    ev = _evenement(client, jeton)
+    a = _deposer(client, jeton, ev, _image()).get_json()["cle"]
+    b = _deposer(client, jeton, ev, _image()).get_json()["cle"]
+    assert a == b
+    assert len(storage.get_storage().lister_prefix(f"{ev}/carte/")) == 1
+
+
+def test_une_photo_de_telephone_est_reduite(client):
+    """4 000 px seraient lus et inlinés à chaque rendu, une fois par invité."""
+    jeton = _inscrire(client, "depot-taille@test.com")
+    ev = _evenement(client, jeton)
+    d = _deposer(client, jeton, ev, _image(taille=(4000, 3000))).get_json()
+    assert max(d["largeur_px"], d["hauteur_px"]) == studio.DEPOT_COTE_MAX
+
+
+def test_une_photo_prise_en_portrait_est_redressee(client):
+    """L'étiquette EXIF « tourner de 90° » (orientation 6) : sans
+    `exif_transpose`, le réencodage la jette et la photo reste couchée."""
+    jeton = _inscrire(client, "depot-exif@test.com")
+    ev = _evenement(client, jeton)
+    d = _deposer(client, jeton, ev, _image(taille=(60, 30), orientation=6)).get_json()
+    assert (d["largeur_px"], d["hauteur_px"]) == (30, 60)
+
+
+def test_un_png_detoure_sort_sur_blanc_pas_sur_noir(client):
+    """`convert("RGB")` jette l'alpha : les pixels transparents gardent leur
+    couleur cachée, presque toujours le noir."""
+    jeton = _inscrire(client, "depot-alpha@test.com")
+    ev = _evenement(client, jeton)
+    d = _deposer(client, jeton, ev, _image("PNG", couleur=(0, 0, 0, 0), mode="RGBA"),
+                 "detoure.png").get_json()
+    pixel = Image.open(io.BytesIO(storage.get_storage().read(d["cle"]))).getpixel((5, 5))
+    assert min(pixel) > 240, f"fond {pixel} : la transparence est devenue noire"
+
+
+@pytest.mark.parametrize("fmt", ["TIFF", "BMP", "GIF"])
+def test_les_autres_formats_sont_refuses_proprement(client, fmt):
+    jeton = _inscrire(client, f"depot-{fmt.lower()}@test.com")
+    ev = _evenement(client, jeton)
+    r = _deposer(client, jeton, ev, _image(fmt))
+    assert r.status_code == 400 and "JPG" in r.get_json()["erreur"]
+
+
+def test_un_plafond_par_evenement(client, monkeypatch):
+    monkeypatch.setattr(studio, "DEPOT_MAX_PAR_EVENEMENT", 2)
+    jeton = _inscrire(client, "depot-plafond@test.com")
+    ev = _evenement(client, jeton)
+    for teinte in (10, 20):
+        assert _deposer(client, jeton, ev, _image(couleur=(teinte, 0, 0))).status_code == 200
+    r = _deposer(client, jeton, ev, _image(couleur=(30, 0, 0)))
+    assert r.status_code == 400, "le plafond n'a pas tenu"
+    # Une photo DÉJÀ rangée se redépose : elle n'occupe pas de place neuve.
+    assert _deposer(client, jeton, ev, _image(couleur=(10, 0, 0))).status_code == 200
+
+
+def test_on_ne_depose_pas_chez_un_autre_organisateur(client):
+    a = _inscrire(client, "depot-a@test.com")
+    b = _inscrire(client, "depot-b@test.com")
+    ev = _evenement(client, a)
+    assert _deposer(client, b, ev, _image()).status_code in (403, 404)
+
+
+def test_la_photo_deposee_complete_la_carte_jusqu_a_la_generation(client, rendu_simule):
+    """Le parcours entier : un emplacement vide bloque la génération ; la
+    photo déposée et posée dans le document la débloque."""
+    jeton = _inscrire(client, "depot-parcours@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    _invites(client, jeton, ev, 1)
+
+    vide = _avec_emplacement_vide(doc)
+    client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton), json={"document": vide})
+    assert client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton)).status_code == 409
+
+    cle = _deposer(client, jeton, ev, _image()).get_json()["cle"]
+    rempli = json.loads(json.dumps(vide))
+    rempli["faces"]["recto"]["objets"][-1]["cle"] = cle
+    r = client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton), json={"document": rempli})
+    assert r.status_code == 200 and r.get_json()["emplacements_vides"] == []
+    assert client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton)).status_code == 200
+
+
+def test_un_pagne_se_depose(client):
+    """La route répondait 500 à chaque envoi : elle appelait `storage.write`,
+    qui n'existe dans aucun stockage du projet. Aucun test ne l'envoyait."""
+    jeton = _inscrire(client, "pagne@test.com")
+    ev = _evenement(client, jeton)
+    r = client.post(f"/api/evenements/{ev}/cotes/mariee/pagne", headers=_auth(jeton),
+                    data={"image": (_image(), "pagne.jpg")}, content_type="multipart/form-data")
+    assert r.status_code == 200, r.get_json()

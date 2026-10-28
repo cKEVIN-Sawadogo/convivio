@@ -30,9 +30,11 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert, AlertTitle, Box, Button, Chip, CircularProgress, Dialog,
   DialogActions, DialogContent, DialogContentText, DialogTitle, Divider,
-  IconButton, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip,
+  IconButton, Slider, Stack, TextField, ToggleButton, ToggleButtonGroup, Tooltip,
   Typography,
 } from "@mui/material";
+import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import UndoIcon from "@mui/icons-material/Undo";
 import RedoIcon from "@mui/icons-material/Redo";
 import SaveIcon from "@mui/icons-material/Save";
@@ -155,10 +157,20 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
   }, [face]);
 
   const gesteFini = useCallback(() => {
-    if (baseRef.current) {
-      setPile((p) => [...p, baseRef.current].slice(-PILE_MAX));
-      setRefait([]);
+    // LA VALEUR EST LUE ICI, PAS DANS LA FONCTION DE MISE À JOUR.
+    //
+    // C'était `setPile((p) => [...p, baseRef.current])` suivi de
+    // `baseRef.current = null`. React n'exécute la fonction de mise à jour
+    // qu'au rendu suivant — APRÈS la remise à `null`. Chaque geste empilait
+    // donc `null`, et la première annulation remplaçait la carte par `null` :
+    // l'éditeur entier s'effondrait. L'annulation n'a jamais fonctionné entre
+    // son déploiement et le 2026-10-28, où un test du geste complet l'a
+    // trouvée. Même famille de piège que celui documenté sous `annuler`.
+    const base = baseRef.current;
+    if (base) {
       baseRef.current = null;
+      setPile((p) => [...p, base].slice(-PILE_MAX));
+      setRefait([]);
     }
     programmerRendu();
   }, [programmerRendu]);
@@ -238,6 +250,87 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
   }, [sale]);
 
   const fermer = () => (sale ? setAFermer(true) : onFerme());
+
+  // --- La photo (lot 2.1, 2026-10-28) ----------------------------------------
+  //
+  // Aucun des 64 modèles du socle ne contient d'emplacement photo. Sans
+  // « Ajouter une photo », le dépôt serait du code qu'aucun organisateur ne
+  // peut atteindre.
+  //
+  // L'emplacement est inséré AU FOND de la pile (indice 0), pas au-dessus :
+  // posé au-dessus, il masquerait le texte qu'il recouvre, sans bruit. Au
+  // fond, il ne cache rien, et le serveur signale tout texte posé dessus
+  // (registre B, `_textes_sur_photos`).
+  const [depot, setDepot] = useState(false);
+  const fichierRef = useRef(null);
+
+  const ajouterPhoto = useCallback(() => {
+    const f = doc.format;
+    const m = f.marge ?? 6;
+    baseRef.current = copie(docRef.current);
+    setDoc((d) => {
+      const n = copie(d);
+      n.faces[face].objets.unshift({
+        t: "image", cle: "", x: m, y: m,
+        largeur: propre(arrondi(f.largeur - 2 * m)),
+        hauteur: propre(arrondi(f.hauteur * 0.35)),
+        cadrage: "couvrir", zoom: 1, decalage_x: 50, decalage_y: 50, opacite: 1,
+      });
+      return n;
+    });
+    setSelection(0);
+    setSale(true);
+    setEnregistre(false);
+    gesteFini();
+  }, [doc.format, face, gesteFini]);
+
+  const deposer = useCallback(async (fichier) => {
+    if (!fichier || selection === null) return;
+    setDepot(true);
+    try {
+      // Le serveur renvoie une CLÉ, il ne touche pas au document : la clé
+      // entre dans la copie de travail comme n'importe quel geste, et repart
+      // au serveur à l'enregistrement, par `valider`.
+      const r = await api.carteImage(id, fichier);
+      if (baseRef.current === null) baseRef.current = copie(docRef.current);
+      changer(selection, { ...docRef.current.faces[face].objets[selection], cle: r.cle });
+      gesteFini();
+    } catch (e) {
+      setErreurApercu(e.message);
+    } finally {
+      setDepot(false);
+      if (fichierRef.current) fichierRef.current.value = "";   // redéposer le même fichier
+    }
+  }, [id, selection, face, changer, gesteFini]);
+
+  // On ne retire que les PHOTOS : ce sont les seuls éléments que l'éditeur
+  // sait ajouter. Supprimer un texte d'une structure est un autre chantier
+  // (lot 4), et l'annulation reste là si on se trompe.
+  const retirer = useCallback(() => {
+    if (selection === null || objets[selection]?.t !== "image") return;
+    baseRef.current = copie(docRef.current);
+    setDoc((d) => {
+      const n = copie(d);
+      n.faces[face].objets.splice(selection, 1);
+      return n;
+    });
+    setSelection(null);
+    setSale(true);
+    setEnregistre(false);
+    gesteFini();
+  }, [selection, objets, face, gesteFini]);
+
+  // Un réglage de cadrage : la valeur suit le doigt, le rendu attend le
+  // relâchement (`gesteFini` sur onChangeCommitted) — sinon un glisser de
+  // curseur demanderait un rendu par pixel.
+  const regler = (cle, fini) => (e, v) => {
+    if (baseRef.current === null) baseRef.current = copie(docRef.current);
+    changer(selection, { ...objets[selection], [cle]: v });
+    if (fini) gesteFini();
+  };
+
+  const vides = Object.values(doc.faces || {})
+    .reduce((n, f) => n + f.objets.filter((o) => o.t === "image" && !o.cle).length, 0);
 
   // --- Le champ numérique ---------------------------------------------------
   //
@@ -334,6 +427,14 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
           {t("studio.coupes", { n: coupes.length })}
         </Alert>
       )}
+      {/* L'état INCOMPLET : ça s'enregistre, ça se montre, et ça bloque la
+          génération (STRUCTURES §5.5). On le dit ici, AVANT qu'on clique sur
+          « générer » trois cents cartes. */}
+      {vides > 0 && (
+        <Alert severity="warning" sx={{ mb: 2 }}>
+          {t("studio.photo.vides", { n: vides })}
+        </Alert>
+      )}
       {avertissements.map((a, i) => (
         <Alert key={i} severity="info" sx={{ mb: 1 }}>{a.message}</Alert>
       ))}
@@ -349,6 +450,10 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
           {/* Mesure du cadrage : hors flux, jamais visible. */}
           {apercu && <Box component="img" src={apercu} alt="" onLoad={mesurerImage}
                           sx={{ display: "none" }} />}
+          <Button size="small" startIcon={<AddPhotoAlternateIcon />} sx={{ mt: 1 }}
+                  onClick={ajouterPhoto}>
+            {t("studio.photo.ajouter")}
+          </Button>
           {rendEnCours && (
             <Stack direction="row" spacing={1} alignItems="center" sx={{ mt: 1 }}>
               <CircularProgress size={14} />
@@ -374,6 +479,61 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
                 <TextField label={t("studio.largeur")} {...champ("largeur")} />
                 <TextField label={t("studio.hauteur")} {...champ("hauteur")} />
               </Stack>
+              {objet.t === "image" && (
+                <Stack spacing={1.5}>
+                  <input ref={fichierRef} type="file" hidden
+                         accept="image/jpeg,image/png,image/webp"
+                         onChange={(e) => deposer(e.target.files?.[0])} />
+                  <Stack direction="row" spacing={1} alignItems="center">
+                    <Button size="small" variant="contained" disabled={depot}
+                            startIcon={depot ? <CircularProgress size={14} /> : <AddPhotoAlternateIcon />}
+                            onClick={() => fichierRef.current?.click()}>
+                      {objet.cle ? t("studio.photo.remplacer") : t("studio.photo.deposer")}
+                    </Button>
+                    <Button size="small" color="inherit" startIcon={<DeleteOutlineIcon />}
+                            onClick={retirer}>
+                      {t("studio.photo.retirer")}
+                    </Button>
+                  </Stack>
+                  <Typography variant="caption" color="text.secondary">
+                    {t("studio.photo.formats")}
+                  </Typography>
+                  <ToggleButtonGroup size="small" exclusive value={objet.cadrage || "couvrir"}
+                                     onChange={(e, v) => v && regler("cadrage", true)(e, v)}
+                                     aria-label={t("studio.photo.cadrage")}>
+                    <ToggleButton value="couvrir">{t("studio.photo.couvrir")}</ToggleButton>
+                    <ToggleButton value="contenir">{t("studio.photo.contenir")}</ToggleButton>
+                  </ToggleButtonGroup>
+                  <Box>
+                    <Typography variant="caption" id="reglage-zoom">{t("studio.photo.zoom")}</Typography>
+                    <Slider size="small" min={1} max={3} step={0.05} value={objet.zoom ?? 1}
+                            aria-labelledby="reglage-zoom"
+                            onChange={regler("zoom", false)} onChangeCommitted={regler("zoom", true)} />
+                  </Box>
+                  {/* Le décalage n'a de sens que si l'image déborde de son
+                      cadre — en « couvrir », ou zoomée. En « contenir » sans
+                      zoom, il ne bougerait rien : on ne propose pas un réglage
+                      sans effet. */}
+                  {((objet.cadrage || "couvrir") === "couvrir" || (objet.zoom ?? 1) > 1) && (
+                    <>
+                      <Box>
+                        <Typography variant="caption" id="reglage-x">{t("studio.photo.horizontal")}</Typography>
+                        <Slider size="small" min={0} max={100} value={objet.decalage_x ?? 50}
+                                aria-labelledby="reglage-x"
+                                onChange={regler("decalage_x", false)}
+                                onChangeCommitted={regler("decalage_x", true)} />
+                      </Box>
+                      <Box>
+                        <Typography variant="caption" id="reglage-y">{t("studio.photo.vertical")}</Typography>
+                        <Slider size="small" min={0} max={100} value={objet.decalage_y ?? 50}
+                                aria-labelledby="reglage-y"
+                                onChange={regler("decalage_y", false)}
+                                onChangeCommitted={regler("decalage_y", true)} />
+                      </Box>
+                    </>
+                  )}
+                </Stack>
+              )}
               <Typography variant="caption" color="text.secondary">
                 {t("studio.aide.clavier")}
               </Typography>

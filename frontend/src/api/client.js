@@ -100,6 +100,14 @@ export const api = {
   // serveur répond 409 plutôt que d'écraser : deux onglets ouverts sur la même
   // carte, c'est un cas normal, pas une bizarrerie — et l'un des deux ne doit
   // pas effacer le travail de l'autre en silence.
+  // Dépose une photo pour un emplacement. Renvoie `{cle, largeur_px,
+  // hauteur_px}` et NE TOUCHE PAS au document : l'éditeur pose la clé dans sa
+  // copie de travail, et l'enregistrement repasse par la garde `maj_le`.
+  carteImage: (id, fichier) => {
+    const f = new FormData();
+    f.append("image", fichier);
+    return postForm(`/api/evenements/${id}/carte/images`, f);
+  },
   carteEnregistrer: (id, document, maj_le) =>
     req("PUT", `/api/evenements/${id}/carte`, { document, maj_le }),
   // Stats & paiement

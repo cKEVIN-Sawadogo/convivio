@@ -900,6 +900,50 @@ correspondance du code avec la liste en cache, sans vérifier la signature (il
 n'a pas la clé, et ne doit pas l'avoir). C'est le choix documenté dans
 `scan_admission.py` ; le nouveau format ne l'élargit pas.
 
+### 12.8 — Déposer une photo dans un emplacement (2026-10-28)
+
+**Le dépôt** : `POST /carte/images` réencode (formats JPEG/PNG/WEBP seulement,
+`images_sures`), redresse selon l'EXIF, aplatit la transparence sur blanc,
+plafonne à 2 600 px, range sous `{ev}/carte/<empreinte>.jpg` et renvoie la
+clé. La clé dérive du contenu : déposer deux fois la même photo ne range qu'un
+fichier. **La route ne touche pas au document** : l'éditeur pose la clé dans
+sa copie de travail, et l'enregistrement repasse par `valider` et la garde
+`maj_le`. Plafond de 40 images par événement ; elles partent avec la purge.
+
+**« Ajouter une photo »** dans l'éditeur. Aucun des 64 modèles ne contient
+d'emplacement : sans ce geste, le dépôt aurait été du code qu'aucun
+organisateur ne peut atteindre. L'emplacement entre **au fond de la pile** —
+posé au-dessus, il cacherait sans bruit le texte qu'il recouvre.
+
+**Registre B** : un texte qui chevauche une photo est signalé, avec deux
+messages selon l'ordre d'empilement (« posé dessus, peut devenir illisible » /
+« caché dessous »). Indépendant de l'impression : un nom illisible l'est aussi
+dans WhatsApp.
+
+#### Défauts trouvés en chemin, dont trois en production
+
+- **« Annuler » n'avait jamais fonctionné** depuis le déploiement de l'éditeur.
+  `gesteFini` lisait `baseRef.current` *dans* la fonction de mise à jour de
+  React, exécutée après la remise à `null` : chaque geste empilait `null`, et
+  la première annulation faisait s'effondrer l'éditeur. Trouvé par un test qui
+  rejoue le geste complet dans un DOM simulé (`frontend/tests/editeur/`) — la
+  géométrie testée seule et la compilation ne pouvaient pas le voir.
+- **L'envoi d'un pagne répondait 500 à chaque fois** : la route appelait
+  `storage.write`, qui n'existe dans aucun stockage du projet. Aucun test ne
+  l'envoyait.
+- **Les photos prises en portrait ressortaient couchées** sur les quatre
+  routes d'envoi : le réencodage jetait l'étiquette EXIF « Orientation ».
+- **`npm test` n'exécutait que le test de parité i18n** : les tests de
+  géométrie et du scanner n'avaient jamais tourné en CI. Il découvre désormais
+  tous les fichiers de test (37, contre 2).
+- Sur le chemin du dépôt : `"MPO"` dans la liste des formats faisait lever
+  Pillow, et les routes auraient refusé tous les PNG et WEBP sans trace ;
+  `convert("RGB")` aurait posé les PNG détourés sur du noir. Attrapés par les
+  tests avant la mise en service.
+
+**Ce qui reste du lot photo** : la neuvième structure (A5) qui prévoit
+l'emplacement dès le modèle (2.2).
+
 ## 13. Risques
 
 - **Taille du chantier.** C'est XL, le plus gros du projet à ce jour, et il

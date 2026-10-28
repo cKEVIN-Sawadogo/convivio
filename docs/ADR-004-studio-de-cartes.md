@@ -882,6 +882,24 @@ de porte, et dans `Scanner.jsx` une lecture de `code` avant sa déclaration qui,
 sur un refus du serveur, faisait basculer le scanner en hors-ligne sans rien
 dire.
 
+**Revue de code du même jour, avant commit** — trois défauts de plus :
+
+- `hmac.compare_digest` sur deux `str` lève au premier caractère non ASCII :
+  un QR forgé `{"d":…,"s":"é"}` faisait répondre **500** aux routes de
+  pointage. Présent depuis l'origine du module. Comparaison désormais en octets.
+- La tolérance de casse promettait l'ASCII dans sa docstring sans l'appliquer.
+  PostgreSQL abaisse « É », SQLite non : un code accentué aurait été trouvé en
+  production et pas dans les tests. Appliquée, côté serveur et hors ligne.
+- Aucune borne sur la longueur d'une entrée de scanner : jusqu'à 12 Mo de JSON
+  analysés sur une route publique. Borne à 4 096 caractères (un QR n'en porte
+  pas plus de 2 953). Son premier test passait **sans** la borne — il gardait
+  le refus, pas la protection ; réécrit pour vérifier que rien n'est analysé.
+
+Limite connue, inchangée : hors ligne, le scanner admet sur simple
+correspondance du code avec la liste en cache, sans vérifier la signature (il
+n'a pas la clé, et ne doit pas l'avoir). C'est le choix documenté dans
+`scan_admission.py` ; le nouveau format ne l'élargit pas.
+
 ## 13. Risques
 
 - **Taille du chantier.** C'est XL, le plus gros du projet à ce jour, et il

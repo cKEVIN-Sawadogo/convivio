@@ -118,7 +118,12 @@ def signer(donnees: dict, cle: str) -> str:
 
 def verifier_signature(donnees: dict, signature: str, cle: str) -> bool:
     attendue = signer(donnees, cle)
-    return hmac.compare_digest(signature, attendue)
+    # EN OCTETS, pas en chaînes. `hmac.compare_digest` sur deux `str` lève
+    # TypeError dès qu'un caractère n'est pas ASCII. Un QR forgé
+    # `{"d":{…},"s":"é"}` traversait donc jusqu'ici et faisait répondre 500 aux
+    # routes de pointage, au lieu d'un refus. Trouvé en revue le 2026-10-28 ;
+    # le défaut datait de l'origine du module.
+    return hmac.compare_digest(signature.encode("utf-8"), attendue.encode("utf-8"))
 
 
 def encoder_qr(invite_donnees: dict, cle: str) -> str:

@@ -50,6 +50,13 @@ test("deux codes qui ne diffèrent que par la casse ne sont jamais départagés 
   assert.equal(codeConnu(liste, "AB12"), "AB12", "l'exact reste prioritaire");
 });
 
+test("hors ligne, la tolérance de casse s'arrête à l'ASCII, comme en ligne", () => {
+  // Sinon le même code accentué serait trouvé hors ligne et refusé en ligne.
+  const liste = new Map([["Café-1", {}]]);
+  assert.equal(codeConnu(liste, "CAFÉ-1"), null);
+  assert.equal(codeConnu(liste, "Café-1"), "Café-1");
+});
+
 test("rien en entrée ne fait planter", () => {
   for (const x of [null, undefined, "", "   ", "{", "{\"d\":1}"]) codeDepuisQr(x);
   assert.equal(PREFIXE, "CV1.");

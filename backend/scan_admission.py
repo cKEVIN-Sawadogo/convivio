@@ -53,6 +53,11 @@ SAISI = "saisi"     # code nu, tapé par l'agent — le QR était illisible
 # delà, ce n'est pas un code, c'est autre chose.
 CODE_MAX = 40
 
+# Un QR ne PEUT pas porter plus de 2 953 octets (version 40, correction L).
+# Au-delà, l'entrée ne vient pas d'un QR : on la refuse avant de la parser,
+# plutôt que d'analyser jusqu'à 12 Mo de JSON sur une route publique.
+QR_MAX = 4096
+
 
 class AdmissionRefusee(Exception):
     """Refus explicite. `raison` est destinée à l'agent, en langage humain."""
@@ -101,6 +106,8 @@ def resoudre(brut, cle_hmac):
         raise AdmissionRefusee("Aucun code reçu")
 
     texte = brut.strip()
+    if len(texte) > QR_MAX:
+        raise AdmissionRefusee("QR illisible")
 
     # LA CHARGE COURTE « CV1.<code>.<signature> » (2026-10-28).
     #

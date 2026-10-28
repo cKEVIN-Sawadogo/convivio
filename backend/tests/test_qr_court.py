@@ -175,18 +175,23 @@ def test_les_cartons_du_studio_portent_le_nouveau_format(monkeypatch):
 
 
 def test_le_moteur_historique_porte_le_nouveau_format(monkeypatch):
+    """Les douze événements d'avant le studio génèrent encore par ce moteur.
+
+    Aucun `try/except` ici : la première version en avait un, « on ne teste
+    que la charge ». Il aurait aussi avalé une génération cassée — un test qui
+    ne peut pas voir le moteur tomber ne garde que la moitié de ce qu'il
+    prétend garder. On espionne le vrai dessin du QR, on ne le remplace pas.
+    """
     import invitations
     capture = []
+    vrai = invitations._qr_image
     monkeypatch.setattr(invitations, "_qr_image",
-                        lambda charge, *a, **k: capture.append(charge) or
-                        __import__("PIL.Image", fromlist=["Image"]).new("RGB", (10, 10)))
-    try:
-        invitations.generer_images(
-            {"nom_marie": "A", "nom_mariee": "B", "theme": next(iter(invitations.THEMES))},
-            {"code": "a3f91c0d", "nom": "X", "prenom": "Y"}, CLE)
-    except Exception:
-        pass   # on ne teste que la charge confiée au dessin du QR
-    assert capture and capture[0] == qs.charge_invite("a3f91c0d", CLE)
+                        lambda charge, *a, **k: capture.append(charge) or vrai(charge, *a, **k))
+    sorties = invitations.generer_images(
+        {"nom_marie": "A", "nom_mariee": "B", "theme": next(iter(invitations.THEMES))},
+        {"code": "a3f91c0d", "nom": "X", "prenom": "Y"}, CLE)
+    assert sorties.get("recto"), "le moteur historique n'a rien produit"
+    assert capture == [qs.charge_invite("a3f91c0d", CLE)]
 
 
 # --- 4. Le gain annoncé existe ----------------------------------------------
@@ -315,3 +320,56 @@ def test_la_tolerance_ne_traverse_pas_les_evenements(client):
     v = client.post(f"/api/evenements/{ev2}/verifier-qr", headers=h1,
                     json={"qr": code.upper()}).get_json()
     assert v["autorise"] is False
+
+
+# --- Trouvés en revue (2026-10-28) ------------------------------------------
+
+@pytest.mark.parametrize("forge", ['{"d":{"c":"A1"},"s":"é"}', '{"d":{"c":"A1"},"s":"ÿ中"}'])
+def test_une_signature_non_ascii_est_refusee_et_ne_fait_pas_tomber_la_route(forge):
+    """`hmac.compare_digest` sur deux chaînes lève TypeError au premier
+    caractère non ASCII. Ce QR forgé faisait répondre 500 aux routes de
+    pointage — le défaut datait de l'origine du module."""
+    assert qs.decoder_qr(forge, CLE)["valide"] is False
+    with pytest.raises(sa.AdmissionRefusee):
+        sa.resoudre(forge, CLE)
+
+
+def test_la_route_repond_un_refus_pas_un_500(client):
+    ev, h, _ = _evenement_avec_invite(client, "revue-500@test.com")
+    r = client.post(f"/api/evenements/{ev}/verifier-qr", headers=h,
+                    json={"qr": '{"d":{"c":"a3f91c0d"},"s":"é"}'})
+    assert r.status_code == 200 and r.get_json()["autorise"] is False
+
+
+def test_une_entree_plus_longue_qu_un_qr_n_est_pas_analysee(monkeypatch):
+    """Un QR ne porte pas plus de 2 953 octets. Au-delà, l'entrée ne vient pas
+    d'un QR : refusée AVANT tout parsing.
+
+    La première version de ce test vérifiait seulement le refus — et passait
+    sans la borne, parce que l'entrée géante finissait refusée quand même,
+    après avoir été analysée. Elle gardait le résultat, pas la protection. On
+    mesure donc ce que la borne protège : que rien ne soit parsé.
+    """
+    appels = []
+    monkeypatch.setattr(sa.json, "loads", lambda *a, **k: appels.append("json") or {})
+    monkeypatch.setattr(sa.qr_signing, "decoder_qr",
+                        lambda *a, **k: appels.append("qr") or {"valide": False, "erreur": "x"})
+    for geant in ("{" + " " * (sa.QR_MAX + 1) + "}", qs.PREFIXE + "x" * sa.QR_MAX):
+        with pytest.raises(sa.AdmissionRefusee):
+            sa.resoudre(geant, CLE)
+    assert appels == [], f"l'entrée géante a été analysée : {appels}"
+
+
+def test_la_tolerance_de_casse_s_arrete_a_l_ascii(client):
+    """La docstring promettait l'ASCII, le code ne le faisait pas : PostgreSQL
+    abaisse « É », SQLite non. Le même code aurait été trouvé en production et
+    pas dans les tests — un comportement que la suite ne pouvait pas voir."""
+    r = client.post("/api/auth/inscription", json={"email": "revue-ascii@test.com",
+                                                  "mot_de_passe": "motdepasse123"})
+    h = {"Authorization": f"Bearer {r.get_json()['jeton']}"}
+    ev = client.post("/api/evenements", headers=h, json={}).get_json()["id"]
+    client.post(f"/api/evenements/{ev}/invites", headers=h, json={"nom": "Z", "code": "Café-1"})
+    v = client.post(f"/api/evenements/{ev}/verifier-qr", headers=h, json={"qr": "CAFÉ-1"}).get_json()
+    assert v["autorise"] is False
+    v = client.post(f"/api/evenements/{ev}/verifier-qr", headers=h, json={"qr": "Café-1"}).get_json()
+    assert v["autorise"] is True

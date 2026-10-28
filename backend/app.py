@@ -3339,6 +3339,11 @@ def _invite_a_la_porte(session, evenement_id, code):
         Invite.evenement_id == evenement_id, Invite.code == code))
     if exact:
         return exact, None
+    if not code.isascii():
+        # La docstring le promettait, le code ne le faisait pas (revue du
+        # 2026-10-28) : Python et PostgreSQL abaissent « É », SQLite non. Le
+        # même code aurait été trouvé en production et pas dans les tests.
+        return None, "Invite inconnu"
     candidats = session.scalars(_select(Invite).where(
         Invite.evenement_id == evenement_id,
         _func.lower(Invite.code) == code.lower()).limit(2)).all()

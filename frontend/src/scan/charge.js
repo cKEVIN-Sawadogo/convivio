@@ -34,6 +34,9 @@ const LONGUEUR_SIGNATURE = 16;
 export function codeConnu(liste, code) {
   if (!liste || !code) return null;
   if (liste.has(code)) return code;
+  // ASCII seulement, comme le serveur : hors ligne et en ligne doivent
+  // trouver les mêmes invités. Un code accentué se trouve par l'exact.
+  if (!/^[\x00-\x7F]*$/.test(code)) return null;
   const bas = code.toLowerCase();
   let trouve = null;
   for (const k of liste.keys()) {

@@ -16,6 +16,30 @@ services:
       timeout: 5s
       retries: 10
 
+  # REDIS — le stockage des compteurs de limitation de débit.
+  #
+  # Il manquait, et le backend refusait de démarrer :
+  #
+  #     RuntimeError: RATE_LIMIT_STORAGE_URI est obligatoire en production
+  #
+  # Le garde-fou (ARCH-02) a raison : avec deux workers et des compteurs en
+  # mémoire, chacun tient les siens et toutes les limites deviennent deux fois
+  # trop laxistes — y compris l'anti-force-brute de la connexion. Il existe une
+  # échappatoire, `ALLOW_MEMORY_RATE_LIMIT=1`, et c'est précisément celle qu'il
+  # ne faut PAS prendre ici : on éprouverait en local des limites qui ne sont
+  # pas celles de la production, et un 429 qui n'arrive jamais chez soi est un
+  # 429 qu'on découvre chez l'organisateur.
+  redis:
+    image: redis:7-alpine
+    # Aucune persistance : ce ne sont que des compteurs à durée de vie courte.
+    # Les perdre au redémarrage remet les limites à zéro, sans conséquence.
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
   backend:
     build:
       # Contexte à la racine : le backend a besoin de `polices/`,
@@ -24,6 +48,7 @@ services:
       dockerfile: backend/Dockerfile
     environment:
       APP_ENV: production
+      RATE_LIMIT_STORAGE_URI: ${RATE_LIMIT_STORAGE_URI:-redis://redis:6379}
       DATABASE_URL: postgresql://mariage:${DB_PASSWORD:-mariage_dev}@db:5432/mariage
       APP_SECRET_KEY: ${APP_SECRET_KEY:-change-moi-en-prod}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-http://localhost:8080}
@@ -38,16 +63,107 @@ services:
       S3_REGION: ${S3_REGION:-auto}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
+      # Le service de rendu. ABSENT DE CE FICHIER JUSQU'AU 2026-09-09 : le
+      # studio est le seul chemin vers une carte depuis §12.4, et en
+      # développement il répondait 503 sur chaque aperçu. On ne pouvait donc
+      # pas voir sa propre carte en local — ni, à plus forte raison, éprouver
+      # l'éditeur d'objets. Un environnement de développement qui ne sait pas
+      # rendre la fonctionnalité centrale du produit n'en est pas un.
+      URL_RENDU: ${URL_RENDU:-http://rendu:5001}
     volumes:
       - storage_data:/data/storage
+    # Le backend est le SEUL à joindre le rendu : il siège sur les deux
+    # réseaux, le rendu sur un seul.
+    networks:
+      - default
+      - rendu_net
     depends_on:
       db:
         condition: service_healthy
-    # Applique les migrations Alembic puis lance gunicorn
-    command: >
-      sh -c "alembic upgrade head &&
-             gunicorn 'app:create_app()' --bind 0.0.0.0:5000 --workers 2 --timeout 120
-             --access-logfile - --error-logfile - --capture-output --log-level info"
+      redis:
+        condition: service_healthy
+      # `service_started`, et surtout PAS `service_healthy` : le backend ne
+      # doit pas dépendre du rendu pour se lever. Un service de rendu mort
+      # donne des 503 sur le studio, jamais un backend qui refuse de démarrer —
+      # c'est le couplage vérifié en ADR-004 §12.4, et il est devenu critique
+      # depuis que le studio est le seul chemin vers une carte.
+      rendu:
+        condition: service_started
+    # Applique les migrations Alembic puis lance gunicorn.
+    #
+    # FORME LISTE, ET PAS UN REPLI YAML `>`. C'était écrit ainsi :
+    #
+    #     command: >
+    #       sh -c "alembic upgrade head &&
+    #              gunicorn ... --timeout 120
+    #              --access-logfile - ..."
+    #
+    # Le repli `>` ne joint par des espaces que les lignes de MÊME
+    # indentation ; une ligne plus indentée conserve son retour à la ligne.
+    # `sh` recevait donc trois commandes au lieu d'une, tentait d'exécuter
+    # `--access-logfile` et sortait en 127. La production utilisait déjà la
+    # forme liste et n'a jamais connu ce défaut — le développement était le
+    # seul à le porter, ce qui est la pire répartition possible.
+    #
+    # `exec` : sans lui, `sh` reste le processus 1 et gunicorn son enfant.
+    # Ctrl-C et `docker compose stop` s'arrêtent alors au shell, gunicorn ne
+    # reçoit jamais son signal, et Docker finit par le tuer au bout de dix
+    # secondes — une requête en cours meurt à chaque redémarrage.
+    command:
+      - sh
+      - -c
+      - >-
+        alembic upgrade head &&
+        exec gunicorn 'app:create_app()' --bind 0.0.0.0:5000 --workers 2
+        --timeout 120 --access-logfile - --error-logfile - --capture-output
+        --log-level info
+
+  # LE SERVICE DE RENDU — mêmes garde-fous qu'en production, et c'est le point.
+  #
+  # Un développement plus permissif que la production apprend des habitudes qui
+  # cassent au déploiement : on éprouve une carte qui charge une image distante
+  # ici, et elle est refusée là-bas. Les cinq règles de l'ADR-004 §2.1
+  # s'appliquent donc à l'identique — réseau interne, système de fichiers en
+  # lecture seule, aucune capacité, mémoire bornée.
+  #
+  # Seule différence assumée : pas de `restart: unless-stopped`. En
+  # développement, un service qui tombe doit rester tombé pour qu'on lise la
+  # raison, pas redémarrer en boucle en effaçant sa propre trace.
+  rendu:
+    build:
+      # Contexte à la racine : l'image a besoin de `rendu/` ET de `polices/`,
+      # la source unique partagée avec le backend. Deux listes de polices
+      # tenues à part dériveraient, et une police autorisée d'un côté mais
+      # absente de l'autre fait retomber fabric sur une autre fonte — en
+      # silence. Le rendu cesserait alors de correspondre à ce qui a été validé.
+      context: .
+      dockerfile: rendu/Dockerfile
+    # Aucun port publié, même en local : le rendu n'a rien à dire au navigateur.
+    expose:
+      - "5001"
+    # ⚠ L'ISOLEMENT TIENT À CETTE LIGNE. `rendu_net` est déclaré `internal` en
+    # bas de fichier : aucune route vers l'extérieur. Un service de rendu
+    # capable d'aller chercher une image est un service dont on ne contrôle
+    # plus les requêtes sortantes (SSRF) — et il mange des documents écrits par
+    # les organisateurs. L'ajouter au réseau par défaut « juste pour déboguer »
+    # lui rendrait Internet, et la garantie tomberait sans qu'aucun test ne le
+    # dise.
+    networks:
+      - rendu_net
+    read_only: true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    mem_limit: 768m
+    pids_limit: 256
+    environment:
+      PORT: "5001"
+      DOSSIER_POLICES: /app/polices
+      MAX_OCTETS: "8388608"
+      DELAI_MS: "20000"
 
   frontend:
     build:
@@ -58,6 +174,14 @@ services:
       - "8080:80"
     depends_on:
       - backend
+
+networks:
+  default:
+  # `internal: true` = pas de passerelle, donc pas de sortie vers Internet.
+  # C'est une propriété du réseau Docker, pas une règle applicative : elle
+  # tient même si le code du service se met un jour à vouloir sortir.
+  rendu_net:
+    internal: true
 
 volumes:
   db_data:

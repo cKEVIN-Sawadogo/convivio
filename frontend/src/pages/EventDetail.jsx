@@ -30,6 +30,7 @@ import ImportInvites from "../components/ImportInvites";
 import ReprendreInvites from "../components/ReprendreInvites";
 import AnimatedNumber from "../components/AnimatedNumber";
 import LieuPicker from "../components/LieuPicker";
+import { grilleTarifaire, formaterPrix, plan as planDe } from "../tarifs";
 import GaleriePanel from "../components/GaleriePanel";
 import BenedictionsPanel from "../components/BenedictionsPanel";
 import CotesPanel from "../components/CotesPanel";
@@ -45,12 +46,12 @@ import { useT } from "../i18n";
 // autant que la bibliothèque, et le mode n'existe plus (ADR-004 §11). Les
 // paliers sont ceux de MODELES_CARTE.md §4 — le socle est inclus partout, y
 // compris dans le plan gratuit ; ce qui se paie est la collection Signature.
-const PLANS = [
-  { id: "essentiel", nom: "Essentiel", prix: "20 000 FCFA", reco: false,
-    features: ["Jusqu'à 150 invités", "Les 64 modèles du socle", "QR sécurisé", "Pointage le jour J"] },
-  { id: "prestige", nom: "Prestige", prix: "49 000 FCFA", reco: true,
-    features: ["Invités illimités", "Collection Signature", "QR sécurisé", "Pointage + support"] },
-];
+//
+// La constante `PLANS` qui vivait ici a été retirée : plus personne ne
+// l'appelait depuis que `plansI18n` existe, et elle portait « 20 000 FCFA » et
+// « 49 000 FCFA » en dur, en français, quelle que soit la devise et la langue.
+// Du code mort qui affirme un prix est pire que du code mort tout court : on
+// le recopie un jour en croyant qu'il fait autorité.
 
 export default function EventDetail() {
   const { t } = useT();
@@ -823,7 +824,15 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
 }
 
 function OngletPaiement({ id, ev, onChange, onNext }) {
-  const { t } = useT();
+  const { t, langue } = useT();
+  // La grille tarifaire du serveur. Un seul appel par session, partagé avec
+  // la page d'accueil (le module mémorise la promesse).
+  const [grille, setGrille] = useState(null);
+  useEffect(() => {
+    let vivant = true;
+    grilleTarifaire().then((g) => vivant && setGrille(g));
+    return () => { vivant = false; };
+  }, []);
   const [err, setErr] = useState("");
   const [charge, setCharge] = useState("");
 
@@ -848,12 +857,24 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
     } catch (e) { setErr(e.message); setCharge(""); }
   };
 
-  const devise = ev?.devise || "CAD";
-  const PRIX = {
-    XOF: { essentiel: "20 000 FCFA", prestige: "49 000 FCFA" },
-    CAD: { essentiel: "39 $CA", prestige: "99 $CA" },
+  // LE PRIX VIENT DU SERVEUR, PAS D'UNE TABLE RECOPIÉE.
+  //
+  // Il y avait ici une grille écrite à la main, qui devait rester d'accord
+  // avec `config.TARIFS_PAR_DEVISE` par la seule bonne volonté de qui la
+  // modifierait. C'est l'écran où l'on appuie sur « Payer » : l'écart entre
+  // le prix annoncé et le prix débité s'y voit immédiatement, et coûte la
+  // confiance. Voir src/tarifs.js.
+  //
+  // Ici, contrairement à la page d'accueil, aucune devinette : la devise est
+  // celle de l'événement, et c'est elle que le serveur facturera.
+  const devise = (ev?.devise || grille?.devise_defaut || "CAD").toUpperCase();
+  const prixAffiche = (planId) => {
+    const p = grille && planDe(grille, planId);
+    // Tant que la grille n'est pas là, un cadratin plutôt qu'un chiffre : on
+    // n'annonce pas un prix qu'on devra corriger sous les yeux de qui paie.
+    if (!p || p.prix[devise] == null) return "—";
+    return formaterPrix(p.prix[devise], devise, langue);
   };
-  const prixAffiche = (planId) => (PRIX[devise] || PRIX.CAD)[planId];
 
   const plansI18n = [
     { id: "essentiel", nom: t("dash.planEssentiel"), reco: false,

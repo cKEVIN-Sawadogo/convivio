@@ -96,6 +96,12 @@ export const api = {
   carteFormat: (id, largeur_mm, hauteur_mm) =>
     req("POST", `/api/evenements/${id}/carte/format`, { largeur_mm, hauteur_mm }),
   carteSupprimer: (id) => req("DELETE", `/api/evenements/${id}/carte?confirmer=1`),
+  // `maj_le` est l'horodatage que l'éditeur croit avoir en main. Périmé, le
+  // serveur répond 409 plutôt que d'écraser : deux onglets ouverts sur la même
+  // carte, c'est un cas normal, pas une bizarrerie — et l'un des deux ne doit
+  // pas effacer le travail de l'autre en silence.
+  carteEnregistrer: (id, document, maj_le) =>
+    req("PUT", `/api/evenements/${id}/carte`, { document, maj_le }),
   // Stats & paiement
   statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
   payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),
@@ -121,6 +127,13 @@ export function envoyerContact(message) {
   return reqPublic("POST", "/api/contact", message);
 }
 
+// La grille tarifaire telle que le serveur la FACTURE. Publique, sans jeton :
+// on décide d'un prix avant d'avoir un compte. Voir src/tarifs.js, qui est le
+// seul appelant — les pages ne parlent pas à cette route directement.
+export function lireTarifs() {
+  return reqPublic("GET", "/api/tarifs");
+}
+
 // L'aperçu du studio : un POST qui rend une IMAGE, pas du JSON.
 //
 // Et il rapporte `X-Ajustements` — ce que l'ajustement du texte a dû faire pour
@@ -138,12 +151,30 @@ export async function carteApercu(eventId, corps = {}) {
     const d = await res.json().catch(() => ({}));
     throw new Error(d.erreur || `Aperçu indisponible (${res.status})`);
   }
-  let ajustements = [];
-  const entete = res.headers.get("X-Ajustements");
-  if (entete) {
-    try { ajustements = JSON.parse(atob(entete)); } catch { /* illisible : on n'en fait rien */ }
+  return {
+    url: URL.createObjectURL(await res.blob()),
+    ajustements: _enTete(res, "X-Ajustements"),
+    // Registre B : ce qui s'enregistre mais s'imprimera mal. L'éditeur le
+    // montre PENDANT qu'on compose ; après coup, ça ne sert plus à rien.
+    avertissements: _enTete(res, "X-Avertissements"),
+  };
+}
+
+// Les deux en-têtes voyagent en JSON encodé en base64, et pour une raison :
+// un en-tête HTTP est du latin-1 sans retour à la ligne. Ces messages portent
+// des accents et décrivent un document que l'organisateur a écrit — posés en
+// clair, le premier accent casse et un `\r\n` découperait la réponse en deux.
+function _enTete(res, nom) {
+  const brut = res.headers.get(nom);
+  if (!brut) return [];
+  try {
+    // `atob` rend du latin-1 : sans ce détour, « rétrécir » revient en
+    // « rÃ©trÃ©cir ». C'est le décodage UTF-8 qui manque.
+    const octets = Uint8Array.from(atob(brut), (c) => c.charCodeAt(0));
+    return JSON.parse(new TextDecoder().decode(octets));
+  } catch {
+    return [];   // illisible : on n'en fait rien, on ne casse pas l'aperçu
   }
-  return { url: URL.createObjectURL(await res.blob()), ajustements };
 }
 
 // --- Envois multipart (photo, import de fichier) ---

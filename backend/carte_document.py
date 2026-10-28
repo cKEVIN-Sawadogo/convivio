@@ -402,10 +402,41 @@ def _valider_texte(o, ou):
 
 
 def _valider_image(o, ou, prefixe_autorise):
+    """Valide un objet image — ou un EMPLACEMENT VIDE, qui est le cas neuf.
+
+    `cle: ""` = « une photo viendra ici, mais pas encore »
+    ------------------------------------------------------
+    Ajouté le 2026-09-09 (STRUCTURES_ET_HABILLAGES §5.5, étape 1). Sans lui,
+    une structure ne pouvait contenir AUCUN objet image : un modèle est partagé
+    entre tous les événements, il ne peut donc référencer aucune clé, et une
+    clé était obligatoire. La neuvième structure — celle à photo, la plus
+    demandée : « je veux une carte avec notre photo » — était inécrivable.
+
+    UN EMPLACEMENT VIDE N'EST NI VALIDE-ET-BON, NI INVALIDE. Il est
+    INCOMPLET, et c'est un troisième état :
+
+      · registre A  → refusé ici même (le QR recouvert) ;
+      · registre B  → signalé par `avertissements` (les déliés trop fins) ;
+      · incomplet   → accepté ici, MONTRÉ dans l'aperçu, et il BLOQUE la
+                      génération (`emplacements_vides`, plus bas).
+
+    Refuser à l'enregistrement serait absurde : on ne peut pas exiger la photo
+    avant que la carte existe. Laisser passer à la génération le serait
+    davantage — trois cents cartes chez les invités avec un trou à la place de
+    la photo du couple ne sont pas un résultat dégradé mais un résultat faux,
+    et une fois parties, ça ne se rattrape pas.
+    """
     cle = o.get("cle")
-    if not isinstance(cle, str) or not cle:
+    if not isinstance(cle, str):
         raise DocumentInvalide(f"{ou}.cle : clé de stockage attendue")
     o["cle"] = cle
+    if not cle:
+        # Emplacement vide : il n'y a rien à cadrer, mais les bornes de
+        # cadrage sont tout de même posées à leurs valeurs par défaut. Le
+        # jour où la photo arrive, l'objet est déjà complet — et surtout,
+        # `_epurer` ne trouve pas de champ à demi validé qui traînerait.
+        _valider_cadrage(o, ou)
+        return
     if "://" in cle:
         # Une image distante dans un rendu SERVEUR, c'est une requête sortante
         # depuis notre infrastructure, déclenchée par un utilisateur : SSRF et
@@ -415,6 +446,11 @@ def _valider_image(o, ou, prefixe_autorise):
         # Sans ce contrôle, un organisateur lit la photo d'un autre mariage en
         # devinant un identifiant, et la révèle à 300 invités.
         raise DocumentInvalide(f"{ou}.cle : image hors de cet événement")
+    _valider_cadrage(o, ou)
+
+
+def _valider_cadrage(o, ou):
+    """Les bornes de cadrage, posées qu'il y ait une photo ou non."""
     o["cadrage"] = _choix(o.get("cadrage", "couvrir"), f"{ou}.cadrage", CADRAGES)
     o["zoom"] = _nombre(o.get("zoom", 1), f"{ou}.zoom", 0.1, 10)
     o["decalage_x"] = _nombre(o.get("decalage_x", 50), f"{ou}.decalage_x", 0, 100)
@@ -903,6 +939,32 @@ def interieur_ornement(identifiant, x, y, largeur, hauteur,
         "largeur": libre["largeur"] * vl * kx,
         "hauteur": libre["hauteur"] * vh * ky,
     }
+
+
+def emplacements_vides(doc):
+    """Les emplacements de photo qui attendent encore leur image.
+
+    LE TROISIÈME ÉTAT DU VOCABULAIRE. `valider` tient le registre A (refusé),
+    `avertissements` tient le registre B (signalé, mais ça s'enregistre et ça
+    s'imprime). Ici : l'INCOMPLET — ça s'enregistre, ça se montre à l'aperçu,
+    et ça bloque la génération.
+
+    Pourquoi une fonction et pas un drapeau sur le document : la réponse doit
+    se RECALCULER à chaque lecture. Un booléen posé au moment de la sauvegarde
+    resterait vrai après le téléversement de la photo, ou faux après sa
+    suppression — et ce genre de champ dérive toujours du côté permissif.
+
+    Renvoie une liste de `{face, objet, largeur, hauteur}` — assez pour que
+    l'éditeur pointe l'emplacement à l'écran plutôt que de dire « il manque
+    une photo quelque part ».
+    """
+    trous = []
+    for face, contenu in doc["faces"].items():
+        for i, o in enumerate(contenu["objets"]):
+            if o["t"] == "image" and not o.get("cle"):
+                trous.append({"face": face, "objet": i,
+                              "largeur": o["largeur"], "hauteur": o["hauteur"]})
+    return trous
 
 
 def avertissements(doc, pour_impression=True):

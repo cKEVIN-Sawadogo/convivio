@@ -38,7 +38,52 @@ export class ConversionImpossible extends Error {}
  * jamais rien chercher nulle part — c'est ce qui rend le confinement réel et
  * pas décoratif.
  */
+/**
+ * L'ATTENTE — ce qu'un emplacement de photo VIDE devient à l'écran.
+ *
+ * `cle: ''` veut dire « une photo viendra ici, mais pas encore »
+ * (STRUCTURES_ET_HABILLAGES §5.5, étape 2). Trois façons de le rendre, et deux
+ * sont mauvaises :
+ *
+ *   · NE RIEN DESSINER laisse un trou dans la composition. Ça se lit comme une
+ *     panne de rendu, et l'organisateur n'apprend jamais que l'emplacement
+ *     existait — il croit avoir choisi un modèle raté.
+ *   · UN APLAT UNI se lit comme un choix de design. On le laisse tel quel, et
+ *     il part chez trois cents invités.
+ *   · UNE HACHURE ne ressemble à rien de fini. C'est tout l'intérêt : elle dit
+ *     « il manque quelque chose ici, et c'est prévu », sans qu'on ait à
+ *     l'expliquer.
+ *
+ * Cette hachure ne peut apparaître QUE dans un aperçu : la génération refuse
+ * une carte incomplète côté Python. Et si ce refus tombait un jour, elle
+ * partirait sur les cartes — visible, donc réparable. Une photo par défaut,
+ * elle, serait passée inaperçue jusqu'à la boîte aux lettres.
+ */
+function emplacementVide(o, ppp) {
+  const l = mmEnPx(o.largeur, ppp);
+  const h = mmEnPx(o.hauteur, ppp);
+  // Le pas suit la résolution : à 150 ppp comme à 300, la hachure garde le
+  // même aspect sur le papier. Un pas en pixels fixes deviendrait un aplat
+  // à haute résolution et des rayures larges à basse.
+  const pas = mmEnPx(3, ppp);
+  return {
+    type: '_emplacement_vide',
+    left: mmEnPx(o.x, ppp),
+    top: mmEnPx(o.y, ppp),
+    width: l,
+    height: h,
+    angle: o.rotation ?? 0,
+    _hachure: { pas, epaisseur: Math.max(1, mmEnPx(0.3, ppp)) },
+    objectCaching: false,
+  };
+}
+
 function objetImage(o, ppp, images) {
+  // L'emplacement vide se traite AVANT la recherche de la source : il n'a
+  // aucune clé, donc rien à chercher, et lever ici ferait échouer tout
+  // l'aperçu d'une carte parfaitement enregistrable.
+  if (!o.cle) return emplacementVide(o, ppp);
+
   const src = images[o.cle];
   if (!src) {
     throw new ConversionImpossible(
@@ -504,6 +549,62 @@ export function ajusterImage(objetFabric, boite) {
  * a des courbes ovalisees et des traits d'epaisseur inegale. Mieux vaut une
  * marge que des cercles ecrases.
  */
+/**
+ * Instancie l'attente d'un emplacement de photo vide.
+ *
+ * Même contrat que `instancierOrnement` : les CLASSES fabric arrivent par
+ * l'appelant. Ce module ne les importe pas — il doit rester chargeable dans
+ * un navigateur qui n'a pas `fabric/node`, et cette règle est ce qui garantit
+ * qu'il reste testable sans serveur.
+ *
+ * Le dessin : un cadre pointillé, et des diagonales à 45°. Rien d'esthétique,
+ * et c'est voulu — une attente qui ferait joli serait laissée en place.
+ */
+export function instancierEmplacementVide(outils, spec) {
+  const { Rect, Line, Group } = outils;
+  if (!Rect || !Line || !Group) {
+    throw new ConversionImpossible(
+      'classes fabric manquantes : le service doit fournir { Rect, Line, Group }');
+  }
+  const { width: L, height: H } = spec;
+  const { pas, epaisseur } = spec._hachure;
+  const encre = '#9AA0A6';
+
+  const traits = [];
+  // Diagonales à 45° : on balaie de -H à L pour que les coins soient couverts.
+  for (let d = -H; d < L; d += pas) {
+    const x1 = Math.max(d, 0);
+    const y1 = Math.max(-d, 0);
+    const x2 = Math.min(d + H, L);
+    const y2 = Math.min(L - d, H);
+    traits.push(new Line([x1, y1, x2, y2], {
+      stroke: encre, strokeWidth: epaisseur, opacity: 0.35,
+      selectable: false, evented: false,
+    }));
+  }
+  // Le cadre par-dessus la hachure : il ferme la forme et dit où s'arrête
+  // l'emplacement, ce que des diagonales seules ne disent pas.
+  traits.push(new Rect({
+    left: 0, top: 0, width: L, height: H,
+    fill: 'transparent', stroke: encre, strokeWidth: epaisseur * 2,
+    strokeDashArray: [pas / 2, pas / 2],
+    selectable: false, evented: false,
+  }));
+
+  const groupe = new Group(traits, {
+    originX: 'left', originY: 'top',
+    left: spec.left, top: spec.top,
+    angle: spec.angle || 0,
+    selectable: false, evented: false, objectCaching: false,
+  });
+  // Le groupe est cadré sur son contenu, qui peut déborder d'un demi-trait :
+  // on le force à la boîte du document, sinon un emplacement de 40 mm en
+  // occuperait 40,3 et l'aperçu mentirait d'un tiers de millimètre.
+  groupe.set({ width: L, height: H, left: spec.left, top: spec.top });
+  return groupe;
+}
+
+
 export async function instancierOrnement(outils, boite, svg) {
   const { charger, grouper } = outils;
   if (typeof charger !== 'function' || typeof grouper !== 'function') {

@@ -49,6 +49,9 @@ import GalerieModeles from "../components/GalerieModeles";
 import SectionContact from "../components/SectionContact";
 import SelecteurHabillage from "../components/SelecteurHabillage";
 import { PALETTES, Filet, Coins, Chiffre, TitreSection, boutonFilet } from "../components/marque";
+import {
+  grilleTarifaire, deviseDuVisiteur, formaterPrixEnParts, plan as planDe,
+} from "../tarifs";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
 import ArrowForwardIcon from "@mui/icons-material/ArrowForward";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
@@ -81,8 +84,28 @@ function Apparait({ children, delai = 0, sx }) {
 }
 
 export default function Landing() {
-  const { t, dir } = useT();
+  const { t, dir, langue } = useT();
   const themeClair = useMemo(() => makeTheme("light", dir), [dir]);
+
+  // --- Les tarifs viennent du SERVEUR -------------------------------------
+  //
+  // Ils étaient écrits en dur ici : « 39 », « 99 », mention « CAD ». Le
+  // serveur, lui, facture 20 000 FCFA à un événement en XOF — et la
+  // production tourne en XOF par défaut. Un visiteur de Ouagadougou lisait
+  // donc un prix qu'il n'aurait jamais payé. Voir src/tarifs.js.
+  const [grille, setGrille] = useState(null);
+  const [devise, setDevise] = useState(null);
+  useEffect(() => {
+    let vivant = true;
+    grilleTarifaire().then((g) => {
+      if (!vivant) return;
+      setGrille(g);
+      // Devinée au fuseau horaire, pas à la langue : on peut lire en français
+      // depuis Chicoutimi comme depuis Ouagadougou. Le visiteur peut changer.
+      setDevise((d) => d || deviseDuVisiteur(g));
+    });
+    return () => { vivant = false; };
+  }, []);
 
   const REASSURANCE = [
     { icon: <LockIcon />, texte: t("landing.reassure.pay") },
@@ -90,11 +113,31 @@ export default function Landing() {
     { icon: <PriceCheckIcon />, texte: t("landing.reassure.nofees") },
     { icon: <CheckCircleIcon />, texte: t("landing.reassure.law") },
   ];
+  // Les trois plans, prix et quotas venus de l'API. Tant qu'elle n'a pas
+  // répondu, `grille` est nul et la colonne du prix reste vide plutôt que
+  // d'afficher un chiffre qu'il faudrait ensuite corriger sous les yeux du
+  // visiteur — voir le trait d'attente dans le rendu.
   const PLANS = [
-    { nom: t("plan.free.name"), prix: "0", detail: t("plan.free.detail"), reco: false, pts: t("plan.free.pts") },
-    { nom: t("plan.essential.name"), prix: "39", detail: t("plan.essential.detail"), reco: true, pts: t("plan.essential.pts") },
-    { nom: t("plan.prestige.name"), prix: "99", detail: t("plan.prestige.detail"), reco: false, pts: t("plan.prestige.pts") },
-  ];
+    { id: "gratuit", nom: t("plan.free.name"), cle: "plan.free", reco: false, pts: t("plan.free.pts") },
+    { id: "essentiel", nom: t("plan.essential.name"), cle: "plan.essential", reco: true, pts: t("plan.essential.pts") },
+    { id: "prestige", nom: t("plan.prestige.name"), cle: "plan.prestige", reco: false, pts: t("plan.prestige.pts") },
+  ].map((p) => {
+    const d = grille && devise ? planDe(grille, p.id) : null;
+    return {
+      ...p,
+      quota: d?.quota,
+      montant: d ? formaterPrixEnParts(d.prix[devise], devise, langue) : null,
+      detail: t(`${p.cle}.detail`, d ? { n: d.quota.toLocaleString(langue) } : undefined),
+      // `pts` est un TABLEAU dans les six dictionnaires. Le code faisait
+      // `String(pts).split("|")` : un tableau converti en chaîne donne
+      // « a,b,c », que le découpage sur « | » ne coupe pas — les quatre
+      // avantages s'affichaient sur une seule ligne, séparés par des
+      // virgules. On accepte les deux formes, pour qu'un dictionnaire
+      // écrit avec des barres verticales ne casse rien non plus.
+      pts: (Array.isArray(p.pts) ? p.pts : String(p.pts).split("|"))
+        .map((x) => (d ? String(x).split("{n}").join(d.quota.toLocaleString(langue)) : String(x))),
+    };
+  });
   const ETAPES = ["1", "2", "3", "4"].map((n) => ({
     n: `0${n}`, t: t(`home.trip.${n}.t`), d: t(`home.trip.${n}.d`),
   }));
@@ -428,6 +471,39 @@ export default function Landing() {
                             maxWidth: 620, mx: "auto", fontSize: 15 }}>
             {t("landing.pricing.note")}
           </Typography>
+
+          {/* LE CHOIX DE LA DEVISE.
+              Deviné au fuseau horaire, mais une devinette n'est pas une
+              certitude : quelqu'un en voyage, ou derrière un VPN, doit
+              pouvoir rétablir la vérité d'un clic. Deux mots séparés d'un
+              filet vertical — le geste du produit, pas un menu déroulant.
+              Les libellés sortent d'`Intl` : aucune chaîne à traduire. */}
+          {grille && devise && grille.devises.length > 1 && (
+            <Stack direction="row" justifyContent="center" alignItems="center"
+                   spacing={2} sx={{ mt: 3.5 }}>
+              {grille.devises.map((d, i) => (
+                <Stack key={d} direction="row" alignItems="center" spacing={2}>
+                  {i > 0 && <Box aria-hidden sx={{ width: "1px", height: 14,
+                                                   bgcolor: `${P.feuille_tendre.encre}33` }} />}
+                  <Box component="button" type="button" onClick={() => setDevise(d)}
+                       aria-pressed={d === devise}
+                       sx={{
+                         border: 0, background: "none", cursor: "pointer", p: 0,
+                         font: "inherit", fontSize: 13.5, letterSpacing: ".04em",
+                         color: d === devise ? P.feuille_tendre.encre : P.feuille_tendre.douce,
+                         fontWeight: d === devise ? 700 : 500,
+                         borderBottom: `1px solid ${d === devise
+                           ? P.feuille_tendre.filet : "transparent"}`,
+                         pb: .4, transition: "color .2s, border-color .2s",
+                         "&:hover": { color: P.feuille_tendre.encre },
+                       }}>
+                    {formaterPrixEnParts(0, d, langue).symbole}
+                  </Box>
+                </Stack>
+              ))}
+            </Stack>
+          )}
+
           <Grid container spacing={0} sx={{ mt: 6 }} alignItems="center">
             {PLANS.map((p, i) => (
               <Grid item xs={12} md={4} key={i}>
@@ -445,14 +521,31 @@ export default function Landing() {
                     <Typography sx={{ fontSize: 12, letterSpacing: ".2em", textTransform: "uppercase",
                                       color: p.reco ? P.feuille_tendre.filet : P.feuille_tendre.douce,
                                       fontWeight: 700, mb: 2 }}>{p.nom}</Typography>
-                    <Stack direction="row" alignItems="baseline" spacing={.8}>
-                      <Typography sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700,
-                                        fontSize: 52, lineHeight: 1 }}>{p.prix}</Typography>
-                      <Typography sx={{ fontSize: 14, opacity: .7 }}>CAD</Typography>
+                    {/* Le prix. Tant que l'API n'a pas répondu, un simple
+                        filet tient la place : afficher un chiffre provisoire
+                        puis le corriger sous les yeux du visiteur, à
+                        l'endroit précis où il décide, serait pire que
+                        d'attendre une demi-seconde. */}
+                    <Stack direction="row" alignItems="baseline" spacing={.8}
+                           sx={{ minHeight: 52 }}>
+                      {p.montant ? (
+                        <>
+                          <Typography sx={{ fontFamily: "'Playfair Display', serif",
+                                            fontWeight: 700, fontSize: 52, lineHeight: 1 }}>
+                            {p.montant.nombre}
+                          </Typography>
+                          <Typography sx={{ fontSize: 14, opacity: .7 }}>
+                            {p.montant.symbole}
+                          </Typography>
+                        </>
+                      ) : (
+                        <Box aria-hidden sx={{ width: 64, height: 2, alignSelf: "center",
+                                               bgcolor: "currentColor", opacity: .18 }} />
+                      )}
                     </Stack>
                     <Typography sx={{ fontSize: 14, opacity: .75, mt: 1, mb: 3 }}>{p.detail}</Typography>
                     <Stack spacing={1.2} sx={{ mb: 4 }}>
-                      {String(p.pts).split("|").map((pt, j) => (
+                      {p.pts.map((pt, j) => (
                         <Typography key={j} sx={{ fontSize: 14.5, opacity: .9 }}>— {pt}</Typography>
                       ))}
                     </Stack>

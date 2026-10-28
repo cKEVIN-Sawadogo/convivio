@@ -533,9 +533,13 @@ S'il grimpe, c'est ce chemin fermé qui parle.
      données, changer de format. Le studio cesse d'être une API que seul `curl`
      sait atteindre. Avec 64 modèles au socle, la plupart des organisateurs
      choisissent et s'arrêtent là.
-   - 4.c **L'éditeur d'objets** — glisser, retoucher un texte, déplacer un
-     bloc. Reste à faire. C'est lui qui demande `fabric.js` côté navigateur, et
-     lui seul.
+   - 4.c ~~**L'éditeur d'objets.**~~ **Fait le 2026-09-09** — voir §12.5.
+     Déplacer et redimensionner un bloc, à la souris, au doigt et au clavier.
+     ⚠ **Sans `fabric.js` dans le navigateur** : cette ligne annonçait le
+     contraire, et le renversement est argumenté en §12.5. Le fond de
+     l'éditeur EST l'aperçu du serveur ; les boîtes sont du DOM par-dessus.
+     Retoucher le contenu d'un texte, ajouter un objet et la rotation à la
+     poignée restent à faire.
 5. ~~**Les huit modèles du socle.**~~ **Fait le 2026-08-11.** 8 structures ×
    8 habillages = **64 combinaisons, 0 rejet**, et chaque type d'événement en
    reçoit au moins 24. Les trois dernières structures — `carre` (140 × 140),
@@ -691,6 +695,121 @@ une régression du moteur.
 **39 clés i18n orphelines** (`dp.*`, `it.modeAuto`, `it.modePerso`) retirées des
 six langues, parité conservée à 669 clés. Une clé morte est moins grave qu'une
 colonne morte, mais elle se périme de la même façon.
+
+### 12.5 — L'éditeur d'objets, et le renversement de `fabric.js` (2026-09-09)
+
+L'étape 4.c est faite. Elle contredit une phrase écrite en §12 :
+
+> « 4.c L'éditeur d'objets — glisser, retoucher un texte, déplacer un bloc.
+> C'est lui qui demande `fabric.js` côté navigateur, **et lui seul**. »
+
+**C'était faux, et voici pourquoi.**
+
+**Un second moteur de rendu réintroduit exactement le risque que §2 a été écrit
+pour éliminer.** « Un moteur, deux rendus » signifiait *le même fabric* des deux
+côtés. Fabric dans le navigateur ne charge pas les polices comme le service
+Node, ne mesure pas le texte pareil et n'applique pas `_font_ajuste` : on
+obtiendrait une carte à l'écran et une autre à l'impression. C'est le divorce
+que tout cet ADR cherche à empêcher, réintroduit par la porte de service.
+
+**L'éditeur ne manipule pas des pixels, il manipule de la géométrie.** Le
+document est du millimètre : `x`, `y`, `largeur`, `hauteur`. Une poignée posée
+sur un `<div>` en pourcentage change ces nombres exactement aussi bien qu'un
+canevas — et les garde en millimètres, sans conversion aller-retour.
+
+**Le fond de l'éditeur est l'aperçu SERVEUR lui-même.** C'est le point qui
+emporte la décision : au lieu de dessiner une approximation, on affiche l'image
+que l'imprimeur recevra, et on pose par-dessus des boîtes transparentes qu'on
+attrape. Ce qu'on voit *est* la vérité. Un canevas fabric serait forcément une
+imitation.
+
+S'y ajoutent deux bénéfices : aucune dépendance ajoutée (fabric pèse ~300 Ko, et
+l'organisateur de Ouagadougou le télécharge en 3G — `EXCELLENCE.md` §3, « pas de
+dépendance gratuite ») et de vrais nœuds DOM, donc focus clavier, flèches au
+dixième de millimètre, lecteur d'écran, et **un seul chemin de code pour la
+souris, le doigt et le stylet** via Pointer Events. Le §12 disait « en commençant
+par le mobile » ; un canevas est un angle mort pour tout cela.
+
+**Ce que ça coûte, et qu'on assume.** Pas de rotation à la poignée au premier
+jet (le champ numérique reste). Le rendu fidèle arrive 400 ms après le
+relâchement, pas en continu.
+
+#### Les trois décisions qui protègent le registre A
+
+**L'aperçu accepte un document NON enregistré, et passe par `valider`.** Sans ce
+chemin, l'éditeur devrait écrire à chaque bloc déplacé — une écriture par geste,
+et plus aucune annulation possible. Mais il traverse exactement la même porte
+que l'enregistrement, `evenement.id` compris : un aperçu plus permissif
+apprendrait à l'organisateur un geste qui ne marche pas, et il ne le
+découvrirait qu'à la fin, son travail déjà fait. L'oubli de `evenement.id` au
+premier jet aurait rendu l'aperçu permissif sur le point le plus cher — une
+image venue d'un autre stockage, décodée par notre moteur.
+
+**La zone interdite vient du serveur** (`etat.zone_interdite`), jamais d'un
+calcul refait en JavaScript. `rect_acces` empile le code sous le QR, la marge de
+silence et le cartouche : pour un QR déclaré à 21 mm, l'empreinte réelle vaut
+**28,2 mm**, un tiers de plus. Une copie dériverait — et dans le mauvais sens,
+en dessinant l'obstacle plus petit qu'il n'est. L'organisateur poserait son bloc
+dans un espace que l'écran dit libre et que le serveur refuse.
+
+**`verifierCadrage` surveille ce que rien d'autre ne verrait.** Le canevas du
+service de rendu vaut `format.largeur × hauteur` : le fond perdu n'y est pas.
+Si cela changeait, toutes les boîtes se décaleraient **ensemble** — cohérentes
+entre elles, fausses par rapport au papier, et invisibles jusqu'à l'impression.
+On compare donc la proportion de l'image reçue à celle du format rogné (0,7095
+contre 0,7208 avec fond perdu : 1,6 % d'écart, très au-dessus du bruit
+d'arrondi). Troisième occurrence dans ce projet d'un contrôle qui vérifiait la
+cohérence interne au lieu de la correspondance au monde ; celui-ci regarde
+dehors.
+
+#### Trois défauts trouvés en chemin, dont deux étaient déjà en production
+
+**`X-Ajustements` revenait en mojibake.** `JSON.parse(atob(entete))` : `atob`
+rend du latin-1, un octet par caractère. Tout message accenté arrivait en
+`dÃ©liÃ©s`. Personne ne l'avait vu parce que `StudioPanel` ne lisait que
+`action === "couper"` et jamais le `message` — l'éditeur, lui, les affiche.
+Corrigé par un décodage UTF-8 explicite.
+
+**`StudioPanel` était intégralement en français codé en dur.** « Studio de
+cartes », « Format », « Retirer la carte », le bandeau des douze événements.
+Un organisateur arabophone voyait son application basculer en français au moment
+précis de composer sa carte. `EXCELLENCE.md` §2 l'interdit noir sur blanc, et le
+test de parité ne pouvait rien y voir : **il vérifie que les clés existent
+partout, pas qu'on s'en serve.** 62 clés ajoutées aux six langues (763 → 825).
+
+**Des effets de bord dans un `setState(fn)`.** La première version de
+l'annulation appelait `setDoc` et `setRefait` depuis l'intérieur d'un
+`setPile(p => …)`. Le mode strict de React 18 appelle ces fonctions **deux
+fois** précisément pour débusquer ce genre de code : la pile de rétablissement
+aurait reçu deux entrées par annulation. Un défaut qui n'existe qu'en
+développement se répare mal — on finit par croire à un caprice de React.
+
+#### La règle d'or, et ce qu'on en a fait
+
+`ROADMAP.md` §3 : « la preuve précède le code ». Le déclencheur de 4.c serait des
+organisateurs qui épuisent le catalogue — ce que `repartition_modeles.py` mesure,
+et qui refuse de se prononcer sous 20 cartes quand la production en compte 12.
+**La règle est donc écartée une seconde fois, par décision produit explicite, le
+2026-09-09.** C'est écrit ici pour que ce soit un choix et pas un oubli, comme
+en §13 pour le studio lui-même. Ce qu'on accepte de risquer : avoir construit un
+éditeur pour un besoin que personne n'a encore démontré. Ce qu'on gagne si le
+pari est perdu : rien, sinon `geometrie.js` et l'aperçu d'un document non
+enregistré, qui ne servent à rien d'autre.
+
+**`RATE_LIMIT_APERCU` passe de 20 à 60/min.** « On modifie, on regarde à
+nouveau » décrivait le choix d'un modèle ; un éditeur, c'est un appel par bloc
+déposé, et 20/min plafonnait à un geste toutes les trois secondes — la limite
+serait devenue le rythme de travail. Ce que ça n'ouvre pas : l'éditeur ne garde
+jamais plus d'une requête en vol et attend 400 ms après le relâchement ; le
+débit réel est borné par l'aller-retour, pas par la limite.
+
+#### Ce que 4.c ne fait pas encore
+
+Retoucher le CONTENU d'un texte, ajouter ou supprimer un objet, faire tourner
+un bloc à la poignée, et l'emplacement d'image vide qui débloque la structure à
+photo (§5.5). L'aperçu sur le pire cas (§5, trois invités réels) reste à faire —
+et il reste, lui, le chantier le mieux justifié du studio : la preuve qu'une
+carte sur trente déborde existe déjà dans le produit.
 
 ## 13. Risques
 

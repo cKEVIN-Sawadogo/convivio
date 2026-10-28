@@ -390,16 +390,64 @@ une `cle` non vide, préfixée par l'événement — un modèle étant partagé,
 peut référencer aucune clé, et `test_aucune_structure_ne_reference_d_image` le
 vérifie. Une structure ne peut donc pas contenir d'objet image du tout.
 
-Ce qu'il faudra, dans cet ordre :
+**Les trois étapes sont faites (2026-09-09).** Ce qui suit remplace la liste
+de ce qui restait à faire, et conserve le raisonnement.
 
-1. **`cle: ""` = emplacement vide**, admis par le validateur ;
-2. **ce qu'un emplacement vide devient au rendu** — disparaître laisse un trou
-   dans la composition ; il faut décider, pas laisser le convertisseur choisir ;
-3. le convertisseur Node et l'éditeur, qui doivent l'un et l'autre savoir
-   dessiner « rien, mais exprès ».
+#### L'arbitrage : un troisième état, à côté des registres A et B
 
-Tant que les trois ne sont pas faits, écrire la structure serait promettre une
-carte que le moteur ne sait pas rendre.
+Un emplacement vide n'est **ni valide-et-bon, ni invalide**. Il est
+**INCOMPLET**, et le vocabulaire du document n'avait pas de mot pour ça :
+
+| État | Qui le tient | Ce qui se passe |
+|---|---|---|
+| Registre A | `valider()` | refusé, la carte ne s'enregistre pas |
+| Registre B | `avertissements()` | signalé ; ça s'enregistre et ça s'imprime |
+| **Incomplet** | `emplacements_vides()` | s'enregistre, se MONTRE, et **bloque la génération** |
+
+1. **`cle: ""` est admis par le validateur.** Refuser à l'enregistrement serait
+   absurde : on ne peut pas exiger la photo avant que la carte existe.
+
+2. **Le rendu dessine une HACHURE.** Trois façons de le faire, et deux sont
+   mauvaises. *Ne rien dessiner* laisse un trou qui se lit comme une panne de
+   rendu — l'organisateur croit avoir choisi un modèle raté et n'apprend jamais
+   que l'emplacement existait. *Un aplat uni* se lit comme un choix de design :
+   on le laisse en place, et il part chez trois cents invités. *Une hachure* ne
+   ressemble à rien de fini, et c'est tout son intérêt : elle dit « il manque
+   quelque chose ici, et c'est prévu », sans qu'on ait à l'expliquer. Le pas
+   de la hachure suit la résolution, sinon elle deviendrait un aplat à 300 ppp.
+
+3. **La génération refuse (409).** Pas un avertissement. Trois cents cartons
+   postés avec un trou à la place de la photo du couple ne sont pas un résultat
+   dégradé : c'est un résultat faux, et une fois partis, ça ne se rattrape pas.
+   C'est la décision du bouton grisé du livre photo (`EXCELLENCE.md` §4) — on
+   n'encaisse pas ce qu'on ne peut pas honorer.
+
+   Le refus arrive **avant la boucle**, pas dedans : un emplacement vide manque
+   pour tous les invités ou pour aucun, et le vérifier au premier rendu
+   laisserait des fichiers écrits pour les précédents — un échec à moitié fait.
+
+   409 et non 400 : la requête est bien formée, c'est l'ÉTAT de la carte qui
+   l'empêche. Le front doit proposer d'ouvrir le studio, pas afficher
+   « requête invalide ».
+
+#### Deux garde-fous qui n'ont pas bougé d'un millimètre
+
+`cle: ""` est la SEULE permissivité ajoutée. Une URL distante, une clé d'un
+autre événement, un `file://`, une traversée de chemin : tout cela reste refusé,
+et un test le vérifie clé par clé. La permissivité neuve ne doit jamais
+s'étendre par capillarité — c'est ainsi que les frontières cèdent.
+
+`emplacements_vides()` est une **fonction**, pas un champ du document. La
+réponse se recalcule à chaque lecture : un booléen posé à la sauvegarde
+resterait vrai après le téléversement de la photo, ou faux après sa suppression.
+Ce genre de champ dérive toujours du côté permissif.
+
+#### Ce qui reste avant d'écrire la structure
+
+Le format sait l'exprimer, le moteur sait le rendre, la génération sait le
+refuser. Il manque le geste : **déposer une photo dans l'emplacement depuis
+l'éditeur**. Tant qu'il n'existe pas, la structure serait une carte que
+personne ne peut compléter.
 
 Une contrainte à noter au passage : **aucun texte ne se pose sur un
 emplacement de photo.** Les couleurs d'une photo sont inconnues à l'écriture de

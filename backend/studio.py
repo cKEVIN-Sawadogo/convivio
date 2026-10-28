@@ -131,11 +131,41 @@ def etat(evenement, pour_impression=True):
         "document": doc,
         "maj_le": _iso(evenement.carte_maj_le),
         "avertissements": cd.avertissements(doc, pour_impression=pour_impression),
+        # LA ZONE INTERDITE, CALCULÉE ICI ET NON DANS LE NAVIGATEUR.
+        #
+        # L'éditeur doit la dessiner : on ne demande pas à quelqu'un d'éviter
+        # un obstacle qu'on lui cache. Mais la reproduire en JavaScript
+        # reviendrait à tenir deux fois la même règle de registre A — et
+        # `rect_acces` n'est pas une formule évidente : elle empile le code
+        # sous le QR, la zone de silence, puis le cartouche, et l'empreinte
+        # réelle vaut un tiers de plus que la taille déclarée. Une copie
+        # dériverait, et elle dériverait en dessinant l'obstacle PLUS PETIT
+        # qu'il n'est : l'organisateur poserait son bloc dans un espace que
+        # l'écran dit libre et que le serveur refuse.
+        #
+        # Le serveur reste seul juge au moment d'enregistrer. Ceci n'est que
+        # la même vérité, dessinée.
+        "zone_interdite": _zone_interdite(doc),
+        # Les emplacements de photo encore vides (§5.5). L'éditeur les dit
+        # AVANT qu'on clique sur « générer » : apprendre qu'il manque une
+        # photo au moment de lancer trois cents rendus, c'est l'apprendre une
+        # étape trop tard.
+        "emplacements_vides": cd.emplacements_vides(doc),
         # D'où la carte est partie. Informatif : l'éditeur peut écrire
         # « Modèle : La croix — Or sur ivoire » en tête. Une carte composée à
         # la main n'a pas d'origine, et `None` le dit mieux qu'une chaîne vide.
         "origine": origine(evenement),
     }
+
+
+def _zone_interdite(doc):
+    """Le rectangle du bloc d'accès, en millimètres, tel que le validateur le
+    voit. `{face, x, y, largeur, hauteur}` — la face compte : le bloc ne vit
+    que sur l'une des deux, et l'autre est entièrement libre."""
+    x1, y1, x2, y2 = cd.rect_acces(doc["acces"])
+    return {"face": doc["acces"]["face"],
+            "x": round(x1, 3), "y": round(y1, 3),
+            "largeur": round(x2 - x1, 3), "hauteur": round(y2 - y1, 3)}
 
 
 def origine(evenement):
@@ -378,7 +408,8 @@ SPECIMEN = {
 }
 
 
-def apercu(evenement, invite=None, face=None, ppp=PPP_APERCU, rapport=None):
+def apercu(evenement, invite=None, face=None, ppp=PPP_APERCU, rapport=None,
+           brut=None, avertissements=None):
     """Rend UNE carte. Renvoie `{face: octets PNG}`.
 
     `rapport` : liste optionnelle qui reçoit ce que l'ajustement du texte a dû
@@ -386,8 +417,39 @@ def apercu(evenement, invite=None, face=None, ppp=PPP_APERCU, rapport=None):
     et c'est le seul qui compte vraiment : « Awa Ouédraogo » sorti « Awa… »
     ne se voit pas dans un code de retour 200. L'appelant qui la passe la
     remonte à l'organisateur ; l'aperçu qui ne dit rien est un aperçu qui ment.
+
+    `brut` : un document QUI N'EST PAS ENREGISTRÉ, tel que l'éditeur l'a en
+    main. Sans lui, l'aperçu ne sait rendre que ce qui est déjà en base — et
+    un éditeur devrait écrire avant de montrer, c'est-à-dire écrire à chaque
+    déplacement de bloc. On rendrait la carte modifiable et l'annulation
+    impossible.
+
+    IL PASSE PAR LA MÊME PORTE QUE L'ENREGISTREMENT. `valider` n'est pas une
+    politesse qu'on abrège parce que « ce n'est qu'un aperçu » : c'est ici que
+    le registre A refuse un QR recouvert. Un aperçu qui accepterait ce que
+    l'enregistrement refuse apprendrait à l'organisateur un geste qui ne
+    marchera pas, et il ne le découvrirait qu'au moment d'enregistrer, son
+    travail déjà fait. Le rendu ne voit donc jamais le document reçu, mais le
+    document NORMALISÉ — le même que celui qui serait allé en base.
+
+    `avertissements` : liste optionnelle qui reçoit le registre B (ce qui
+    n'empêche pas d'enregistrer mais abîmera l'impression). L'appelant les
+    remonte ; l'éditeur les affiche pendant qu'on compose, pas après.
     """
-    doc = lire(evenement)
+    if brut is not None:
+        try:
+            # L'identifiant de l'événement n'est pas décoratif : c'est lui qui
+            # borne les clés d'image à CE stockage. L'oublier ici aurait rendu
+            # l'aperçu plus permissif que l'enregistrement — sur le point
+            # précis (une image d'un autre événement, ou d'ailleurs) où la
+            # permissivité se paie le plus cher.
+            doc = cd.valider(brut, evenement.id)
+        except cd.DocumentInvalide as e:
+            raise Refus(str(e)) from e
+        if avertissements is not None:
+            avertissements.extend(cd.avertissements(doc))
+    else:
+        doc = lire(evenement)
     if doc is None:
         raise Refus("Aucune carte composée pour cet événement.")
 
@@ -433,7 +495,24 @@ def generer_pour(evenement, invite, rapport=None):
 
     Un moteur qui se substitue à un autre doit tenir les promesses de l'autre
     avant de tenir les siennes.
+
+    ⚠ LA CARTE INCOMPLÈTE S'ARRÊTE ICI, ET PAS PLUS LOIN.
+    Un emplacement de photo vide s'enregistre et se montre (§5.5) — mais il
+    n'est pas rendu trois cents fois. À l'aperçu, la hachure dit « il manque
+    une photo » ; sur un carton posté, elle ne dit plus rien à personne, elle
+    est juste une carte ratée. Et contrairement à un défaut d'écran, ça ne se
+    rattrape pas : les invitations sont parties.
+
+    C'est le refus plutôt que le résultat faux — la même décision que le bouton
+    grisé du livre photo (EXCELLENCE.md §4) : on n'encaisse pas ce qu'on ne
+    peut pas honorer.
     """
+    manques = cd.emplacements_vides(lire(evenement) or {"faces": {}})
+    if manques:
+        raise Refus(
+            f"Cette carte attend encore {len(manques)} photo(s). "
+            "Ouvrez le studio, déposez-les dans les emplacements en pointillés, "
+            "puis relancez la génération.")
     faces = apercu(evenement, invite=invite, ppp=PPP_GENERATION, rapport=rapport)
     sorties = dict(faces)
     sorties["apercu"] = _planche(faces)
@@ -503,6 +582,23 @@ def entete_rapport(rapport):
     if not rapport:
         return None
     brut = json.dumps(rapport, ensure_ascii=False, separators=(",", ":"))
+    return base64.b64encode(brut.encode("utf-8")).decode("ascii")
+
+
+def entete_avertissements(avertissements):
+    """Le registre B, encodé pour un en-tête HTTP.
+
+    MÊME CONVENTION QUE `X-Ajustements`, ET CE N'EST PAS DE LA COQUETTERIE.
+    Un en-tête HTTP est du latin-1 sans retour à la ligne : y poser
+    directement « Le filet passe à 1,8 mm du bord — l'imprimeur rognera »
+    casse sur le premier accent, et un message qui contiendrait un `\\r\\n`
+    (il vient d'un document que l'organisateur a écrit) découperait la réponse
+    en deux. Du JSON encodé en base64 ferme les deux portes d'un coup, et
+    l'éditeur décode déjà cette forme pour les ajustements.
+    """
+    if not avertissements:
+        return None
+    brut = json.dumps(avertissements, ensure_ascii=False, separators=(",", ":"))
     return base64.b64encode(brut.encode("utf-8")).decode("ascii")
 
 

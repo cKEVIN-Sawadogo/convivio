@@ -140,6 +140,46 @@ def create_app():
         return {"statut": "ok", "base": "ok", "env": config.ENV}
 
     # ---------------------------------------------------------------
+    # Tarifs
+    # ---------------------------------------------------------------
+    @app.get("/api/tarifs")
+    def tarifs_publics():
+        """La grille tarifaire, telle que le serveur la facture RÉELLEMENT.
+
+        POURQUOI CETTE ROUTE EXISTE
+        ----------------------------
+        Les prix vivaient à trois endroits : `config.TARIFS_PAR_DEVISE` (la
+        vérité, celle qui débite la carte), un couple de nombres écrits en dur
+        dans la page d'accueil, et deux tables dans la page d'événement. Les
+        quotas, eux, étaient recopiés en toutes lettres dans les traductions
+        des six langues.
+
+        Une grille recopiée ne reste pas synchronisée : elle dérive au premier
+        ajustement, et le jour où elle dérive, c'est une page PUBLIQUE qui
+        annonce un prix que le serveur ne pratique pas. Ce n'est plus un défaut
+        d'affichage, c'est un litige.
+
+        Publique et sans authentification : on décide d'un prix AVANT d'avoir
+        un compte. Aucune donnée personnelle n'y transite, et rien ici n'est
+        secret — c'est déjà écrit sur la page d'accueil.
+        """
+        devises = sorted(config.TARIFS_PAR_DEVISE.keys())
+        return jsonify({
+            "devise_defaut": config.DEVISE,
+            "devises": devises,
+            # Ordre volontaire : c'est celui de lecture d'une grille de prix,
+            # et le client n'a pas à le reconstituer.
+            "plans": [
+                {
+                    "id": plan,
+                    "quota": config.QUOTAS[plan],
+                    "prix": {d: config.tarif(plan, d) for d in devises},
+                }
+                for plan in ("gratuit", "essentiel", "prestige")
+            ],
+        })
+
+    # ---------------------------------------------------------------
     # Authentification
     # ---------------------------------------------------------------
     @app.post("/api/auth/inscription")
@@ -756,11 +796,24 @@ def create_app():
                 return jsonify({"erreur": "Invite introuvable"}), 404
             invite = inv.to_dict()
 
+        # Le document EN COURS D'ÉDITION, pas celui qui est en base.
+        #
+        # Sans ce chemin, l'éditeur devrait enregistrer avant de montrer :
+        # une écriture par déplacement de bloc, et plus aucune annulation
+        # possible. Il est validé par la même fonction que l'enregistrement —
+        # un aperçu plus permissif que la sauvegarde apprendrait un geste qui
+        # ne marche pas, et l'organisateur ne l'apprendrait qu'à la fin.
+        brut = corps.get("document")
+        if brut is not None and not isinstance(brut, dict):
+            return jsonify({"erreur": "Document invalide"}), 400
+
         rapport = []
+        avertissements = []
         try:
             faces = studio.apercu(g.evenement, invite=invite, face=face,
                                   ppp=corps.get("ppp", studio.PPP_APERCU),
-                                  rapport=rapport)
+                                  rapport=rapport, brut=brut,
+                                  avertissements=avertissements)
         except studio.Refus as e:
             return jsonify({"erreur": str(e)}), 400
         except carte_rendu.RenduImpossible as e:
@@ -773,10 +826,24 @@ def create_app():
 
         nom = face or ("recto" if "recto" in faces else next(iter(faces)))
         reponse = send_file(_io.BytesIO(faces[nom]), mimetype="image/png")
+        # Une reponse PNG ne porte pas de JSON : ce que l'apercu a CONSTATE
+        # voyage donc en en-tetes. Ils doivent etre declares exposes, sinon le
+        # navigateur les cache au code JavaScript et l'editeur croit qu'il n'y
+        # avait rien a dire.
+        exposes = []
         entete = studio.entete_rapport(rapport)
         if entete:
             reponse.headers["X-Ajustements"] = entete
-            reponse.headers["Access-Control-Expose-Headers"] = "X-Ajustements"
+            exposes.append("X-Ajustements")
+        if avertissements:
+            # Registre B : ce qui n'empeche pas d'enregistrer mais abimera
+            # l'impression. On les remonte PENDANT qu'on compose ; les
+            # decouvrir apres coup ne sert plus a rien.
+            reponse.headers["X-Avertissements"] = studio.entete_avertissements(
+                avertissements)
+            exposes.append("X-Avertissements")
+        if exposes:
+            reponse.headers["Access-Control-Expose-Headers"] = ", ".join(exposes)
         return reponse
 
     # ---------------------------------------------------------------
@@ -1687,6 +1754,28 @@ def create_app():
                 "studio est fermé. On préfère ne rien générer plutôt que "
                 "d'envoyer une carte différente de celle que vous avez "
                 "validée."), "studio_actif": False}), 503
+
+        # LA CARTE INCOMPLÈTE S'ARRÊTE AVANT LA BOUCLE, pas dedans.
+        #
+        # Un emplacement de photo vide ne dépend d'aucun invité : il manque
+        # pour tous, ou pour personne. Le vérifier au premier rendu donnerait
+        # un refus après avoir écrit des fichiers pour les précédents — un
+        # échec à moitié fait, qu'il faudrait ensuite nettoyer.
+        #
+        # 409 et non 400 : la requête est bien formée, c'est l'ÉTAT de la carte
+        # qui l'empêche. La distinction compte pour le front, qui doit
+        # proposer d'ouvrir le studio plutôt que d'afficher « requête
+        # invalide ».
+        if par_studio:
+            manques = cd.emplacements_vides(studio.lire(g.evenement))
+            if manques:
+                return jsonify({
+                    "erreur": (
+                        f"Cette carte attend encore {len(manques)} photo(s). "
+                        "Ouvrez le studio, déposez-les dans les emplacements "
+                        "en pointillés, puis relancez la génération."),
+                    "emplacements_vides": manques,
+                }), 409
 
         # Génération PAR LOTS : on traite une tranche d'invités par requête pour
         # éviter qu'un gros événement dépasse le délai d'un proxy (erreur 504).

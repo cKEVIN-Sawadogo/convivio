@@ -188,6 +188,30 @@ else
 fi
 
 # --------------------------------------------------------------------------
+titre "Grille tarifaire"
+# --------------------------------------------------------------------------
+# La page d'accueil lit ses prix ici. Si la route ne répond pas, elle bascule
+# sur son repli codé en dur — SANS RIEN DIRE, et c'est le but : mieux vaut un
+# prix un peu ancien qu'une section « Nos tarifs » vide.
+#
+# Mais ce silence est précisément ce qui rend la panne invisible. Le site
+# paraît parfait ; il annonce simplement des prix que le serveur ne pratique
+# peut-être plus. Cette sonde est le seul endroit qui le remarque.
+REP="$($C -s "$BASE/api/tarifs" 2>/dev/null || true)"
+if echo "$REP" | grep -q '"gratuit"' \
+   && echo "$REP" | grep -q '"essentiel"' \
+   && echo "$REP" | grep -q '"prestige"'; then
+  vert "la grille répond avec les trois plans"
+  # Un plan sans prix se voit à l'endroit exact où le visiteur décide.
+  echo "$REP" | grep -q '"prix": *{ *}' \
+    && rouge "un plan est servi SANS PRIX" \
+    || vert "chaque plan porte ses montants"
+else
+  rouge "/api/tarifs ne répond pas — l'accueil affiche son repli, sans le dire"
+  rouge "  → les prix annoncés peuvent être ceux d'avant le dernier ajustement"
+fi
+
+# --------------------------------------------------------------------------
 titre "Formulaire de contact"
 # --------------------------------------------------------------------------
 # On ne peut pas prouver par HTTP que le courriel ARRIVE — seule une boîte de

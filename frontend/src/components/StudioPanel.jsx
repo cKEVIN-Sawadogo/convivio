@@ -1,21 +1,24 @@
-// Le studio, côté organisateur — le CHOIX du modèle (ADR-004 §12, étape 4).
+// Le studio, côté organisateur — le CHOIX du modèle, puis sa DISPOSITION.
 //
-// Ce que ce panneau est, et ce qu'il n'est pas
-// --------------------------------------------
-// Ce n'est pas encore l'éditeur d'objets — pas de glisser-déposer, pas de
-// fabric.js. C'est le chemin qui rend le studio atteignable par un humain :
-// parcourir les 64 modèles, en choisir un, le voir rendu avec ses propres
-// données, changer de format, recommencer.
+// Ce panneau fait deux choses, dans cet ordre : parcourir les 64 modèles du
+// socle et en choisir un (ADR-004 §12, étape 4.b), puis ouvrir l'éditeur pour
+// déplacer un bloc (étape 4.c, `studio/EditeurCarte`). L'ordre n'est pas
+// cosmétique : avec 64 modèles, la plupart des organisateurs choisissent et
+// s'arrêtent là. L'éditeur sert à celui qui veut retoucher, et il ne doit pas
+// se mettre en travers de celui qui ne veut pas.
 //
-// La distinction n'est pas un aveu, c'est un découpage. Avec 64 modèles au
-// socle, la plupart des organisateurs choisissent et s'arrêtent là ;
-// l'éditeur sert à celui qui veut déplacer un bloc. Livrer le choix d'abord,
-// c'est livrer ce dont le plus grand nombre a besoin en premier — et cesser
-// d'avoir une API que seul `curl` sait atteindre.
+// LES CHAÎNES SONT TRADUITES DEPUIS LE 2026-09-09, ET NE L'ÉTAIENT PAS.
+// Tout ce panneau était en français codé en dur — « Studio de cartes »,
+// « Format », « Retirer la carte », le bandeau des douze événements — alors
+// que le produit en promet six et qu'EXCELLENCE.md §2 l'interdit noir sur
+// blanc. Un organisateur arabophone voyait son application basculer en
+// français au moment précis de composer sa carte. Le test de parité ne
+// pouvait rien y voir : il vérifie que les clés existent partout, pas qu'on
+// s'en serve.
 //
-// Le studio peut être ÉTEINT côté serveur (`STUDIO_ACTIF`). Les routes
-// répondent alors 503, et ce panneau se tait : il ne s'affiche pas du tout.
-// Une fonctionnalité pas encore ouverte ne doit pas ressembler à une panne.
+// Le studio ne s'éteint plus (`STUDIO_ACTIF` retiré, §12.4) mais les routes
+// peuvent répondre 401 ou 503 ; dans ce cas ce panneau se tait entièrement.
+// Une fonctionnalité indisponible ne doit pas ressembler à une panne.
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   Alert, Box, Button, Card, CardActionArea, Chip, CircularProgress,
@@ -24,10 +27,14 @@ import {
 } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
 import { api, carteApercu } from "../api/client";
+import { useT } from "../i18n";
 import { useToast } from "./Toast";
+import EditeurCarte from "../studio/EditeurCarte";
 
 export default function StudioPanel({ id, ev, onChange }) {
+  const { t } = useT();
   const toast = useToast();
+  const [edition, setEdition] = useState(false);
   const [ouvert, setOuvert] = useState(null);    // null = on ne sait pas encore
   const [modeles, setModeles] = useState([]);
   const [formats, setFormats] = useState([]);
@@ -93,7 +100,7 @@ export default function StudioPanel({ id, ev, onChange }) {
       const etat = await api.carteDepuisModele(id, modeleId, remplacer);
       setCarte(etat);
       await rafraichirApercu();
-      toast("Modèle appliqué");
+      toast(t("studio.applique"));
       onChange && onChange();
     } catch (e) {
       // 409 = une carte existe déjà. On demande, on n'écrase pas : recomposer
@@ -111,7 +118,7 @@ export default function StudioPanel({ id, ev, onChange }) {
       const etat = await api.carteFormat(id, f.largeur, f.hauteur);
       setCarte(etat);
       await rafraichirApercu();
-      toast(`Format ${f.nom}`);
+      toast(`${t("studio.format")} · ${f.nom}`);
     } catch (e) {
       // `adapter_format` refuse plutôt que de déformer : une composition
       // paysage ne devient pas portrait en changeant deux nombres.
@@ -141,13 +148,29 @@ export default function StudioPanel({ id, ev, onChange }) {
     <Box sx={{ mb: 3 }}>
       <Stack direction="row" alignItems="center" spacing={1} mb={1}>
         <AutoAwesomeIcon fontSize="small" />
-        <Typography variant="subtitle1">Studio de cartes</Typography>
+        <Typography variant="subtitle1">{t("studio.titre")}</Typography>
         {carte?.origine && (
           <Chip size="small" label={carte.origine.id} variant="outlined" />
         )}
       </Stack>
 
       {err && <Alert severity="warning" sx={{ mb: 2 }} onClose={() => setErr("")}>{err}</Alert>}
+
+      {/* L'ÉDITEUR PREND TOUTE LA PLACE, ET REMPLACE LE CATALOGUE.
+          Pas de panneau latéral, pas de deux colonnes : on retouche une carte
+          ou on en choisit une autre, jamais les deux dans le même geste. Un
+          catalogue visible pendant qu'on déplace un bloc est une invitation à
+          tout perdre d'un clic distrait — et « partir d'un autre modèle » ne
+          se défait pas. */}
+      {edition && carte ? (
+        <EditeurCarte
+          id={id}
+          etat={carte}
+          onFerme={() => { setEdition(false); rafraichirApercu(); }}
+          onEnregistre={(neuf) => { setCarte(neuf); onChange && onChange(); }}
+        />
+      ) : (
+      <>
 
       {/* LES ÉVÉNEMENTS D'AVANT LE STUDIO.
           Douze existaient en production le jour de la bascule. Leur carte est
@@ -157,14 +180,8 @@ export default function StudioPanel({ id, ev, onChange }) {
           a disparu et ne savent pas si leurs invitations tiennent encore. */}
       {!carte && (
         <Alert severity="info" sx={{ mb: 2 }}>
-          <strong>Vos invitations actuelles restent valides.</strong> Elles sont
-          rendues avec le thème et les couleurs que vous aviez choisis, et vous
-          pouvez continuer à les générer et à les envoyer.
-          <br />
-          Le réglage par thèmes est remplacé par le studio : choisissez un
-          modèle ci-contre pour composer une carte que votre imprimeur acceptera
-          sans en redemander une autre. Tant que vous ne le faites pas, rien ne
-          change pour vous.
+          <strong>{t("studio.ancien.titre")}</strong>{" "}
+          {t("studio.ancien.texte")}
         </Alert>
       )}
 
@@ -172,8 +189,7 @@ export default function StudioPanel({ id, ev, onChange }) {
           et elle ne se voit pas sur l'image sans qu'on la cherche. */}
       {coupes.length > 0 && (
         <Alert severity="error" sx={{ mb: 2 }}>
-          {coupes.length} texte(s) coupé(s) sur cet aperçu : un nom y perd sa
-          fin. Essayez un autre modèle ou un format plus grand.
+          {t("studio.coupesPanneau", { n: coupes.length })}
         </Alert>
       )}
       {carte?.avertissements?.length > 0 && (
@@ -185,18 +201,18 @@ export default function StudioPanel({ id, ev, onChange }) {
       <Grid container spacing={2}>
         <Grid item xs={12} md={5}>
           {apercu
-            ? <Box component="img" src={apercu} alt="Aperçu de la carte"
+            ? <Box component="img" src={apercu} alt={t("studio.titre")}
                    sx={{ width: "100%", borderRadius: 1, boxShadow: 2 }} />
             : <Box sx={{ p: 4, textAlign: "center", border: "1px dashed",
                          borderColor: "divider", borderRadius: 1 }}>
                 <Typography variant="body2" color="text.secondary">
-                  Choisissez un modèle pour voir votre carte.
+                  {t("studio.choisir")}
                 </Typography>
               </Box>}
 
           {carte && (
             <Stack direction="row" spacing={1} mt={1} flexWrap="wrap" useFlexGap>
-              <TextField select size="small" label="Format" sx={{ minWidth: 150 }}
+              <TextField select size="small" label={t("studio.format")} sx={{ minWidth: 150 }}
                          value={formatCourant?.id || ""}
                          onChange={(e) => changerFormat(e.target.value)}>
                 {formats.map((f) => (
@@ -205,8 +221,11 @@ export default function StudioPanel({ id, ev, onChange }) {
                   </MenuItem>
                 ))}
               </TextField>
+              <Button size="small" variant="outlined" onClick={() => setEdition(true)}>
+                {t("studio.modifier")}
+              </Button>
               <Button size="small" color="inherit" onClick={supprimer}>
-                Retirer la carte
+                {t("studio.retirer")}
               </Button>
             </Stack>
           )}
@@ -214,8 +233,7 @@ export default function StudioPanel({ id, ev, onChange }) {
 
         <Grid item xs={12} md={7}>
           <Typography variant="body2" color="text.secondary" mb={1}>
-            {modeles.length} modèles — ceux qui conviennent à votre type
-            d'événement d'abord.
+            {t("studio.nbModeles", { n: modeles.length })}
           </Typography>
           <Box sx={{ maxHeight: 420, overflowY: "auto", pr: 1 }}>
             <Grid container spacing={1}>
@@ -231,8 +249,8 @@ export default function StudioPanel({ id, ev, onChange }) {
                                       sx={{ p: 1.2 }}>
                         <Typography variant="body2" noWrap>{m.nom}</Typography>
                         <Stack direction="row" spacing={0.5} mt={0.5}>
-                          {m.convient && <Chip size="small" label="conseillé" color="primary" />}
-                          {m.palier > 0 && <Chip size="small" label="Signature" variant="outlined" />}
+                          {m.convient && <Chip size="small" label={t("studio.conseille")} color="primary" />}
+                          {m.palier > 0 && <Chip size="small" label={t("studio.signature")} variant="outlined" />}
                         </Stack>
                       </CardActionArea>
                     </Card>
@@ -248,26 +266,25 @@ export default function StudioPanel({ id, ev, onChange }) {
         <Stack direction="row" spacing={1} alignItems="center" mt={1}>
           <CircularProgress size={16} />
           <Typography variant="caption" color="text.secondary">
-            Rendu en cours…
+            {t("studio.rendu")}
           </Typography>
         </Stack>
       )}
 
       <Dialog open={!!aRemplacer} onClose={() => setARemplacer(null)}>
-        <DialogTitle>Remplacer votre carte ?</DialogTitle>
+        <DialogTitle>{t("studio.remplacer.titre")}</DialogTitle>
         <DialogContent>
-          <DialogContentText>
-            Partir d'un autre modèle efface la carte en cours. Cette action ne
-            se défait pas.
-          </DialogContentText>
+          <DialogContentText>{t("studio.remplacer.texte")}</DialogContentText>
         </DialogContent>
         <DialogActions>
-          <Button onClick={() => setARemplacer(null)}>Annuler</Button>
+          <Button onClick={() => setARemplacer(null)}>{t("studio.annulerAction")}</Button>
           <Button color="error" onClick={() => {
             const m = aRemplacer; setARemplacer(null); choisir(m, true);
-          }}>Remplacer</Button>
+          }}>{t("studio.remplacer")}</Button>
         </DialogActions>
       </Dialog>
+      </>
+      )}
 
       <Divider sx={{ mt: 3 }} />
     </Box>

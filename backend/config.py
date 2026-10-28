@@ -131,7 +131,20 @@ RATE_LIMIT_CODES = os.environ.get("RATE_LIMIT_CODES", "10 per minute")
 # on regarde un aperçu, on modifie, on regarde à nouveau — pas dix fois par
 # seconde. Voir ADR-004 §12 : la génération de masse ne passera JAMAIS par là,
 # elle attend le worker.
-RATE_LIMIT_APERCU = os.environ.get("RATE_LIMIT_APERCU", "20 per minute")
+#
+# RELEVÉE DE 20 À 60/MIN LE 2026-09-09, avec l'éditeur d'objets (ADR-004
+# §12.5). « On modifie, on regarde à nouveau » décrivait le choix d'un
+# modèle : quelques appels par minute. Un éditeur, c'est un appel par bloc
+# déposé, et 20/min plafonnait à un geste toutes les trois secondes — la
+# limite serait devenue le rythme de travail, ce qui n'est pas ce qu'une
+# limite anti-abus est censée régler.
+#
+# Ce que ça n'ouvre PAS : l'éditeur ne garde jamais plus d'une requête en vol
+# et attend 400 ms après le relâchement. Le débit réel est donc borné par
+# l'aller-retour, pas par la limite ; celle-ci reste le filet contre un
+# client qui bouclerait. Et la route exige un compte propriétaire de
+# l'événement — ce n'est pas une surface anonyme.
+RATE_LIMIT_APERCU = os.environ.get("RATE_LIMIT_APERCU", "60 per minute")
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 # ARCH-02 : en production multi-workers, un stockage mémoire par worker rend

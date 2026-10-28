@@ -196,6 +196,16 @@ def rassembler_images(doc, face, evenement_id):
         if objet["t"] != "image":
             continue
         cle = objet["cle"]
+        if not cle:
+            # Emplacement vide (STRUCTURES_ET_HABILLAGES §5.5) : il n'y a rien
+            # à lire. Le convertisseur Node dessinera une attente lisible.
+            #
+            # Ce chemin ne peut être atteint QUE par un aperçu : la génération
+            # refuse une carte incomplète en amont (`studio.generer_pour`).
+            # Si un jour ce refus tombait, on verrait une hachure sur trois
+            # cents cartes plutôt qu'une photo d'agence choisie par personne —
+            # visible, donc réparable.
+            continue
         if not cle.startswith(prefixe):
             raise RenduImpossible(f"image hors de l'événement : {cle[:60]}")
         if cle in images:

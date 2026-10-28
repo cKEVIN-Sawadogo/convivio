@@ -923,3 +923,325 @@ def test_la_generation_ne_sort_pas_au_rabais(client, rendu_simule):
                      headers=_auth(jeton))
     largeur, _ = Image.open(io.BytesIO(img.get_data())).size
     assert largeur >= 1000, f"{largeur} px de large : sous le moteur historique"
+
+
+# --- L'aperçu d'un document NON enregistré (ADR-004 §12.5) ------------------
+#
+# L'éditeur d'objets a besoin de montrer AVANT d'écrire. Sans ce chemin, il
+# faudrait enregistrer à chaque bloc déplacé — une écriture par geste, et plus
+# aucune annulation possible.
+#
+# Le risque que ces tests couvrent n'est pas « est-ce que ça rend ? ». C'est :
+# est-ce que cette porte-là est aussi stricte que celle de l'enregistrement ?
+# Un aperçu plus permissif apprendrait à l'organisateur un geste qui ne
+# marchera pas, et il ne le découvrirait qu'à la fin, son travail déjà fait.
+
+def _doc_de(client, jeton, ev):
+    return _document(client, jeton, ev)["document"]
+
+
+def test_l_apercu_rend_le_document_qu_on_lui_donne_sans_l_enregistrer(client, rendu_simule):
+    jeton = _inscrire(client, "brouillon@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    avant = client.get(f"/api/evenements/{ev}/carte", headers=_auth(jeton)).get_json()
+
+    # On déplace un objet de dix millimètres, sans rien enregistrer.
+    modifie = json.loads(json.dumps(doc))
+    modifie["faces"]["recto"]["objets"][1]["y"] += 10
+
+    r = client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton),
+                    json={"document": modifie})
+    assert r.status_code == 200, r.get_json()
+    assert r.mimetype == "image/png"
+
+    apres = client.get(f"/api/evenements/{ev}/carte", headers=_auth(jeton)).get_json()
+    assert apres["document"] == avant["document"], "l'aperçu a écrit en base"
+    assert apres["maj_le"] == avant["maj_le"]
+
+
+def test_l_apercu_refuse_ce_que_l_enregistrement_refuse(client, rendu_simule):
+    """LE test de cette porte.
+
+    On envoie un document dont un objet recouvre le bloc d'accès — registre A,
+    ce qui casse l'entrée. L'aperçu doit dire non, exactement comme
+    l'enregistrement, et pour la même raison.
+    """
+    jeton = _inscrire(client, "registrea@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+
+    couvrant = json.loads(json.dumps(doc))
+    face = couvrant["acces"]["face"]
+    couvrant["faces"][face]["objets"].append({
+        "t": "forme", "forme": "rect",
+        "x": 0, "y": 0,
+        "largeur": couvrant["format"]["largeur"],
+        "hauteur": couvrant["format"]["hauteur"],
+        "remplissage": "#000000",
+    })
+
+    apercu = client.post(f"/api/evenements/{ev}/carte/apercu",
+                         headers=_auth(jeton), json={"document": couvrant})
+    enregistrement = client.put(f"/api/evenements/{ev}/carte",
+                                headers=_auth(jeton), json={"document": couvrant})
+    assert apercu.status_code == 400, "l'aperçu a laissé passer un QR recouvert"
+    assert enregistrement.status_code == 400
+    assert "QR" in apercu.get_json()["erreur"]
+
+
+def _texte_trop_fin(doc):
+    """Un document dont un texte descend sous le plancher de sa police.
+
+    Registre B : ça s'enregistre, ça se rend, et ça s'imprime mal — les
+    déliés disparaissent au tirage. C'est exactement le genre de défaut qui
+    ne se voit pas sur un écran et se découvre sur trois cents cartons.
+    """
+    fin = json.loads(json.dumps(doc))
+    for contenu in fin["faces"].values():
+        for o in contenu["objets"]:
+            if o["t"] == "texte":
+                o["corps"] = cd.CORPS_PT_MIN
+                o.pop("corps_min", None)
+                o["ajustement"] = "couper"
+                return fin
+    raise AssertionError("aucun texte dans ce document")
+
+
+def test_l_apercu_remonte_le_registre_b_pendant_qu_on_compose(client, rendu_simule):
+    """Registre B : ça s'enregistre, mais ça s'imprimera mal.
+
+    Le découvrir après coup ne sert à rien — c'est pendant qu'on déplace le
+    bloc qu'il faut le dire.
+    """
+    import base64
+    jeton = _inscrire(client, "registreb@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+
+    debordant = _texte_trop_fin(doc)
+
+    r = client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton),
+                    json={"document": debordant})
+    assert r.status_code == 200, r.get_json()
+    assert "X-Avertissements" in r.headers, "le registre B ne remonte pas"
+    avert = json.loads(base64.b64decode(r.headers["X-Avertissements"]))
+    assert avert and avert[0].get("message")
+    assert "X-Avertissements" in r.headers["Access-Control-Expose-Headers"]
+
+
+def test_les_en_tetes_survivent_a_un_message_accentue_ou_coupe(client, rendu_simule):
+    """Un en-tête HTTP est du latin-1 sans retour à la ligne.
+
+    Les messages du registre B contiennent des accents, et ils décrivent un
+    document que l'organisateur a écrit. Posés tels quels, le premier accent
+    casse et un `\\r\\n` découperait la réponse en deux. D'où le base64.
+    """
+    import base64
+    jeton = _inscrire(client, "entetes@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    debordant = _texte_trop_fin(doc)
+
+    r = client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton),
+                    json={"document": debordant})
+    brut = r.headers["X-Avertissements"]
+    assert "\r" not in brut and "\n" not in brut
+    brut.encode("latin-1")                      # lève si un accent a fui
+    json.loads(base64.b64decode(brut))          # et ça se relit
+
+
+def test_un_document_qui_n_est_pas_un_objet_est_refuse(client, rendu_simule):
+    jeton = _inscrire(client, "pasobjet@test.com")
+    ev = _evenement(client, jeton)
+    _document(client, jeton, ev)
+    for charge in ("bonjour", 42, ["a"], True):
+        r = client.post(f"/api/evenements/{ev}/carte/apercu",
+                        headers=_auth(jeton), json={"document": charge})
+        assert r.status_code == 400, charge
+
+
+def test_le_document_fourni_ne_laisse_aucun_recoin(client, rendu_simule):
+    """`valider` recopie champ par champ : ce qui est rendu ne contient que
+    des clés connues. Un client qui glisse un champ en plus ne le retrouve
+    pas — il n'y a pas d'endroit où quelque chose puisse attendre le rendu."""
+    jeton = _inscrire(client, "recoin@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+
+    farci = json.loads(json.dumps(doc))
+    farci["faces"]["recto"]["objets"][1]["police_url"] = "http://ailleurs.invalid/x.ttf"
+    farci["surprise"] = {"quoi": "que ce soit"}
+
+    r = client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton),
+                    json={"document": farci})
+    assert r.status_code == 200, r.get_json()
+    rendu = rendu_simule[-1].get("document") or rendu_simule[-1].get("doc")
+    if rendu is not None:
+        assert "surprise" not in rendu
+        assert all("police_url" not in o
+                   for f in rendu["faces"].values() for o in f["objets"])
+
+
+def test_sans_document_l_apercu_montre_toujours_la_carte_en_base(client, rendu_simule):
+    """Le chemin d'avant ne bouge pas : le panneau de choix l'utilise."""
+    jeton = _inscrire(client, "compat@test.com")
+    ev = _evenement(client, jeton)
+    _document(client, jeton, ev)
+    r = client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton), json={})
+    assert r.status_code == 200 and r.mimetype == "image/png"
+
+
+# --- L'emplacement de photo vide (STRUCTURES_ET_HABILLAGES §5.5) ------------
+#
+# LE TROISIÈME ÉTAT DU VOCABULAIRE DU DOCUMENT.
+#
+#   · registre A → refusé par `valider` (le QR recouvert) ;
+#   · registre B → signalé par `avertissements` (les déliés trop fins) ;
+#   · INCOMPLET  → accepté, montré à l'aperçu, et il BLOQUE la génération.
+#
+# Ces tests portent sur la troisième colonne, et surtout sur sa frontière :
+# une carte incomplète doit pouvoir vivre partout SAUF chez les invités.
+
+def _avec_emplacement_vide(doc, largeur=40, hauteur=30):
+    d = json.loads(json.dumps(doc))
+    d["faces"]["recto"]["objets"].append({
+        "t": "image", "cle": "", "x": 8, "y": 8,
+        "largeur": largeur, "hauteur": hauteur,
+    })
+    return d
+
+
+def test_une_carte_qui_attend_une_photo_s_enregistre(client, rendu_simule):
+    """Refuser à l'enregistrement serait absurde : on ne peut pas exiger la
+    photo avant que la carte existe."""
+    jeton = _inscrire(client, "vide-save@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+
+    r = client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+                   json={"document": _avec_emplacement_vide(doc)})
+    assert r.status_code == 200, r.get_json()
+    etat = r.get_json()
+    assert len(etat["emplacements_vides"]) == 1
+    assert etat["emplacements_vides"][0]["face"] == "recto"
+
+
+def test_l_etat_dit_ou_sont_les_trous_pas_seulement_qu_il_y_en_a(client, rendu_simule):
+    """« Il manque une photo quelque part » n'aide personne : l'éditeur doit
+    pouvoir pointer l'emplacement à l'écran."""
+    jeton = _inscrire(client, "vide-ou@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+               json={"document": _avec_emplacement_vide(doc, 55, 44)})
+
+    etat = client.get(f"/api/evenements/{ev}/carte", headers=_auth(jeton)).get_json()
+    trou = etat["emplacements_vides"][0]
+    assert set(trou) == {"face", "objet", "largeur", "hauteur"}
+    assert (trou["largeur"], trou["hauteur"]) == (55, 44)
+
+
+def test_l_apercu_d_une_carte_incomplete_se_rend_quand_meme(client, rendu_simule):
+    """C'est tout l'intérêt : on doit VOIR qu'il manque une photo. Un aperçu
+    qui refuserait de se produire laisserait l'organisateur devant une erreur
+    au lieu d'une carte avec un trou visible."""
+    jeton = _inscrire(client, "vide-apercu@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+
+    r = client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton),
+                    json={"document": _avec_emplacement_vide(doc)})
+    assert r.status_code == 200, r.get_json()
+    assert r.mimetype == "image/png"
+
+
+def test_la_generation_refuse_une_carte_incomplete(client, rendu_simule):
+    """LE test de cette frontière.
+
+    Trois cents cartes postées avec un trou à la place de la photo du couple
+    ne sont pas un résultat dégradé : c'est un résultat faux, et une fois
+    parties, ça ne se rattrape pas. On refuse plutôt que de livrer.
+    """
+    jeton = _inscrire(client, "vide-generer@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+               json={"document": _avec_emplacement_vide(doc)})
+    _invites(client, jeton, ev, 2)
+
+    r = client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton))
+    # 409 et non 400 : la requête est bien formée, c'est l'ÉTAT de la carte
+    # qui l'empêche — et le front doit proposer d'ouvrir le studio, pas
+    # afficher « requête invalide ».
+    assert r.status_code == 409, r.get_json()
+    d = r.get_json()
+    assert d["emplacements_vides"]
+    assert "photo" in d["erreur"].lower()
+
+
+def test_le_refus_arrive_AVANT_d_ecrire_le_moindre_fichier(client, rendu_simule):
+    """Un emplacement vide manque pour TOUS les invités, ou pour aucun.
+
+    Le vérifier au premier rendu donnerait un refus après avoir écrit les
+    fichiers des précédents — un échec à moitié fait, qu'il faudrait ensuite
+    nettoyer. On s'arrête avant la boucle.
+    """
+    jeton = _inscrire(client, "vide-avant@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+               json={"document": _avec_emplacement_vide(doc)})
+    _invites(client, jeton, ev, 3)
+
+    avant = len(rendu_simule)
+    client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton))
+    assert len(rendu_simule) == avant, "le service de rendu a été appelé malgré tout"
+
+
+def test_la_photo_deposee_debloque_la_generation(client, rendu_simule):
+    """Le pendant du test précédent : l'état INCOMPLET se recalcule, il n'est
+    pas un drapeau posé une fois pour toutes."""
+    import storage
+    jeton = _inscrire(client, "vide-debloque@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+    client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+               json={"document": _avec_emplacement_vide(doc)})
+    _invites(client, jeton, ev, 1)
+    assert client.post(f"/api/evenements/{ev}/generer",
+                       headers=_auth(jeton)).status_code == 409
+
+    # On dépose une image et on renseigne la clé.
+    cle = f"{ev}/photos/couple.png"
+    tampon = io.BytesIO()
+    Image.new("RGB", (60, 40), (200, 120, 90)).save(tampon, "PNG")
+    storage.get_storage().save(cle, tampon.getvalue())
+
+    rempli = json.loads(json.dumps(doc))
+    rempli["faces"]["recto"]["objets"].append({
+        "t": "image", "cle": cle, "x": 8, "y": 8, "largeur": 40, "hauteur": 30})
+    r = client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+                   json={"document": rempli})
+    assert r.status_code == 200, r.get_json()
+    assert r.get_json()["emplacements_vides"] == []
+
+    r = client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton))
+    assert r.status_code == 200, r.get_json()
+
+
+def test_un_emplacement_vide_n_ouvre_aucune_porte(client, rendu_simule):
+    """`cle: ""` est admis. `cle` = n'importe quoi d'autre reste refusé —
+    la permissivité neuve ne doit pas s'être étendue d'un millimètre."""
+    jeton = _inscrire(client, "vide-porte@test.com")
+    ev = _evenement(client, jeton)
+    doc = _doc_de(client, jeton, ev)
+
+    for cle in ("https://ailleurs.invalid/x.jpg", "file:///etc/passwd",
+                "autre-evenement/photo.jpg", "../../etc/passwd", "   "):
+        mauvais = json.loads(json.dumps(doc))
+        mauvais["faces"]["recto"]["objets"].append({
+            "t": "image", "cle": cle, "x": 8, "y": 8, "largeur": 40, "hauteur": 30})
+        r = client.put(f"/api/evenements/{ev}/carte", headers=_auth(jeton),
+                       json={"document": mauvais})
+        assert r.status_code == 400, f"« {cle} » est passée : {r.get_json()}"

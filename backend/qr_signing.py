@@ -7,9 +7,108 @@ isolee de toute configuration : la cle est TOUJOURS passee en argument
 d'un evenement ne peut etre valide sur un autre.
 """
 
+import base64
 import hashlib
 import hmac
 import json
+
+# ===========================================================================
+# LA CHARGE COURTE — « CV1.<code>.<signature> » (2026-10-28)
+# ===========================================================================
+#
+# Pourquoi elle remplace le JSON
+# ------------------------------
+# L'ancienne charge était `{"d":{"c":…,"n":…,"p":…,"acc":…},"s":<64 hex>}` :
+# 117 à 163 octets. Le nom et le prénom de l'invité y voyageaient en clair.
+# Or le scanner du produit n'en lit QUE le code (`Scanner.jsx`, `p.d.c`) : le
+# nom affiché à la porte vient du serveur en ligne, ou de la liste mise en
+# cache hors ligne. Le reste n'avait aucun lecteur.
+#
+# Il avait en revanche un coût, et c'est un coût de registre A. Plus la charge
+# est longue, plus la grille a de modules : 53 à 61 au lieu de 33 à 37. À la
+# même taille sur le carton, chaque module devient deux fois plus petit — 0,29
+# mm au lieu de 0,49 à 0,59 mm à 260 ppp. Une simulation de la caméra du
+# scanner (flux 720 px, pénombre) a donné une lecture fiable sous 10 cm pour
+# l'ancienne charge, vers 18 cm pour la nouvelle (`planche_qr`,
+# RUNBOOK_STUDIO « test de pénombre »).
+#
+# Ce que la nouvelle charge garde, et ce qu'elle ne perd pas
+# -----------------------------------------------------------
+#   · L'ATTESTATION : HMAC-SHA256 avec la clé propre à l'événement, tronqué à
+#     80 bits. Forger la signature d'un code donné demande 2^80 essais, contre
+#     une route limitée en débit — hors de portée. La troncature est une
+#     pratique admise pour un MAC vérifié en ligne ; 80 bits laissent une
+#     marge très large au-dessus des 64 usuels.
+#   · L'ISOLEMENT ENTRE ÉVÉNEMENTS : la clé reste celle de l'événement, un QR
+#     ne vaut que chez lui.
+#   · LA SÉPARATION DES FORMATS : le message signé est préfixé « CV1| ». Une
+#     signature de l'ancien format ne peut pas être recyclée dans le nouveau,
+#     ni l'inverse.
+#
+# Pourquoi le code n'est pas mis en capitales
+# --------------------------------------------
+# Un QR en capitales seules passe en mode alphanumérique et gagne quatre
+# modules (33 au lieu de 37). Mais le code EST l'identité de l'invité, la base
+# le compare tel quel, et les codes importés peuvent ne différer que par la
+# casse. On ne réécrit pas une identité pour gagner 0,1 mm.
+#
+# L'ANCIEN FORMAT RESTE ACCEPTÉ, et c'est non négociable : des cartons portant
+# le JSON sont déjà dans des boîtes aux lettres et des téléphones. `decoder_qr`
+# lit les deux. Seule l'ÉMISSION change.
+
+PREFIXE = "CV1."
+_DOMAINE = b"CV1|"
+OCTETS_SIGNATURE = 10                      # 80 bits
+LONGUEUR_SIGNATURE = 16                    # base32 de 10 octets, sans « = »
+_ALPHABET_B32 = set("ABCDEFGHIJKLMNOPQRSTUVWXYZ234567")
+
+
+def _signature_courte(code: str, cle: str) -> str:
+    mac = hmac.new(cle.encode("utf-8"), _DOMAINE + code.encode("utf-8"),
+                   hashlib.sha256).digest()[:OCTETS_SIGNATURE]
+    return base64.b32encode(mac).decode("ascii")
+
+
+def charge_invite(code: str, cle: str) -> str:
+    """LA charge utile du QR d'un invité. Le seul endroit qui la fabrique.
+
+    Les cartons du studio, ceux du moteur historique, le QR affiché à l'écran
+    de l'invité et les instruments de contrôle passent tous par ici. Ils la
+    reconstruisaient chacun de leur côté jusqu'au 2026-10-28 — quatre copies
+    d'une même règle de registre A, et rien ne les obligeait à rester d'accord.
+    """
+    if not isinstance(code, str) or not code:
+        raise ValueError("code d'invité vide")
+    return f"{PREFIXE}{code}.{_signature_courte(code, cle)}"
+
+
+def est_charge_courte(texte) -> bool:
+    return isinstance(texte, str) and texte.startswith(PREFIXE)
+
+
+def _decoder_court(texte: str, cle: str) -> dict:
+    corps = texte[len(PREFIXE):]
+    # `rpartition` : le code peut contenir des points (codes importés), la
+    # signature jamais. On coupe donc au DERNIER point.
+    code, point, signature = corps.rpartition(".")
+    if not point or not code:
+        return {"valide": False, "donnees": None, "erreur": "Format QR invalide"}
+    if (len(signature) != LONGUEUR_SIGNATURE
+            or not set(signature) <= _ALPHABET_B32):
+        return {"valide": False, "donnees": None, "erreur": "Format QR invalide"}
+    if not hmac.compare_digest(signature, _signature_courte(code, cle)):
+        return {"valide": False, "donnees": None, "erreur": "Signature invalide"}
+    return {
+        "valide": True, "erreur": None,
+        # Mêmes clés que l'ancien format, pour les appelants. Le nom n'y est
+        # plus : il n'a jamais été lu que depuis la base.
+        "donnees": {"code": code, "nom": "", "prenom": "", "accompagnants": None},
+    }
+
+
+# ===========================================================================
+# L'ANCIEN FORMAT JSON — accepté à la lecture, plus émis par le produit
+# ===========================================================================
 
 
 def signer(donnees: dict, cle: str) -> str:
@@ -23,9 +122,11 @@ def verifier_signature(donnees: dict, signature: str, cle: str) -> bool:
 
 
 def encoder_qr(invite_donnees: dict, cle: str) -> str:
-    """
-    invite_donnees : {"c": code, "n": nom, "p": prenom, "acc": [...]}
-    Retourne la chaine JSON compacte signee a encoder dans le QR.
+    """L'ANCIEN format : `{"d": …, "s": …}`. Plus émis par le produit.
+
+    Conservé pour une seule raison : fabriquer, dans les tests, les QR que
+    portent les cartons déjà envoyés, et vérifier qu'ils ouvrent toujours la
+    porte. Tout nouveau QR passe par `charge_invite`.
     """
     signature = signer(invite_donnees, cle)
     payload = {"d": invite_donnees, "s": signature}
@@ -33,7 +134,13 @@ def encoder_qr(invite_donnees: dict, cle: str) -> str:
 
 
 def decoder_qr(qr_string: str, cle: str) -> dict:
-    """Decode et verifie. Retourne {valide, donnees, erreur}."""
+    """Décode et vérifie LES DEUX formats. Retourne {valide, donnees, erreur}.
+
+    Ne lève jamais : les deux routes de pointage l'appellent sur une entrée
+    publique, et une exception y serait un 500 là où un refus est attendu.
+    """
+    if est_charge_courte(qr_string):
+        return _decoder_court(qr_string, cle)
     try:
         payload = json.loads(qr_string)
     except (json.JSONDecodeError, TypeError):

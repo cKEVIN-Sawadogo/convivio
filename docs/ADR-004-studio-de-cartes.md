@@ -811,6 +811,77 @@ photo (§5.5). L'aperçu sur le pire cas (§5, trois invités réels) reste à f
 et il reste, lui, le chantier le mieux justifié du studio : la preuve qu'une
 carte sur trente déborde existe déjà dans le produit.
 
+### 12.7 — La charge du QR, et le code tapé à la porte (2026-10-28)
+
+**Statut : accepté (Christian, 2026-10-28).** Registre A.
+
+#### Contexte
+
+En préparant le test de pénombre (`planche_qr`), trois constats :
+
+1. **Le QR imprimé ne fait pas la taille déclarée.** `dessiner_qr` rabat sur un
+   nombre entier de pixels par module ; à 260 ppp, un QR « de 20 mm » sortait
+   entre 15,5 et 17,9 mm, modules de **0,29 mm**. `QR_MM_MIN` vérifiait une
+   grandeur que le papier ne porte jamais.
+2. **La charge `{"d":{"c","n","p","acc"},"s":<64 hex>}` portait le nom de
+   l'invité, et le scanner ne le lisait jamais** (`Scanner.jsx` : seul `d.c`
+   sert ; le nom vient du serveur ou de la liste en cache). Ce nom doublait
+   presque le nombre de modules.
+3. **Le repli « code tapé » était mort pour tous les codes automatiques.** Le
+   code est imprimé en capitales, les codes `token_hex` sont en minuscules, la
+   recherche était sensible à la casse.
+
+Une simulation de la caméra du scanner (flux 720 px, flou, bruit de capteur,
+lumière latérale, décodeur ZXing) a donné, pour l'ancienne charge : lecture
+fiable sous ~9 cm en pénombre modérée, nulle en pénombre dure.
+
+#### Options
+
+| | Gain de lecture | Coût | Verdict |
+|---|---|---|---|
+| A. Relever `QR_MM_MIN` | proportionnel à la taille | toutes les structures à recomposer, de la place prise aux textes | écartée |
+| B. Corriger l'arrondi de `dessiner_qr` | jusqu'à +22 % | modules irréguliers, ce que l'arrondi entier évitait | écartée |
+| **C. Raccourcir la charge** | **modules ×1,7 à ×2, même taille de QR** | un format à faire accepter à côté de l'ancien | **retenue** |
+
+#### Décision
+
+**`CV1.<code>.<signature>`**, signature = HMAC-SHA256 (clé de l'événement) de
+`"CV1|" + code`, tronqué à 80 bits, en base32 (16 caractères).
+
+- **Une seule fabrique** : `qr_signing.charge_invite`. Cinq endroits
+  reconstruisaient la charge chacun de leur côté (tampon du studio, moteur
+  historique, QR plein écran de la page RSVP, `controle_rendu`, `planche_qr`).
+- **L'ancien JSON reste accepté à la lecture.** Des cartons le portent déjà ;
+  on ne casse jamais une invitation déjà dans une boîte aux lettres. Seule
+  l'émission change.
+- **La règle de `scan_admission` est conservée** : une signature fausse ne
+  retombe jamais sur le chemin « code tapé », y compris pour le nouveau format.
+- **Le code n'est pas mis en capitales** dans le QR : c'est l'identité de
+  l'invité, la base la compare telle quelle. On y perd quatre modules (37 au
+  lieu de 33), on n'y perd aucune identité.
+- **Le code tapé** est cherché exactement, puis sans la casse **si un seul
+  invité correspond** (`_invite_a_la_porte`, et `codeConnu` hors ligne). Deux
+  codes importés qui ne diffèrent que par la casse ne sont pas départagés au
+  hasard.
+
+#### Conséquences
+
+- Modules de 0,49 mm (code automatique) et 0,39 mm au pire, contre 0,29.
+  Simulation : ~14 cm en pénombre modérée, ~11 cm en pénombre dure, plus de
+  24 cm en pleine lumière.
+- Le nom de l'invité ne figure plus en clair dans le QR.
+- 80 bits de signature : forger le QR d'un code donné demande 2⁸⁰ essais
+  contre une route limitée en débit.
+- **À revoir** : l'ancien format pourra cesser d'être accepté quand plus aucun
+  événement antérieur au 2026-10-28 n'aura lieu. Pas avant.
+- **Reste à faire** : le test physique de pénombre (`RUNBOOK_STUDIO`), qui
+  confirme ou dément la simulation.
+
+Défauts trouvés en chemin : la recherche sensible à la casse aux quatre routes
+de porte, et dans `Scanner.jsx` une lecture de `code` avant sa déclaration qui,
+sur un refus du serveur, faisait basculer le scanner en hors-ligne sans rien
+dire.
+
 ## 13. Risques
 
 - **Taille du chantier.** C'est XL, le plus gros du projet à ce jour, et il

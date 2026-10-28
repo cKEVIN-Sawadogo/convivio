@@ -321,9 +321,8 @@ def _recto(event, invite, cle, photo_bytes, theme):
     if nb_places > 0:
         nom_aff += " " + ci.chrome(langue, "et_famille")
 
-    payload = qr_signing.encoder_qr(
-        {"c": invite["code"], "n": invite.get("nom", ""),
-         "p": invite.get("prenom", ""), "acc": nb_places}, cle)
+    # Même charge que les cartons du studio : `qr_signing.charge_invite`.
+    payload = qr_signing.charge_invite(invite["code"], cle)
     QR_BOX = 240
     qr = _qr_image(payload, QR_BOX - 20)
 

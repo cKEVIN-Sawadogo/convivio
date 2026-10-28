@@ -157,12 +157,7 @@ def verifier_qr_intact(image, doc, ppp, invite, cle_hmac, nom):
     import carte_tampon as ct
     import qr_signing
 
-    charge = qr_signing.encoder_qr({
-        "c": invite["code"],
-        "n": invite.get("nom", ""),
-        "p": invite.get("prenom", ""),
-        "acc": int(invite.get("accompagnants_max") or 0),
-    }, cle_hmac)
+    charge = qr_signing.charge_invite(invite["code"], cle_hmac)
     matrice = ct._matrice_qr(charge)
     modules = len(matrice)
 

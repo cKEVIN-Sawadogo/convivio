@@ -46,6 +46,17 @@ MM_PAR_POINT = 25.4 / 72.0  # 1 pt = 0,352 777... mm
 # scan en pénombre, avec le scanner du produit, avant la première carte
 # imprimée. Un QR trop petit ne se voit pas à l'écran : il se découvre à la
 # porte, un samedi soir, avec la file qui attend.
+#
+# ⚠ ET CE N'EST PAS LA TAILLE IMPRIMÉE — mesuré le 2026-10-28 (`planche_qr`).
+# Ce plancher porte sur la taille DÉCLARÉE. `carte_tampon.dessiner_qr` rabat
+# ensuite le dessin sur un nombre entier de pixels par module, et à 260 ppp
+# un module ne vaut qu'un nombre entier de pixels. Avec l'ANCIENNE charge (le
+# nom de l'invité y voyageait), un QR déclaré à 20 mm sortait entre 15,5 et
+# 17,9 mm, modules de 0,29 mm. Avec la charge courte (2026-10-28), le même QR
+# a des modules de 0,49 mm pour un code automatique, 0,39 mm au pire (code
+# importé de 40 caractères). Ce garde-fou porte toujours sur la taille
+# DÉCLARÉE : la grandeur qui décide de la lecture est le MODULE, et c'est elle
+# que le test de pénombre doit trancher (`python -m planche_qr`, RUNBOOK_STUDIO).
 QR_MM_MIN = 20.0
 
 # Marge de silence autour du QR (norme QR : 4 modules). En proportion du côté,

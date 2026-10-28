@@ -1490,10 +1490,9 @@ def create_app():
         except scan_admission.AdmissionRefusee as refus:
             return jsonify({"autorise": False, "raison": refus.raison})
         s = db()
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code_invite))
+        inv, raison = _invite_a_la_porte(s, evenement_id, code_invite)
         if not inv:
-            return jsonify({"autorise": False, "raison": "Invite inconnu"})
+            return jsonify({"autorise": False, "raison": raison})
         deja = s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id))
         table = s.get(Table, inv.table_id) if inv.table_id else None
         return jsonify({
@@ -1519,10 +1518,9 @@ def create_app():
             return jsonify({"erreur": "Accès scanner invalide"}), 403
         data = request.get_json(force=True, silent=True) or {}
         s = db()
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == data.get("code", "")))
+        inv, raison = _invite_a_la_porte(s, evenement_id, data.get("code", ""))
         if not inv:
-            return jsonify({"erreur": "Invite inconnu"}), 404
+            return jsonify({"erreur": raison}), 404
         if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
             return jsonify({"deja": True})
         try:
@@ -1581,12 +1579,9 @@ def create_app():
         except scan_admission.AdmissionRefusee as refus:
             return jsonify({"autorise": False, "raison": refus.raison}), 200
         s = db()
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id,
-            Invite.code == code_invite,
-        ))
+        inv, raison = _invite_a_la_porte(s, evenement_id, code_invite)
         if not inv:
-            return jsonify({"autorise": False, "raison": "Invite inconnu"}), 200
+            return jsonify({"autorise": False, "raison": raison}), 200
         deja = s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id))
         table = s.get(Table, inv.table_id) if inv.table_id else None
         return jsonify({
@@ -1603,10 +1598,9 @@ def create_app():
     def confirmer_arrivee(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
         s = db()
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == data.get("code", "")))
+        inv, raison = _invite_a_la_porte(s, evenement_id, data.get("code", ""))
         if not inv:
-            return jsonify({"erreur": "Invite inconnu"}), 404
+            return jsonify({"erreur": raison}), 404
         if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
             return jsonify({"deja": True})
         try:
@@ -2654,11 +2648,10 @@ def create_app():
         # Charge utile IDENTIQUE à celle de la carte imprimée (invitations.py) :
         # l'invité ne doit pas se retrouver avec deux QR différents selon qu'il
         # montre son écran ou son papier.
-        acc = json.loads(inv.accompagnants or "[]")
-        nb_places = int(inv.accompagnants_max or len(acc) or 0)
-        charge = qr_signing.encoder_qr(
-            {"c": inv.code, "n": inv.nom or "", "p": inv.prenom or "",
-             "acc": nb_places}, ev.cle_hmac)
+        # Une seule fabrique, `charge_invite`, pour l'écran comme pour le papier :
+        # la garantie « deux QR identiques » n'est plus une promesse tenue par
+        # quatre copies, c'est un seul appel.
+        charge = qr_signing.charge_invite(inv.code, ev.cle_hmac)
         img = qrcode.make(charge, box_size=12, border=3)
         buf = _io.BytesIO()
         img.save(buf, format="PNG")
@@ -3314,6 +3307,47 @@ def _chemin_photo(evenement_id):
     import os
     p = os.path.join(config.STORAGE_DIR, evenement_id, "photo.jpg")
     return p if os.path.exists(p) else None
+
+
+def _invite_a_la_porte(session, evenement_id, code):
+    """L'invité désigné par un code présenté à la porte. Renvoie `(invite, raison)`.
+
+    LE DÉFAUT QUE CECI RÉPARE (trouvé le 2026-10-28, registre A)
+    -------------------------------------------------------------
+    Le code imprimé sous le QR est le repli quand le QR ne se lit pas. Les deux
+    moteurs l'impriment EN CAPITALES (`.upper()`), espacé, pour qu'un agent le
+    lise sous pression. Mais les codes automatiques sont de l'hexadécimal en
+    MINUSCULES (`token_hex`) et la recherche était sensible à la casse. L'agent
+    tapait « A3F91C0D », la base connaissait « a3f91c0d » : refusé. Le repli
+    prévu pour le QR illisible ne fonctionnait pour AUCUN code automatique —
+    précisément le soir où, en pénombre, on en a besoin.
+
+    La règle : correspondance EXACTE d'abord ; à défaut, sans tenir compte de
+    la casse, mais SEULEMENT si un seul invité correspond. Deux codes importés
+    qui ne diffèrent que par la casse (« Ab12 », « AB12 ») ne sont pas
+    départagés au hasard : on le dit, et l'agent passe par la liste.
+
+    Les codes sont comparés en ASCII. Un code importé avec accents se trouve par
+    correspondance exacte ; la tolérance de casse ne s'y fie pas, parce que
+    SQLite et PostgreSQL n'abaissent pas les accents de la même façon.
+    """
+    from sqlalchemy import func as _func, select as _select
+    if not isinstance(code, str) or not code.strip():
+        return None, "Invite inconnu"
+    code = code.strip()
+    exact = session.scalar(_select(Invite).where(
+        Invite.evenement_id == evenement_id, Invite.code == code))
+    if exact:
+        return exact, None
+    candidats = session.scalars(_select(Invite).where(
+        Invite.evenement_id == evenement_id,
+        _func.lower(Invite.code) == code.lower()).limit(2)).all()
+    if len(candidats) == 1:
+        return candidats[0], None
+    if len(candidats) > 1:
+        return None, ("Code ambigu : deux invités ne diffèrent que par les "
+                      "majuscules. Retrouvez la personne dans la liste.")
+    return None, "Invite inconnu"
 
 
 def _code_auto(session, evenement_id):

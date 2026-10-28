@@ -340,12 +340,10 @@ def tamponner(png_annonce, doc, invite, cle_hmac, ppp, chemin_police=None):
     # contrôle du rendu lit au même endroit (voir la docstring là-bas).
     qr_x, qr_y, _ = rect_qr_px(doc, ppp)
 
-    charge = qr_signing.encoder_qr({
-        "c": invite["code"],
-        "n": invite.get("nom", ""),
-        "p": invite.get("prenom", ""),
-        "acc": int(invite.get("accompagnants_max") or 0),
-    }, cle_hmac)
+    # La charge COURTE (« CV1.<code>.<signature> ») : le nom n'y est plus, le
+    # scanner ne l'a jamais lu. Moitié moins de modules, donc des modules deux
+    # fois plus gros à taille égale — voir `qr_signing.charge_invite`.
+    charge = qr_signing.charge_invite(invite["code"], cle_hmac)
 
     qr = dessiner_qr(charge, taille_qr, clair=fond_qr)
     image.paste(qr, (qr_x, qr_y))

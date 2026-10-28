@@ -102,6 +102,25 @@ def resoudre(brut, cle_hmac):
 
     texte = brut.strip()
 
+    # LA CHARGE COURTE « CV1.<code>.<signature> » (2026-10-28).
+    #
+    # Elle passe AVANT le test de longueur du code nu, et ce n'est pas un
+    # détail : sans cette branche, « CV1.a3f91c0d.PQ4H… » (29 caractères, moins
+    # que CODE_MAX) aurait été pris pour un code TAPÉ. Il n'aurait correspondu
+    # à aucun invité, et chaque carte du nouveau format aurait été refusée à la
+    # porte — le jour même du changement.
+    #
+    # Même règle que pour le JSON : une signature fausse ne retombe JAMAIS sur
+    # le chemin « code nu ». Un code saisi à la main qui commencerait par
+    # « CV1. » est donc traité comme un QR, et refusé s'il n'est pas signé —
+    # c'est le prix, voulu, de l'impossibilité de contourner la signature en
+    # l'abîmant.
+    if qr_signing.est_charge_courte(texte):
+        res = qr_signing.decoder_qr(texte, cle_hmac)
+        if not res["valide"]:
+            raise AdmissionRefusee(res["erreur"] or "Signature invalide")
+        return res["donnees"]["code"], SCANNE
+
     if _ressemble_a_un_payload(texte) is not None:
         res = qr_signing.decoder_qr(texte, cle_hmac)
         if not res["valide"]:

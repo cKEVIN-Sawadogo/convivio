@@ -13,6 +13,7 @@ import { motion, AnimatePresence } from "framer-motion";
 import { api, verifierQr, confirmerArrivee } from "../api/client";
 import { useT } from "../i18n";
 import { track } from "../analytics";
+import { codeDepuisQr, codeConnu } from "../scan/charge";
 
 // Wrapper « organisateur » : scanner accessible depuis le compte connecté.
 export default function Scanner() {
@@ -45,13 +46,10 @@ function lire(cle, def) {
 }
 function ecrire(cle, val) { localStorage.setItem(cle, JSON.stringify(val)); }
 
-function codeDepuisQr(qr) {
-  try {
-    const p = JSON.parse(qr);
-    if (p && p.d && p.d.c) return p.d.c;
-  } catch { /* QR non JSON */ }
-  return (qr || "").trim();
-}
+// `codeDepuisQr` vit dans `scan/charge.js` depuis le 2026-10-28 : il doit lire
+// DEUX formats (la charge courte « CV1.… » et l'ancien JSON des cartons déjà
+// envoyés), et une règle de registre A se teste — ce qu'une fonction enfouie
+// dans un composant ne permettait pas.
 
 // Retour sensoriel : un bip (WebAudio) + vibration, pour pointer sans regarder l'écran.
 let _audio = null;
@@ -166,12 +164,20 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     setTimeout(() => { verrouRef.current = false; }, 1200); // anti-rebond
     setSeq((s) => s + 1);
 
-    const code = codeDepuisQr(qr);
+    const codeLu = codeDepuisQr(qr);
     const heure = new Date().toLocaleTimeString(langue || "fr", { hour: "2-digit", minute: "2-digit" });
 
     if (navigator.onLine) {
       try {
         const r = await fnsRef.current.fnVerifier(qr);
+        // Le code tel que la BASE le connaît. L'agent a pu taper « A3F91C0D »
+        // pour « a3f91c0d » : confirmer avec le texte tapé échouait à l'étape
+        // suivante, après que l'écran a dit « autorisé ».
+        //
+        // Déclaré AVANT `nom`, qui s'en sert : dans l'autre ordre, un refus du
+        // serveur (pas d'invité) lisait `code` avant sa déclaration, levait, et
+        // le `catch` plus bas basculait en hors-ligne sans rien dire.
+        const code = (r.invite && r.invite.code) || codeLu;
         const nom = r.invite ? `${r.invite.prenom} ${r.invite.nom}`.trim() : code;
         if (r.autorise) {
           const nb = r.accompagnants || 0;
@@ -197,9 +203,11 @@ export function ScanneurUI({ id, onRetour, fnCodes, fnVerifier, fnConfirmer }) {
     }
     // --- Mode hors-ligne : verification par liste cachee + file d'attente ---
     const done = lire(kDone(id), {});
-    const info = invMap.get(code);
+    // Même tolérance de casse qu'en ligne : le code est imprimé en capitales.
+    const code = codeConnu(invMap, codeLu);
+    const info = code !== null ? invMap.get(code) : null;
     if (!info) {
-      setResultat({ couleur: "error.main", titre: t("scan.unknownOffline"), detail: code });
+      setResultat({ couleur: "error.main", titre: t("scan.unknownOffline"), detail: codeLu });
       feedback(false);
       return;
     }

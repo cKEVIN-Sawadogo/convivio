@@ -43,6 +43,7 @@ import fuseaux
 import carte_document as cd
 import carte_rendu
 import studio
+import images_sures
 
 
 def create_app():
@@ -560,7 +561,7 @@ def create_app():
         if not fichier:
             return jsonify({"erreur": "Aucune photo reçue"}), 400
         try:
-            img = Image.open(fichier.stream).convert("RGB")
+            img = images_sures.ouvrir(fichier.stream).convert("RGB")
         except Exception:
             return jsonify({"erreur": "Cette image n'a pas pu être lue. Formats acceptés : JPG ou PNG."}), 400
         buf = _io.BytesIO()
@@ -982,7 +983,7 @@ def create_app():
         if not fichier:
             return jsonify({"erreur": "Aucune image reçue"}), 400
         try:
-            img = Image.open(fichier.stream)
+            img = images_sures.ouvrir(fichier.stream)
             img = img.convert("RGB")
             img.thumbnail((900, 900))
         except Exception:
@@ -1228,7 +1229,7 @@ def create_app():
         if not fichier:
             return jsonify({"erreur": "Aucune photo reçue"}), 400
         try:
-            img = Image.open(fichier.stream).convert("RGB")
+            img = images_sures.ouvrir(fichier.stream).convert("RGB")
         except Exception:
             return jsonify({"erreur": "Cette image n'a pas pu être lue. "
                                       "Formats acceptés : JPG ou PNG."}), 400
@@ -2073,7 +2074,7 @@ def create_app():
         if len(existantes) >= config.GALERIE_MAX_PHOTOS:
             return jsonify({"erreur": "La galerie de cet événement est pleine"}), 429
         try:
-            img = Image.open(fichier.stream).convert("RGB")
+            img = images_sures.ouvrir(fichier.stream).convert("RGB")
         except Exception:
             return jsonify({"erreur": "Cette image n'a pas pu être lue. Formats acceptés : JPG ou PNG."}), 400
         img.thumbnail((1600, 1600))  # limite la taille stockée

@@ -12,10 +12,16 @@ qrcode[pil]>=7.4
 # photo televersee par un invite (galerie, livraison pro, photo d'evenement) :
 # la plus grande surface d'attaque du produit. On l'epingle explicitement pour
 # que la borne basse soit une decision et non un effet de bord.
-pillow>=12.3.0
+# 13.0.0 le 2026-10-28 : une quarantaine d'avis sur 12.3.0, dont deux
+# critiques (débordement du décodeur JPEG, mémoire native réutilisée après
+# changement de mode) et plusieurs « use-after-free » et doubles libérations
+# dans les décodeurs — exactement ce que traverse une photo d'invité.
+# Pillow 13 abandonne Python 3.10 : l'image (python:3.11-slim) et la CI (3.11)
+# sont au-dessus.
+pillow>=13.0.0
 openpyxl>=3.1
 pdfplumber>=0.11
-fpdf2>=2.7
+fpdf2>=2.8.8   # 2.8.7 : deux avis (SVG <use>, déréférencement d'images)
 requests>=2.33.0
 boto3>=1.34
 sentry-sdk[flask]>=2.0

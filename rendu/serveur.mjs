@@ -27,8 +27,7 @@ import { StaticCanvas, FabricImage, Group, Line, Rect, util, loadSVGFromString }
   from 'fabric/node';
 import { createCanvas, registerFont } from 'canvas';
 
-import { versFabric, ajusterImage, ajusterTexte, instancierOrnement,
-         instancierEmplacementVide,
+import { versFabric, peuplerScene,
          ConversionImpossible } from './document-vers-fabric.mjs';
 
 const PORT = Number(process.env.PORT || 5001);
@@ -159,58 +158,11 @@ async function rendre({ document: doc, face = 'recto', ppp = 150, images = {}, r
     versFabric(doc, face, ppp, images, POLICES, !!rtl, ORNEMENTS);
   const canvas = new StaticCanvas(null, { width: largeur, height: hauteur });
 
-  // Images et textes demandent tous deux un traitement APRÈS instanciation :
-  // l'un dépend des dimensions natives du fichier, l'autre des métriques de
-  // la police. On met les consignes de côté avant d'appeler fabric, qui
-  // refuserait des propriétés inconnues.
-  // Les ornements ne passent pas par `enlivenObjects` : leur chargement est
-  // asynchrone et produit un groupe, pas un objet declaratif. On garde leur
-  // PLACE dans la pile pour que l'ordre d'empilement du document soit
-  // respecte — un cadre pose sous une photo n'est pas un cadre pose dessus.
-  //
-  // `_emplacement_vide` suit le meme chemin que `_ornement` : ce sont les deux
-  // types que fabric ne sait pas instancier depuis une declaration. Ils
-  // gardent leur PLACE dans la pile — un emplacement de photo pose sous un
-  // cadre doit rester sous le cadre.
-  const plan = scene.objects.map((o) => {
-    if (o.type === '_ornement') return { ornement: o };
-    if (o.type === '_emplacement_vide') return { vide: o };
-    return { boite: o._boite ?? null, regle: o._ajustement ?? null, brut: o };
-  });
-  for (const e of plan) {
-    if (e.brut) { delete e.brut._boite; delete e.brut._ajustement; }
-  }
-
-  const declaratifs = plan.filter((e) => e.brut).map((e) => e.brut);
-  const vivants = await util.enlivenObjects(declaratifs);
-  canvas.backgroundColor = scene.background;
-
-  // Ce que l'ajustement a dû faire pour que ça tienne. Voir `ajusterTexte` :
-  // une correction qui ne se signale pas finit par passer pour normale.
-  const ajustements = [];
-  let k = 0;
-  for (const e of plan) {
-    if (e.vide) {
-      canvas.add(instancierEmplacementVide({ Rect, Line, Group }, e.vide));
-      continue;
-    }
-    if (e.ornement) {
-      const meta = METAS_ORNEMENTS[e.ornement._id] || {};
-      canvas.add(await instancierOrnement(
-        { charger: loadSVGFromString, grouper: util.groupSVGElements },
-        { ...e.ornement._boiteOrnement,
-          remplir: meta.mise_a_l_echelle === 'remplir' },
-        e.ornement._svg));
-      continue;
-    }
-    const obj = vivants[k++];
-    if (e.boite && obj instanceof FabricImage) ajusterImage(obj, e.boite);
-    if (e.regle) {
-      const r = ajusterTexte(obj, e.regle);
-      if (r) ajustements.push(r);
-    }
-    canvas.add(obj);
-  }
+  // L'assemblage vit dans le module partagé (ADR-005 §2.2) : le navigateur
+  // appelle exactement la même fonction, avec ses propres classes fabric.
+  const ajustements = await peuplerScene(
+    canvas, scene, { FabricImage, Group, Line, Rect, util, loadSVGFromString },
+    METAS_ORNEMENTS);
 
   canvas.renderAll();
 

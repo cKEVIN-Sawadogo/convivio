@@ -45,10 +45,26 @@ jobs:
         # `npm ci` et non `npm install` : `install` peut MODIFIER le lockfile
         # et installer des versions que personne n'a revues. `ci` echoue si le
         # lockfile ne correspond pas au manifeste — c'est tout l'interet.
+        # `--ignore-scripts` : comme l'image (frontend/Dockerfile) — le
+        # `canvas` optionnel de fabric n'a rien à compiler pour un navigateur.
         run: |
-          npm ci
+          npm ci --ignore-scripts
           npm test
           npm run build
+
+  # L'assemblage de scène partagé par le serveur et le navigateur (ADR-005).
+  # Ce test ne charge ni fabric ni Cairo : aucune installation n'est requise,
+  # et c'est voulu — il doit tourner partout où le module partagé est lu.
+  rendu:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+      - name: Assemblage de scene (sans fabric)
+        working-directory: rendu
+        run: node --test test-assemblage.mjs
 
   securite:
     runs-on: ubuntu-latest

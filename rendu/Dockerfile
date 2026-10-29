@@ -32,7 +32,8 @@ RUN npm ci --omit=dev
 # Les tests entrent dans l'image. Ils mesurent du texte composé : hors de cet
 # environnement, une police manquante fait retomber node-canvas sur une autre
 # fonte et la mesure ne veut plus rien dire (voir test-ajustement.mjs).
-COPY rendu/document-vers-fabric.mjs rendu/serveur.mjs rendu/test-ajustement.mjs ./
+COPY rendu/document-vers-fabric.mjs rendu/serveur.mjs rendu/test-ajustement.mjs \
+     rendu/test-assemblage.mjs ./
 # Les registres ET les fichiers. Le service refuse de démarrer s'il manque une
 # police ou un ornement déclaré : c'est voulu (polices/README.md,
 # ornements/README.md). Mieux vaut un service arrêté qu'une carte à laquelle

@@ -656,3 +656,82 @@ export async function instancierOrnement(outils, boite, svg) {
   recolorer(groupe);
   return groupe;
 }
+
+/**
+ * ASSEMBLE la scène sur un canevas — L'UNIQUE assemblage du produit.
+ *
+ * Jusqu'au 2026-10-29, cet enchaînement vivait dans `serveur.mjs` : ordre
+ * des calques, ornements, emplacement vide, ajustement des images et des
+ * textes. Le module de CONVERSION était partagé, l'ASSEMBLAGE ne l'était pas.
+ * Le navigateur (ADR-005) aurait dû le réécrire, et deux assemblages finissent
+ * toujours par diverger — un ornement posé au-dessus ici, en dessous là.
+ *
+ * Déplacé ici sans changement de logique : le serveur et le navigateur
+ * appellent cette fonction, avec leurs propres classes fabric injectées
+ * (`fabric/node` d'un côté, `fabric` de l'autre). Ce module continue de ne
+ * rien importer, ne rien lire, ne rien appeler par lui-même.
+ *
+ * Renvoie les ajustements de texte — ce qu'il a fallu faire pour que ça
+ * tienne. Le canevas n'est PAS rendu ici : chaque appelant décide quand.
+ */
+export async function peuplerScene(canvas, scene, outils, metasOrnements = {}) {
+  const { FabricImage, Group, Line, Rect, util, loadSVGFromString } = outils || {};
+  if (!FabricImage || !Group || !Line || !Rect || !util || !loadSVGFromString) {
+    throw new ConversionImpossible(
+      'classes fabric manquantes : fournir { FabricImage, Group, Line, Rect, ' +
+      'util, loadSVGFromString }');
+  }
+  // Images et textes demandent tous deux un traitement APRÈS instanciation :
+  // l'un dépend des dimensions natives du fichier, l'autre des métriques de
+  // la police. On met les consignes de côté avant d'appeler fabric, qui
+  // refuserait des propriétés inconnues.
+  // Les ornements ne passent pas par `enlivenObjects` : leur chargement est
+  // asynchrone et produit un groupe, pas un objet declaratif. On garde leur
+  // PLACE dans la pile pour que l'ordre d'empilement du document soit
+  // respecte — un cadre pose sous une photo n'est pas un cadre pose dessus.
+  //
+  // `_emplacement_vide` suit le meme chemin que `_ornement` : ce sont les deux
+  // types que fabric ne sait pas instancier depuis une declaration. Ils
+  // gardent leur PLACE dans la pile — un emplacement de photo pose sous un
+  // cadre doit rester sous le cadre.
+  const plan = scene.objects.map((o) => {
+    if (o.type === '_ornement') return { ornement: o };
+    if (o.type === '_emplacement_vide') return { vide: o };
+    return { boite: o._boite ?? null, regle: o._ajustement ?? null, brut: o };
+  });
+  for (const e of plan) {
+    if (e.brut) { delete e.brut._boite; delete e.brut._ajustement; }
+  }
+
+  const declaratifs = plan.filter((e) => e.brut).map((e) => e.brut);
+  const vivants = await util.enlivenObjects(declaratifs);
+  canvas.backgroundColor = scene.background;
+
+  // Ce que l'ajustement a dû faire pour que ça tienne. Voir `ajusterTexte` :
+  // une correction qui ne se signale pas finit par passer pour normale.
+  const ajustements = [];
+  let k = 0;
+  for (const e of plan) {
+    if (e.vide) {
+      canvas.add(instancierEmplacementVide({ Rect, Line, Group }, e.vide));
+      continue;
+    }
+    if (e.ornement) {
+      const meta = metasOrnements[e.ornement._id] || {};
+      canvas.add(await instancierOrnement(
+        { charger: loadSVGFromString, grouper: util.groupSVGElements },
+        { ...e.ornement._boiteOrnement,
+          remplir: meta.mise_a_l_echelle === 'remplir' },
+        e.ornement._svg));
+      continue;
+    }
+    const obj = vivants[k++];
+    if (e.boite && obj instanceof FabricImage) ajusterImage(obj, e.boite);
+    if (e.regle) {
+      const r = ajusterTexte(obj, e.regle);
+      if (r) ajustements.push(r);
+    }
+    canvas.add(obj);
+  }
+  return ajustements;
+}

@@ -243,7 +243,9 @@ services:
 
   frontend:
     build:
-      context: ./frontend
+      # Racine : le front importe le moteur du rendu (ADR-005, frontend/Dockerfile).
+      context: .
+      dockerfile: frontend/Dockerfile
       args:
         VITE_API_URL: ""   # même origine : Caddy/nginx relaient /api
         VITE_UMAMI_SRC: ${VITE_UMAMI_SRC:-}

@@ -34,6 +34,12 @@ data/
 .env
 .env.*
 !.env.production.example
+# Le front se construit aussi depuis la racine (2026-10-29) : son
+# `frontend/.dockerignore` ne s'applique plus, ses exclusions vivent ici.
+frontend/.env
+frontend/.env.*
+frontend/dist/
+frontend/tests/editeur/*.bundle.cjs
 
 # Dépendances installées dans l'image (npm ci / pip install)
 **/node_modules/

@@ -29,6 +29,8 @@ export async function construire() {
       "import.meta.env.PROD": "false", "import.meta.env.MODE": '"test"',
       "process.env.NODE_ENV": '"development"',
     },
+    // Le même alias que vite.config.js : le banc empaquette le VRAI module.
+    alias: { "@moteur-carte": path.resolve(FRONT, "../rendu/document-vers-fabric.mjs") },
     loader: { ".js": "jsx", ".webp": "empty", ".png": "empty", ".svg": "empty",
               ".jpg": "empty", ".css": "empty" },
   });

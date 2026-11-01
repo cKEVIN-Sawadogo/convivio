@@ -26,6 +26,8 @@ import {
   Divider, Grid, MenuItem, Stack, TextField, Typography,
 } from "@mui/material";
 import AutoAwesomeIcon from "@mui/icons-material/AutoAwesome";
+import OpenInFullIcon from "@mui/icons-material/OpenInFull";
+import { Link as RouterLink } from "react-router-dom";
 import { api, carteApercu } from "../api/client";
 import { useT } from "../i18n";
 import { useToast } from "./Toast";
@@ -223,6 +225,12 @@ export default function StudioPanel({ id, ev, onChange }) {
               </TextField>
               <Button size="small" variant="outlined" onClick={() => setEdition(true)}>
                 {t("studio.modifier")}
+              </Button>
+              {/* Le studio plein écran (ADR-005) cohabite avec l'éditeur en
+                  panneau jusqu'à la fin de P1 : on l'ouvre, on ne l'impose pas. */}
+              <Button size="small" variant="outlined" component={RouterLink}
+                      to={`/evenements/${id}/studio`} startIcon={<OpenInFullIcon />}>
+                {t("studio.page.ouvrir")}
               </Button>
               <Button size="small" color="inherit" onClick={supprimer}>
                 {t("studio.retirer")}

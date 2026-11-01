@@ -3,7 +3,9 @@ import { Routes, Route, Navigate } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 import Layout from "./components/Layout";
-import { importeurs, prechargerToutesLesRoutes, installerPrefetchAuSurvol } from "./routes/prefetch";
+import {
+  importeurs, importeursALaDemande, prechargerToutesLesRoutes, installerPrefetchAuSurvol,
+} from "./routes/prefetch";
 
 // Chargement à la demande (code-splitting). Les fonctions d'import vivent dans
 // ./routes/prefetch.js (source unique), ce qui permet aussi de précharger les chunks.
@@ -28,6 +30,7 @@ const ScannerAcces = lazy(importeurs.ScannerAcces);
 const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
 const ClePorte = lazy(importeurs.ClePorte);
+const Studio = lazy(importeursALaDemande.Studio);
 
 
 function Protected({ children }) {
@@ -82,6 +85,16 @@ export default function App() {
           element={
             <Protected>
               <Scanner />
+            </Protected>
+          }
+        />
+        {/* Le studio plein écran (ADR-005) : hors du Layout, la page entière
+            est l'espace de travail. */}
+        <Route
+          path="/evenements/:id/studio"
+          element={
+            <Protected>
+              <Studio />
             </Protected>
           }
         />

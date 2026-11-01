@@ -35,7 +35,9 @@ async function _fetchJson(method, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
-    throw new Error(data.erreur || `Erreur ${res.status}`);
+    // Le statut voyage avec l'erreur : décider sur « 404 » plutôt que sur le
+    // libellé, qui peut être reformulé sans que personne pense aux appelants.
+    throw Object.assign(new Error(data.erreur || `Erreur ${res.status}`), { statut: res.status });
   }
   return data;
 }

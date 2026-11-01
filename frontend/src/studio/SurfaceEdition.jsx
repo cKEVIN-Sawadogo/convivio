@@ -1,7 +1,14 @@
 // LA SURFACE D'ÉDITION — l'aperçu du serveur, et des boîtes qu'on attrape.
 //
-// L'IDÉE, ET POURQUOI CE N'EST PAS UN CANEVAS
-// --------------------------------------------
+// ⚠ CORRIGÉ PAR L'ADR-005 (2026-10-29). Le paragraphe qui suit tenait deux
+// arguments pour faux : à police et version identiques, fabric mesure le
+// texte comme le serveur (ADR-004 §2.2). Le studio plein écran dessine donc
+// la carte dans le navigateur, avec le MÊME moteur, et passe ce rendu en
+// `fond`. Cette surface reste la même pour les deux éditeurs : elle ne
+// dessine pas la carte, elle porte les prises.
+//
+// L'IDÉE, ET POURQUOI CE N'ÉTAIT PAS UN CANEVAS
+// ----------------------------------------------
 // L'ADR-004 §12 4.c annonçait `fabric.js` dans le navigateur. On ne le fait
 // pas, et le renversement est consigné en §12.5. En deux phrases : un second
 // moteur de rendu dans le navigateur ne charge pas les polices comme le
@@ -60,7 +67,7 @@ const POSITIONS = {
 
 export default function SurfaceEdition({
   document: doc, face, apercu, zoneInterdite, selection, onSelection,
-  onChangement, onGesteFini, lecture = false,
+  onChangement, onGesteFini, lecture = false, fond = null, dessus = null,
 }) {
   const { t } = useT();
   const surfaceRef = useRef(null);
@@ -191,7 +198,12 @@ export default function SurfaceEdition({
           `pointer-events: none` : l'image ne doit jamais intercepter un geste
           destiné à une boîte, et le glisser natif d'image la ferait décoller
           du cadre au premier appui long. */}
-      {apercu && (
+      {/* Le studio plein écran (ADR-005) passe son propre `fond` : la carte
+          dessinée dans le navigateur. Même règle que pour l'image : elle ne
+          doit intercepter aucun geste — l'appelant lui donne
+          `pointer-events: none`. */}
+      {fond}
+      {!fond && apercu && (
         <Box component="img" src={apercu} alt=""
              draggable={false}
              sx={{ position: "absolute", inset: 0, width: "100%", height: "100%",
@@ -213,6 +225,10 @@ export default function SurfaceEdition({
           bgcolor: "rgba(211,47,47,.08)",
         }} />
       )}
+
+      {/* Ce qui se pose SUR la carte sans en être un objet éditable : le
+          calque cadenassé du bloc d'accès, dans le studio plein écran. */}
+      {dessus}
 
       {/* Les repères d'accrochage. Un accrochage qu'on ne voit pas ressemble à
           un bug : le bloc « colle » et on ne sait pas à quoi. */}

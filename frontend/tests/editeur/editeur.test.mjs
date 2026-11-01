@@ -39,3 +39,7 @@ test("Annuler retire l'emplacement — et ne fait pas tomber l'éditeur", () => 
 test("Retirer cette photo", () => {
   assert.deepEqual(jouer("retirer"), { retire: true, selection_videe: true });
 });
+
+test("le studio plein écran, sans moteur local : secours serveur, et l'édition tient", () => {
+  for (const [etape, ok] of Object.entries(jouer("studio"))) assert.equal(ok, true, etape);
+});

@@ -632,6 +632,25 @@ def create_app():
         ferme = _studio_ouvert()
         return ferme or jsonify(studio.palette())
 
+    @app.get("/api/studio/polices/<fichier>")
+    def studio_police(fichier):
+        """Un fichier de police du registre, pour `FontFace` (ADR-005).
+
+        PUBLIQUE, et il le faut : `FontFace` charge par une requête que le
+        navigateur émet lui-même, sans en-tête `Authorization`. Rien n'y est
+        personnel — ce sont des polices sous licence libre (OFL), déjà
+        nommées dans le registre versionné. Liste blanche stricte : seuls les
+        fichiers déclarés sortent.
+        """
+        chemin = studio.chemin_police(fichier)
+        if not chemin:
+            return jsonify({"erreur": "Police inconnue"}), 404
+        reponse = send_file(chemin, mimetype="font/ttf")
+        # Un jour, pas un an : le nom du fichier ne porte pas d'empreinte, et
+        # une police mise à jour doit atteindre les navigateurs sans attendre.
+        reponse.headers["Cache-Control"] = "public, max-age=86400"
+        return reponse
+
     @app.get("/api/studio/modeles")
     @sec.auth_required
     def studio_modeles():
@@ -772,6 +791,29 @@ def create_app():
             return jsonify(studio.deposer_image(g.evenement, fichier.stream))
         except studio.Refus as e:
             return jsonify({"erreur": str(e)}), 400
+
+    @app.get("/api/evenements/<evenement_id>/carte/images/<nom>")
+    @sec.tenant_required
+    def studio_lire_image(evenement_id, nom):
+        """Une image déposée pour la carte, pour le rendu navigateur (ADR-005).
+
+        Le nom doit avoir EXACTEMENT la forme qu'écrit `deposer_image` —
+        32 caractères hexadécimaux, `.jpg`. Tout le reste est refusé avant
+        d'atteindre le stockage : pas de traversée de chemin à surveiller
+        quand le nom ne peut contenir ni `/` ni `.` superflu. Et la clé est
+        reconstruite avec l'identifiant de CET événement, vérifié par
+        `tenant_required` : on ne lit jamais l'image d'un autre organisateur.
+        """
+        import re as _re
+        if not _re.fullmatch(r"[0-9a-f]{32}\.jpg", nom or ""):
+            return jsonify({"erreur": "Image introuvable"}), 404
+        donnees = storage.get_storage().read(f"{evenement_id}/carte/{nom}")
+        if donnees is None:
+            return jsonify({"erreur": "Image introuvable"}), 404
+        reponse = send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+        # Le contenu ne change jamais : le nom EST son empreinte.
+        reponse.headers["Cache-Control"] = "private, max-age=31536000, immutable"
+        return reponse
 
     @app.delete("/api/evenements/<evenement_id>/carte")
     @sec.tenant_required

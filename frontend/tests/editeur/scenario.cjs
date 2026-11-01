@@ -8,7 +8,7 @@ const dom = new JSDOM('<!doctype html><div id="root"></div>', { url: "http://loc
 const w = dom.window;
 for (const k of ["window","document","navigator","localStorage","sessionStorage","HTMLElement","Element","Node",
   "getComputedStyle","requestAnimationFrame","cancelAnimationFrame","MutationObserver","CustomEvent","Event",
-  "KeyboardEvent","MouseEvent","DOMParser","SVGElement","HTMLImageElement","Image","FormData","File","Blob"])
+  "KeyboardEvent","MouseEvent","DOMParser","SVGElement","DocumentFragment","HTMLImageElement","Image","FormData","File","Blob"])
   if (w[k] !== undefined) try { global[k] = typeof w[k] === "function" && !/^[A-Z]/.test(k) ? w[k].bind(w) : w[k]; } catch {}
 w.matchMedia = global.matchMedia = () => ({ matches: false, addListener() {}, removeListener() {}, addEventListener() {}, removeEventListener() {} });
 global.ResizeObserver = w.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} };
@@ -30,7 +30,9 @@ console.error = (...a) => erreurs.push(a.map(String).join(" ").slice(0, 300));
 console.warn = () => {};
 
 const etat = require(path.join(__dirname, "etat-croix.json"));
-require(bundle).monter(w.document.getElementById("root"), etat);
+const PALETTE = { polices: [], replis: {}, ornements_moteur: {}, limites: { corps_pt_min: 4 } };
+if (nom.startsWith("studio")) require(bundle).monterStudio(w.document.getElementById("root"), etat, PALETTE);
+else require(bundle).monter(w.document.getElementById("root"), etat);
 
 const pause = (ms) => new Promise((r) => setTimeout(r, ms));
 const bouton = (t) => [...w.document.querySelectorAll("button")].find((b) => b.textContent.trim() === t);
@@ -74,13 +76,41 @@ const SCENARIOS = {
     const o = (await enregistrer())?.document?.faces?.recto?.objets || [];
     return { retire: o.length === n0 && o.every((x) => x.t !== "image"), selection_videe: !bouton("Retirer cette photo") };
   },
+  // LE STUDIO PLEIN ÉCRAN, sans moteur local : jsdom n'a ni FontFace ni
+  // canevas. Le studio doit le dire, retomber sur l'aperçu serveur, et
+  // rester une page d'édition complète — annuler, enregistrer, calques.
+  async studio() {
+    const r = {};
+    r.secours_annonce = /Rendu instantané indisponible/.test(texte());
+    r.apercu_serveur_demande = appels.some((a) => a.url.endsWith("/carte/apercu"));
+    r.rail = !!bouton("Calques") && !!bouton("Photos");
+    r.calque_acces_cadenasse = /Bloc d'accès \(QR\)/.test(texte());
+    r.un_calque_par_objet = w.document.querySelectorAll('nav ~ div [role="button"]').length >= n0;
+    clic(bouton("Photos")); await pause(300);
+    clic(bouton("Ajouter une photo")); await pause(500);
+    r.reglages_photo = !!bouton("Déposer une photo");
+    clic(w.document.querySelector('button[aria-label="Annuler"]')); await pause(500);
+    const o = (await enregistrer())?.document?.faces?.recto?.objets || [];
+    r.annule_puis_enregistre = o.length === n0 && o.every((x) => x.t !== "image");
+    // Les vérifications s'ouvrent, et disent quelque chose : la liste de ce
+    // qui reste à régler, ou explicitement « rien ».
+    clic([...w.document.querySelectorAll("button")].find((b) => b.textContent.includes("Vérifications")));
+    await pause(400);
+    const pop = w.document.querySelector(".MuiPopover-paper");
+    r.verifications_ouvertes = !!pop && (/Rien à signaler/.test(pop.textContent)
+                                          || pop.querySelectorAll('[role="alert"]').length > 0);
+    return r;
+  },
 };
 
 (async () => {
   await pause(700);
   let etapes, echec = null;
   try { etapes = await SCENARIOS[nom](); } catch (e) { echec = String(e); }
-  const graves = erreurs.filter((e) => !/motion\(\)|not wrapped in act/.test(e));
+  // `anchorEl … should be part of the document layout` : MUI le déduit d'un
+  // rectangle tout à zéro, ce que jsdom renvoie pour TOUT élément (il ne
+  // calcule aucune mise en page). Un artefact du banc, pas de l'application.
+  const graves = erreurs.filter((e) => !/motion\(\)|not wrapped in act|anchorEl` prop provided/.test(e));
   process.stdout.write(JSON.stringify({ etapes, echec, erreurs: graves.slice(0, 3) }));
   process.exit(0);
 })();

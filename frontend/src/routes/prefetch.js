@@ -36,6 +36,17 @@ export const importeurs = {
   ClePorte: () => import("../pages/ClePorte"),
 };
 
+// 1 bis) Les pages qu'on NE précharge PAS à l'inactivité.
+//
+// Le studio plein écran tire fabric (94 Ko compressés). Le préchargement à
+// l'inactivité tourne pour TOUT visiteur, y compris l'invité qui ouvre son
+// RSVP : il n'a pas à télécharger un moteur de composition qu'il ne verra
+// jamais (ADR-005 §2.1). Ces pages restent préchargées au SURVOL d'un lien,
+// c'est-à-dire seulement chez qui s'apprête à les ouvrir.
+export const importeursALaDemande = {
+  Studio: () => import("../pages/Studio"),
+};
+
 // 2) Association chemin → page, pour le préchargement au survol d'un lien.
 //    L'ordre compte : on prend la première expression qui correspond.
 const ROUTES = [
@@ -51,6 +62,7 @@ const ROUTES = [
   [/^\/conditions/, "Conditions"],
   [/^\/scan\//, "ScannerAcces"],
   [/^\/evenements\/[^/]+\/scanner/, "Scanner"],
+  [/^\/evenements\/[^/]+\/studio/, "Studio"],
   [/^\/evenements\/nouveau/, "EventCreate"],
   [/^\/evenements\//, "EventDetail"],
   [/^\/compte/, "Compte"],
@@ -60,9 +72,10 @@ const ROUTES = [
 const _dejaCharges = new Set();
 
 function _precharger(cle) {
-  if (!cle || _dejaCharges.has(cle) || !importeurs[cle]) return;
+  const importer = importeurs[cle] || importeursALaDemande[cle];
+  if (!cle || _dejaCharges.has(cle) || !importer) return;
   _dejaCharges.add(cle);
-  importeurs[cle]().catch(() => _dejaCharges.delete(cle)); // réessai possible si échec réseau
+  importer().catch(() => _dejaCharges.delete(cle)); // réessai possible si échec réseau
 }
 
 /** Précharge TOUS les chunks de route dès que le thread principal est libre. */

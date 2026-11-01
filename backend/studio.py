@@ -156,6 +156,33 @@ def etat(evenement, pour_impression=True):
         # « Modèle : La croix — Or sur ivoire » en tête. Une carte composée à
         # la main n'a pas d'origine, et `None` le dit mieux qu'une chaîne vide.
         "origine": origine(evenement),
+        # CE QUE LE STUDIO PLEIN ÉCRAN DESSINE (ADR-005).
+        #
+        # Le navigateur rend la carte du spécimen, comme l'aperçu serveur.
+        # Les VALEURS viennent d'ici, calculées par la fonction qu'emploie la
+        # génération : les dates sont CONSTRUITES par langue (carte_dates),
+        # et une seconde implémentation en JavaScript dériverait sur
+        # l'espagnol ou le chinois avant de dériver sur le français. Seule la
+        # SUBSTITUTION est refaite côté navigateur, tenue identique par des
+        # vecteurs communs (vecteurs_personnaliser.py).
+        "personnalisation": personnalisation(evenement),
+    }
+
+
+def _evenement_pour_rendu(evenement):
+    ev = evenement.to_dict()
+    ev["id"] = evenement.id
+    return ev
+
+
+def personnalisation(evenement):
+    """`{langue, rtl, valeurs}` — le spécimen, dans la langue de l'événement."""
+    langue = evenement.langue or "fr"
+    return {
+        "langue": langue,
+        "rtl": carte_rendu.est_rtl(langue),
+        "valeurs": carte_rendu.valeurs_invite(
+            SPECIMEN, langue, _evenement_pour_rendu(evenement)),
     }
 
 
@@ -345,6 +372,44 @@ def _arrondi(format_mm):
 
 # --- Ce que l'éditeur a besoin de savoir -------------------------------------
 
+def ornements_pour_le_moteur():
+    """`{id: {svg, mise_a_l_echelle}}` — lu une fois par processus.
+
+    Les fichiers sont versionnés avec le code : ils ne changent qu'au
+    déploiement, qui redémarre le processus.
+    """
+    global _ORNEMENTS_MOTEUR
+    if _ORNEMENTS_MOTEUR is None:
+        dossier = os.path.dirname(ornements.CHEMIN_REGISTRE)
+        reg = ornements.charger_registre()
+        _ORNEMENTS_MOTEUR = {}
+        for ident, e in reg["ornements"].items():
+            with open(os.path.join(dossier, e["fichier"]), encoding="utf-8") as f:
+                _ORNEMENTS_MOTEUR[ident] = {
+                    "svg": f.read(),
+                    "mise_a_l_echelle": e.get("mise_a_l_echelle"),
+                }
+    return _ORNEMENTS_MOTEUR
+
+
+_ORNEMENTS_MOTEUR = None
+
+
+def chemin_police(fichier):
+    """Le chemin d'un fichier de police DÉCLARÉ au registre, ou None.
+
+    Liste blanche, pas nettoyage de chemin : on ne sert que les noms exacts du
+    registre. `../../etc/passwd`, un nom inconnu ou une police retirée du
+    registre donnent None — il n'y a rien à « assainir » quand on ne compare
+    qu'à une liste fermée.
+    """
+    declares = {e.get("fichier") for e in cd.charger_registre()["polices"].values()}
+    if fichier not in declares:
+        return None
+    chemin = os.path.join(os.path.dirname(cd.CHEMIN_REGISTRE), fichier)
+    return chemin if os.path.isfile(chemin) else None
+
+
 def palette():
     """Tout ce que l'éditeur charge une fois, au démarrage.
 
@@ -369,6 +434,11 @@ def palette():
             "scripts": entree.get("scripts") or [],
             "corps_min_pt": entree.get("corps_min_pt"),
             "palier": entree.get("palier", "libre"),
+            # ADR-005 : le navigateur charge CE fichier par `FontFace`, le
+            # même que le service de rendu enregistre. Mêmes octets des deux
+            # côtés, ou les mesures de texte divergent (ADR-004 §2.2).
+            "fichier": entree.get("fichier"),
+            "url": f"/api/studio/polices/{entree.get('fichier')}",
         })
     return {
         "version": cd.VERSION,
@@ -376,6 +446,11 @@ def palette():
         "appariements": registre.get("appariements") or {},
         "replis": registre.get("replis") or {},
         "ornements": sorted(ornements.IDENTIFIANTS),
+        # Les SVG eux-mêmes, et leur consigne d'échelle : ce que
+        # `peuplerScene` reçoit côté serveur, le navigateur le reçoit ici.
+        # Dans la palette plutôt que par une route à part, pour la raison
+        # écrite plus haut — des listes chargées séparément se désaccordent.
+        "ornements_moteur": ornements_pour_le_moteur(),
         "marqueurs": sorted(cd.MARQUEURS),
         "planchers_roles": modeles.planchers_des_roles(),
         "formats": FORMATS_USUELS,
@@ -463,8 +538,9 @@ def apercu(evenement, invite=None, face=None, ppp=PPP_APERCU, rapport=None,
         if doc["acces"]["face"] != face:
             doc = dict(doc, acces=dict(doc["acces"], face=face))
 
-    ev = evenement.to_dict()
-    ev["id"] = evenement.id
+    # Le même dictionnaire que `personnalisation` : le spécimen du serveur et
+    # celui du navigateur partent des mêmes données d'événement.
+    ev = _evenement_pour_rendu(evenement)
     return carte_rendu.rendre_invitation(
         doc,
         invite or SPECIMEN,

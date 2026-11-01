@@ -1370,3 +1370,133 @@ def test_un_pagne_se_depose(client):
     r = client.post(f"/api/evenements/{ev}/cotes/mariee/pagne", headers=_auth(jeton),
                     data={"image": (_image(), "pagne.jpg")}, content_type="multipart/form-data")
     assert r.status_code == 200, r.get_json()
+
+
+# --- Ce que le navigateur doit pouvoir lire (ADR-005, P0) -------------------
+
+def test_la_palette_donne_au_navigateur_les_memes_polices_que_le_serveur(client):
+    """Chaque police porte son FICHIER — celui que le service de rendu
+    enregistre. Mêmes octets des deux côtés, ou les mesures divergent."""
+    import carte_document as cd
+    jeton = _inscrire(client, "moteur-polices@test.com")
+    pal = client.get("/api/studio/palette", headers=_auth(jeton)).get_json()
+    registre = cd.charger_registre()["polices"]
+    assert {p["jeton"] for p in pal["polices"]} == set(registre)
+    for p in pal["polices"]:
+        assert p["fichier"] == registre[p["jeton"]]["fichier"]
+        assert p["url"] == f"/api/studio/polices/{p['fichier']}"
+
+
+def test_la_palette_donne_les_ornements_avec_leur_consigne_d_echelle(client):
+    import ornements
+    jeton = _inscrire(client, "moteur-ornements@test.com")
+    pal = client.get("/api/studio/palette", headers=_auth(jeton)).get_json()
+    assert set(pal["ornements_moteur"]) == set(ornements.IDENTIFIANTS)
+    for o in pal["ornements_moteur"].values():
+        assert o["svg"].lstrip().startswith("<")
+
+
+def test_un_fichier_de_police_declare_se_charge_sans_jeton(client):
+    """`FontFace` ne peut pas envoyer d'en-tête d'authentification."""
+    import carte_document as cd
+    fichier = next(iter(cd.charger_registre()["polices"].values()))["fichier"]
+    r = client.get(f"/api/studio/polices/{fichier}")
+    assert r.status_code == 200 and r.mimetype == "font/ttf"
+    assert len(r.data) > 1000
+
+
+@pytest.mark.parametrize("nom", ["registre.json", "..%2F..%2Fetc%2Fpasswd", "inconnue.ttf",
+                                 "../backend/config.py", "README.md"])
+def test_rien_d_autre_que_les_polices_declarees_ne_sort(client, nom):
+    """Liste blanche : le registre lui-même, un fichier du dossier non
+    déclaré, une traversée de chemin — tout donne 404."""
+    assert client.get(f"/api/studio/polices/{nom}").status_code == 404
+
+
+def test_l_image_deposee_se_relit_pour_le_rendu_navigateur(client):
+    jeton = _inscrire(client, "moteur-image@test.com")
+    ev = _evenement(client, jeton)
+    cle = _deposer(client, jeton, ev, _image()).get_json()["cle"]
+    nom = cle.rsplit("/", 1)[1]
+    r = client.get(f"/api/evenements/{ev}/carte/images/{nom}", headers=_auth(jeton))
+    assert r.status_code == 200 and r.mimetype == "image/jpeg"
+    assert "immutable" in r.headers["Cache-Control"]
+
+
+def test_on_ne_relit_pas_l_image_d_un_autre_organisateur(client):
+    a, b = _inscrire(client, "moteur-a@test.com"), _inscrire(client, "moteur-b@test.com")
+    ev = _evenement(client, a)
+    nom = _deposer(client, a, ev, _image()).get_json()["cle"].rsplit("/", 1)[1]
+    assert client.get(f"/api/evenements/{ev}/carte/images/{nom}",
+                      headers=_auth(b)).status_code in (403, 404)
+
+
+@pytest.mark.parametrize("nom", ["..%2F..%2Fphoto.jpg", "photo.jpg", "A" * 32 + ".jpg",
+                                 "0" * 32 + ".png", "0" * 31 + ".jpg"])
+def test_un_nom_d_image_hors_forme_n_atteint_pas_le_stockage(client, nom, monkeypatch):
+    jeton = _inscrire(client, f"moteur-forme-{len(nom)}-{nom[:3]}@test.com".replace("%", "p").replace(".", "d"))
+    ev = _evenement(client, jeton)
+    lu = []
+    st = storage.get_storage()
+    monkeypatch.setattr(st, "read", lambda cle: lu.append(cle))
+    r = client.get(f"/api/evenements/{ev}/carte/images/{nom}", headers=_auth(jeton))
+    assert r.status_code == 404 and lu == [], f"le stockage a été interrogé : {lu}"
+
+
+# --- Le studio plein écran : ce que le navigateur reçoit pour dessiner -------
+#
+# ADR-005. Le navigateur personnalise le document lui-même (port JavaScript de
+# `carte_rendu.personnaliser`, tenu par `vecteurs_personnaliser.py`), mais à
+# partir des VALEURS que le serveur lui donne. Ces tests ferment la boucle :
+# les valeurs publiées produisent exactement le document que le serveur rend.
+
+def test_l_etat_publie_le_specimen_dans_la_langue_de_l_evenement(client):
+    jeton = _inscrire(client, "perso@test.com")
+    ev = _evenement(client, jeton)
+    p = _document(client, jeton, ev)["personnalisation"]
+    assert p["langue"] == "fr" and p["rtl"] is False
+    assert p["valeurs"]["prenom"] == studio.SPECIMEN["prenom"]
+    # La date est CONSTRUITE par carte_dates, côté serveur — pas en JavaScript.
+    assert p["valeurs"]["date"] and "2026" in p["valeurs"]["date"]
+    assert p["valeurs"]["lieu"]
+
+
+def test_une_carte_arabe_se_dessine_de_droite_a_gauche(client):
+    jeton = _inscrire(client, "perso-ar@test.com")
+    ev = _evenement(client, jeton, langue="ar")
+    p = _document(client, jeton, ev)["personnalisation"]
+    assert p["langue"] == "ar" and p["rtl"] is True
+
+
+def test_les_valeurs_publiees_donnent_le_document_que_le_serveur_rend(client, rendu_simule):
+    """Le navigateur et le serveur partent-ils des MÊMES données ?
+
+    Le serveur rend l'aperçu par `rendre_invitation` (valeurs calculées
+    depuis l'invité spécimen). Le navigateur personnalise avec
+    `etat.personnalisation.valeurs`. Si ces valeurs différaient de celles du
+    rendu — un champ de date oublié, un lieu tronqué —, les deux cartes
+    diffèreraient sans qu'aucun test de moteur le voie.
+    """
+    import vecteurs_personnaliser as vp
+    jeton = _inscrire(client, "boucle@test.com")
+    ev = _evenement(client, jeton, lieu_reception="Hôtel Silmandé, Ouagadougou")
+    # Un modèle qui emploie la RÉCEPTION : c'est la composition la plus riche
+    # en marqueurs (deux colonnes, `depend_de`), donc la plus exposée à une
+    # valeur publiée qui ne serait pas celle du rendu.
+    etat = None
+    for m in modeles.catalogue():
+        r = client.post(f"/api/evenements/{ev}/carte/depuis-modele", headers=_auth(jeton),
+                        json={"modele": m["id"], "remplacer": True})
+        assert r.status_code == 200, r.get_json()
+        if "lieu_reception" in json.dumps(r.get_json()["document"]):
+            etat = r.get_json()
+            break
+    assert etat, "aucun modèle n'emploie la réception : ce test ne protégerait plus rien"
+    client.post(f"/api/evenements/{ev}/carte/apercu", headers=_auth(jeton), json={})
+
+    p = etat["personnalisation"]
+    assert rendu_simule, "aucun rendu intercepté"
+    for vue in rendu_simule:
+        cote_navigateur = vp._personnaliser_avec(etat["document"], p["valeurs"],
+                                                 p["langue"], vue["face"])
+        assert cote_navigateur["faces"][vue["face"]]["objets"] == vue["objets"], vue["face"]

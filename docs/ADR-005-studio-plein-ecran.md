@@ -59,6 +59,7 @@ Reprises de l'ADR-004 §2.2, et chacune devient un garde-fou vérifiable :
 | Même conversion document → scène | Un seul fichier, importé par le serveur et par le navigateur |
 | Même **assemblage** de la scène (ordre des calques, ornements, ajustements) | Extrait de `serveur.mjs` vers le module partagé (P0) — il n'existait que côté serveur |
 | Mêmes fichiers de police, chargés explicitement | Le navigateur charge les fichiers du registre par `FontFace`, servis par le backend depuis `polices/` — les mêmes octets |
+| Même **personnalisation** (marqueurs, lignes vides, `depend_de`, police de repli et plancher par langue) | Ajoutée le 2026-10-29, voir §9 : les valeurs viennent du serveur (`etat.personnalisation`) ; la substitution, réécrite en JavaScript, est tenue par des vecteurs communs produits par la fonction Python réelle |
 | Aucune dérive non vue | Comparaison automatique rendu navigateur / rendu serveur sur les 64 modèles, en CI avec un navigateur sans tête |
 
 ## 3. L'organisation de l'espace
@@ -170,3 +171,75 @@ oubli.
   de développement (banc de l'éditeur) passe de 24 à 26 : l'ancien tirait
   `canvas` 2 → `node-pre-gyp` → `tar` (vulnérabilité critique). `npm audit`,
   complet comme `--omit=dev` : 0.
+
+### P0 (suite) — 2026-10-29 : la page
+
+**Ce que l'ADR n'avait pas vu : la personnalisation.** Le moteur partagé
+reçoit un document DÉJÀ personnalisé. Côté serveur, c'est
+`carte_rendu.personnaliser` (Python) qui substitue les marqueurs, retire les
+lignes et les objets vides, remplace la police qui n'a pas les glyphes de la
+langue et abaisse le plancher. Sans elle, le navigateur aurait dessiné
+« {{ table }} » là où la carte n'a rien. Décision :
+
+- les **valeurs** (dates construites par langue comprises) sont calculées par
+  le serveur et publiées dans `etat.personnalisation` — jamais recalculées en
+  JavaScript ;
+- la **substitution** est réécrite dans `frontend/src/studio/personnaliser.js`
+  et tenue identique par `backend/vecteurs_personnaliser.py` : douze cas
+  passés dans la fonction Python réelle, écrits dans
+  `backend/tests/vecteurs_personnaliser.json`. `pytest` tombe si le fichier
+  n'est plus à jour ; `npm test` tombe si le JavaScript ne donne plus les
+  mêmes sorties. Une modification commence côté Python ;
+- `test_les_valeurs_publiees_donnent_le_document_que_le_serveur_rend` ferme
+  la boucle : les valeurs publiées, passées à la personnalisation, donnent
+  exactement le document que l'aperçu serveur envoie au rendu.
+
+**Livré.**
+
+- `/evenements/:id/studio`, hors du `Layout` : barre du haut (retour,
+  annuler / rétablir, enregistrer, **Épreuve** = rendu serveur du document en
+  cours), rail (**Calques**, **Photos** — les seules entrées qui fonctionnent
+  en P0 ; les autres arrivent avec leur étape), barre contextuelle (position
+  et taille au dixième de mm), carte au centre avec zoom, barre du bas (faces,
+  **Vérifications** comptées, zoom). Le bloc d'accès est un calque cadenassé,
+  à la place que le serveur réserve. Lien depuis la fiche : « Ouvrir le studio
+  plein écran » ; l'éditeur en panneau reste.
+- L'état d'édition (`useEditionCarte`), l'aperçu serveur (`useApercuServeur`),
+  les réglages photo et les dialogues sont **extraits** de l'éditeur en
+  panneau et partagés : un défaut corrigé l'est pour les deux.
+- Rendu local (`useRenduLocal`, `moteur.js`) : polices de la carte seulement
+  (Noto Sans SC pèse 10 Mo), chargées par `FontFace` et **vérifiées
+  appliquées** ; une police qui ne s'applique pas fait retomber sur l'aperçu
+  serveur, annoncé, avec « Réessayer ». Rendu hors écran puis recopié d'un
+  coup ; un rendu à la fois, la dernière demande gagne ; un échec n'efface
+  rien. Le cache de chasses de fabric est vidé à chaque police nouvelle.
+- fabric dans **un chunk à part**, chargé seulement par la page du studio,
+  qui n'est **pas** dans le préchargement à l'inactivité
+  (`importeursALaDemande`). `tests/chunk-studio.test.mjs` le garde ; vérifié
+  sur le build : seul `Studio-*.js` référence le chunk de fabric.
+- Compatible avec la CSP de production (Caddyfile) : polices servies par la
+  même origine (`font-src 'self'`), photos en URL d'objet (`img-src blob:`),
+  et aucun `eval` ni `new Function` dans fabric ou le module partagé
+  (vérifié sur le build).
+
+**Vérifié en cassant** (chaque garde-fou tombe) : blancs à la JavaScript,
+plancher non abaissé, `depend_de` ignoré, marqueur partiel, moteur sans
+personnalisation, direction RTL perdue, import statique du moteur depuis la
+fiche, studio dans le préchargement, police « appliquée » sans vérification,
+secours serveur coupé, annulation qui empile `null`, échec synchrone de
+`FontFace` mis en cache (défaut réel trouvé et corrigé), valeurs publiées
+sans l'événement, réception publiée différente du rendu.
+
+**Ce qui n'est PAS encore vérifié, et qu'il ne faut pas croire vérifié.**
+
+- Le rendu local n'a tourné que contre des doublures de fabric et dans jsdom
+  (qui n'a ni canevas ni `FontFace` : il valide le chemin de secours). Il n'a
+  pas encore été vu dans un vrai navigateur sur l'application en marche.
+- La comparaison automatique navigateur / serveur (§2.2, dernière ligne)
+  reste à construire : elle demande un navigateur sans tête ET le service de
+  rendu avec Cairo dans la même CI.
+- Divergence connue, à mesurer par cette comparaison : sur une carte arabe
+  ou chinoise, un texte LATIN composé dans la police de repli (Noto) n'a pas
+  ses glyphes ; Pango et le navigateur choisissent chacun leur propre fonte
+  de secours, glyphe par glyphe.
+

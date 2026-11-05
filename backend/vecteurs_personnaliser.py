@@ -39,7 +39,6 @@ import os
 import sys
 
 import carte_document as cd
-import carte_rendu
 
 ICI = os.path.dirname(os.path.abspath(__file__))
 CHEMIN = os.path.join(ICI, "tests", "vecteurs_personnaliser.json")
@@ -148,6 +147,10 @@ def produire():
 
 def _personnaliser_avec(doc, valeurs, langue, face="recto"):
     """La fonction RÉELLE, avec des valeurs imposées au lieu d'un invité."""
+    # Import tardif : `carte_rendu` charge la configuration. Importé au
+    # ramassage des tests, il la figerait avant que les modules de test qui
+    # fixent `DATABASE_URL` l'aient fait (constaté le 2026-11-01).
+    import carte_rendu
     origine = carte_rendu.valeurs_invite
     carte_rendu.valeurs_invite = lambda *a, **k: dict(valeurs)
     try:

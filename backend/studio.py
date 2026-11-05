@@ -388,6 +388,10 @@ def ornements_pour_le_moteur():
                 _ORNEMENTS_MOTEUR[ident] = {
                     "svg": f.read(),
                     "mise_a_l_echelle": e.get("mise_a_l_echelle"),
+                    # Où l'ornement ne pose PAS d'encre, en proportions : le
+                    # navigateur en a besoin pour juger, comme
+                    # `carte_document.couvre`, si un cadre recouvre le QR.
+                    "zone_libre": e.get("zone_libre"),
                 }
     return _ORNEMENTS_MOTEUR
 
@@ -463,6 +467,7 @@ def palette():
             "format_mm_min": cd.FORMAT_MM_MIN,
             "format_mm_max": cd.FORMAT_MM_MAX,
             "qr_mm_min": cd.QR_MM_MIN,
+            "epaisseur_mm_min": cd.EPAISSEUR_MM_MIN,
         },
     }
 

@@ -12,14 +12,15 @@
 //
 // LE RAIL NE MONTRE QUE CE QUI FONCTIONNE. L'ADR annonce six entrées
 // (Modèles · Textes · Photos · Éléments · Habillage · Calques) ; elles
-// apparaissent avec l'étape qui les rend utiles (P1, P2). Une entrée qui
+// apparaissent avec l'étape qui les rend utiles — Textes avec P1, Éléments,
+// Habillage et Modèles avec P2. Une entrée qui
 // ouvre « bientôt disponible » apprend à l'organisateur que le rail ment.
 //
 // L'état d'édition vient de `useEditionCarte`, le même que l'éditeur en
 // panneau ; la carte vient de `useRenduLocal`, ou de l'aperçu serveur quand
 // le rendu local est indisponible. Le serveur garde le dernier mot :
 // « Épreuve » montre SON rendu du document en cours.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import {
   Alert, AlertTitle, Badge, Box, Button, Chip, CircularProgress, Dialog,
@@ -34,6 +35,10 @@ import SaveIcon from "@mui/icons-material/Save";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import LayersIcon from "@mui/icons-material/Layers";
 import PhotoLibraryIcon from "@mui/icons-material/PhotoLibrary";
+import ContentCopyIcon from "@mui/icons-material/ContentCopy";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
+import FlipToFrontIcon from "@mui/icons-material/FlipToFront";
+import FlipToBackIcon from "@mui/icons-material/FlipToBack";
 import AddPhotoAlternateIcon from "@mui/icons-material/AddPhotoAlternate";
 import LockIcon from "@mui/icons-material/Lock";
 import QrCode2Icon from "@mui/icons-material/QrCode2";
@@ -49,11 +54,16 @@ import { useT } from "../i18n";
 import { useToast } from "../components/Toast";
 import SurfaceEdition from "./SurfaceEdition";
 import ReglagesPhoto from "./ReglagesPhoto";
+import PanneauTextes from "./PanneauTextes";
+import EcritureSurCarte from "./EcritureSurCarte";
 import { DialogueConflit, DialogueQuitter } from "./Dialogues";
 import useEditionCarte from "./useEditionCarte";
 import useApercuServeur from "./useApercuServeur";
 import useRenduLocal from "./useRenduLocal";
-import { chevauche, styleDe } from "./geometrie";
+import { styleDe } from "./geometrie";
+import { couvreLeQr } from "./couvre";
+import { masquerPourEcriture, metriquesPolice, styleEcriture } from "./ecriture";
+import { champsInconnus } from "./operations";
 
 const RAIL_PX = 76;
 const PANNEAU_PX = 300;
@@ -74,17 +84,21 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
   const {
     doc, face, setFace, objets, selection, setSelection, objet, zone,
     avertissements, setAvertissements, vides, sale, conflit, setConflit,
-    erreur, setErreur, version, changer, gesteFini, annuler, refaire, enregistrer,
+    erreur, setErreur, version, changer, gesteFini, annuler, abandonner, refaire, enregistrer,
     depot, ajouterPhoto, deposer, retirer, regler, saisir,
+    ajouterTexte, dupliquer, supprimer, deplacerCalque, modifier,
   } = e;
 
-  const [panneau, setPanneau] = useState("calques");
+  const [panneau, setPanneau] = useState("textes");
   const [zoom, setZoom] = useState(1);
   const [aire, setAire] = useState({ largeur: 0, hauteur: 0 });
   const [aQuitter, setAQuitter] = useState(false);
   const [epreuve, setEpreuve] = useState(false);
   const [verifs, setVerifs] = useState(null);
 
+  // L'index du texte dans lequel on écrit SUR LA CARTE (P1·a), ou null.
+  const [ecriture, setEcriture] = useState(null);
+  const ecritureRef = useRef(null);
   const aireRef = useRef(null);
   const canvasRef = useRef(null);
 
@@ -92,15 +106,27 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
   //
   // « Ajuster » = la carte entière visible, quelle que soit la fenêtre. Le
   // zoom multiplie cette taille ; au-delà, l'aire défile.
-  useEffect(() => {
+  //
+  // MESURÉE TOUT DE SUITE, PUIS SUIVIE. Le premier relevé est synchrone,
+  // avant la première peinture : un `ResizeObserver` seul ne rappelle qu'à
+  // la peinture suivante — et pas du tout tant que la page n'est pas
+  // affichée (onglet en arrière-plan, fenêtre réduite). La carte restait
+  // alors à sa taille de repli, plus large que l'aire, coupée à droite
+  // (constaté le 2026-11-01 sur le banc du studio). Le redimensionnement de
+  // la fenêtre est suivi en plus, pour la même raison.
+  useLayoutEffect(() => {
     const el = aireRef.current;
-    if (!el || typeof ResizeObserver === "undefined") return undefined;
-    const ro = new ResizeObserver(([entree]) => {
-      const r = entree.contentRect;
-      setAire({ largeur: r.width, hauteur: r.height });
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
+    if (!el) return undefined;
+    const mesurer = () => {
+      const largeur = el.clientWidth;
+      const hauteur = el.clientHeight;
+      setAire((a) => (a.largeur === largeur && a.hauteur === hauteur ? a : { largeur, hauteur }));
+    };
+    mesurer();
+    const ro = typeof ResizeObserver === "undefined" ? null : new ResizeObserver(mesurer);
+    ro?.observe(el);
+    window.addEventListener("resize", mesurer);
+    return () => { ro?.disconnect(); window.removeEventListener("resize", mesurer); };
   }, []);
 
   const format = doc.format;
@@ -112,8 +138,11 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
   const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
 
   // --- La carte : rendu local, ou serveur en secours --------------------------
+  // Pendant qu'on écrit, le moteur dessine la carte SANS ce texte : la zone
+  // d'écriture le montre, tel qu'on le tape. Sinon il apparaîtrait deux fois.
+  const docRendu = useMemo(() => masquerPourEcriture(doc, face, ecriture), [doc, face, ecriture]);
   const local = useRenduLocal({
-    id, doc, face, palette, personnalisation: etat.personnalisation,
+    id, doc: docRendu, face, palette, personnalisation: etat.personnalisation,
     largeurPx: Math.round(largeurCarte * dpr), canvasRef,
   });
   const secours = local.etat === "indisponible";
@@ -127,10 +156,12 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
   //
   // Ce qui reste à régler, compté et nommé, au même endroit. Registre A
   // d'abord : c'est le seul défaut qui empêche quelqu'un d'entrer.
+  // Le QR est-il recouvert ? L'ENCRE, pas la boîte — la règle du serveur.
+  const couvreQr = useMemo(() => couvreLeQr(zone, palette), [zone, palette]);
   const verifications = useMemo(() => {
     const v = [];
     const surAcces = zone ? doc.faces?.[zone.face]?.objets || [] : [];
-    if (zone && surAcces.some((o) => chevauche(o, zone))) {
+    if (zone && surAcces.some(couvreQr)) {
       v.push({ gravite: "error", titre: t("studio.qr.titre"), texte: t("studio.qr.texte") });
     }
     const coupes = ajustements.filter((a) => a.action === "couper").length;
@@ -138,8 +169,98 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
     if (vides) v.push({ gravite: "warning", texte: t("studio.photo.vides", { n: vides }) });
     for (const a of avertissements) v.push({ gravite: "info", texte: a.message });
     return v;
-  }, [zone, doc, ajustements, vides, avertissements, t]);
+  }, [zone, doc, couvreQr, ajustements, vides, avertissements, t]);
   const bloquantes = verifications.filter((v) => v.gravite === "error").length;
+
+  // LE PANNEAU SUIT LA SÉLECTION. Toucher un texte sur la carte ouvre ses
+  // réglages, toucher une photo les siens — sauf si l'on parcourt les
+  // calques, qu'il serait agaçant de voir se refermer à chaque clic.
+  const typeChoisi = objet?.t;
+  useEffect(() => {
+    if (panneau === "calques" || !typeChoisi) return;
+    if (typeChoisi === "texte") setPanneau("textes");
+    else if (typeChoisi === "image") setPanneau("photos");
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [typeChoisi, selection]);
+
+  // --- Écrire sur la carte (P1·a) -------------------------------------------
+  //
+  // Double-clic, ou Entrée sur la boîte : la zone d'écriture se pose sur le
+  // texte. Le panneau Textes s'ouvre à côté — ses champs de l'invité
+  // s'insèrent dans la zone, au curseur.
+  const ecrireDans = useCallback((index) => {
+    if (objets[index]?.t !== "texte") return;
+    setSelection(index);
+    setPanneau("textes");
+    setEcriture(index);
+  }, [objets, setSelection]);
+
+  // Sortir en gardant la frappe : UN pas d'annulation. Au clavier
+  // (Ctrl+Entrée), le focus revient à la boîte — on enchaîne aux flèches.
+  const validerEcriture = useCallback((clavier) => {
+    const i = ecriture;
+    setEcriture(null);
+    gesteFini();
+    if (clavier && i !== null) {
+      requestAnimationFrame(() => aireRef.current?.querySelector(`[data-objet="${i}"]`)?.focus());
+    }
+  }, [ecriture, gesteFini]);
+
+  // Échap : la frappe s'en va (par la pile — « Rétablir » la rend). Sans
+  // frappe, rien n'est défait : voir `abandonner`.
+  const abandonnerEcriture = useCallback(() => {
+    const i = ecriture;
+    abandonner();
+    setEcriture(null);
+    requestAnimationFrame(() => aireRef.current?.querySelector(`[data-objet="${i}"]`)?.focus());
+  }, [ecriture, abandonner]);
+
+  // Le style de la zone : celui du moteur, à l'échelle de l'écran.
+  const styleZone = (o) => {
+    const options = {
+      palette, langue: etat.personnalisation?.langue || "fr",
+      rtl: !!etat.personnalisation?.rtl,
+      pxParMm: largeurCarte / format.largeur,
+      // Secours serveur : l'image montre encore l'ancien texte ; la zone la
+      // couvre de la couleur du fond. Et sans moteur local, la police du
+      // registre n'est pas chargée : pas de métriques à lui prendre.
+      fond: secours ? doc.fond?.couleur || "#FFFFFF" : null,
+    };
+    const s = styleEcriture(o, options);
+    return secours ? s : styleEcriture(o, { ...options, metriques: metriquesPolice(s) });
+  };
+
+  // La zone se ferme d'elle-même quand son texte n'est plus là : autre
+  // sélection, autre face, texte supprimé ou annulé. Et la frappe se CLÔT —
+  // sans `gesteFini`, sa base resterait ouverte et le geste suivant (une
+  // flèche, un glisser) se fondrait avec elle dans un seul « Annuler ».
+  useEffect(() => {
+    if (ecriture === null) return;
+    if (selection !== ecriture || objets[ecriture]?.t !== "texte") {
+      setEcriture(null);
+      gesteFini();
+    }
+  }, [ecriture, selection, objets, gesteFini]);
+
+  // --- Les raccourcis de l'éditeur ------------------------------------------
+  //
+  // Ceux que la main fait sans y penser dans n'importe quel éditeur. JAMAIS
+  // quand on écrit : « Suppr » dans le champ du texte efface une lettre, pas
+  // le bloc. Annuler / rétablir / enregistrer vivent dans `useEditionCarte`.
+  useEffect(() => {
+    const auClavier = (ev) => {
+      const cible = ev.target;
+      if (cible?.closest?.("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      if (selection === null) return;
+      const mod = ev.ctrlKey || ev.metaKey;
+      if (!mod && (ev.key === "Delete" || ev.key === "Backspace")) { ev.preventDefault(); supprimer(); }
+      else if (mod && ev.key.toLowerCase() === "d") { ev.preventDefault(); dupliquer(); }
+      else if (mod && ev.key === "]") { ev.preventDefault(); deplacerCalque(ev.shiftKey ? "dessus" : "monter"); }
+      else if (mod && ev.key === "[") { ev.preventDefault(); deplacerCalque(ev.shiftKey ? "dessous" : "descendre"); }
+    };
+    window.addEventListener("keydown", auClavier);
+    return () => window.removeEventListener("keydown", auClavier);
+  }, [selection, supprimer, dupliquer, deplacerCalque]);
 
   // --- Partir ---------------------------------------------------------------
   const retour = `/evenements/${id}`;
@@ -154,7 +275,7 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
     size: "small", type: "number", inputProps: { step: 0.1 },
     value: objet ? objet[cle] : "",
     onChange: (ev) => saisir(cle, ev.target.value),
-    sx: { width: 104 },
+    sx: { width: 92 },
   });
 
   // Le fond de la carte : le canevas local, ou l'image du serveur en secours.
@@ -237,7 +358,7 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
       <Stack component="nav" aria-label={t("studio.rail.aria")} spacing={0.5}
              sx={{ gridArea: "rail", py: 1, alignItems: "center", borderRight: 1,
                    borderColor: "divider", bgcolor: "background.paper" }}>
-        {[["calques", LayersIcon], ["photos", PhotoLibraryIcon]].map(([cle, Icone]) => (
+        {[["textes", TextFieldsIcon], ["photos", PhotoLibraryIcon], ["calques", LayersIcon]].map(([cle, Icone]) => (
           <Button key={cle} onClick={() => setPanneau(panneau === cle ? null : cle)}
                   aria-pressed={panneau === cle} color={panneau === cle ? "primary" : "inherit"}
                   sx={{ flexDirection: "column", minWidth: 0, width: RAIL_PX - 12, py: 1,
@@ -280,6 +401,14 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
             </List>
           </Box>
         )}
+        {panneau === "textes" && (
+          <Box sx={{ p: 1.5 }}>
+            <Typography variant="overline" color="text.secondary">{t("studio.rail.textes")}</Typography>
+            <PanneauTextes doc={doc} objet={objet} palette={palette} modifier={modifier}
+                           gesteFini={gesteFini} ajouterTexte={ajouterTexte}
+                           cible={ecriture !== null ? ecritureRef : null} />
+          </Box>
+        )}
         {panneau === "photos" && (
           <Stack spacing={2} sx={{ p: 1.5 }}>
             <Typography variant="overline" color="text.secondary">{t("studio.rail.photos")}</Typography>
@@ -304,14 +433,25 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
                      bgcolor: "background.paper" }}>
           {objet ? (
             <>
-              <Chip size="small" label={t(`studio.type.${objet.t}`)} />
+              {/* L'aide du clavier dans une info-bulle : en clair, elle faisait
+                  passer la barre sur trois lignes et rétrécissait la carte. */}
+              <Tooltip title={t("studio.aide.clavier")}>
+                <Chip size="small" label={t(`studio.type.${objet.t}`)} />
+              </Tooltip>
+              {[["dupliquer", ContentCopyIcon, dupliquer],
+                ["monter", FlipToFrontIcon, () => deplacerCalque("monter")],
+                ["descendre", FlipToBackIcon, () => deplacerCalque("descendre")],
+                ["supprimer", DeleteOutlineIcon, supprimer]].map(([cle, Icone, action]) => (
+                <Tooltip key={cle} title={t(`studio.objet.${cle}`)}>
+                  <IconButton size="small" onClick={action} aria-label={t(`studio.objet.${cle}`)}>
+                    <Icone fontSize="small" />
+                  </IconButton>
+                </Tooltip>
+              ))}
               <TextField label={t("studio.x")} {...champ("x")} />
               <TextField label={t("studio.y")} {...champ("y")} />
               <TextField label={t("studio.largeur")} {...champ("largeur")} />
               <TextField label={t("studio.hauteur")} {...champ("hauteur")} />
-              <Typography variant="caption" color="text.secondary" sx={{ ml: 1 }}>
-                {t("studio.aide.clavier")}
-              </Typography>
             </>
           ) : (
             <Typography variant="body2" color="text.secondary">{t("studio.vide.titre")}</Typography>
@@ -359,6 +499,17 @@ export default function StudioPleinEcran({ id, etat, palette, titre }) {
                 zoneInterdite={zone} selection={selection}
                 onSelection={setSelection} onChangement={changer}
                 onGesteFini={gesteFini} fond={fond} dessus={dessus}
+                onDoubleClic={ecrireDans} couvreZone={couvreQr}
+                ecriture={ecriture !== null && objets[ecriture]?.t === "texte" ? (
+                  <EcritureSurCarte
+                    objet={objets[ecriture]} format={format} zoneRef={ecritureRef}
+                    style={styleZone(objets[ecriture])}
+                    inconnus={champsInconnus(objets[ecriture].contenu, palette.marqueurs || []).length > 0}
+                    maxLength={palette.limites?.texte || 2000}
+                    onSaisie={(v) => modifier({ contenu: v }, false)}
+                    onValider={validerEcriture} onAbandonner={abandonnerEcriture}
+                  />
+                ) : null}
               />
             </Box>
           </Box>

@@ -40,6 +40,7 @@ export default function StudioPanel({ id, ev, onChange }) {
   const [ouvert, setOuvert] = useState(null);    // null = on ne sait pas encore
   const [modeles, setModeles] = useState([]);
   const [formats, setFormats] = useState([]);
+  const [palette, setPalette] = useState(null);
   const [carte, setCarte] = useState(null);
   const [apercu, setApercu] = useState(null);
   const [ajustements, setAjustements] = useState([]);
@@ -79,6 +80,7 @@ export default function StudioPanel({ id, ev, onChange }) {
         setOuvert(true);
         setModeles(cat.modeles || []);
         setFormats(pal.formats || []);
+        setPalette(pal);
       } catch {
         // 503 (studio fermé) ou 401 : dans les deux cas, on ne montre rien.
         if (vivant) setOuvert(false);
@@ -167,6 +169,7 @@ export default function StudioPanel({ id, ev, onChange }) {
       {edition && carte ? (
         <EditeurCarte
           id={id}
+          palette={palette}
           etat={carte}
           onFerme={() => { setEdition(false); rafraichirApercu(); }}
           onEnregistre={(neuf) => { setCarte(neuf); onChange && onChange(); }}

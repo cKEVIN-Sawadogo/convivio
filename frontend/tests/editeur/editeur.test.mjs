@@ -43,3 +43,15 @@ test("Retirer cette photo", () => {
 test("le studio plein écran, sans moteur local : secours serveur, et l'édition tient", () => {
   for (const [etape, ok] of Object.entries(jouer("studio"))) assert.equal(ok, true, etape);
 });
+
+test("le studio, les textes : ajouter, écrire, dupliquer, supprimer, annuler", () => {
+  for (const [etape, ok] of Object.entries(jouer("studio_textes"))) assert.equal(ok, true, etape);
+});
+
+test("le studio : une frappe est un seul pas d'annulation ; un geste sans effet n'en est pas un", () => {
+  for (const [etape, ok] of Object.entries(jouer("studio_frappe"))) assert.equal(ok, true, etape);
+});
+
+test("le studio : écrire directement sur la carte, et en sortir de chaque façon", () => {
+  for (const [etape, ok] of Object.entries(jouer("studio_ecriture"))) assert.equal(ok, true, etape);
+});

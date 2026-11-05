@@ -59,6 +59,7 @@ Reprises de l'ADR-004 §2.2, et chacune devient un garde-fou vérifiable :
 | Même conversion document → scène | Un seul fichier, importé par le serveur et par le navigateur |
 | Même **assemblage** de la scène (ordre des calques, ornements, ajustements) | Extrait de `serveur.mjs` vers le module partagé (P0) — il n'existait que côté serveur |
 | Mêmes fichiers de police, chargés explicitement | Le navigateur charge les fichiers du registre par `FontFace`, servis par le backend depuis `polices/` — les mêmes octets |
+| Même **jugement du QR recouvert** (registre A) | Ajouté le 2026-11-01, voir §9 P1 : `couvre.js`, double de `carte_document.couvre`, tenu par `vecteurs_couvre.py` |
 | Même **personnalisation** (marqueurs, lignes vides, `depend_de`, police de repli et plancher par langue) | Ajoutée le 2026-10-29, voir §9 : les valeurs viennent du serveur (`etat.personnalisation`) ; la substitution, réécrite en JavaScript, est tenue par des vecteurs communs produits par la fonction Python réelle |
 | Aucune dérive non vue | Comparaison automatique rendu navigateur / rendu serveur sur les 64 modèles, en CI avec un navigateur sans tête |
 
@@ -242,4 +243,164 @@ sans l'événement, réception publiée différente du rendu.
   ou chinoise, un texte LATIN composé dans la police de repli (Noto) n'a pas
   ses glyphes ; Pango et le navigateur choisissent chacun leur propre fonte
   de secours, glyphe par glyphe.
+
+### P0 — vu dans un vrai navigateur (2026-11-01)
+
+Le moteur partagé a tourné dans Chromium sur un vrai modèle
+(`deux_colonnes.affiche`) avec les fichiers de police du registre : polices
+appliquées et vérifiées, personnalisation juste, contre-épreuve d'une police
+cassée détectée, 81 ms par rendu à 150 ppp. Puis la page entière du studio,
+dans le même navigateur, sur « La croix ». Ce second banc a trouvé deux
+défauts, corrigés :
+
+- **La carte débordait de son aire**, coupée à droite : l'aire n'était
+  mesurée que par un `ResizeObserver`, qui ne rappelle qu'à la peinture
+  suivante — et pas du tout tant que la page est masquée. Mesure synchrone
+  au montage, puis suivie (`useLayoutEffect`, plus `resize`).
+- **Fausse alarme du registre A.** L'éditeur jugeait le QR recouvert sur les
+  BOÎTES ; le serveur juge l'ENCRE (`carte_document.couvre`). Le cadre de la
+  carte entourait le QR : bordure rouge et « Un élément recouvre le QR »
+  bloquant dans les Vérifications — un refus que le serveur ne prononce pas.
+  Le défaut existait aussi dans l'éditeur en panneau. La règle est réécrite
+  dans `frontend/src/studio/couvre.js`, tenue par
+  `backend/vecteurs_couvre.py` (seize cas, dont les miroirs d'un ornement
+  d'angle) ; la palette publie les zones libres des ornements et l'épaisseur
+  minimale. Le banc jsdom vérifie qu'il n'y a plus d'alarme sur « La croix » —
+  après avoir été corrigé lui-même : son faux serveur ne renvoyait pas la zone
+  du QR après un enregistrement, et tout contrôle fait ensuite passait à vide.
+
+### P1 — les textes (2026-11-01)
+
+**Livré.**
+
+- Rail **Textes** (ouvert par défaut) : contenu, **champs de l'invité** en
+  puces insérées au curseur, police, taille, « si le texte ne tient pas »
+  (rétrécir / à la ligne / couper, avec ce que chacun fait), taille minimale,
+  couleur (sélecteur et couleurs déjà présentes sur la carte), alignement,
+  interligne, espacement des lettres. **Double-clic** sur un texte de la
+  carte : on écrit.
+- **Le plancher d'impression n'est pas proposé** : le curseur de taille
+  commence au `corps_min_pt` mesuré de la police ; changer pour une police
+  plus exigeante remonte la taille. Une carte déjà en dessous le dit et
+  propose de remonter.
+- **Un champ inconnu se voit en tapant** (`{{surnom}}`), avant d'être refusé
+  à l'enregistrement.
+- **Ajouter, dupliquer, supprimer, avancer / reculer d'un plan** : barre
+  contextuelle et raccourcis (Suppr, Ctrl+D, Ctrl+] / Ctrl+[) — jamais quand
+  on écrit dans un champ. Les opérations sont des fonctions pures
+  (`operations.js`) ; le gabarit d'un texte neuf (`texte-neuf.json`) passe
+  dans le vrai validateur (`test_studio_gabarits.py`), qui vérifie aussi que
+  chaque champ du serveur a son libellé. Un document produit par le banc
+  (texte ajouté, champ inséré, copie) a été passé dans `carte_document.valider` :
+  accepté, aucun avertissement.
+- **L'annulation suit le geste, pas la touche** : une frappe est UN pas
+  (posé quand on quitte le champ) ; Ctrl+Z pendant la frappe défait la
+  frappe ; une opération faite pendant une frappe clôt d'abord la frappe ; une
+  opération sans effet (déjà au premier plan) n'empile rien et ne marque pas
+  la carte « modifiée ». Les trois derniers étaient des défauts réels, trouvés
+  par le banc jsdom.
+
+**Vérifié en cassant** : entrée modifiée en place, texte neuf sous le
+plancher, copie non décalée, bornes de calque, Suppr dans un champ, frappe
+lettre par lettre, champ inconnu muet, opération sans effet qui empile,
+geste ouvert non annulé, opération qui ne clôt pas la frappe, miroir /
+opacité / anneau ignorés dans `couvre.js`, studio revenu aux boîtes, et côté
+Python une règle de `couvre` modifiée sans régénérer les vecteurs.
+
+**Reste de P1** : écrire directement dans la boîte sur la carte (le
+double-clic ouvre aujourd'hui le champ du panneau), rotation, sélection
+multiple, alignement et distribution.
+
+### P1·a — écrire directement sur la carte (2026-11-05)
+
+**Livré.**
+
+- **Double-clic, ou Entrée sur la boîte** (le clavier seul suffit) : une
+  zone d'écriture se pose sur la boîte du texte, curseur à la fin, dans la
+  police, le corps, l'interligne, l'interlettrage, l'alignement et le sens
+  que le moteur emploiera — police de repli de la langue comprise
+  (`policePour`, déjà tenue par vecteurs). Pendant l'écriture, le moteur
+  dessine la carte SANS ce texte (`masquerPourEcriture`) : sinon on le
+  verrait deux fois, « {{prenom}} » sur « Awa ». En secours serveur, la zone
+  prend la couleur du fond de la carte, l'image montrant encore l'ancien
+  texte. Le panneau Textes reste ouvert à côté et suit la frappe ; ses puces
+  de champs s'insèrent **dans la zone de la carte**, au curseur, sans lui
+  voler le focus.
+- **Trois sorties, chacune UN pas d'annulation** : quitter la zone garde la
+  frappe ; Ctrl/Cmd+Entrée la garde et rend le clavier à la boîte ; Échap
+  l'abandonne — par la pile, « Rétablir » la rend. Entrée seule va à la
+  ligne. Échap **sans avoir rien tapé ne défait rien** (`abandonner`, ajouté
+  à `useEditionCarte` : appeler `annuler` aurait défait le geste d'avant,
+  l'ajout du texte par exemple). Changer de sélection ou de face ferme la
+  zone ET clôt la frappe, sinon le geste suivant s'y fondait.
+- **Pendant une composition** (pinyin, certains claviers arabes), Échap et
+  Entrée appartiennent à l'outil de saisie : ils ne ferment pas la zone.
+- Le style de la zone (`ecriture.js`) est **comparé au vrai module partagé** :
+  `tests/ecriture.test.mjs` passe le même objet dans `styleEcriture` et dans
+  `versFabric` (corps, graisse, style, interlignage, interlettrage,
+  alignement, sens, couleur), et lit `_fontSizeMult` et `_fontSizeFraction`
+  dans fabric installé.
+- **Vu dans Chromium** (banc jetable, non commité : fabric 7.4.0 + vrais
+  fichiers du registre, la zone en rouge par-dessus le rendu fabric en noir,
+  6 cas). Ce banc a trouvé deux écarts, corrigés :
+  - **la zone écrivait 2 à 9 px trop bas**, d'un écart constant : fabric pose
+    sa ligne de base à `corps × 1,13 × (1 − 0,222)` sous le haut de ligne,
+    CSS centre la police dans sa ligne selon ses métriques. `decalageBase`
+    compense, avec les métriques mesurées (`OffscreenCanvas`) de la police
+    une fois chargée ;
+  - **CSS ajoute l'interlettrage après la dernière lettre, fabric non** :
+    un texte aligné à droite glissait d'un espacement. La zone s'élargit
+    d'autant du côté où la ligne finit.
+  Après correction : Cormorant (gauche, droite, centré, interlettré), Great
+  Vibes, et l'arabe en Noto Naskh (RTL) se superposent ; retours à la ligne
+  identiques dans les 6 cas.
+- **La parité des six langues devient un test** (`tests/parite.test.mjs`) :
+  EXCELLENCE.md la citait, elle n'était vérifiée que par un script lancé à
+  la main (`frontend/_keychk.mjs`). Il compare aussi les variables (`{n}`).
+
+**Vérifié en cassant** (22 mutations, toutes tombent) : facteur d'interligne,
+fraction de ligne de base, corps sans passer par les millimètres,
+interlettrage en points bruts, police déclarée au lieu de celle de la langue,
+sens perdu, demi-interlignage ignoré, interlettrage traînant oublié,
+métriques d'une police non chargée mises en cache, masquage en place,
+composition interceptée, Entrée seule qui valide, Échap branché sur
+`annuler`, `abandonner` sans garde, fermeture ou validation sans clore la
+frappe, champ inséré dans le panneau au lieu de la carte, Entrée sur la
+boîte sans effet, pas de fond en secours, zone sans le style du moteur, zone
+sans le focus, clé absente en chinois, variable perdue en anglais. Le
+document produit par le banc jsdom (texte ajouté, écrit sur la carte, champ
+inséré, abandons, rétablissements) passe `carte_document.valider` : accepté,
+aucun avertissement. Aucune règle Python n'a été réécrite dans ce lot.
+
+**Ce qui n'est PAS vérifié.**
+
+- **L'application en marche, dans un vrai navigateur.** Le banc Chromium
+  comparait la zone au moteur hors de l'application ; le geste complet
+  (double-clic, frappe, sorties) n'a tourné que dans jsdom, qui n'a ni
+  canevas, ni `OffscreenCanvas`, ni mise en page. Donc dans jsdom : pas de
+  correction de ligne de base, et rien ne prouve le câblage de
+  `metriquesPolice` ni du `translateY`. Une mutation qui les retirerait ne
+  ferait tomber aucun test.
+- **Le masquage du texte pendant l'écriture** n'est tenu que par sa fonction
+  pure : dans jsdom, le rendu local est indisponible, et retirer
+  `masquerPourEcriture` de `StudioPleinEcran` ne ferait tomber aucun test.
+- **La puce qui ne vole pas le focus** (`onMouseDown` + `preventDefault`) :
+  jsdom ne déplace pas le focus au clic, le banc ne peut pas le voir.
+- Un texte en **« rétrécir »** s'écrit à son corps déclaré : le rétrécissement
+  ne s'applique qu'à la sortie de la zone. Choix assumé (le corps changerait
+  sous les doigts à chaque lettre), pas encore vu par un organisateur.
+- Les réglages du panneau autres que les puces (police, curseurs) ferment
+  la zone en lui prenant le focus. La frappe est gardée ; on rouvre d'un
+  double-clic.
+
+**Trouvé, hors de ce lot, à traiter avec la comparaison du §2.2.** Inter est
+une police **variable** (axe de taille optique). fabric mesure les chasses à
+400 px (`CACHE_FONT_SIZE`), où la taille optique est au maximum, puis dessine
+au corps réel : à 9 pt, une ligne de 18 caractères mesure 227,9 px chez
+fabric, et 235,3 px pour le canevas brut comme pour CSS. Conséquences : la
+zone ne peut pas se superposer exactement à un texte en Inter (≈ 3 %
+d'écart en largeur, retours à la ligne identiques sur les cas essayés), et
+surtout **le serveur (Pango) applique-t-il la taille optique comme
+Chromium ?** Si non, retours à la ligne divergents navigateur / serveur sur
+toute police variable du registre. À mesurer, pas à supposer.
 

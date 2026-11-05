@@ -49,9 +49,10 @@ import useEditionCarte from "./useEditionCarte";
 import useApercuServeur from "./useApercuServeur";
 import ReglagesPhoto from "./ReglagesPhoto";
 import { DialogueConflit, DialogueQuitter } from "./Dialogues";
-import { chevauche, verifierCadrage } from "./geometrie";
+import { verifierCadrage } from "./geometrie";
+import { couvreLeQr } from "./couvre";
 
-export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
+export default function EditeurCarte({ id, etat, palette = null, onFerme, onEnregistre }) {
   const { t } = useT();
   const toast = useToast();
 
@@ -94,8 +95,9 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
   });
 
   const coupes = ajustements.filter((a) => a.action === "couper");
-  const enFaute = zone && zone.face === face
-    && objets.some((o) => chevauche(o, zone));
+  // L'ENCRE, pas la boîte : la même règle que le serveur (`couvre.js`).
+  const couvreQr = couvreLeQr(zone, palette);
+  const enFaute = zone && zone.face === face && objets.some(couvreQr);
 
   return (
     <Box>
@@ -187,7 +189,7 @@ export default function EditeurCarte({ id, etat, onFerme, onEnregistre }) {
             document={doc} face={face} apercu={apercu}
             zoneInterdite={zone} selection={selection}
             onSelection={setSelection} onChangement={changer}
-            onGesteFini={gesteFini}
+            onGesteFini={gesteFini} couvreZone={couvreQr}
           />
           {/* Mesure du cadrage : hors flux, jamais visible. */}
           {apercu && <Box component="img" src={apercu} alt="" onLoad={mesurerImage}

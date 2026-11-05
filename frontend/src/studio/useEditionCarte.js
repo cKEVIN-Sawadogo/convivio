@@ -16,6 +16,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api } from "../api/client";
 import { arrondi, propre } from "./geometrie";
+import * as ops from "./operations";
 
 export const PILE_MAX = 50;
 
@@ -85,14 +86,36 @@ export default function useEditionCarte({ id, etat, onEnregistre }) {
   // fonctions de mise à jour pour débusquer exactement ce genre de code. La
   // pile de rétablissement aurait reçu deux entrées par annulation, et le
   // rendu aurait été programmé deux fois.
+  // ABANDONNER LE GESTE OUVERT, ET LUI SEUL. Échap dans la zone d'écriture
+  // sur la carte (P1·a) : la frappe s'en va. Sans geste ouvert — on a ouvert
+  // la zone puis Échap sans rien taper — RIEN ne se passe : appeler
+  // `annuler` ici défairait le geste d'AVANT (l'ajout du texte, par exemple),
+  // que personne n'a demandé à défaire. L'abandon passe par la pile de
+  // rétablissement : ce n'est pas une perte, « Rétablir » rend la frappe.
+  const abandonner = useCallback(() => {
+    const ouvert = baseRef.current;
+    if (!ouvert) return false;
+    baseRef.current = null;
+    setDoc(ouvert);
+    setRefait([...refait, copie(docRef.current)].slice(-PILE_MAX));
+    salir();
+    setVersion((v) => v + 1);
+    return true;
+  }, [refait]);
+
   const annuler = useCallback(() => {
+    // UN GESTE ENCORE OUVERT s'annule en premier. Ctrl+Z pendant qu'on tape
+    // (le champ n'a pas encore été quitté) doit défaire la FRAPPE — pas le
+    // geste d'avant en gardant la frappe orpheline, dont la base traînerait
+    // ensuite dans le geste suivant.
+    if (abandonner()) return;
     if (!pile.length) return;
     setDoc(pile[pile.length - 1]);
     setPile(pile.slice(0, -1));
     setRefait([...refait, copie(docRef.current)].slice(-PILE_MAX));
     salir();
     setVersion((v) => v + 1);
-  }, [pile, refait]);
+  }, [pile, refait, abandonner]);
 
   const refaire = useCallback(() => {
     if (!refait.length) return;
@@ -227,6 +250,48 @@ export default function useEditionCarte({ id, etat, onEnregistre }) {
     gesteFini();
   }, [selection, face, changer, gesteFini]);
 
+  // --- Les opérations du studio plein écran (P1) ----------------------------
+  //
+  // Une opération pure (`operations.js`) devient UN geste : un pas
+  // d'annulation, la sélection qui suit l'objet. Une opération sans effet
+  // (bornes, limite d'éléments) renvoie le MÊME document : rien n'est empilé,
+  // et « Annuler » n'annule pas un geste qui n'a rien fait.
+  const appliquer = useCallback((operation) => {
+    const avant = docRef.current;
+    const { doc: apres, index } = operation(avant);
+    if (apres === avant) return false;
+    // Une frappe encore ouverte se CLÔT d'abord : sans ça, sa base serait
+    // écrasée par celle de l'opération, et la frappe fondue dedans — un seul
+    // « Annuler » défaisant les deux.
+    if (baseRef.current !== null) gesteFini();
+    baseRef.current = copie(avant);
+    setDoc(apres);
+    setSelection(index);
+    salir();
+    gesteFini();
+    return true;
+  }, [gesteFini]);
+
+  const ajouterTexte = useCallback((palette, contenu) =>
+    appliquer((d) => ops.ajouterTexte(d, face, palette, contenu)), [appliquer, face]);
+  const dupliquer = useCallback(() =>
+    appliquer((d) => ops.dupliquer(d, face, selection)), [appliquer, face, selection]);
+  const supprimer = useCallback(() =>
+    appliquer((d) => ops.supprimer(d, face, selection)), [appliquer, face, selection]);
+  const deplacerCalque = useCallback((sens) =>
+    appliquer((d) => ops.deplacerCalque(d, face, selection, sens)), [appliquer, face, selection]);
+
+  // Modifier l'objet sélectionné. `fini` : le geste s'achève (un pas
+  // d'annulation). Une frappe au clavier n'est PAS un geste fini — sinon
+  // « Annuler » retirerait une lettre à la fois ; le champ appelle
+  // `gesteFini` quand on le quitte.
+  const modifier = useCallback((patch, fini = true) => {
+    if (selection === null) return;
+    if (baseRef.current === null) baseRef.current = copie(docRef.current);
+    changer(selection, { ...docRef.current.faces[face].objets[selection], ...patch });
+    if (fini) gesteFini();
+  }, [selection, face, changer, gesteFini]);
+
   const vides = Object.values(doc.faces || {})
     .reduce((n, f) => n + f.objets.filter((o) => o.t === "image" && !o.cle).length, 0);
 
@@ -235,8 +300,9 @@ export default function useEditionCarte({ id, etat, onEnregistre }) {
     objet: selection !== null ? objets[selection] : null,
     zone, avertissements, setAvertissements, vides,
     sale, enregistre, conflit, setConflit, erreur, setErreur, version,
-    peutAnnuler: pile.length > 0, peutRefaire: refait.length > 0,
-    changer, gesteFini, annuler, refaire, enregistrer,
+    peutAnnuler: pile.length > 0 || baseRef.current !== null, peutRefaire: refait.length > 0,
+    changer, gesteFini, annuler, abandonner, refaire, enregistrer,
     depot, ajouterPhoto, deposer, retirer, regler, saisir,
+    ajouterTexte, dupliquer, supprimer, deplacerCalque, modifier,
   };
 }

@@ -68,6 +68,7 @@ const POSITIONS = {
 export default function SurfaceEdition({
   document: doc, face, apercu, zoneInterdite, selection, onSelection,
   onChangement, onGesteFini, lecture = false, fond = null, dessus = null,
+  onDoubleClic = null, couvreZone = null, ecriture = null,
 }) {
   const { t } = useT();
   const surfaceRef = useRef(null);
@@ -142,6 +143,9 @@ export default function SurfaceEdition({
                 ArrowUp: [0, -pas], ArrowDown: [0, pas] }[e.key];
     if (!d) {
       if (e.key === "Escape") { onSelection(null); e.currentTarget.blur(); }
+      // Entrée sur une boîte = le double-clic du clavier : on écrit dedans.
+      // Sans ça, écrire sur la carte serait réservé à la souris.
+      else if (e.key === "Enter" && onDoubleClic) { e.preventDefault(); onDoubleClic(index); }
       return;
     }
     e.preventDefault();
@@ -154,7 +158,7 @@ export default function SurfaceEdition({
     // Une rafale de flèches ne doit pas déclencher une rafale de rendus : le
     // parent temporise. On signale simplement que le geste est terminé.
     onGesteFini();
-  }, [lecture, objets, onChangement, onGesteFini, onSelection]);
+  }, [lecture, objets, onChangement, onGesteFini, onSelection, onDoubleClic]);
 
   useEffect(() => {
     if (!geste) return;
@@ -249,11 +253,15 @@ export default function SurfaceEdition({
 
       {objets.map((o, i) => {
         const actif = i === selection;
-        const interdit = zone && chevauche(o, zone);
+        // `couvreZone` juge l'ENCRE comme le serveur (`couvre.js`) ; sans
+        // lui, on retombe sur les boîtes — prudent, mais il voit rouge sur
+        // tout cadre qui fait le tour de la carte.
+        const interdit = zone && (couvreZone ? couvreZone(o) : chevauche(o, zone));
         return (
           <Box
             key={i}
             role="button"
+            data-objet={i}
             tabIndex={lecture ? -1 : 0}
             aria-label={t("studio.objet.aria", {
               n: i + 1, type: t(`studio.type.${o.t}`),
@@ -262,6 +270,7 @@ export default function SurfaceEdition({
             aria-pressed={actif}
             onPointerDown={(e) => commencer(e, i)}
             onKeyDown={(e) => auClavier(e, i)}
+            onDoubleClick={onDoubleClic && !lecture ? () => onDoubleClic(i) : undefined}
             onFocus={() => onSelection(i)}
             sx={{
               position: "absolute", ...styleDe(o, format),
@@ -312,6 +321,10 @@ export default function SurfaceEdition({
           </Box>
         );
       })}
+
+      {/* La zone d'écriture (studio, P1·a) : APRÈS les boîtes, donc dessus,
+          et hors d'elles — voir `EcritureSurCarte`. */}
+      {ecriture}
 
       {/* La tolérance d'accrochage dépend de la taille affichée : on la
           rappelle au lecteur du code, elle n'a pas d'existence à l'écran. */}

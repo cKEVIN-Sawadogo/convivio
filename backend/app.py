@@ -1378,6 +1378,118 @@ def create_app():
         return jsonify({"envoye": True})
 
     # ---------------------------------------------------------------
+    # Liste d'attente de la refonte (ADR-006, lot 1·b) — PUBLIC
+    # ---------------------------------------------------------------
+    # Appelée par le formulaire SANS script de la page d'attente : on répond
+    # par des pages HTML complètes. Les règles (double confirmation, bouton et
+    # non lien, jeton haché, pas d'énumération) sont dans liste_attente.py.
+    def _page_html(contenu, code=200):
+        from flask import Response
+        r = Response(contenu, status=code, mimetype="text/html")
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
+    @app.post("/api/liste-attente")
+    @limiter.limit(config.RATE_LIMIT_LISTE_ATTENTE)
+    def liste_attente_inscrire():
+        import liste_attente as la
+        from models import InscriptionAttente
+        from sqlalchemy.exc import IntegrityError
+        try:
+            email = la.valider(request.form)
+        except la.InscriptionIgnoree:
+            return _page_html(la.page_merci_inscription())
+        except la.InscriptionRefusee as e:
+            return _page_html(la.page_refus(str(e)), 400)
+
+        s = db()
+        ligne = s.query(InscriptionAttente).filter_by(email=email).one_or_none()
+        if ligne is not None and ligne.confirme_le is not None:
+            # Déjà inscrite : même réponse, aucun envoi (pas d'énumération).
+            return _page_html(la.page_merci_inscription())
+        if ligne is not None and not la.peut_renvoyer(ligne.envoye_le):
+            return _page_html(la.page_merci_inscription())
+
+        jeton = la.nouveau_jeton()
+        a = la.maintenant()
+        if ligne is None:
+            ligne = InscriptionAttente(email=email)
+            s.add(ligne)
+        ligne.langue = la.langue_preferee(request.headers.get("Accept-Language"))
+        ligne.consentement_version = la.CONSENTEMENT_VERSION
+        ligne.consenti_le = a
+        ligne.jeton_hash = la.empreinte(jeton)
+        ligne.envoye_le = a
+        try:
+            s.commit()
+        except IntegrityError:
+            # Deux envois simultanés de la même adresse : l'autre a gagné.
+            s.rollback()
+            return _page_html(la.page_merci_inscription())
+
+        sujet, corps = la.composer_confirmation(config.PUBLIC_BASE_URL, jeton)
+        try:
+            mailer.get_mailer().envoyer(email, sujet, corps)
+        except Exception:
+            # L'adresse reste en attente ; un nouvel essai après DELAI_RENVOI
+            # renverra le courriel. On ne promet pas un envoi qui n'a pas eu lieu.
+            logging.getLogger(__name__).exception("Envoi de la confirmation de liste d'attente")
+            ligne.envoye_le = None
+            s.commit()
+            return _page_html(la.page(
+                "L'envoi a échoué.", "Réessayez dans un instant.",
+                "Sending failed.", "Please try again in a moment."), 502)
+        return _page_html(la.page_merci_inscription())
+
+    def _ligne_par_jeton(jeton):
+        from models import InscriptionAttente
+        import liste_attente as la
+        if not jeton or len(jeton) > 100:
+            return None
+        return db().query(InscriptionAttente).filter_by(
+            jeton_hash=la.empreinte(jeton)).one_or_none()
+
+    @app.get("/api/liste-attente/confirmer")
+    def liste_attente_page_confirmer():
+        # GET n'ÉCRIT RIEN : les passerelles de messagerie ouvrent les liens.
+        import liste_attente as la
+        jeton = request.args.get("j", "")
+        if _ligne_par_jeton(jeton) is None:
+            return _page_html(la.page_lien_invalide(), 404)
+        return _page_html(la.page_confirmer(jeton))
+
+    @app.post("/api/liste-attente/confirmer")
+    @limiter.limit(config.RATE_LIMIT_LISTE_ATTENTE)
+    def liste_attente_confirmer():
+        import liste_attente as la
+        ligne = _ligne_par_jeton(request.form.get("j", ""))
+        if ligne is None:
+            return _page_html(la.page_lien_invalide(), 404)
+        if ligne.confirme_le is None:
+            ligne.confirme_le = la.maintenant()
+            db().commit()
+        return _page_html(la.page_confirme())
+
+    @app.get("/api/liste-attente/retrait")
+    def liste_attente_page_retrait():
+        import liste_attente as la
+        jeton = request.args.get("j", "")
+        if _ligne_par_jeton(jeton) is None:
+            return _page_html(la.page_lien_invalide(), 404)
+        return _page_html(la.page_retirer(jeton))
+
+    @app.post("/api/liste-attente/retrait")
+    @limiter.limit(config.RATE_LIMIT_LISTE_ATTENTE)
+    def liste_attente_retirer():
+        import liste_attente as la
+        ligne = _ligne_par_jeton(request.form.get("j", ""))
+        if ligne is None:
+            return _page_html(la.page_lien_invalide(), 404)
+        db().delete(ligne)
+        db().commit()
+        return _page_html(la.page_retire())
+
+    # ---------------------------------------------------------------
     # Scanner délégué : accès par PIN, limité au pointage d'UN événement
     # (la personne à l'entrée n'a pas accès au compte organisateur).
     # ---------------------------------------------------------------

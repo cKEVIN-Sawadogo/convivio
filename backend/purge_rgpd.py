@@ -8,6 +8,10 @@ Politique de conservation (configurable via variables d'environnement) :
   - Photos de galerie : supprimées PURGE_PHOTOS_MOIS (défaut 13) mois après
     l'événement — la fenêtre couvre la relance anniversaire J+365 (ADR-003).
   - Contributions de cagnotte : NON purgées (pièces comptables, 10 ans).
+  - Liste d'attente (ADR-006) : une adresse NON confirmée part
+    liste_attente.JOURS_SANS_CONFIRMATION jours après la demande — sans
+    confirmation, personne n'a consenti. Une adresse confirmée reste jusqu'au
+    retrait de la personne, et au plus tard JOURS_CONSERVATION_CONFIRMEE jours.
   - Avant la purge des invités, les statistiques agrégées (sans PII) sont
     figées dans evenements.stats_archive : l'organisateur garde ses chiffres.
 
@@ -29,7 +33,7 @@ import config
 import mailer
 import notif_i18n
 import storage
-from models import Arrivee, Compte, Evenement, Interaction, Invite, Media
+from models import Arrivee, Compte, Evenement, InscriptionAttente, Interaction, Invite, Media
 
 log = logging.getLogger("purge_rgpd")
 
@@ -136,6 +140,28 @@ def _avertir(s, ev, echeance_invites):
     return True
 
 
+def purger_liste_attente(s, a=None, dry_run=False):
+    """Efface les adresses jamais confirmées à temps, et les confirmées trop
+    anciennes (plafond promis par la politique de confidentialité).
+
+    Renvoie le nombre d'adresses concernées (effacées, ou qui le seraient).
+    """
+    import liste_attente
+    a = a or datetime.now(timezone.utc)
+    from sqlalchemy import and_, or_
+    limite = a - timedelta(days=liste_attente.JOURS_SANS_CONFIRMATION)
+    plafond = a - timedelta(days=liste_attente.JOURS_CONSERVATION_CONFIRMEE)
+    requete = s.query(InscriptionAttente).filter(or_(
+        and_(InscriptionAttente.confirme_le.is_(None),
+             InscriptionAttente.consenti_le < limite),
+        InscriptionAttente.confirme_le < plafond))
+    if dry_run:
+        return requete.count()
+    n = requete.delete(synchronize_session=False)
+    s.commit()
+    return n
+
+
 def executer(s, aujourd_hui=None, dry_run=False):
     """Passe de purge : avertissements, purge invités, purge photos.
 
@@ -144,7 +170,19 @@ def executer(s, aujourd_hui=None, dry_run=False):
     Retourne un dict de compteurs pour les logs/tests.
     """
     aujourd_hui = aujourd_hui or date.today()
-    bilan = {"avertis": 0, "invites_purges": 0, "photos_purgees": 0, "erreurs": 0}
+    bilan = {"avertis": 0, "invites_purges": 0, "photos_purgees": 0,
+             "attente_purgees": 0, "erreurs": 0}
+
+    # La liste d'attente d'abord, et à part : elle ne dépend d'aucun événement,
+    # et un événement en échec plus bas ne doit pas la laisser grossir.
+    try:
+        # Même horloge que le reste de la passe : `aujourd_hui` (minuit UTC).
+        a = datetime.combine(aujourd_hui, datetime.min.time(), tzinfo=timezone.utc)
+        bilan["attente_purgees"] = purger_liste_attente(s, a=a, dry_run=dry_run)
+    except Exception:
+        s.rollback()
+        log.exception("Purge de la liste d'attente en echec")
+        bilan["erreurs"] += 1
 
     for ev in s.scalars(select(Evenement)).all():
         try:

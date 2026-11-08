@@ -39,7 +39,9 @@ systèmes visuels dans un même site. La licence de chaque gabarit retenu doit
 - **Taxes** : Stripe Tax (TPS/TVQ/TVH, TVA de l'UE par guichet unique, taxe de
   vente américaine). Condition pour vendre légalement dans les trois zones.
 - **Lois** : RGPD ; Loi 25 au Québec (responsable des renseignements
-  personnels, évaluation avant un transfert hors Québec) ; LCAP au Canada et
+  personnels, évaluation avant un transfert hors Québec — l'hébergement est à
+  Toronto, donc hors Québec au sens de la loi, d'après la politique de
+  confidentialité ; évaluation à faire, **non vérifiée**) ; LCAP au Canada et
   CAN-SPAM aux États-Unis pour les relances et la liste d'attente (consentement
   prouvé, désabonnement) ; European Accessibility Act et AODA (l'accessibilité
   devient obligatoire).
@@ -161,3 +163,38 @@ Exploitation : `docs/RUNBOOK_OPS.md` §7.
   Même défaut latent corrigé dans la recherche du traqueur.
 - Après correction : section « Page d'attente » 19/19 verte sur le Caddy de test.
 - **Non vérifié** : le nouvel allumage en production.
+
+**2026-11-08 — lot 1·b : la liste d'attente.**
+
+- Formulaire sans script sur la page d'attente → `POST /api/liste-attente`
+  (`backend/liste_attente.py`, routes dans `app.py`, table `liste_attente`,
+  migration `0036`). Double confirmation : le lien du courriel ouvre une page,
+  c'est le bouton (POST) qui confirme — les antivirus de messagerie ouvrent les
+  liens. Même règle pour le retrait, qui efface l'adresse.
+- Preuve conservée : date et version du consentement, date de confirmation. Pas
+  d'IP, pas de nom. Jeton stocké haché. Même réponse que l'adresse soit
+  nouvelle ou déjà inscrite. Un courriel au plus toutes les 10 minutes par
+  adresse (protection d'une victime, que la limite par IP ne couvre pas).
+- Purge (`purge_rgpd.py`) : non confirmée → effacée après 30 jours ; confirmée →
+  au plus tard 24 mois. Ces durées sont écrites dans la politique de
+  confidentialité (fr / en, mise à jour le 2026-11-08), et un test lie la page
+  aux constantes.
+- **Vérifié** : 24 tests dédiés ; suite backend 1 507 verte ; `npm test` 132/132 ;
+  build du front ; migration appliquée deux fois sur une base SQLite neuve
+  (idempotente) ; page vue dans Chrome à 1 280, 390 et 320 px.
+- **Mutations** (9, toutes détectées) : consentement non exigé ; GET qui
+  confirme ; GET qui retire ; délai de renvoi supprimé ; renvoi aux adresses
+  confirmées (énumération) ; jeton en clair ; pages non échappées ; purge des
+  confirmées récentes ; plafond des 24 mois oublié.
+- **Défauts trouvés en chemin** : (1) la mutation « énumération » passait — le
+  délai de renvoi masquait la règle ; test renforcé (envoi vieilli, preuve non
+  réécrite). (2) Un faux « échec » après restauration : le cache Python gardait
+  la version mutée, la mutation ayant exactement la même longueur que
+  l'original et la restauration tombant dans la même seconde. Le script de
+  mutation vide désormais `__pycache__` à chaque essai.
+- **Non vérifié** : la migration sur PostgreSQL ; un vrai envoi par Brevo (le
+  courriel n'a été vu que par un espion de test) ; l'arrivée en boîte de
+  réception et non en indésirables.
+- **Avant le courriel de lancement** (pas fait, pas dans ce lot) : il est
+  commercial, la LCAP et CAN-SPAM exigent l'adresse postale de l'expéditeur
+  dans le message. À fournir par Christian.

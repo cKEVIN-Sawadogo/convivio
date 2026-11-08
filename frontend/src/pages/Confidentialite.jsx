@@ -8,7 +8,7 @@ export default function Confidentialite() {
   const { langue } = useT();
   if (langue === "fr") {
     return (
-      <CadreLegal titre="Politique de confidentialité" maj="8 juin 2026">
+      <CadreLegal titre="Politique de confidentialité" maj="8 novembre 2026">
         <Typography variant="h6">1. Responsable du traitement</Typography>
         <Typography paragraph>
           Convivio est un service exploité par Christian Sawadogo, entreprise individuelle
@@ -23,7 +23,10 @@ export default function Confidentialite() {
           lieux, listes d'invités avec noms, téléphones et réponses RSVP) ; les données de paiement,
           traitées directement par notre prestataire (Stripe) — nous ne stockons jamais vos
           numéros de carte ; et des données techniques minimales nécessaires au fonctionnement et à
-          la sécurité (journaux d'erreurs, limitation de débit).
+          la sécurité (journaux d'erreurs, limitation de débit). Si vous vous inscrivez à la liste
+          d'attente du nouveau site : votre adresse e-mail, la langue de votre navigateur, et la date
+          et la version du consentement accepté ainsi que de sa confirmation. Rien d'autre (ni nom,
+          ni adresse IP).
         </Typography>
 
         <Typography variant="h6">3. Finalités et base légale</Typography>
@@ -31,7 +34,9 @@ export default function Confidentialite() {
           Les données sont traitées pour fournir le service (exécution du contrat), gérer la
           facturation, assurer la sécurité et améliorer le produit. Les données des invités sont
           traitées sur la base de l'intérêt légitime de l'organisateur à gérer son événement ;
-          l'organisateur s'engage à disposer du droit de les fournir.
+          l'organisateur s'engage à disposer du droit de les fournir. La liste d'attente repose sur
+          votre consentement, que vous pouvez retirer à tout moment par le lien présent dans chaque
+          courriel ou en nous écrivant ; votre adresse est alors effacée.
         </Typography>
 
         <Typography variant="h6">4. Destinataires et sous-traitants</Typography>
@@ -57,7 +62,9 @@ export default function Confidentialite() {
           (taux de réponse, présences) restent disponibles. Vous pouvez aussi supprimer un
           événement, une photo, ou l'intégralité de votre compte à tout moment depuis l'application.
           Certaines données de facturation sont conservées le temps requis par les obligations
-          légales et comptables (jusqu'à 10 ans).
+          légales et comptables (jusqu'à 10 ans). Liste d'attente : une adresse non confirmée est
+          effacée 30 jours après la demande ; une adresse confirmée est conservée jusqu'à votre
+          retrait, et au plus tard 24 mois après la confirmation.
         </Typography>
 
         <Typography variant="h6">6. Vos droits</Typography>
@@ -74,7 +81,9 @@ export default function Confidentialite() {
           stockage local de votre navigateur pour des fonctions essentielles : votre session (rester
           connecté), votre préférence de thème (clair/sombre) et la file d'attente hors-ligne du
           scanner. Nos statistiques de fréquentation (Umami) fonctionnent sans cookie et de manière
-          anonyme.
+          anonyme. Pendant la refonte du site, un témoin technique (« convivio_coulisses ») est posé
+          uniquement dans le navigateur des personnes à qui nous avons remis un lien d'accès ; il ne
+          contient aucune donnée personnelle et expire après 30 jours.
         </Typography>
 
         <Typography variant="h6">8. Sécurité</Typography>
@@ -96,7 +105,7 @@ export default function Confidentialite() {
   }
 
   return (
-    <CadreLegal titre="Privacy Policy" maj="June 8, 2026">
+    <CadreLegal titre="Privacy Policy" maj="November 8, 2026">
       <Typography variant="caption" color="text.secondary" sx={{ display: "block", mb: 2, fontStyle: "italic" }}>
         This is an English translation provided for convenience. The French version prevails.
       </Typography>
@@ -114,7 +123,9 @@ export default function Confidentialite() {
         the event data you enter (title, dates, venues, guest lists with names, phone numbers and
         RSVP replies); payment data, processed directly by our provider (Stripe) — we never store
         your card numbers; and minimal technical data necessary for operation and security (error
-        logs, rate limiting).
+        logs, rate limiting). If you join the waiting list for the new site: your email address,
+        your browser language, and the date and version of the consent you accepted and of its
+        confirmation. Nothing else (no name, no IP address).
       </Typography>
 
       <Typography variant="h6">3. Purposes and legal basis</Typography>
@@ -122,7 +133,8 @@ export default function Confidentialite() {
         Data is processed to provide the service (performance of the contract), manage billing,
         ensure security and improve the product. Guests' data is processed on the basis of the
         organizer's legitimate interest in managing their event; the organizer undertakes to have
-        the right to provide it.
+        the right to provide it. The waiting list is based on your consent, which you can withdraw at
+        any time using the link in every email or by writing to us; your address is then deleted.
       </Typography>
 
       <Typography variant="h6">4. Recipients and processors</Typography>
@@ -145,7 +157,9 @@ export default function Confidentialite() {
         An email notifies you before each deletion, and your aggregated statistics (response rate,
         attendance) remain available. You can also delete an event, a photo, or your entire account
         at any time from the application. Certain billing data is retained for the time required by
-        legal and accounting obligations (up to 10 years).
+        legal and accounting obligations (up to 10 years). Waiting list: an unconfirmed address is
+        deleted 30 days after the request; a confirmed address is kept until you withdraw, and at
+        most 24 months after confirmation.
       </Typography>
 
       <Typography variant="h6">6. Your rights</Typography>
@@ -161,7 +175,9 @@ export default function Confidentialite() {
         We do not use any advertising cookies or third-party trackers. We only use your browser's
         local storage for essential functions: your session (staying logged in), your theme
         preference (light/dark) and the scanner's offline queue. Our visit statistics (Umami) work
-        without cookies and anonymously.
+        without cookies and anonymously. While the site is being redesigned, a technical cookie
+        ("convivio_coulisses") is set only in the browsers of people we gave an access link to; it
+        contains no personal data and expires after 30 days.
       </Typography>
 
       <Typography variant="h6">8. Security</Typography>

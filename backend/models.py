@@ -875,3 +875,28 @@ class Paiement(Base):
             "ref_externe": self.ref_externe,
             "statut": self.statut,
         }
+
+
+class InscriptionAttente(Base):
+    """Une adresse en liste d'attente de la refonte (ADR-006, lot 1·b).
+
+    Volontairement SANS lien avec `Compte` : être prévenu de l'ouverture ne fait
+    pas de quelqu'un un client. Les règles (double confirmation, jeton haché,
+    retrait = suppression) sont expliquées dans liste_attente.py.
+    """
+    __tablename__ = "liste_attente"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    email: Mapped[str] = mapped_column(String(200), nullable=False)
+    langue: Mapped[str] = mapped_column(String(5), default="fr")
+    consentement_version: Mapped[str] = mapped_column(String(20), nullable=False)
+    consenti_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    confirme_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    jeton_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    envoye_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    __table_args__ = (
+        Index("ux_liste_attente_email", "email", unique=True),
+        Index("ix_liste_attente_jeton", "jeton_hash"),
+    )

@@ -449,3 +449,9 @@ CONTACT_EMAIL = os.environ.get("CONTACT_EMAIL", "")
 # a faire de Convivio un relais de pourriel. Basse a dessein : personne
 # n'ecrit huit fois en dix minutes.
 RATE_LIMIT_CONTACT = os.environ.get("RATE_LIMIT_CONTACT", "5 per hour")
+
+# Liste d'attente (ADR-006, lot 1·b) : elle aussi envoie un courriel depuis un
+# formulaire public. Même raisonnement, même ordre de grandeur. La protection
+# d'une VICTIME (quelqu'un qui inscrirait sa boîte en boucle depuis plusieurs
+# IP) est ailleurs : liste_attente.DELAI_RENVOI, par adresse.
+RATE_LIMIT_LISTE_ATTENTE = os.environ.get("RATE_LIMIT_LISTE_ATTENTE", "5 per hour")

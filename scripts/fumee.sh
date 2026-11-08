@@ -243,6 +243,17 @@ else
 fi
 
 # --------------------------------------------------------------------------
+titre "Console de contrôle (ADR-006 §2.4)"
+# --------------------------------------------------------------------------
+# La console doit exister ET être fermée : sans jeton, 401 ; jamais 200.
+CODE_CONSOLE="$($C -o /dev/null -w '%{http_code}' "$BASE/api/console/resume" || true)"
+case "$CODE_CONSOLE" in
+  401) vert "console fermée sans jeton (401)" ;;
+  200) rouge "la console répond 200 SANS jeton — fermer immédiatement" ;;
+  *)   rouge "console : HTTP $CODE_CONSOLE (attendu 401 ; route absente ?)" ;;
+esac
+
+# --------------------------------------------------------------------------
 titre "Grille tarifaire"
 # --------------------------------------------------------------------------
 # La page d'accueil lit ses prix ici. Si la route ne répond pas, elle bascule

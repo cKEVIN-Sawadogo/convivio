@@ -167,7 +167,34 @@ def auth_required(fn):
         # reset mot de passe) -> rejeté, même s'il n'a pas encore expiré.
         if int(version or 0) != int(getattr(compte, "jeton_version", 0) or 0):
             return jsonify({"erreur": "Session expirée, reconnectez-vous"}), 401
+        # Console (ADR-006 §2.4) : un compte suspendu ou banni est refusé à
+        # CHAQUE requête, pas seulement à la connexion. La suspension change
+        # aussi `jeton_version`, mais ce contrôle ne dépend pas de cet oubli
+        # possible : c'est le statut qui fait foi.
+        if (getattr(compte, "statut", "actif") or "actif") != "actif":
+            return jsonify({"erreur": MESSAGE_COMPTE_NON_ACTIF,
+                            "code": "compte_non_actif"}), 403
         g.compte = compte
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+MESSAGE_COMPTE_NON_ACTIF = ("Ce compte est suspendu. Pour en savoir plus, écrivez à "
+                            "contact@conviviotech.com.")
+
+
+def admin_required(fn):
+    """Réservé au rôle « admin » (console de contrôle, ADR-006 §2.4).
+
+    Un compte non admin reçoit 404, pas 403 : la console n'a pas à révéler
+    qu'elle existe. Le rôle ne s'accorde que par `python -m console promouvoir`
+    sur le serveur — aucune route ne le modifie.
+    """
+    @wraps(fn)
+    @auth_required
+    def wrapper(*args, **kwargs):
+        if (getattr(g.compte, "role", "client") or "client") != "admin":
+            return jsonify({"erreur": "Introuvable"}), 404
         return fn(*args, **kwargs)
     return wrapper
 
@@ -197,6 +224,10 @@ def est_proprietaire(evenement_id):
         if not compte:
             return False
         if int(version or 0) != int(getattr(compte, "jeton_version", 0) or 0):
+            return False
+        # Même règle que auth_required : un compte suspendu n'est plus
+        # propriétaire de rien, il redevient un visiteur anonyme.
+        if (getattr(compte, "statut", "actif") or "actif") != "actif":
             return False
         evenement = session.get(Evenement, evenement_id)
         return bool(evenement and evenement.compte_id == compte.id)

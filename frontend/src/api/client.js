@@ -35,6 +35,17 @@ async function _fetchJson(method, path, body) {
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    // Compte suspendu ou banni (console, ADR-006 §2.4) : le serveur refuse
+    // désormais chaque requête. Rester connecté afficherait des erreurs en
+    // cascade ; on ferme la session et on renvoie à la connexion, qui dira
+    // pourquoi. `localStorage` peut lever (navigation privée) : on n'en dépend pas.
+    if (res.status === 403 && data.code === "compte_non_actif") {
+      setToken(null);
+      try { localStorage.removeItem("compte"); } catch { /* sans importance */ }
+      if (typeof window !== "undefined" && window.location.pathname !== "/connexion") {
+        window.location.assign("/connexion");
+      }
+    }
     // Le statut voyage avec l'erreur : décider sur « 404 » plutôt que sur le
     // libellé, qui peut être reformulé sans que personne pense aux appelants.
     throw Object.assign(new Error(data.erreur || `Erreur ${res.status}`), { statut: res.status });
@@ -579,3 +590,20 @@ export function cagnotteContribuer(eventId, p) {
 export function cagnotteSuivi(eventId) {
   return req("GET", `/api/evenements/${eventId}/cagnotte`);
 }
+
+// Console de contrôle (ADR-006 §2.4) — réservée au rôle admin, le serveur
+// décide (404 pour les autres). PAS de cache : une console qui montre une
+// connexion vieille de 20 secondes comme la dernière ment à celui qui la lit.
+function _qs(params) {
+  const p = new URLSearchParams();
+  Object.entries(params || {}).forEach(([k, v]) => { if (v !== "" && v != null) p.set(k, v); });
+  const s = p.toString();
+  return s ? `?${s}` : "";
+}
+export const apiConsole = {
+  resume: () => _fetchJson("GET", "/api/console/resume"),
+  journal: (params) => _fetchJson("GET", `/api/console/journal${_qs(params)}`),
+  comptes: (params) => _fetchJson("GET", `/api/console/comptes${_qs(params)}`),
+  changerStatut: (id, statut, motif) =>
+    _fetchJson("POST", `/api/console/comptes/${encodeURIComponent(id)}/statut`, { statut, motif }),
+};

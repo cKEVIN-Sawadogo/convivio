@@ -10,7 +10,9 @@ Politique de conservation (configurable via variables d'environnement) :
   - Contributions de cagnotte : NON purgées (pièces comptables, 10 ans).
   - Liste d'attente (ADR-006) : une adresse NON confirmée part
     liste_attente.JOURS_SANS_CONFIRMATION jours après la demande — sans
-    confirmation, personne n'a consenti. Une adresse confirmée reste jusqu'au
+    confirmation, personne n'a consenti.
+  - Journal des connexions (ADR-006, lot 2) : lignes effacées après
+    JOURNAL_JOURS (défaut 90) jours. Une adresse confirmée reste jusqu'au
     retrait de la personne, et au plus tard JOURS_CONSERVATION_CONFIRMEE jours.
   - Avant la purge des invités, les statistiques agrégées (sans PII) sont
     figées dans evenements.stats_archive : l'organisateur garde ses chiffres.
@@ -33,7 +35,8 @@ import config
 import mailer
 import notif_i18n
 import storage
-from models import Arrivee, Compte, Evenement, InscriptionAttente, Interaction, Invite, Media
+from models import (Arrivee, Compte, EntreeJournal, Evenement, InscriptionAttente,
+                    Interaction, Invite, Media)
 
 log = logging.getLogger("purge_rgpd")
 
@@ -162,6 +165,18 @@ def purger_liste_attente(s, a=None, dry_run=False):
     return n
 
 
+def purger_journal(s, a=None, dry_run=False):
+    """Efface les lignes du journal plus vieilles que JOURNAL_JOURS jours."""
+    a = a or datetime.now(timezone.utc)
+    requete = s.query(EntreeJournal).filter(
+        EntreeJournal.quand < a - timedelta(days=config.JOURNAL_JOURS))
+    if dry_run:
+        return requete.count()
+    n = requete.delete(synchronize_session=False)
+    s.commit()
+    return n
+
+
 def executer(s, aujourd_hui=None, dry_run=False):
     """Passe de purge : avertissements, purge invités, purge photos.
 
@@ -171,7 +186,7 @@ def executer(s, aujourd_hui=None, dry_run=False):
     """
     aujourd_hui = aujourd_hui or date.today()
     bilan = {"avertis": 0, "invites_purges": 0, "photos_purgees": 0,
-             "attente_purgees": 0, "erreurs": 0}
+             "attente_purgees": 0, "journal_purge": 0, "erreurs": 0}
 
     # La liste d'attente d'abord, et à part : elle ne dépend d'aucun événement,
     # et un événement en échec plus bas ne doit pas la laisser grossir.
@@ -179,6 +194,7 @@ def executer(s, aujourd_hui=None, dry_run=False):
         # Même horloge que le reste de la passe : `aujourd_hui` (minuit UTC).
         a = datetime.combine(aujourd_hui, datetime.min.time(), tzinfo=timezone.utc)
         bilan["attente_purgees"] = purger_liste_attente(s, a=a, dry_run=dry_run)
+        bilan["journal_purge"] = purger_journal(s, a=a, dry_run=dry_run)
     except Exception:
         s.rollback()
         log.exception("Purge de la liste d'attente en echec")

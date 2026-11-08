@@ -455,3 +455,13 @@ RATE_LIMIT_CONTACT = os.environ.get("RATE_LIMIT_CONTACT", "5 per hour")
 # d'une VICTIME (quelqu'un qui inscrirait sa boîte en boucle depuis plusieurs
 # IP) est ailleurs : liste_attente.DELAI_RENVOI, par adresse.
 RATE_LIMIT_LISTE_ATTENTE = os.environ.get("RATE_LIMIT_LISTE_ATTENTE", "5 per hour")
+
+# Nombre de relais HTTP de confiance devant Flask (voir app.py, ProxyFix).
+# 1 = nginx seul (développement) ; 2 = Caddy puis nginx (production).
+PROXY_RELAIS = int(os.environ.get("PROXY_RELAIS", "1"))
+
+# Journal des connexions et des actions sensibles (ADR-006 §2.4, lot 2).
+# Conservation bornée : un journal de sécurité sert à comprendre un incident
+# récent, pas à suivre quelqu'un pendant des années. La durée est écrite dans
+# la politique de confidentialité ; elles bougent ensemble.
+JOURNAL_JOURS = int(os.environ.get("JOURNAL_JOURS", "90"))

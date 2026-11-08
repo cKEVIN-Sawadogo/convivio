@@ -8,6 +8,7 @@ import QrCode2Icon from "@mui/icons-material/QrCode2";
 import LogoutIcon from "@mui/icons-material/Logout";
 import DashboardIcon from "@mui/icons-material/GridView";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
+import AdminPanelSettingsIcon from "@mui/icons-material/AdminPanelSettings";
 import LightModeIcon from "@mui/icons-material/LightMode";
 import DarkModeIcon from "@mui/icons-material/DarkMode";
 import { AnimatePresence } from "framer-motion";
@@ -91,6 +92,16 @@ export default function Layout() {
               <ListItemIcon><ManageAccountsIcon fontSize="small" /></ListItemIcon>
               {t("nav.myAccount")}
             </MenuItem>
+            {/* La console (ADR-006 §2.4) : montrée aux admins seulement. Masquer
+                le lien ne protège rien — c'est le serveur qui refuse (404).
+                « Console » se lit pareil dans les langues du site : pas de clé
+                de traduction pour un écran que seul l'administrateur voit. */}
+            {compte?.role === "admin" && (
+              <MenuItem onClick={() => { setMenu(null); nav("/console"); }}>
+                <ListItemIcon><AdminPanelSettingsIcon fontSize="small" /></ListItemIcon>
+                Console
+              </MenuItem>
+            )}
             <MenuItem onClick={deconnexion}>
               <ListItemIcon><LogoutIcon fontSize="small" /></ListItemIcon>
               {t("nav.logout")}

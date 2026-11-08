@@ -45,6 +45,9 @@ export const importeurs = {
 // c'est-à-dire seulement chez qui s'apprête à les ouvrir.
 export const importeursALaDemande = {
   Studio: () => import("../pages/Studio"),
+  // La console d'administration (ADR-006 §2.4) : un seul compte s'en sert,
+  // personne d'autre n'a à télécharger son code.
+  Console: () => import("../console/Console"),
 };
 
 // 2) Association chemin → page, pour le préchargement au survol d'un lien.
@@ -66,6 +69,7 @@ const ROUTES = [
   [/^\/evenements\/nouveau/, "EventCreate"],
   [/^\/evenements\//, "EventDetail"],
   [/^\/compte/, "Compte"],
+  [/^\/console/, "Console"],
   [/^\/$/, "Dashboard"],
 ];
 

@@ -361,8 +361,12 @@ def test_purge_rgpd(client):
     try:
         # Avant l'échéance : rien ne se passe.
         bilan = purge_rgpd.executer(s, aujourd_hui=ech_inv - timedelta(days=60))
-        assert bilan == {"avertis": 0, "invites_purges": 0, "photos_purgees": 0,
-                         "attente_purgees": 0, "erreurs": 0}
+        # `journal_purge` est exclu : ce test simule une date lointaine, où le
+        # journal écrit pendant le test paraît vieux et part — à raison. La
+        # purge du journal a son propre test (test_console.py).
+        assert {k: v for k, v in bilan.items() if k != "journal_purge"} == {
+            "avertis": 0, "invites_purges": 0, "photos_purgees": 0,
+            "attente_purgees": 0, "erreurs": 0}
         # Fenêtre J-14 : avertissement (mailer console en test), une seule fois.
         bilan = purge_rgpd.executer(s, aujourd_hui=ech_inv - timedelta(days=7))
         assert bilan["avertis"] == 1 and bilan["invites_purges"] == 0
@@ -385,8 +389,12 @@ def test_purge_rgpd(client):
         bilan = purge_rgpd.executer(s, aujourd_hui=ech_pho)
         assert bilan["photos_purgees"] == 1
         bilan = purge_rgpd.executer(s, aujourd_hui=ech_pho + timedelta(days=1))
-        assert bilan == {"avertis": 0, "invites_purges": 0, "photos_purgees": 0,
-                         "attente_purgees": 0, "erreurs": 0}
+        # `journal_purge` est exclu : ce test simule une date lointaine, où le
+        # journal écrit pendant le test paraît vieux et part — à raison. La
+        # purge du journal a son propre test (test_console.py).
+        assert {k: v for k, v in bilan.items() if k != "journal_purge"} == {
+            "avertis": 0, "invites_purges": 0, "photos_purgees": 0,
+            "attente_purgees": 0, "erreurs": 0}
     finally:
         SessionLocal.remove()
     assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []

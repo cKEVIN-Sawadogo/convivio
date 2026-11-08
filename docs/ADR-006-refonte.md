@@ -111,6 +111,53 @@ temporairement » et ne désindexent pas le site.
 
 Exploitation : `docs/RUNBOOK_OPS.md` §7.
 
+## 3 bis. La console de contrôle (lot 2)
+
+**Gabarit** : TemplateMo 607 « Glass Admin » (GlassDash), choisi par Christian
+le 2026-11-08. Fiche : « 100 % gratuit », modification et usage commercial
+permis ; la page de licence générale de TemplateMo répondait 404 ce jour-là
+(on s'appuie sur la fiche du gabarit). Structure, verre dépoli et halos repris
+et réécrits en React (`frontend/src/console/`) ; l'inclinaison 3D, les barres
+multicolores et les chiffres en dégradé sont retirés (registre A : on lit, on
+décide).
+
+**Accès** : rôle `admin` sur le compte, accordé SEULEMENT par
+`python -m console promouvoir` sur le serveur ; aucune route ne change un rôle.
+Les routes `/api/console/*` répondent 404 à tout autre compte.
+
+**Statuts** : actif, suspendu, banni. Motif obligatoire ; un admin ne peut ni
+se suspendre ni suspendre un admin ; la suspension refuse la connexion,
+coupe les sessions (jetons révoqués ET statut vérifié à chaque requête), mais
+NE TOUCHE PAS aux événements : les invités gardent leurs liens. **Non décidé** :
+que faire des fêtes d'un compte banni pour fraude.
+
+**Journal** : connexions, échecs (même sur une adresse inconnue), refus,
+inscriptions, mots de passe, déconnexions globales, décisions de la console.
+IP, navigateur et système résumés ; jamais le contenu. 90 jours, puis purge ;
+effacé avec le compte. Annoncé dans la politique de confidentialité.
+
+**Approbation selon le risque (§2.4)** : pas encore faite — c'est le lot 2·b
+(premier retrait d'argent, envois en masse d'un compte récent).
+
+## 6. La palette « Minuit & Champagne »
+
+Première pièce de la nouvelle identité (Christian, 2026-11-08 : « on va
+repenser tout, même les couleurs »). Née dans la console, étendue au site au
+lot 3.
+
+| Rôle | Sombre | Clair |
+|---|---|---|
+| Fond (minuit prune) | `#0d0a12` → `#281a35` | `#f7f3ee` → `#ffffff` |
+| Accent principal (champagne) | `#e9c77b` | texte : `#8a6416` (or profond, contraste) |
+| Accent secondaire (rose poudré) | `#e58a9d` | idem |
+| Profondeur (prune) | `#7a4a9c` | idem |
+| États (fonctionnels) | `#3fc48b` / `#f0b44c` / `#ef5d6b` / `#6fb0f2` | `#1f8f5f` / `#a8670a` / `#c8323f` / `#2f6fb3` |
+
+Police de la console : Outfit (celle du gabarit), chargée par la console seule.
+La typographie du site est une décision du lot 3. **Non vérifié** : les
+contrastes n'ont pas été mesurés à l'outil (seulement vus à l'œil, sombre et
+clair).
+
 ## 4. Le plan, un lot à la fois
 
 | Lot | Contenu |
@@ -198,3 +245,36 @@ Exploitation : `docs/RUNBOOK_OPS.md` §7.
 - **Avant le courriel de lancement** (pas fait, pas dans ce lot) : il est
   commercial, la LCAP et CAN-SPAM exigent l'adresse postale de l'expéditeur
   dans le message. À fournir par Christian.
+
+**2026-11-08 — lot 2 : la console de contrôle.**
+
+- Backend : `journal.py` (liste fermée d'actions, n'interrompt jamais une
+  requête), `console.py` (routes admin + ligne de commande), `security.py`
+  (`admin_required`, statut vérifié à chaque requête et dans
+  `est_proprietaire`), migration `0037` (rôle, statut, table `journal`), purge
+  du journal à 90 jours.
+- **Défaut trouvé et corrigé** (existait avant ce lot) : `ProxyFix(x_for=1)`
+  derrière DEUX relais (Caddy puis nginx) prenait l'IP de Caddy pour celle de
+  chaque visiteur — une seule limite de débit pour tout le monde, et un
+  journal qui aurait montré la même IP interne partout. Désormais
+  `PROXY_RELAIS` (1 en dev, 2 en production via le compose). **Non vérifié en
+  production** : à constater dans le journal au premier usage (RUNBOOK §8).
+- **Défaut trouvé à l'écran et corrigé** : dates sans fuseau (SQLite) lues
+  comme heure locale par le navigateur → tout le journal « à l'instant ».
+- Front : `frontend/src/console/` (page, styles, mise en forme pure testée),
+  route `/console` chargée à la demande (jamais préchargée — test
+  `chunk-console`), lien « Console » dans le menu des admins, déconnexion
+  automatique d'un compte suspendu (403 `compte_non_actif`).
+- **Vérifié** : 28 tests console + suite backend 1 535 ; `npm test` 139 ;
+  build ; console vue dans Chrome (1 440 px sombre et clair, 390 px avec menu,
+  pas de débordement horizontal), suspension faite depuis l'interface et lue
+  dans le journal.
+- **Mutations** : 15, toutes détectées (statut ignoré par requête, console
+  ouverte aux clients, connexion d'un suspendu, statut révélé avant le mot de
+  passe, motif non exigé, admin suspendable, jetons non révoqués, PROXY_RELAIS
+  ignoré, journal gardé après suppression, purge oubliée, échec non noté,
+  propriétaire suspendu, motif interne montré, dates sans fuseau, console
+  importée statiquement).
+- **Non vérifié** : PostgreSQL (migration 0037) ; la vraie IP en production ;
+  la redirection d'un compte suspendu vue dans un navigateur (le code est là,
+  aucun test front ne la couvre) ; contrastes mesurés.

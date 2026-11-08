@@ -24,6 +24,7 @@ from sqlalchemy.exc import IntegrityError
 
 import config
 from db import engine, get_session, init_db
+import journal
 from models import (Compte, Evenement, Invite, Arrivee, Paiement, Table,
                     Contribution, PrintOrder, ClePorte, Don, CommandeCarton,
                     LivraisonPro)
@@ -65,7 +66,17 @@ def create_app():
     app = Flask(__name__)
     # Derriere nginx : recuperer la vraie IP client (X-Forwarded-For) pour
     # que le rate limiting et les logs ne voient pas tous la meme IP proxy.
-    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=1, x_proto=1, x_host=1)
+    #
+    # ⚠ Corrigé le 2026-11-08 (ADR-006, lot 2) : en production il y a DEUX
+    # relais, Caddy puis nginx. Caddy écrit `X-Forwarded-For: <client>`, nginx
+    # y ajoute l'adresse de Caddy : « <client>, <caddy> ». Avec `x_for=1`,
+    # ProxyFix prenait la DERNIÈRE valeur — l'adresse de Caddy — pour celle du
+    # visiteur. Tous les visiteurs partageaient donc une seule limite de débit,
+    # et le journal des connexions aurait affiché la même IP interne pour tout
+    # le monde. Le nombre de relais dépend du déploiement : PROXY_RELAIS.
+    # Le mettre trop haut serait pire que trop bas : le client pourrait alors
+    # choisir son IP en envoyant lui-même un X-Forwarded-For.
+    app.wsgi_app = ProxyFix(app.wsgi_app, x_for=config.PROXY_RELAIS, x_proto=1, x_host=1)
     # CORS restreint : "*" en dev, domaine(s) du front en prod.
     origins = [o.strip() for o in config.CORS_ORIGINS.split(",")] if config.CORS_ORIGINS != "*" else "*"
     CORS(app, origins=origins)
@@ -210,6 +221,7 @@ def create_app():
         if data.get("don"):
             import dons
             dons.reclamer(s, data["don"], compte)
+        journal.noter(s, "inscription", compte)
         return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
                         "compte": compte.to_dict()}), 201
 
@@ -222,7 +234,18 @@ def create_app():
         s = db()
         compte = s.scalar(select(Compte).where(Compte.email == email))
         if not compte or not sec.verifier_mot_de_passe(mdp, compte.mot_de_passe_hash):
+            # L'adresse tentée est notée même si aucun compte ne la porte : une
+            # rafale d'échecs sur des adresses inventées, c'est le signe d'un
+            # robot qui essaie des listes volées ailleurs.
+            journal.noter(s, "connexion_echec", compte, email=email[:255])
             return jsonify({"erreur": "Identifiants invalides"}), 401
+        # Le statut est vérifié APRÈS le mot de passe : sinon le formulaire
+        # dirait à n'importe qui qu'une adresse appartient à un compte suspendu.
+        if (compte.statut or "actif") != "actif":
+            journal.noter(s, "connexion_refusee", compte)
+            return jsonify({"erreur": sec.MESSAGE_COMPTE_NON_ACTIF,
+                            "code": "compte_non_actif"}), 403
+        journal.noter(s, "connexion", compte)
         return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
                         "compte": compte.to_dict()})
 
@@ -235,6 +258,7 @@ def create_app():
         compte = s.scalar(select(Compte).where(Compte.email == email)) if email else None
         # On répond toujours pareil pour ne pas révéler si le compte existe.
         if compte:
+            journal.noter(s, "mdp_oublie", compte)
             jeton = sec.generer_jeton_reset(compte.id)
             lien = f"{config.PUBLIC_BASE_URL}/reinitialiser?token={jeton}"
             corps = ("Bonjour,\n\nVous avez demandé à réinitialiser votre mot de passe.\n"
@@ -275,6 +299,7 @@ def create_app():
         # existantes (si le mot de passe a fuité, le voleur est déconnecté).
         compte.jeton_version = (compte.jeton_version or 0) + 1
         s.commit()
+        journal.noter(s, "mdp_reinitialise", compte)
         return jsonify({"ok": True})
 
     @app.post("/api/auth/deconnexion-globale")
@@ -287,6 +312,7 @@ def create_app():
         s = db()
         g.compte.jeton_version = (g.compte.jeton_version or 0) + 1
         s.commit()
+        journal.noter(s, "deconnexion_globale", g.compte)
         return jsonify({"ok": True,
                         "jeton": sec.generer_jeton(g.compte.id, g.compte.jeton_version)})
 
@@ -375,6 +401,10 @@ def create_app():
                 storage.get_storage().delete_prefix(f"{ev.id}/")
             except Exception:
                 app.logger.exception("Echec nettoyage stockage à la suppression du compte")
+        # Le journal de ce compte part avec lui (droit à l'effacement) : il
+        # n'a pas de clé étrangère, c'est donc écrit ici (models.EntreeJournal).
+        from models import EntreeJournal
+        s.query(EntreeJournal).filter(EntreeJournal.compte_id == g.compte.id).delete()
         s.delete(g.compte)  # cascade ORM -> événements -> invités/tables/paiements/contributions
         s.commit()
         return jsonify({"ok": True})
@@ -1376,6 +1406,12 @@ def create_app():
                 "Le message n'a pas pu être envoyé. Réessayez, ou écrivez-nous "
                 "directement à contact@conviviotech.com.")}), 502
         return jsonify({"envoye": True})
+
+    # ---------------------------------------------------------------
+    # Console de contrôle (ADR-006 §2.4, lot 2) — ADMIN SEULEMENT
+    # ---------------------------------------------------------------
+    import console
+    console.installer(app, db, limiter)
 
     # ---------------------------------------------------------------
     # Liste d'attente de la refonte (ADR-006, lot 1·b) — PUBLIC

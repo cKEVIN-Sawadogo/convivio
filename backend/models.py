@@ -58,6 +58,17 @@ class Compte(Base):
     # « À ton tour » : le cadeau reçu d'un couple, en attente d'être posé sur
     # le premier événement de ce compte. Vidé une fois consommé. Voir dons.py.
     don_recu_id: Mapped[str] = mapped_column(String(32), default="")
+    # Console de contrôle (ADR-006 §2.4, lot 2).
+    # `role` : « client » ou « admin ». JAMAIS modifiable par l'API — seulement
+    # par la commande `python -m console promouvoir` sur le serveur. Une route
+    # qui accorderait le rôle admin serait la première cible d'un attaquant.
+    role: Mapped[str] = mapped_column(String(20), default="client")
+    # `statut` : « actif », « suspendu » (réversible) ou « banni ». Un compte
+    # non actif ne se connecte plus et ses jetons sont refusés (security.py).
+    # Le motif est obligatoire : chaque refus est motivé.
+    statut: Mapped[str] = mapped_column(String(20), default="actif")
+    statut_motif: Mapped[str] = mapped_column(String(500), default="")
+    statut_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenements: Mapped[list["Evenement"]] = relationship(
@@ -65,8 +76,11 @@ class Compte(Base):
     )
 
     def to_dict(self):
+        # `role` voyage pour que le front sache s'il doit montrer la console ;
+        # il ne protège rien — c'est admin_required, côté serveur, qui décide.
         return {"id": self.id, "email": self.email, "nom": self.nom, "type": self.type,
-                "abonnement_actif": bool(self.abonnement_actif)}
+                "abonnement_actif": bool(self.abonnement_actif),
+                "role": self.role or "client"}
 
 
 class Evenement(Base):
@@ -900,3 +914,56 @@ class InscriptionAttente(Base):
         Index("ux_liste_attente_email", "email", unique=True),
         Index("ix_liste_attente_jeton", "jeton_hash"),
     )
+
+
+class EntreeJournal(Base):
+    """Une ligne du journal des connexions et des actions sensibles (ADR-006 §2.4).
+
+    Ce qui est noté, et pourquoi c'est borné
+    -----------------------------------------
+    Qui (compte, ou l'adresse tentée pour une connexion échouée), quoi
+    (`action`, liste fermée dans journal.py), quand, d'où (IP, appareil
+    résumé). Rien du CONTENU : ni mot de passe tenté, ni données d'invités.
+    Conservé `config.JOURNAL_JOURS` jours, puis purgé (purge_rgpd.py).
+
+    `compte_id` n'a PAS de clé étrangère : quand un compte est supprimé (droit à
+    l'effacement), ses lignes de journal partent avec lui par la route de
+    suppression ; une clé étrangère en cascade le ferait aussi, mais
+    silencieusement, et on veut que ce soit écrit là où ça se passe.
+    """
+    __tablename__ = "journal"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    quand: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    action: Mapped[str] = mapped_column(String(40), nullable=False)
+    compte_id: Mapped[str] = mapped_column(String(32), default="")
+    email: Mapped[str] = mapped_column(String(255), default="")
+    ip: Mapped[str] = mapped_column(String(45), default="")
+    appareil: Mapped[str] = mapped_column(String(80), default="")
+    # Qui a agi, quand ce n'est pas le compte lui-même (un admin qui suspend).
+    acteur_id: Mapped[str] = mapped_column(String(32), default="")
+    details: Mapped[str] = mapped_column(Text, default="")
+
+    __table_args__ = (
+        Index("ix_journal_quand", "quand"),
+        Index("ix_journal_compte", "compte_id"),
+        Index("ix_journal_action", "action"),
+    )
+
+    def to_dict(self):
+        return {
+            "id": self.id,
+            # Toujours AVEC fuseau. Défaut vu le 2026-11-08 dans la console : SQLite
+            # rend des dates naïves, le navigateur lisait « 14:00 » comme 14 h à
+            # Québec (UTC−5) — cinq heures dans le futur — et tout le journal
+            # s'affichait « à l'instant ». Les dates sont écrites en UTC.
+            "quand": (self.quand if self.quand.tzinfo else self.quand.replace(tzinfo=timezone.utc)
+                      ).isoformat() if self.quand else None,
+            "action": self.action,
+            "compte_id": self.compte_id,
+            "email": self.email,
+            "ip": self.ip,
+            "appareil": self.appareil,
+            "acteur_id": self.acteur_id,
+            "details": _charger_json(self.details, {}),
+        }

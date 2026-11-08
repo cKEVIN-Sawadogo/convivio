@@ -23,7 +23,8 @@ export default function Confidentialite() {
           lieux, listes d'invités avec noms, téléphones et réponses RSVP) ; les données de paiement,
           traitées directement par notre prestataire (Stripe) — nous ne stockons jamais vos
           numéros de carte ; et des données techniques minimales nécessaires au fonctionnement et à
-          la sécurité (journaux d'erreurs, limitation de débit). Si vous vous inscrivez à la liste
+          la sécurité (journaux d'erreurs, limitation de débit, et un journal des connexions :
+          date, adresse IP, navigateur et système de l'appareil, résultat de la connexion). Si vous vous inscrivez à la liste
           d'attente du nouveau site : votre adresse e-mail, la langue de votre navigateur, et la date
           et la version du consentement accepté ainsi que de sa confirmation. Rien d'autre (ni nom,
           ni adresse IP).
@@ -64,7 +65,9 @@ export default function Confidentialite() {
           Certaines données de facturation sont conservées le temps requis par les obligations
           légales et comptables (jusqu'à 10 ans). Liste d'attente : une adresse non confirmée est
           effacée 30 jours après la demande ; une adresse confirmée est conservée jusqu'à votre
-          retrait, et au plus tard 24 mois après la confirmation.
+          retrait, et au plus tard 24 mois après la confirmation. Le journal des connexions est
+          effacé après 90 jours ; il sert à détecter un accès frauduleux à votre compte (intérêt
+          légitime de sécurité).
         </Typography>
 
         <Typography variant="h6">6. Vos droits</Typography>
@@ -123,7 +126,8 @@ export default function Confidentialite() {
         the event data you enter (title, dates, venues, guest lists with names, phone numbers and
         RSVP replies); payment data, processed directly by our provider (Stripe) — we never store
         your card numbers; and minimal technical data necessary for operation and security (error
-        logs, rate limiting). If you join the waiting list for the new site: your email address,
+        logs, rate limiting, and a connection log: date, IP address, device browser and operating
+        system, outcome of the sign-in). If you join the waiting list for the new site: your email address,
         your browser language, and the date and version of the consent you accepted and of its
         confirmation. Nothing else (no name, no IP address).
       </Typography>
@@ -159,7 +163,8 @@ export default function Confidentialite() {
         at any time from the application. Certain billing data is retained for the time required by
         legal and accounting obligations (up to 10 years). Waiting list: an unconfirmed address is
         deleted 30 days after the request; a confirmed address is kept until you withdraw, and at
-        most 24 months after confirmation.
+        most 24 months after confirmation. The connection log is deleted after 90 days; it is used
+        to detect fraudulent access to your account (legitimate security interest).
       </Typography>
 
       <Typography variant="h6">6. Your rights</Typography>

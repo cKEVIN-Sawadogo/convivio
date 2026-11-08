@@ -68,6 +68,9 @@ services:
       RATE_LIMIT_STORAGE_URI: redis://redis:6379
       APP_SECRET_KEY: ${APP_SECRET_KEY}
       PUBLIC_BASE_URL: https://${DOMAIN}
+      # Caddy puis nginx devant Flask : l'IP du visiteur est l'avant-dernière
+      # valeur de X-Forwarded-For (ADR-006, lot 2 ; app.py, ProxyFix).
+      PROXY_RELAIS: "2"
       CORS_ORIGINS: https://${DOMAIN}
       # Paiement
       STRIPE_SECRET_KEY: ${STRIPE_SECRET_KEY:-}

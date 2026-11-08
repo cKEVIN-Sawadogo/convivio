@@ -31,6 +31,7 @@ const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
 const ClePorte = lazy(importeurs.ClePorte);
 const Studio = lazy(importeursALaDemande.Studio);
+const Console = lazy(importeursALaDemande.Console);
 
 
 function Protected({ children }) {
@@ -95,6 +96,16 @@ export default function App() {
           element={
             <Protected>
               <Studio />
+            </Protected>
+          }
+        />
+        {/* La console de contrôle (ADR-006 §2.4) : hors du Layout, comme le
+            studio. Réservée aux admins — le serveur en décide. */}
+        <Route
+          path="/console"
+          element={
+            <Protected>
+              <Console />
             </Protected>
           }
         />

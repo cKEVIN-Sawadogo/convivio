@@ -43,6 +43,17 @@ def _inscrire(client, email, mdp="motdepasse123"):
     return r.get_json()["jeton"]
 
 
+def _approuver_cagnotte(email):
+    """La première cagnotte d'un compte attend l'approbation de l'admin
+    (ADR-006, lot 2·b). Les tests du PAIEMENT de cagnotte partent d'un compte
+    déjà approuvé ; l'approbation elle-même est testée dans test_console.py."""
+    from db import get_session
+    from models import Compte
+    s = get_session()
+    s.query(Compte).filter_by(email=email).one().cagnotte_confiance = True
+    s.commit()
+
+
 def _auth(jeton):
     return {"Authorization": f"Bearer {jeton}"}
 
@@ -949,6 +960,7 @@ def test_plan_de_table(client):
 
 def test_cagnotte(client):
     j = _inscrire(client, "cagn@test.com")
+    _approuver_cagnotte("cagn@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     # Cagnotte inactive -> contribution refusée
     assert client.post(f"/api/cagnotte/{ev['id']}/contribuer",
@@ -987,6 +999,7 @@ def test_cagnotte(client):
 
 def test_devise_par_evenement(client):
     j = _inscrire(client, "dev@test.com")
+    _approuver_cagnotte("dev@test.com")
     # Création avec devise CAD
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"devise": "CAD"}).get_json()
@@ -1037,6 +1050,7 @@ def test_signature_stripe():
 
 def test_stripe_webhook_simule(client):
     j = _inscrire(client, "sw@test.com")
+    _approuver_cagnotte("sw@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={"devise": "CAD"}).get_json()
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
                  json={"cagnotte_active": True})
@@ -2587,6 +2601,7 @@ def test_cagnotte_decompte_et_contribution_concordent(client, monkeypatch):
     """L'estimation montrée au donateur DOIT être ce qui est débité."""
     import payments
     j = _inscrire(client, "frais-flux@test.com")
+    _approuver_cagnotte("frais-flux@test.com")
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"devise": "CAD"}).get_json()
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
@@ -2618,6 +2633,7 @@ def test_cagnotte_decompte_et_contribution_concordent(client, monkeypatch):
 def test_cagnotte_le_donateur_ne_choisit_pas_qui_paie(client):
     """La politique vient de l'événement, pas de la requête."""
     j = _inscrire(client, "frais-politique@test.com")
+    _approuver_cagnotte("frais-politique@test.com")
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"devise": "CAD"}).get_json()
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
@@ -2633,6 +2649,7 @@ def test_cagnotte_le_donateur_ne_choisit_pas_qui_paie(client):
 def test_cagnotte_resume_montre_le_net_aux_maries_pas_au_public(client):
     """Le décompte est une affaire entre les mariés et la plateforme."""
     j = _inscrire(client, "frais-resume@test.com")
+    _approuver_cagnotte("frais-resume@test.com")
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"devise": "CAD"}).get_json()
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),

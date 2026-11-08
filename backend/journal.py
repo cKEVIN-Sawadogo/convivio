@@ -39,11 +39,18 @@ ACTIONS = {
     "compte_suspendu": "Compte suspendu",
     "compte_banni": "Compte banni",
     "compte_reactive": "Compte réactivé",
+    "cagnotte_demandee": "Cagnotte en attente d'approbation",
+    "cagnotte_approuvee": "Cagnotte approuvée",
+    "cagnotte_refusee": "Cagnotte refusée",
+    "versement_note": "Versement aux mariés noté",
+    "versements_bloques": "Versements bloqués",
+    "versements_debloques": "Versements débloqués",
     "inconnue": "Action inconnue",
 }
 
 # Actions qui demandent l'attention de l'administrateur (mises en avant).
-SENSIBLES = {"connexion_echec", "connexion_refusee", "compte_suspendu", "compte_banni"}
+SENSIBLES = {"connexion_echec", "connexion_refusee", "compte_suspendu", "compte_banni",
+             "cagnotte_demandee", "versements_bloques"}
 
 
 def resumer_appareil(ua):

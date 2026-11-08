@@ -27,9 +27,11 @@ Garde-fous sur les statuts
   rôle par la ligne de commande.
 - Suspendre ou bannir incrémente `jeton_version` : toutes les sessions du
   compte tombent immédiatement, en plus du contrôle de statut à chaque requête.
-- Les événements du compte ne sont PAS touchés : les invités d'un organisateur
-  suspendu gardent leurs liens. Couper un mariage n'est pas une décision que
-  la console prend seule (ADR-006 §2.4, non décidé).
+- SUSPENDU : les fêtes du compte continuent ; ses invités gardent leurs liens.
+- BANNI : ses fêtes ne sont plus servies — chaque route d'une fête répond
+  « Désolé, cet événement n'est plus disponible » (décision de Christian,
+  2026-11-08 ; contrôle central dans app.py). Rien n'est effacé : réactiver
+  le compte rend tout.
 """
 
 import json
@@ -44,6 +46,11 @@ import journal
 import security as sec
 
 STATUTS = ("actif", "suspendu", "banni")
+
+# Ce que voit un invité quand la fête appartient à un compte banni (app.py).
+# Bilingue : l'invité n'a pas choisi de langue, il a juste ouvert un lien.
+MESSAGE_FETE_INDISPONIBLE = ("Désolé, cet événement n'est plus disponible. · "
+                             "Sorry, this event is no longer available.")
 ACTION_DU_STATUT = {"actif": "compte_reactive", "suspendu": "compte_suspendu",
                     "banni": "compte_banni"}
 MOTIF_MAX = 500
@@ -116,6 +123,10 @@ def resume(s, maintenant=None):
                                 .where(InscriptionAttente.confirme_le.isnot(None))),
         "attente_en_cours": nb(select(func.count()).select_from(InscriptionAttente)
                                .where(InscriptionAttente.confirme_le.is_(None))),
+        "cagnottes_en_attente": nb(
+            select(func.count(func.distinct(Evenement.compte_id))).select_from(Evenement)
+            .join(Compte, Compte.id == Evenement.compte_id)
+            .where(Evenement.cagnotte_active.is_(True), Compte.cagnotte_confiance.is_(False))),
         "serie_connexions": _serie_par_jour(connexions, 14, aujourd_hui),
         "serie_inscriptions": _serie_par_jour(inscriptions, 14, aujourd_hui),
     }
@@ -218,6 +229,185 @@ def changer_statut(s, admin, compte, statut, motif):
     return compte
 
 
+# --- Cagnottes : approbation et versements (lot 2·b) --------------------------
+
+MOYENS = {"interac": "Interac", "virement": "Virement bancaire", "autre": "Autre"}
+JOURS_COMPTE_RECENT = 7
+# Un seul donateur qui pèse plus de la moitié d'une cagnotte d'au moins trois
+# dons : c'est le motif classique du fraudeur qui « donne » lui-même avec des
+# cartes volées pour encaisser le versement.
+PART_DONATEUR_DOMINANT = 0.5
+TOLERANCE = 0.005   # arrondis au cent
+
+
+def _signaux(compte, contributions, a):
+    """Ce qui doit faire réfléchir avant de verser. Liste de codes."""
+    signaux = []
+    cree = _aware(compte.cree_le)
+    if cree and a - cree < timedelta(days=JOURS_COMPTE_RECENT):
+        signaux.append("compte_recent")
+    if (compte.statut or "actif") != "actif":
+        signaux.append("compte_non_actif")
+    if len(contributions) >= 3:
+        total = sum(float(c.montant or 0) for c in contributions)
+        par_donateur = Counter()
+        for c in contributions:
+            par_donateur[(c.donateur or "").strip().lower() or "anonyme"] += float(c.montant or 0)
+        if total > 0 and max(par_donateur.values()) / total > PART_DONATEUR_DOMINANT:
+            signaux.append("donateur_dominant")
+    return signaux
+
+
+def _ligne_cagnotte(s, ev, a):
+    from models import Contribution, Versement
+    contributions = s.scalars(select(Contribution).where(
+        Contribution.evenement_id == ev.id, Contribution.statut == "reussi")).all()
+    versements = s.scalars(select(Versement).where(Versement.evenement_id == ev.id)
+                           .order_by(Versement.cree_le.desc())).all()
+    brut = round(sum(float(c.montant or 0) for c in contributions), 2)
+    frais = round(sum(float(c.frais or 0) for c in contributions), 2)
+    net = round(brut - frais, 2)
+    verse = round(sum(float(v.montant or 0) for v in versements), 2)
+    compte = ev.compte
+    if not compte.cagnotte_confiance and ev.cagnotte_active:
+        etat = "en_attente"
+    elif ev.versements_bloques:
+        etat = "bloquee"
+    elif ev.cagnotte_active:
+        etat = "ouverte"
+    else:
+        etat = "fermee"
+    noms = " & ".join(x for x in (ev.nom_marie, ev.nom_mariee) if x)
+    return {
+        "evenement_id": ev.id,
+        "titre": ev.titre or noms or "Sans titre",
+        "date": ev.date_ceremonie or "",
+        "devise": (ev.devise or config.DEVISE).upper(),
+        "compte": {"id": compte.id, "email": compte.email, "nom": compte.nom,
+                   "statut": compte.statut or "actif",
+                   "confiance": bool(compte.cagnotte_confiance),
+                   "cree_le": _aware(compte.cree_le).isoformat() if compte.cree_le else None},
+        "etat": etat,
+        "nb_contributions": len(contributions),
+        "brut": brut, "frais": frais, "net": net, "verse": verse,
+        "reste": round(net - verse, 2),
+        "versements_bloques": bool(ev.versements_bloques),
+        "versements_motif": ev.versements_motif or "",
+        "versements": [v.to_dict() for v in versements],
+        "signaux": _signaux(compte, contributions, a),
+    }
+
+
+def lister_cagnottes(s, filtre="", maintenant=None):
+    """Les fêtes qui ont une cagnotte active OU de l'argent encaissé.
+
+    Une cagnotte fermée qui a encore de l'argent à reverser reste dans la
+    liste : c'est précisément celle qu'on oublierait.
+    """
+    from models import Contribution, Evenement
+    a = maintenant or _maintenant()
+    avec_argent = select(Contribution.evenement_id).where(Contribution.statut == "reussi")
+    evs = s.scalars(select(Evenement).where(or_(Evenement.cagnotte_active.is_(True),
+                                                Evenement.id.in_(avec_argent)))).all()
+    lignes = [_ligne_cagnotte(s, ev, a) for ev in evs]
+    if filtre == "en_attente":
+        lignes = [l for l in lignes if l["etat"] == "en_attente"]
+    elif filtre == "a_verser":
+        lignes = [l for l in lignes if l["reste"] > TOLERANCE]
+    elif filtre == "bloquees":
+        lignes = [l for l in lignes if l["versements_bloques"]]
+    # Ce qui attend une décision d'abord, puis ce qui reste dû, du plus gros au plus petit.
+    ordre = {"en_attente": 0, "bloquee": 1, "ouverte": 2, "fermee": 3}
+    return sorted(lignes, key=lambda l: (ordre[l["etat"]], -l["reste"]))
+
+
+def decider_cagnotte(s, admin, compte, decision, motif):
+    """Approuver (le compte devient de confiance) ou refuser (ses cagnottes se ferment)."""
+    from models import Evenement
+    motif = (motif or "").strip()
+    if decision not in ("approuver", "refuser"):
+        raise StatutRefuse("Décision inconnue.")
+    if decision == "refuser" and len(motif) < 5:
+        raise StatutRefuse("Un motif est obligatoire pour refuser (5 caractères au moins).")
+    if len(motif) > MOTIF_MAX:
+        raise StatutRefuse(f"Le motif dépasse {MOTIF_MAX} caractères.")
+    if decision == "approuver":
+        if (compte.statut or "actif") != "actif":
+            raise StatutRefuse("Ce compte n'est pas actif : réactivez-le d'abord.")
+        compte.cagnotte_confiance = True
+        compte.cagnotte_confiance_le = _maintenant()
+        s.commit()
+        journal.noter(s, "cagnotte_approuvee", compte, acteur=admin, details={"motif": motif})
+    else:
+        fermees = 0
+        for ev in s.scalars(select(Evenement).where(Evenement.compte_id == compte.id,
+                                                    Evenement.cagnotte_active.is_(True))).all():
+            ev.cagnotte_active = False
+            fermees += 1
+        compte.cagnotte_confiance = False
+        compte.cagnotte_confiance_le = None
+        s.commit()
+        journal.noter(s, "cagnotte_refusee", compte, acteur=admin,
+                      details={"motif": motif, "cagnottes_fermees": fermees})
+
+
+def noter_versement(s, admin, ev, montant, moyen, reference, note=""):
+    from models import Versement
+    try:
+        montant = round(float(montant), 2)
+    except (TypeError, ValueError):
+        raise StatutRefuse("Montant illisible.")
+    reference = (reference or "").strip()
+    note = (note or "").strip()
+    if moyen not in MOYENS:
+        raise StatutRefuse("Moyen de versement inconnu.")
+    if montant == 0:
+        raise StatutRefuse("Le montant ne peut pas être nul.")
+    if len(reference) < 3:
+        raise StatutRefuse("La référence du virement est obligatoire (3 caractères au moins).")
+    if len(reference) > 200 or len(note) > MOTIF_MAX:
+        raise StatutRefuse("Référence ou note trop longue.")
+    ligne = _ligne_cagnotte(s, ev, _maintenant())
+    if montant > 0:
+        if ev.versements_bloques:
+            raise StatutRefuse("Les versements de cette fête sont bloqués : débloquez-les d'abord.")
+        if (ev.compte.statut or "actif") != "actif":
+            raise StatutRefuse("Le compte n'est pas actif : aucun versement tant qu'il ne l'est pas.")
+        if montant > ligne["reste"] + TOLERANCE:
+            raise StatutRefuse(
+                f"Le montant dépasse ce qui reste dû ({ligne['reste']:.2f} {ligne['devise']}).")
+    else:
+        # Une correction (montant négatif) annule une erreur de saisie : elle
+        # doit dire pourquoi, et ne peut pas rendre le total versé négatif.
+        if len(note) < 5:
+            raise StatutRefuse("Une correction doit être expliquée dans la note.")
+        if ligne["verse"] + montant < -TOLERANCE:
+            raise StatutRefuse("La correction dépasse ce qui a été versé.")
+    v = Versement(evenement_id=ev.id, montant=montant, devise=ligne["devise"], moyen=moyen,
+                  reference=reference, note=note, acteur_id=admin.id)
+    s.add(v)
+    s.commit()
+    journal.noter(s, "versement_note", ev.compte, acteur=admin, details={
+        "evenement_id": ev.id, "montant": montant, "devise": ligne["devise"],
+        "moyen": moyen, "reference": reference})
+    return v
+
+
+def bloquer_versements(s, admin, ev, bloque, motif):
+    motif = (motif or "").strip()
+    if bloque and len(motif) < 5:
+        raise StatutRefuse("Un motif est obligatoire pour bloquer (5 caractères au moins).")
+    if len(motif) > MOTIF_MAX:
+        raise StatutRefuse(f"Le motif dépasse {MOTIF_MAX} caractères.")
+    if bool(ev.versements_bloques) == bool(bloque):
+        raise StatutRefuse("C'est déjà le cas.")
+    ev.versements_bloques = bool(bloque)
+    ev.versements_motif = motif if bloque else ""
+    s.commit()
+    journal.noter(s, "versements_bloques" if bloque else "versements_debloques", ev.compte,
+                  acteur=admin, details={"evenement_id": ev.id, "motif": motif})
+
+
 def installer(app, db, limiter):
     """Enregistre les routes de la console sur l'application Flask."""
     from models import Compte
@@ -256,6 +446,58 @@ def installer(app, db, limiter):
             return jsonify({"erreur": str(e)}), 400
         ligne = lister_comptes(s, q=compte.email, limite=1)
         return jsonify(ligne[0] if ligne else {})
+
+    @app.get("/api/console/cagnottes")
+    @sec.admin_required
+    def console_cagnottes():
+        return jsonify(lister_cagnottes(db(), filtre=request.args.get("filtre", "")))
+
+    @app.post("/api/console/comptes/<compte_id>/cagnotte")
+    @sec.admin_required
+    def console_decider_cagnotte(compte_id):
+        s = db()
+        compte = s.get(Compte, compte_id)
+        if not compte:
+            return jsonify({"erreur": "Compte introuvable"}), 404
+        data = request.get_json(silent=True) or {}
+        try:
+            decider_cagnotte(s, g.compte, compte, data.get("decision", ""), data.get("motif", ""))
+        except StatutRefuse as e:
+            return jsonify({"erreur": str(e)}), 400
+        return jsonify({"ok": True, "confiance": bool(compte.cagnotte_confiance)})
+
+    def _fete(s, evenement_id):
+        from models import Evenement
+        return s.get(Evenement, evenement_id)
+
+    @app.post("/api/console/evenements/<evenement_id>/versements")
+    @sec.admin_required
+    def console_noter_versement(evenement_id):
+        s = db()
+        ev = _fete(s, evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Fête introuvable"}), 404
+        d = request.get_json(silent=True) or {}
+        try:
+            noter_versement(s, g.compte, ev, d.get("montant"), d.get("moyen", ""),
+                            d.get("reference", ""), d.get("note", ""))
+        except StatutRefuse as e:
+            return jsonify({"erreur": str(e)}), 400
+        return jsonify(_ligne_cagnotte(s, ev, _maintenant()))
+
+    @app.post("/api/console/evenements/<evenement_id>/blocage")
+    @sec.admin_required
+    def console_bloquer(evenement_id):
+        s = db()
+        ev = _fete(s, evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Fête introuvable"}), 404
+        d = request.get_json(silent=True) or {}
+        try:
+            bloquer_versements(s, g.compte, ev, bool(d.get("bloque")), d.get("motif", ""))
+        except StatutRefuse as e:
+            return jsonify({"erreur": str(e)}), 400
+        return jsonify(_ligne_cagnotte(s, ev, _maintenant()))
 
 
 # --- Ligne de commande (sur le serveur seulement) ------------------------------

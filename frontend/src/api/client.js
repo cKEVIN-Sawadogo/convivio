@@ -606,4 +606,12 @@ export const apiConsole = {
   comptes: (params) => _fetchJson("GET", `/api/console/comptes${_qs(params)}`),
   changerStatut: (id, statut, motif) =>
     _fetchJson("POST", `/api/console/comptes/${encodeURIComponent(id)}/statut`, { statut, motif }),
+  // Cagnottes (lot 2·b)
+  cagnottes: (params) => _fetchJson("GET", `/api/console/cagnottes${_qs(params)}`),
+  deciderCagnotte: (compteId, decision, motif) =>
+    _fetchJson("POST", `/api/console/comptes/${encodeURIComponent(compteId)}/cagnotte`, { decision, motif }),
+  noterVersement: (evenementId, v) =>
+    _fetchJson("POST", `/api/console/evenements/${encodeURIComponent(evenementId)}/versements`, v),
+  bloquerVersements: (evenementId, bloque, motif) =>
+    _fetchJson("POST", `/api/console/evenements/${encodeURIComponent(evenementId)}/blocage`, { bloque, motif }),
 };

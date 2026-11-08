@@ -69,6 +69,14 @@ class Compte(Base):
     statut: Mapped[str] = mapped_column(String(20), default="actif")
     statut_motif: Mapped[str] = mapped_column(String(500), default="")
     statut_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Cagnotte (ADR-006, lot 2·b) : la PREMIÈRE cagnotte d'un compte n'est
+    # servie aux invités qu'après approbation dans la console. Une fois le
+    # compte de confiance, ses cagnottes s'ouvrent directement. Raison : l'argent
+    # arrive sur le compte Stripe de la plateforme et Christian le reverse à la
+    # main (Interac, virement) — un fraudeur qui encaisse avec des cartes volées
+    # laisse les contestations à la plateforme.
+    cagnotte_confiance: Mapped[bool] = mapped_column(Boolean, default=False)
+    cagnotte_confiance_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenements: Mapped[list["Evenement"]] = relationship(
@@ -138,6 +146,10 @@ class Evenement(Base):
     # et l'écran le dit. Dans les deux cas la plateforme est neutre — elle ne
     # comble plus la différence de sa poche. Voir frais.py.
     cagnotte_frais_donateur: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Versements aux mariés (ADR-006, lot 2·b) : l'admin peut les BLOQUER, avec
+    # un motif — par exemple le temps d'une contestation bancaire.
+    versements_bloques: Mapped[bool] = mapped_column(Boolean, default=False)
+    versements_motif: Mapped[str] = mapped_column(String(500), default="")
     # `gabarit_config` vivait ici — le mode « mon visuel », supprimé le
     # 2026-08-11 (ADR-004 §11, migration 0035). La colonne part avec le code :
     # une colonne que plus rien n'écrit est une invitation à la réutiliser pour
@@ -260,6 +272,11 @@ class Evenement(Base):
             "stats_archive": _charger_json(self.stats_archive, None),
         }
         if avec_secrets:
+            # La cagnotte est active mais pas encore servie aux invités : le
+            # compte attend l'approbation de sa première cagnotte (lot 2·b).
+            d["cagnotte_en_validation"] = bool(
+                self.cagnotte_active and self.compte is not None
+                and not self.compte.cagnotte_confiance)
             d["pin_orga"] = self.pin_orga
             d["cle_hmac"] = self.cle_hmac
             # Événements créés avant l'hygiène de porte : ils peuvent encore
@@ -967,3 +984,36 @@ class EntreeJournal(Base):
             "acteur_id": self.acteur_id,
             "details": _charger_json(self.details, {}),
         }
+
+
+class Versement(Base):
+    """Un versement fait À LA MAIN aux mariés (Interac, virement) — lot 2·b.
+
+    L'argent des cagnottes arrive sur le compte de la plateforme (Stripe
+    Connect est décidé, ADR-002, pas construit). Chaque versement est noté ici
+    par l'admin, avec la référence de son virement : c'est ce qui permet de
+    savoir, à tout moment, ce qui reste dû — et de le prouver.
+
+    Une ligne n'est jamais modifiée ni supprimée : une erreur se corrige par une
+    ligne de montant négatif, motivée. Une trace comptable ne se réécrit pas.
+    """
+    __tablename__ = "versements"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    montant: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    devise: Mapped[str] = mapped_column(String(10), nullable=False)
+    moyen: Mapped[str] = mapped_column(String(20), nullable=False)   # interac|virement|autre
+    reference: Mapped[str] = mapped_column(String(200), default="")
+    note: Mapped[str] = mapped_column(String(500), default="")
+    acteur_id: Mapped[str] = mapped_column(String(32), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        quand = self.cree_le
+        if quand is not None and quand.tzinfo is None:
+            quand = quand.replace(tzinfo=timezone.utc)
+        return {"id": self.id, "montant": float(self.montant), "devise": self.devise,
+                "moyen": self.moyen, "reference": self.reference, "note": self.note,
+                "cree_le": quand.isoformat() if quand else None}

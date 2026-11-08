@@ -345,6 +345,13 @@
 .cvc-bouton[data-ton="danger-plein"] { border: 0; background: var(--cvc-danger); color: #fff; }
 .cvc-actions { display: flex; gap: 8px; flex-wrap: wrap; }
 
+/* Lien d'action discret, dans un tableau. */
+.cvc-lien {
+  padding: 0; border: 0; background: none; font: inherit; font-size: 12px;
+  color: var(--cvc-accent-texte); text-decoration: underline; cursor: pointer;
+}
+.cvc-lien:focus-visible { outline: 2px solid var(--cvc-champagne); outline-offset: 2px; }
+
 /* --- Messages ------------------------------------------------------------ */
 .cvc-message {
   padding: 12px 16px; border-radius: 12px; margin-bottom: 18px; font-size: 14px;

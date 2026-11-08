@@ -128,16 +128,39 @@ Les routes `/api/console/*` répondent 404 à tout autre compte.
 **Statuts** : actif, suspendu, banni. Motif obligatoire ; un admin ne peut ni
 se suspendre ni suspendre un admin ; la suspension refuse la connexion,
 coupe les sessions (jetons révoqués ET statut vérifié à chaque requête), mais
-NE TOUCHE PAS aux événements : les invités gardent leurs liens. **Non décidé** :
-que faire des fêtes d'un compte banni pour fraude.
+ne touche pas aux fêtes d'un compte SUSPENDU : ses invités gardent leurs liens.
+**Compte BANNI** (décision de Christian, 2026-11-08) : ses fêtes sont annulées —
+toute route d'une fête (invitation, réponse, galerie, scan, clé, cagnotte,
+aperçu de partage) répond 410 « Désolé, cet événement n'est plus disponible »
+(fr / en). Un seul contrôle central (`app.py`, avant chaque requête portant
+`evenement_id`). Rien n'est effacé : réactiver le compte rend la fête intacte.
 
 **Journal** : connexions, échecs (même sur une adresse inconnue), refus,
 inscriptions, mots de passe, déconnexions globales, décisions de la console.
 IP, navigateur et système résumés ; jamais le contenu. 90 jours, puis purge ;
 effacé avec le compte. Annoncé dans la politique de confidentialité.
 
-**Approbation selon le risque (§2.4)** : pas encore faite — c'est le lot 2·b
-(premier retrait d'argent, envois en masse d'un compte récent).
+**Approbation selon le risque (§2.4), lot 2·b — revue sur le terrain.** Le plan
+prévoyait d'approuver « le premier retrait d'argent » et « les envois en masse ».
+Le code a montré que ni l'un ni l'autre n'existe : Convivio n'envoie rien en
+nombre (les invitations partent du téléphone de l'organisateur), et Stripe
+Connect n'est pas construit (ADR-002) — l'argent des cagnottes arrive sur le
+compte de la plateforme et Christian le reverse À LA MAIN (Interac, virement).
+Décision de Christian (2026-11-08) :
+- la **première cagnotte d'un compte** n'est servie aux invités qu'après
+  approbation dans la console (courriel à `ADMIN_EMAIL`) ; le compte devient
+  alors de confiance, ses cagnottes suivantes s'ouvrent seules ; un refus est
+  motivé et ferme ses cagnottes ;
+- une vue **Cagnottes** : encaissé, net, versé, reste dû par fête ; signaux
+  (compte de moins de 7 jours, compte non actif, un donateur à plus de la
+  moitié) ; **noter un versement** (montant ≤ reste dû, moyen, référence
+  obligatoire), **bloquer / débloquer** avec motif ; une erreur se corrige par
+  une ligne négative motivée, jamais en effaçant ;
+- pas d'approbation à la création d'un événement (frein à la vente pour un
+  risque nul : une fête sans cagnotte ne fait pas circuler d'argent).
+**Reprise** : à la migration, tout compte qui a déjà une cagnotte active ou un
+don reçu est mis en confiance — sinon les cagnottes en cours se seraient
+fermées devant leurs invités.
 
 ## 6. La palette « Minuit & Champagne »
 
@@ -275,6 +298,45 @@ clair).
   ignoré, journal gardé après suppression, purge oubliée, échec non noté,
   propriétaire suspendu, motif interne montré, dates sans fuseau, console
   importée statiquement).
-- **Non vérifié** : PostgreSQL (migration 0037) ; la vraie IP en production ;
+- **Vérifié en production (2026-11-08)** : la connexion de Christian apparaît
+  au journal avec une adresse publique (plage d'un fournisseur canadien), et
+  non une adresse interne `172.x` / `10.x` : `PROXY_RELAIS=2` est juste. Le
+  déploiement a donc aussi appliqué la migration 0037 sur PostgreSQL.
+- **Non vérifié** :
   la redirection d'un compte suspendu vue dans un navigateur (le code est là,
   aucun test front ne la couvre) ; contrastes mesurés.
+
+**2026-11-08 — décision : les fêtes d'un compte banni sont annulées.**
+
+- Contrôle central avant chaque requête qui porte `evenement_id` → 410 et le
+  message bilingue. Suspension : sans effet sur la fête. Réactivation : tout
+  revient. La galerie affiche le message au lieu de rester vide en silence.
+- **Vérifié** : 4 tests (routes invitées et scan en 410, suspension sans effet,
+  réactivation, une fête inexistante reste un 404) ; 3 mutations détectées ;
+  suite backend 1 539, `npm test` 139, build.
+- **Non vérifié** : le message vu dans un navigateur sur chaque page invitée
+  (les pages affichent l'erreur de l'API ; seule la galerie a dû être reprise).
+  Les routes sans `evenement_id` (livraison professionnelle par jeton, webhooks
+  de paiement) ne sont pas coupées — voulu pour les webhooks, à décider pour la
+  livraison.
+
+**2026-11-08 — lot 2·b : les cagnottes sous contrôle.**
+
+- Backend : `comptes.cagnotte_confiance`, `evenements.versements_bloques`,
+  table `versements` (migration `0038`, avec reprise de l'existant) ; un seul
+  point de décision `_cagnotte_ouverte` pour les trois routes publiques et
+  l'aperçu ; routes console `cagnottes`, `…/cagnotte`, `…/versements`,
+  `…/blocage` ; la console reste utilisable sur la fête d'un compte banni.
+- Front : vue « Cagnottes » (pastille du nombre à approuver), fenêtres
+  approuver / refuser / verser / bloquer ; message à l'organisateur dans les
+  six langues.
+- **Vérifié** : 18 tests dédiés, 6 tests de cagnotte existants mis à jour (ils
+  partent désormais d'un compte approuvé) ; suite backend 1 557, `npm test`
+  141, build ; migration 0038 sur une base peuplée : cagnotte active → confiance,
+  don reçu → confiance, rien → pas de confiance, relance sans erreur ; parcours
+  vu dans Chrome (approuver, noter un versement 308,57 $ → reste 0, fête
+  bloquée, signaux ; message de l'organisateur).
+- **Mutations** : 16, toutes détectées.
+- **Non vérifié** : la migration 0038 sur PostgreSQL ; le courriel à l'admin
+  réellement reçu (vu seulement par un espion de test) — `ADMIN_EMAIL` doit
+  être posé dans le `.env` du serveur.

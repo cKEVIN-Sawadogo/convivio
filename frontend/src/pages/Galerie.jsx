@@ -40,7 +40,11 @@ export default function Galerie() {
       setActive(r.galerie_active !== false);
       const i = await galerieInteractions(id, empreinteVisiteur(id));
       setInter("mes_likes" in i ? i : null); // clé absente = fonction inactive
-    } catch { /* silencieux */ }
+    } catch (e) {
+      // Silencieux, SAUF une fête annulée (compte banni, ADR-006) : l'invité
+      // doit lire pourquoi la galerie est vide, pas croire à une panne.
+      if (e.statut === 410) setErr(e.message);
+    }
     finally { setPret(true); }
   }, [id]);
 

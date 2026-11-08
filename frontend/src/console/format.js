@@ -68,3 +68,41 @@ export function motifValable(statut, motif) {
   const m = (motif || "").trim();
   return m.length >= 5 && m.length <= 500;
 }
+
+// --- Cagnottes (lot 2·b) -------------------------------------------------------
+
+// « 1 234,50 $ CA » — le format du lecteur (fr-CA), la devise de la fête.
+export function montant(n, devise = "CAD") {
+  const v = Number(n) || 0;
+  try {
+    return new Intl.NumberFormat("fr-CA", { style: "currency", currency: devise }).format(v);
+  } catch {
+    return `${v.toFixed(2)} ${devise}`;
+  }
+}
+
+export const ETATS_CAGNOTTE = {
+  en_attente: { libelle: "À approuver", ton: "alerte" },
+  bloquee: { libelle: "Versements bloqués", ton: "danger" },
+  ouverte: { libelle: "Ouverte", ton: "ok" },
+  fermee: { libelle: "Fermée", ton: "neutre" },
+};
+
+// Les signaux calculés par le serveur (console.py, _signaux), en clair.
+export const SIGNAUX = {
+  compte_recent: "Compte de moins de 7 jours",
+  compte_non_actif: "Compte suspendu ou banni",
+  donateur_dominant: "Un seul donateur pèse plus de la moitié",
+};
+
+export const MOYENS = { interac: "Interac", virement: "Virement bancaire", autre: "Autre" };
+
+// Mêmes règles que le serveur (console.noter_versement) : il reste juge, ceci
+// évite seulement d'envoyer une saisie que l'on sait refusée.
+export function versementValable({ montant: m, reference, note }, reste) {
+  const v = Number(m);
+  if (!Number.isFinite(v) || v === 0) return false;
+  if ((reference || "").trim().length < 3) return false;
+  if (v > 0) return v <= reste + 0.005;
+  return (note || "").trim().length >= 5;
+}

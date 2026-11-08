@@ -207,6 +207,7 @@ export const fr = {
   "ed.cagnotteFeesOnHelp": "Vos invités paient un peu plus, et vous recevez exactement le montant annoncé.",
   "ed.cagnotteFeesOffHelp": "Vos invités paient le montant rond, et les frais sont retirés de ce que vous recevez.",
   "ed.cagnotteNet": "{brut} {devise} collectés · {frais} {devise} de frais bancaires · vous recevez {net} {devise}.",
+  "ed.cagnottePending": "Votre cagnotte est en cours de vérification : elle sera visible de vos invités dès que notre équipe l'aura validée (en général sous 24 h). Cette vérification n'a lieu qu'une fois.",
 
   // Livraison pro — on ne livre pas à une personne, on livre à une salle.
   "ed.tabDelivery": "Livraison photos",

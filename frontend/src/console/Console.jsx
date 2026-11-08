@@ -16,6 +16,7 @@ import { apiConsole } from "../api/client";
 import {
   quandRelatif, initiales, echelleCommune, tonAction, STATUTS, motifValable,
 } from "./format";
+import Cagnottes from "./Cagnottes";
 import "./console.css";
 
 // --- Icônes (traits, 24×24, héritent de la couleur) ---------------------------
@@ -31,6 +32,7 @@ const I = {
   connexion: <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3" />,
   alerte: <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />,
   fete: <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />,
+  cagnottes: <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
 };
 function Icone({ nom }) {
   return (
@@ -149,7 +151,10 @@ function Apercu({ resume, recents }) {
           note={resume.suspendus + resume.bannis ? `${resume.suspendus} suspendu(s), ${resume.bannis} banni(s)` : "Aucun compte suspendu"}
           tonNote={resume.suspendus + resume.bannis ? "danger" : "ok"} />
         <Chiffre titre="Fêtes à venir" valeur={resume.evenements_a_venir} icone="fete"
-          note={`Liste d'attente : ${resume.attente_confirmes} confirmé(s)`} />
+          note={resume.cagnottes_en_attente
+            ? `${resume.cagnottes_en_attente} cagnotte(s) à approuver`
+            : `Liste d'attente : ${resume.attente_confirmes} confirmé(s)`}
+          tonNote={resume.cagnottes_en_attente ? "alerte" : undefined} />
       </div>
       <div className="cvc-grille-2">
         <Rythme resume={resume} />
@@ -249,9 +254,9 @@ const DECISIONS = {
   suspendu: { titre: "Suspendre ce compte", bouton: "Suspendre", ton: "danger-plein",
     texte: "Le compte ne pourra plus se connecter et ses sessions ouvertes tombent tout de suite. Ses invités gardent l'accès à leurs liens. Réversible." },
   banni: { titre: "Bannir ce compte", bouton: "Bannir", ton: "danger-plein",
-    texte: "Comme une suspension, mais pour un abus avéré (fraude, pourriel). Réversible aussi, si vous vous êtes trompé." },
+    texte: "Pour un abus avéré (fraude, pourriel). Le compte ne se connecte plus ET ses fêtes sont annulées : ses invités verront « Désolé, cet événement n'est plus disponible ». Rien n'est effacé — réactiver rend tout." },
   actif: { titre: "Réactiver ce compte", bouton: "Réactiver", ton: "principal",
-    texte: "Le compte pourra de nouveau se connecter. Le motif de la suspension est effacé ; le journal garde la trace." },
+    texte: "Le compte pourra de nouveau se connecter, et ses fêtes redeviennent visibles s'il était banni. Le motif est effacé ; le journal garde la trace." },
 };
 
 function FenetreDecision({ compte, statut, onFermer, onFait }) {
@@ -405,6 +410,7 @@ const VUES = [
   ["apercu", "Aperçu", "Ce qui se passe sur Convivio"],
   ["journal", "Journal", "Qui se connecte, d'où, avec quel résultat"],
   ["comptes", "Comptes", "Suspendre, bannir, réactiver"],
+  ["cagnottes", "Cagnottes", "Approuver, verser, bloquer"],
 ];
 
 export default function Console() {
@@ -476,6 +482,9 @@ export default function Console() {
                 onClick={() => { setVue(v); setBarreOuverte(false); }}>
                 <Icone nom={v} />{libelle}
                 {v === "journal" && alertes > 0 && <span className="cvc-pastille" title="Échecs et refus des dernières 24 h">{alertes}</span>}
+                {v === "cagnottes" && resume?.cagnottes_en_attente > 0 && (
+                  <span className="cvc-pastille" title="Cagnottes qui attendent votre approbation">{resume.cagnottes_en_attente}</span>
+                )}
               </button>
             </li>
           ))}
@@ -526,6 +535,7 @@ export default function Console() {
         {vue === "apercu" && <Apercu resume={resume} recents={recents} />}
         {vue === "journal" && <Journal />}
         {vue === "comptes" && <Comptes moiId={compte?.id} />}
+        {vue === "cagnottes" && <Cagnottes onChange={charger} />}
       </main>
     </div>
   );

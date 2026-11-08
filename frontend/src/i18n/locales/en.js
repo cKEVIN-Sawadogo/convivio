@@ -207,6 +207,7 @@ export const en = {
   "ed.cagnotteFeesOnHelp": "Your guests pay a little more, and you receive exactly the amount shown.",
   "ed.cagnotteFeesOffHelp": "Your guests pay the round amount, and fees come out of what you receive.",
   "ed.cagnotteNet": "{brut} {devise} collected · {frais} {devise} in bank fees · you receive {net} {devise}.",
+  "ed.cagnottePending": "Your gift fund is being reviewed: your guests will see it as soon as our team approves it (usually within 24 hours). This check only happens once.",
 
   // Pro delivery — you don't deliver to a person, you deliver to a room.
   "ed.tabDelivery": "Photo delivery",

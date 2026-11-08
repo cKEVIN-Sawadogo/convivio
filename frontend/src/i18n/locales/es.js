@@ -207,6 +207,7 @@ export const es = {
   "ed.cagnotteFeesOnHelp": "Tus invitados pagan un poco más y tú recibes exactamente el importe indicado.",
   "ed.cagnotteFeesOffHelp": "Tus invitados pagan el importe redondo y las comisiones salen de lo que recibes.",
   "ed.cagnotteNet": "{brut} {devise} recaudados · {frais} {devise} de comisiones · recibes {net} {devise}.",
+  "ed.cagnottePending": "Tu fondo de regalos está en revisión: tus invitados lo verán en cuanto nuestro equipo lo apruebe (normalmente en 24 h). Esta verificación solo ocurre una vez.",
 
   // Entrega pro — no se entrega a una persona, se entrega a una sala.
   "ed.tabDelivery": "Entrega de fotos",

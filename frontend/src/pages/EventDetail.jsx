@@ -376,6 +376,12 @@ function CagnotteOrga({ id, ev, onChange }) {
           <MenuItem value="0">{t("ed.cagnotteFeesOff")}</MenuItem>
         </TextField>
 
+        {/* Première cagnotte d'un compte : en attente de l'approbation de
+            l'admin (ADR-006, lot 2·b). L'organisateur doit savoir pourquoi ses
+            invités ne la voient pas encore, sans croire à une panne. */}
+        {suivi?.en_validation && (
+          <Alert severity="warning">{t("ed.cagnottePending")}</Alert>
+        )}
         {/* Le décompte réel : brut, frais, net. Les mariés doivent savoir ce
             qui arrive vraiment sur leur compte, pas ce qui a été promis. */}
         {suivi?.nb_contributions > 0 && (

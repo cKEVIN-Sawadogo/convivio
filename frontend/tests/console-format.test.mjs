@@ -46,3 +46,19 @@ test("motifValable : même règle que le serveur", () => {
   assert.equal(motifValable("banni", "Pourriel massif"), true);
   assert.equal(motifValable("banni", "x".repeat(501)), false);
 });
+
+import { montant, versementValable } from "../src/console/format.js";
+
+test("montant : format canadien, devise inconnue tolérée", () => {
+  assert.match(montant(1234.5, "CAD"), /1\s?234,50/);
+  assert.match(montant(10, "XYZ1"), /10\.00 XYZ1/);
+});
+
+test("versementValable : mêmes règles que le serveur", () => {
+  assert.equal(versementValable({ montant: 50, reference: "INT-1" }, 100), true);
+  assert.equal(versementValable({ montant: 150, reference: "INT-1" }, 100), false, "au-delà du dû");
+  assert.equal(versementValable({ montant: 50, reference: "" }, 100), false, "sans référence");
+  assert.equal(versementValable({ montant: 0, reference: "INT-1" }, 100), false);
+  assert.equal(versementValable({ montant: -20, reference: "INT-1", note: "" }, 100), false, "correction sans note");
+  assert.equal(versementValable({ montant: -20, reference: "INT-1", note: "Saisie en double" }, 100), true);
+});

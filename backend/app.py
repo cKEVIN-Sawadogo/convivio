@@ -471,6 +471,7 @@ def create_app():
     @sec.tenant_required
     def modifier_evenement(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
+        cagnotte_avant = bool(g.evenement.cagnotte_active)
         # Code de porte : on refuse les codes triviaux AVANT l'événement, avec
         # un message qui explique pourquoi (un refus incompris se contourne).
         # Jamais de blocage le jour J — voir pin_porte.py.
@@ -492,6 +493,11 @@ def create_app():
                      "galerie_active", "conservation_etendue"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
+        # Cagnotte activée par un compte pas encore approuvé (lot 2·b) : la
+        # demande est notée et l'admin prévenu. On ne prévient qu'au passage
+        # éteinte → allumée, pas à chaque enregistrement du formulaire.
+        demande_cagnotte = (bool(data.get("cagnotte_active")) and not cagnotte_avant
+                            and not g.compte.cagnotte_confiance)
         # Le mode « mon visuel » (`gabarit_config`) est SUPPRIMÉ — ADR-004 §11,
         # étape 4 franchie le 2026-08-11 : le studio l'a remplacé, et la mesure
         # (`python -m mesure_gabarit`) n'a trouvé aucun organisateur à prévenir.
@@ -508,6 +514,10 @@ def create_app():
             g.evenement.questions_rsvp = json.dumps(
                 _normaliser_questions(data["questions_rsvp"]), ensure_ascii=False)
         db().commit()
+        if demande_cagnotte:
+            journal.noter(db(), "cagnotte_demandee", g.compte,
+                          details={"evenement_id": g.evenement.id})
+            _prevenir_admin_cagnotte(g.compte, g.evenement)
         return jsonify(g.evenement.to_dict(avec_secrets=True))
 
     @app.delete("/api/evenements/<evenement_id>")
@@ -1412,6 +1422,54 @@ def create_app():
     # ---------------------------------------------------------------
     import console
     console.installer(app, db, limiter)
+
+    def _prevenir_admin_cagnotte(compte, ev):
+        """Un courriel à l'admin : une cagnotte attend son approbation.
+
+        Ne fait jamais échouer la requête de l'organisateur : la demande est
+        déjà dans le journal et dans la console, le courriel n'est qu'un rappel.
+        """
+        if not config.ADMIN_EMAIL:
+            return
+        try:
+            mailer.get_mailer().envoyer(
+                config.ADMIN_EMAIL,
+                "Convivio · une cagnotte attend ton approbation",
+                "\n".join([
+                    f"Le compte {compte.email} vient d'activer la cagnotte de "
+                    f"« {ev.titre or ev.nom_marie or ev.id} ».",
+                    "",
+                    "Elle n'est PAS visible des invités tant que tu ne l'as pas "
+                    "approuvée : Console → Cagnottes.",
+                    f"{config.PUBLIC_BASE_URL}/console",
+                ]))
+        except Exception:
+            app.logger.exception("Courriel d'approbation de cagnotte non envoyé")
+
+    # Les fêtes d'un compte BANNI ne sont plus servies (décision de Christian,
+    # 2026-11-08, ADR-006 §3 bis). Un seul contrôle, ici, plutôt qu'un dans
+    # chaque route : toutes les routes d'une fête — invitation, réponse, galerie,
+    # scan, clé de porte, cagnotte, aperçu de partage — portent `evenement_id`.
+    # Une route ajoutée demain sera couverte sans qu'on y pense.
+    #
+    # BANNI seulement : une suspension est une mesure d'attente, elle ne doit pas
+    # gâcher la fête de quelqu'un qui n'a peut-être rien fait. RIEN n'est
+    # effacé : réactiver le compte rend la fête telle quelle.
+    # 410 (« n'existe plus ») et non 404 : le front l'affiche tel quel, et un
+    # moteur de recherche comprend qu'il ne faut pas revenir.
+    @app.before_request
+    def _fete_d_un_compte_banni():
+        eid = (request.view_args or {}).get("evenement_id")
+        # La console doit pouvoir agir sur la fête d'un compte banni (bloquer
+        # ses versements, par exemple) : elle n'est pas un invité.
+        if not eid or request.path.startswith("/api/console/"):
+            return None
+        statut = db().scalar(select(Compte.statut).join(Evenement, Evenement.compte_id == Compte.id)
+                             .where(Evenement.id == eid))
+        if statut == "banni":
+            return jsonify({"erreur": console.MESSAGE_FETE_INDISPONIBLE,
+                            "code": "evenement_indisponible"}), 410
+        return None
 
     # ---------------------------------------------------------------
     # Liste d'attente de la refonte (ADR-006, lot 1·b) — PUBLIC
@@ -3211,7 +3269,8 @@ def create_app():
             "motif": types_evenement.motif(ev.type),
             "galerie_active": galerie_ouverte and nb_photos > 0,
             "nb_photos": nb_photos,
-            "cagnotte_active": bool(ev.cagnotte_active),
+            # Ouverte aux invités = activée ET compte approuvé (lot 2·b).
+            "cagnotte_active": _cagnotte_ouverte(ev),
         })
 
     @app.get("/api/public/evenement/<evenement_id>/invite/<code>/apercu")
@@ -3275,6 +3334,17 @@ def create_app():
     # ---------------------------------------------------------------
     # Cagnotte : contributions financières des invités (mobile money)
     # ---------------------------------------------------------------
+    def _cagnotte_ouverte(ev):
+        """La cagnotte est-elle SERVIE aux invités ? (ADR-006, lot 2·b)
+
+        Activée par l'organisateur ET compte approuvé par l'admin. Toutes les
+        routes publiques de la cagnotte passent par ici : une route qui
+        testerait `cagnotte_active` seule laisserait encaisser un compte que
+        personne n'a vérifié.
+        """
+        return bool(ev.cagnotte_active and ev.compte is not None
+                    and ev.compte.cagnotte_confiance)
+
     def _cagnotte_resume(s, ev, public=True):
         contribs = s.scalars(select(Contribution).where(
             Contribution.evenement_id == ev.id,
@@ -3282,7 +3352,7 @@ def create_app():
         total = sum(float(c.montant or 0) for c in contribs)
         total_frais = sum(float(c.frais or 0) for c in contribs)
         resume = {
-            "active": bool(ev.cagnotte_active),
+            "active": _cagnotte_ouverte(ev) if public else bool(ev.cagnotte_active),
             "titre": ev.cagnotte_titre or "Cagnotte",
             "message": ev.cagnotte_message,
             "objectif": float(ev.cagnotte_objectif or 0),
@@ -3297,6 +3367,7 @@ def create_app():
             resume["frais"] = round(total_frais, 2)
             resume["net"] = round(total - total_frais, 2)
             resume["frais_donateur"] = bool(ev.cagnotte_frais_donateur)
+            resume["en_validation"] = bool(ev.cagnotte_active and not _cagnotte_ouverte(ev))
         return resume
 
     @app.get("/api/cagnotte/<evenement_id>")
@@ -3304,7 +3375,7 @@ def create_app():
     def cagnotte_publique(evenement_id):
         s = db()
         ev = s.get(Evenement, evenement_id)
-        if not ev or not ev.cagnotte_active:
+        if not ev or not _cagnotte_ouverte(ev):
             return jsonify({"erreur": "Cagnotte indisponible"}), 404
         return jsonify(_cagnotte_resume(s, ev, public=True))
 
@@ -3324,7 +3395,7 @@ def create_app():
         import frais as _frais
         s = db()
         ev = s.get(Evenement, evenement_id)
-        if not ev or not ev.cagnotte_active:
+        if not ev or not _cagnotte_ouverte(ev):
             return jsonify({"erreur": "Cagnotte indisponible"}), 404
         devise = (ev.devise or config.DEVISE).upper()
         frais_donateur = bool(ev.cagnotte_frais_donateur)
@@ -3348,7 +3419,7 @@ def create_app():
         data = request.get_json(force=True, silent=True) or {}
         s = db()
         ev = s.get(Evenement, evenement_id)
-        if not ev or not ev.cagnotte_active:
+        if not ev or not _cagnotte_ouverte(ev):
             return jsonify({"erreur": "Cagnotte indisponible"}), 404
         import frais as _frais
         try:

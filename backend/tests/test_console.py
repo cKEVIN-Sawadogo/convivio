@@ -349,3 +349,65 @@ def test_les_dates_du_journal_portent_leur_fuseau(client):
         assert ligne["quand"].endswith("+00:00"), ligne["quand"]
     for c in client.get("/api/console/comptes", headers=h).get_json():
         assert c["cree_le"].endswith("+00:00"), c["cree_le"]
+
+
+# --- Les fêtes d'un compte banni (décision du 2026-11-08) -------------------------
+
+def _fete(client, email):
+    jeton = _inscrire(client, email)
+    h = {"Authorization": f"Bearer {jeton}"}
+    ev = client.post("/api/evenements", headers=h, json={"titre": "Grande fête"}).get_json()
+    return ev["id"]
+
+
+ROUTES_INVITES = [
+    "/api/public/evenement/{id}",
+    "/api/galerie/{id}",
+    "/api/rsvp/{id}/CODE-INCONNU",
+    "/api/og/{id}",
+]
+
+
+def test_les_fetes_d_un_compte_banni_ne_sont_plus_servies(client):
+    _, h = _admin(client)
+    email = _email("fraudeur")
+    eid = _fete(client, email)
+    assert client.get(f"/api/public/evenement/{eid}").status_code == 200
+
+    client.post(f"/api/console/comptes/{_compte(email).id}/statut", headers=h,
+                json={"statut": "banni", "motif": "Fraude à la carte avérée"})
+    for modele in ROUTES_INVITES:
+        r = client.get(modele.format(id=eid))
+        assert r.status_code == 410, modele
+        assert r.get_json()["code"] == "evenement_indisponible"
+        assert "plus disponible" in r.get_json()["erreur"]
+    # Le jour J aussi : le scan délégué ne s'ouvre plus.
+    r = client.post(f"/api/scan/{eid}/ouvrir", json={"pin": "0000"})
+    assert r.status_code == 410
+
+
+def test_une_suspension_ne_gache_pas_la_fete(client):
+    _, h = _admin(client)
+    email = _email("en-attente")
+    eid = _fete(client, email)
+    client.post(f"/api/console/comptes/{_compte(email).id}/statut", headers=h,
+                json={"statut": "suspendu", "motif": "Vérification en cours"})
+    assert client.get(f"/api/public/evenement/{eid}").status_code == 200
+
+
+def test_reactiver_rend_la_fete_intacte(client):
+    _, h = _admin(client)
+    email = _email("pardonne")
+    eid = _fete(client, email)
+    cid = _compte(email).id
+    client.post(f"/api/console/comptes/{cid}/statut", headers=h,
+                json={"statut": "banni", "motif": "Erreur de jugement"})
+    assert client.get(f"/api/public/evenement/{eid}").status_code == 410
+    client.post(f"/api/console/comptes/{cid}/statut", headers=h, json={"statut": "actif"})
+    r = client.get(f"/api/public/evenement/{eid}")
+    assert r.status_code == 200, "rien n'a été effacé"
+
+
+def test_une_fete_inconnue_reste_un_404_et_pas_un_410(client):
+    """Le contrôle ne doit pas transformer « n'existe pas » en « annulée »."""
+    assert client.get("/api/public/evenement/inexistant").status_code == 404

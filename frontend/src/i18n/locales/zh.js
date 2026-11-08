@@ -207,6 +207,7 @@ export const zh = {
   "ed.cagnotteFeesOnHelp": "宾客多付一点点，您收到的正是所显示的金额。",
   "ed.cagnotteFeesOffHelp": "宾客支付整数金额，手续费从您收到的部分扣除。",
   "ed.cagnotteNet": "已收 {brut} {devise} · 手续费 {frais} {devise} · 您实收 {net} {devise}。",
+  "ed.cagnottePending": "您的礼金箱正在审核中：我们的团队批准后，宾客即可看到（通常在 24 小时内）。此审核仅需一次。",
 
   // 专业交付 —— 交付的不是给一个人，而是给整个会场。
   "ed.tabDelivery": "照片交付",

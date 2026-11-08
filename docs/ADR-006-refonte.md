@@ -181,6 +181,34 @@ La typographie du site est une décision du lot 3. **Non vérifié** : les
 contrastes n'ont pas été mesurés à l'outil (seulement vus à l'œil, sombre et
 clair).
 
+## 7. Au-delà du mariage : les univers et Les Artisans de la fête
+
+Décisions de Christian (2026-11-08) :
+
+- **Tous les types d'événements**, présentés comme des **univers**. Mis en avant
+  au lancement : Mariage, Anniversaire, Baptême, Gala & entreprise ;
+  conférence et concert restent sous « Et plus ». La marque est neutre
+  (« Minuit & Champagne ») ; chaque univers apporte son accent
+  (`types_evenement.py`). Le logo ne doit donc PAS être « mariage » (piste des
+  anneaux abandonnée).
+- **Faire goûter avant de demander** : essai instantané sans compte (sa carte
+  en 10 s), démo de l'expérience invité par QR, puis « Garder ma carte ».
+- **Les Artisans de la fête** (nom choisi par Christian) : photographes,
+  traiteurs, DJ, salles, décorateurs. Profils vérifiés dans la console, avis
+  liés à une vraie fête Convivio, devis depuis la fête ; le planner devient
+  collaborateur d'une fête, le photographe y livre ses photos. Pas d'argent
+  entre hôte et artisan au départ (visibilité + offre Pro). ADR-007 dédié avant
+  d'écrire une ligne.
+- **Gabarits** : TemplateMo 634 « Lantern River » pour l'ACCUEIL (la nuit, la
+  rivière, une zone par univers ; licence commerciale vérifiée sur sa fiche,
+  sans obligation de mention) ; TemplateMo 611 « Maison Dorée » pour le reste
+  du site (le jour, l'ivoire) ; 625 Folio et 633 Celadon en inspiration
+  (licences à lire avant tout emprunt). Conditions posées à Lantern River :
+  le texte et « Créer ma carte » s'affichent AVANT la scène 3D (≈ 220 Ko
+  compressés) ; jamais chargée par un invité ; son coupé par défaut ; décor
+  neutralisé (enseignes de Hội An retirées) ; « version simple » toujours
+  accessible.
+
 ## 4. Le plan, un lot à la fois
 
 | Lot | Contenu |
@@ -193,7 +221,13 @@ clair).
 | 5 | Modèle économique : offres, Stripe Tax, factures |
 | 6 | Parcours organisateur, dont la fin du studio (ADR-005) |
 | 7 | Parcours invité, téléphone d'abord |
-| 8 | Bascule : retrait de la page d'attente, suivi de 72 h |
+| 8 | Les Artisans de la fête (ADR-007) |
+| 9 | Bascule : retrait de la page d'attente, suivi de 72 h |
+
+Révisé le 2026-11-08 (§7) : le lot 3 devient l'identité MULTI-UNIVERS, le lot 4
+la vitrine « à goûter » (accueil Lantern River, essai instantané, pages par
+univers, page « Devenir artisan » avec liste d'attente des pros), le lot 6
+ajoute le rôle collaborateur, le lot 7 la boucle virale.
 
 ## 5. Journal
 
@@ -340,3 +374,20 @@ clair).
 - **Non vérifié** : la migration 0038 sur PostgreSQL ; le courriel à l'admin
   réellement reçu (vu seulement par un espion de test) — `ADMIN_EMAIL` doit
   être posé dans le `.env` du serveur.
+
+**2026-11-08 — lot 3 : la direction visuelle validée sur maquettes.**
+
+- Maquettes dans Claude Design, toile « Convivio — le site »
+  (https://claude.ai/artifact/6pwj4aoFeoJesgWg6pCX7P) : accueil (ordinateur et
+  téléphone), invitation de l'invité, pages univers, fiche d'artisan, parcours
+  de création en 4 étapes, réponse et carte d'entrée de l'invité, accueil du
+  jour J. Validée par Christian (« on a fini »).
+- Décisions prises sur la toile :
+  - **logo : le monogramme** (C ouvert + lumière de l'invité) ;
+  - **l'accueil est entièrement de nuit**, sans transition de couleur ; le jour
+    (ivoire) est réservé aux pages séparées (univers, artisans, création), liées
+    par la même navigation, le monogramme et un passage animé entre pages ;
+  - **aucune formule mise en avant** (ni badge « le plus choisi », ni bordure
+    distincte), sur la vitrine comme au paiement.
+- **Non fait** : rien n'est encore codé. Suite : appliquer l'identité au code
+  (thème, page d'attente, courriels, console), puis le lot 4 (vitrine).

@@ -44,3 +44,6 @@ video/**
 !video/**/
 !video/README.md
 !video/**/.gitkeep
+
+# Interrupteur de la page d attente (ADR-006 §3) : vit sur le serveur seulement.
+maintenance/ACTIVE

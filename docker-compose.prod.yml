@@ -263,8 +263,13 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL}
+      # Clé des coulisses de la page d'attente (ADR-006 §3). Facultative : vide,
+      # personne ne passe le rideau — le Caddyfile exige ≥ 32 caractères.
+      MAINTENANCE_CLE: ${MAINTENANCE_CLE:-}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # Page d'attente + interrupteur (fichier ACTIVE, non versionné).
+      - ./maintenance:/etc/caddy/maintenance:ro
       - caddy_data:/data
       - caddy_config:/config
     depends_on:

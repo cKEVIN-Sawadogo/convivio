@@ -1,0 +1,122 @@
+<!doctype html>
+<!--
+  Page d'attente de la refonte (ADR-006 §3).
+
+  Servie DIRECTEMENT par Caddy, sans passer par l'application : elle doit
+  s'afficher même si le front ou le backend est en travaux. D'où ses règles :
+  - tout est dans ce fichier (CSS en ligne, logo en SVG en ligne) — aucune
+    ressource à aller chercher sur un serveur qui pourrait être arrêté ;
+  - aucun script : la CSP l'autoriserait, mais rien ici n'en a besoin, et une
+    page sans JS ne casse sur aucun téléphone ;
+  - les deux langues sont affichées ensemble (fr puis en) plutôt que choisies
+    par script : le marché visé est le Canada, où les deux se lisent.
+  Le marqueur `convivio-maintenance` (balise meta) est lu par scripts/fumee.sh
+  pour distinguer cette page d'une vraie panne.
+-->
+<html lang="fr">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="convivio-maintenance" content="1" />
+  <meta name="robots" content="noindex" />
+  <title>Convivio — bientôt de retour</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F172A'/%3E%3Cg fill='%23C8A24B'%3E%3Crect x='7' y='7' width='7' height='7' rx='1.5'/%3E%3Crect x='18' y='7' width='7' height='7' rx='1.5'/%3E%3Crect x='7' y='18' width='7' height='7' rx='1.5'/%3E%3Crect x='19' y='19' width='3' height='3'/%3E%3Crect x='23' y='23' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --nuit: #0F172A;
+      --or: #C8A24B;
+      --ivoire: #FAF7F0;
+      --texte: #E7E2D6;
+      --doux: #A8A291;
+    }
+    * { box-sizing: border-box; margin: 0; }
+    html, body { height: 100%; }
+    body {
+      background: radial-gradient(120% 90% at 50% 0%, #1B2540 0%, var(--nuit) 60%);
+      color: var(--texte);
+      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      line-height: 1.6;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 32px 16px;
+    }
+    main { max-width: 560px; width: 100%; text-align: center; }
+    .logo { width: 56px; height: 56px; margin: 0 auto 28px; display: block; }
+    .marque {
+      font-family: "Playfair Display", Georgia, serif;
+      color: var(--or);
+      letter-spacing: .22em;
+      text-transform: uppercase;
+      font-size: 13px;
+      margin-bottom: 36px;
+    }
+    h1 {
+      font-family: "Playfair Display", Georgia, serif;
+      font-weight: 500;
+      color: var(--ivoire);
+      font-size: clamp(28px, 6vw, 40px);
+      line-height: 1.2;
+      margin-bottom: 16px;
+    }
+    p { font-size: 16px; }
+    .filet {
+      width: 48px; height: 1px; background: var(--or);
+      margin: 40px auto; opacity: .7;
+    }
+    .en h1 { font-size: clamp(22px, 4.5vw, 28px); }
+    .en p { color: var(--doux); }
+    .rassurance {
+      margin-top: 40px;
+      padding: 16px 20px;
+      border: 1px solid rgba(200, 162, 75, .35);
+      border-radius: 12px;
+      font-size: 14px;
+      color: var(--doux);
+    }
+    a { color: var(--or); text-decoration: none; border-bottom: 1px solid rgba(200,162,75,.4); }
+    a:hover, a:focus-visible { border-bottom-color: var(--or); }
+    a:focus-visible { outline: 2px solid var(--or); outline-offset: 3px; border-radius: 2px; }
+    footer { margin-top: 40px; font-size: 13px; color: var(--doux); }
+  </style>
+</head>
+<body>
+  <main>
+    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
+      <rect width="32" height="32" rx="7" fill="#0F172A" stroke="#C8A24B" stroke-opacity=".5"/>
+      <g fill="#C8A24B">
+        <rect x="7" y="7" width="7" height="7" rx="1.5"/>
+        <rect x="18" y="7" width="7" height="7" rx="1.5"/>
+        <rect x="7" y="18" width="7" height="7" rx="1.5"/>
+        <rect x="19" y="19" width="3" height="3"/>
+        <rect x="23" y="23" width="2" height="2"/>
+      </g>
+    </svg>
+    <div class="marque">Convivio</div>
+
+    <section>
+      <h1>Nous préparons quelque chose de beau.</h1>
+      <p>Convivio fait peau neuve. Le nouveau site ouvrira très bientôt&nbsp;: des invitations plus belles, plus simples, pensées pour les grandes fêtes.</p>
+    </section>
+
+    <div class="filet" role="presentation"></div>
+
+    <section class="en" lang="en">
+      <h1>Something beautiful is on its way.</h1>
+      <p>Convivio is getting a fresh new look. Our new site opens very soon: more beautiful invitations, simpler to send, made for big celebrations.</p>
+    </section>
+
+    <p class="rassurance">
+      Vous avez reçu une invitation&nbsp;? Votre lien fonctionne toujours.<br />
+      <span lang="en">Received an invitation? Your link still works.</span>
+    </p>
+
+    <footer>
+      <a href="mailto:contact@conviviotech.com">contact@conviviotech.com</a>
+    </footer>
+  </main>
+</body>
+</html>

@@ -67,9 +67,20 @@ else
 fi
 
 CODE_ACCUEIL="$($C -o /dev/null -w '%{http_code}' "$BASE/" || true)"
-[ "$CODE_ACCUEIL" = "200" ] \
-  && vert "la page d'accueil se charge" \
-  || rouge "page d'accueil : HTTP $CODE_ACCUEIL"
+# Page de l'application servie à coup sûr. C'est l'accueil, sauf pendant la
+# page d'attente (ADR-006 §3) : l'accueil y répond 503 exprès, et le bundle se
+# lit alors sur une page restée ouverte.
+PAGE_APP="/"
+EN_ATTENTE=0
+if [ "$CODE_ACCUEIL" = "503" ] && $C "$BASE/" | grep -q 'convivio-maintenance'; then
+  EN_ATTENTE=1
+  PAGE_APP="/conditions"
+  jaune "page d'attente ACTIVE — l'accueil répond 503 volontairement"
+elif [ "$CODE_ACCUEIL" = "200" ]; then
+  vert "la page d'accueil se charge"
+else
+  rouge "page d'accueil : HTTP $CODE_ACCUEIL"
+fi
 
 # HTTP doit rediriger vers HTTPS.
 DOMAINE_NU="${BASE#https://}"
@@ -78,6 +89,37 @@ case "$CODE_HTTP" in
   30*) vert "HTTP redirige vers HTTPS ($CODE_HTTP)" ;;
   *)   rouge "HTTP ne redirige pas (code $CODE_HTTP)" ;;
 esac
+
+# --------------------------------------------------------------------------
+if [ "$EN_ATTENTE" -eq 1 ]; then
+titre "Page d'attente : les mariages en cours passent-ils ? (ADR-006 §3)"
+# --------------------------------------------------------------------------
+# Le rideau tombe sur le public, JAMAIS sur un invité. Une route invitée
+# oubliée dans le Caddyfile, et un mariage du week-end ne peut plus répondre
+# ni être scanné : c'est ce que ce bloc empêche. La liste doit suivre celle du
+# Caddyfile (`@maintenance`, ligne `not path`).
+#
+# Prouvé par mutation le 2026-11-08 : `/rsvp/*` retiré du Caddyfile → la ligne
+# « /rsvp/… » passe au rouge ; restauré → vert.
+est_rideau() { $C "$@" | grep -q 'convivio-maintenance'; }
+for p in /e/fumee /e/fumee/code /rsvp/fumee/code /galerie/fumee /a-ton-tour/fumee \
+         /livraison/fumee /scan/fumee /cle/fumee /paiement/retour \
+         /confidentialite /conditions /api/sante /.well-known/security.txt; do
+  est_rideau "$BASE$p" && rouge "$p est FERMÉ — un invité serait bloqué" || vert "$p ouvert"
+done
+for p in /connexion /inscription /compte /evenements/1; do
+  est_rideau "$BASE$p" && vert "$p derrière le rideau" || rouge "$p reste ouvert au public"
+done
+CODE_INSCR="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  -d '{}' "$BASE/api/auth/inscription" || true)"
+[ "$CODE_INSCR" = "503" ] \
+  && vert "inscription par l'API fermée (503)" \
+  || rouge "inscription par l'API : HTTP $CODE_INSCR (attendu 503)"
+# Un faux cookie de coulisses ne doit rien ouvrir.
+est_rideau -b "convivio_coulisses=devine" "$BASE/connexion" \
+  && vert "un faux cookie de coulisses n'ouvre rien" \
+  || rouge "un faux cookie de coulisses OUVRE le site"
+fi
 
 # --------------------------------------------------------------------------
 titre "En-têtes de sécurité (ce que la suite unitaire ne peut pas voir)"
@@ -180,7 +222,7 @@ fi
 # absence est silencieuse — `main.jsx` teste les deux variables et n'injecte
 # rien si l'une manque. Chaque reconstruction du front est une occasion de
 # perdre la mesure sans le savoir.
-BUNDLE="$($C -s "$BASE/" 2>/dev/null | grep -o 'assets/[^"]*\.js' | head -1 || true)"
+BUNDLE="$($C -s "$BASE$PAGE_APP" 2>/dev/null | grep -o 'assets/[^"]*\.js' | head -1 || true)"
 if [ -n "$BUNDLE" ] && $C -s "$BASE/$BUNDLE" 2>/dev/null | grep -q "analytics\."; then
   vert "traqueur présent dans le bundle servi"
 else

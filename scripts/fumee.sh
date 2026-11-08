@@ -72,7 +72,20 @@ CODE_ACCUEIL="$($C -o /dev/null -w '%{http_code}' "$BASE/" || true)"
 # lit alors sur une page restée ouverte.
 PAGE_APP="/"
 EN_ATTENTE=0
-if [ "$CODE_ACCUEIL" = "503" ] && $C "$BASE/" | grep -q 'convivio-maintenance'; then
+# Contient-elle le marqueur de la page d'attente ? Le corps est lu EN ENTIER
+# avant d'être examiné — jamais `curl … | grep -q` ici.
+#
+# Défaut trouvé en production le 2026-11-08 : `/connexion` et `/inscription`
+# sortaient « ouvert au public » alors que la page d'attente les couvrait bien.
+# Cause : ce script tourne sous `set -o pipefail`. `grep -q` s'arrête au premier
+# marqueur trouvé ; si curl n'a pas fini d'écrire, il meurt de SIGPIPE (141), le
+# tuyau entier est déclaré en échec, et « trouvé » devient « absent ». En local
+# la réponse arrivait d'un bloc et tout passait ; sur le vrai réseau elle arrive
+# en morceaux, et le faux négatif tombe au hasard (`/compte` est passé par
+# chance dans le même essai). Le même défaut guettait la recherche du traqueur
+# dans le bundle, plus bas.
+contient() { local corps; corps="$($C "${@:2}" 2>/dev/null || true)"; [[ "$corps" == *"$1"* ]]; }
+if [ "$CODE_ACCUEIL" = "503" ] && contient 'convivio-maintenance' "$BASE/"; then
   EN_ATTENTE=1
   PAGE_APP="/conditions"
   jaune "page d'attente ACTIVE — l'accueil répond 503 volontairement"
@@ -101,7 +114,7 @@ titre "Page d'attente : les mariages en cours passent-ils ? (ADR-006 §3)"
 #
 # Prouvé par mutation le 2026-11-08 : `/rsvp/*` retiré du Caddyfile → la ligne
 # « /rsvp/… » passe au rouge ; restauré → vert.
-est_rideau() { $C "$@" | grep -q 'convivio-maintenance'; }
+est_rideau() { contient 'convivio-maintenance' "$@"; }
 for p in /e/fumee /e/fumee/code /rsvp/fumee/code /galerie/fumee /a-ton-tour/fumee \
          /livraison/fumee /scan/fumee /cle/fumee /paiement/retour \
          /confidentialite /conditions /api/sante /.well-known/security.txt; do
@@ -223,7 +236,7 @@ fi
 # rien si l'une manque. Chaque reconstruction du front est une occasion de
 # perdre la mesure sans le savoir.
 BUNDLE="$($C -s "$BASE$PAGE_APP" 2>/dev/null | grep -o 'assets/[^"]*\.js' | head -1 || true)"
-if [ -n "$BUNDLE" ] && $C -s "$BASE/$BUNDLE" 2>/dev/null | grep -q "analytics\."; then
+if [ -n "$BUNDLE" ] && contient "analytics." "$BASE/$BUNDLE"; then
   vert "traqueur présent dans le bundle servi"
 else
   rouge "traqueur ABSENT du bundle — VITE_UMAMI_* manquait au build du front"

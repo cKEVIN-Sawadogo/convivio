@@ -145,3 +145,19 @@ Exploitation : `docs/RUNBOOK_OPS.md` §7.
   par `fumee.sh` (vérifié à la main seulement) ; le nombre d'événements à venir
   en production n'a pas été compté.
 - **Reste du lot 1** : liste d'attente (1·b), avec consentement LCAP/RGPD.
+
+**2026-11-08 (soir) — premier allumage en production.**
+
+- `fumee.sh` sur la production : tous les passages invités verts, mais
+  `/connexion` et `/inscription` « ouverts au public », et le faux cookie
+  « ouvre le site ». Page d'attente éteinte aussitôt par Christian.
+- **Ce n'était pas la page d'attente, c'était le contrôle.** Vérifié : pas de
+  cache devant le serveur (réponse directe de Caddy, `Via: 1.1 Caddy`). Cause :
+  `curl … | grep -q` sous `set -o pipefail` ; `grep` s'arrête au marqueur, curl
+  meurt de SIGPIPE (141), le tuyau est déclaré en échec. Le faux négatif ne tombe
+  que si la réponse arrive en plusieurs morceaux, donc sur le vrai réseau et pas
+  en local. Reproduit avec une réponse factice en deux morceaux : l'ancienne
+  forme rate le marqueur, la nouvelle (`contient`, corps lu en entier) le trouve.
+  Même défaut latent corrigé dans la recherche du traqueur.
+- Après correction : section « Page d'attente » 19/19 verte sur le Caddy de test.
+- **Non vérifié** : le nouvel allumage en production.

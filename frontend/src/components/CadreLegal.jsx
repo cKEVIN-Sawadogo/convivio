@@ -3,6 +3,7 @@ import { Box, Container, Typography, Button, Divider, ThemeProvider, CssBaseline
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { makeTheme } from "../theme.js";
 import { useT } from "../i18n";
+import { POLICE_TITRES } from "../identite/index.js";
 
 // Pages légales publiques : thème clair forcé (lisibles même si le téléphone est en mode sombre).
 // Les pages légales sont rédigées en FR/EN uniquement → forcées en LTR.
@@ -21,9 +22,9 @@ export default function CadreLegal({ titre, maj, children }) {
         <Button startIcon={<ArrowBackIcon />} onClick={() => nav(-1)} sx={{ mb: 2 }}>
           {fr ? "Retour" : "Back"}
         </Button>
-        <Box sx={{ bgcolor: "#fff", borderRadius: 3, p: { xs: 3, md: 5 },
-          boxShadow: "0 6px 24px rgba(15,23,42,0.06)" }}>
-          <Typography variant="h4" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
+        <Box sx={{ bgcolor: "background.paper", borderRadius: 3, p: { xs: 3, md: 5 },
+          boxShadow: "0 6px 24px rgba(28,20,36,0.06)" }}>
+          <Typography variant="h4" sx={{ fontFamily: POLICE_TITRES, fontWeight: 600 }}>
             {titre}
           </Typography>
           {maj && (

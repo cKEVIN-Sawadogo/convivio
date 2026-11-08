@@ -20,34 +20,36 @@
   <meta name="convivio-maintenance" content="1" />
   <meta name="robots" content="noindex" />
   <title>Convivio — bientôt de retour</title>
-  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%230F172A'/%3E%3Cg fill='%23C8A24B'%3E%3Crect x='7' y='7' width='7' height='7' rx='1.5'/%3E%3Crect x='18' y='7' width='7' height='7' rx='1.5'/%3E%3Crect x='7' y='18' width='7' height='7' rx='1.5'/%3E%3Crect x='19' y='19' width='3' height='3'/%3E%3Crect x='23' y='23' width='2' height='2'/%3E%3C/g%3E%3C/svg%3E" />
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0a12'/%3E%3Cpath d='M45.5 18.5A19 19 0 1 0 45.5 45.5' fill='none' stroke='%23e9c77b' stroke-width='4.6' stroke-linecap='round'/%3E%3Cellipse cx='48.5' cy='32' rx='5' ry='6.2' fill='%23f5e2b0'/%3E%3C/svg%3E" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600&family=Inter:wght@400;500&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400&family=Outfit:wght@300;400;500;600&display=swap" rel="stylesheet" />
   <style>
     :root {
-      --nuit: #0F172A;
-      --or: #C8A24B;
-      --ivoire: #FAF7F0;
-      --texte: #E7E2D6;
-      --doux: #A8A291;
+      --nuit: #0d0a12;
+      --or: #e9c77b;
+      --ivoire: #faf6ef;
+      --texte: #f6f1ea;
+      --doux: #b8b0ad;
     }
     * { box-sizing: border-box; margin: 0; }
     html, body { height: 100%; }
     body {
-      background: radial-gradient(120% 90% at 50% 0%, #1B2540 0%, var(--nuit) 60%);
+      background: radial-gradient(120% 90% at 50% 0%, #241933 0%, var(--nuit) 60%);
       color: var(--texte);
-      font-family: Inter, system-ui, -apple-system, "Segoe UI", sans-serif;
+      font-family: Outfit, "Segoe UI", system-ui, -apple-system, sans-serif;
       line-height: 1.6;
       display: flex;
-      align-items: center;
-      justify-content: center;
+      flex-direction: column;
       padding: 32px 16px;
     }
-    main { max-width: 560px; width: 100%; text-align: center; }
+    /* Centré par des marges automatiques, pas par align-items : quand le contenu
+       dépasse la hauteur de l'écran, un centrage flex le fait déborder par le
+       HAUT, hors de portée du défilement (logo coupé, vu le 2026-11-08). */
+    main { max-width: 560px; width: 100%; margin: auto; text-align: center; }
     .logo { width: 56px; height: 56px; margin: 0 auto 28px; display: block; }
     .marque {
-      font-family: "Playfair Display", Georgia, serif;
+      font-family: "Cormorant Garamond", Georgia, serif;
       color: var(--or);
       letter-spacing: .22em;
       text-transform: uppercase;
@@ -55,7 +57,7 @@
       margin-bottom: 36px;
     }
     h1 {
-      font-family: "Playfair Display", Georgia, serif;
+      font-family: "Cormorant Garamond", Georgia, serif;
       font-weight: 500;
       color: var(--ivoire);
       font-size: clamp(28px, 6vw, 40px);
@@ -85,18 +87,18 @@
     .attente { margin-top: 44px; text-align: left; }
     .titre-form {
       display: block; text-align: center; color: var(--ivoire);
-      font-family: "Playfair Display", Georgia, serif; font-size: 18px; margin-bottom: 14px;
+      font-family: "Cormorant Garamond", Georgia, serif; font-size: 18px; margin-bottom: 14px;
     }
     .ligne { display: flex; gap: 8px; flex-wrap: wrap; }
     .ligne input {
       flex: 1 1 220px; min-width: 0; padding: 13px 16px; border-radius: 999px;
       border: 1px solid rgba(200,162,75,.45); background: rgba(255,255,255,.04);
-      color: var(--ivoire); font: 16px Inter, system-ui, sans-serif;
+      color: var(--ivoire); font: 16px Outfit, system-ui, sans-serif;
     }
     .ligne input::placeholder { color: var(--doux); }
     .ligne button {
       flex: 0 0 auto; padding: 13px 22px; border: 0; border-radius: 999px;
-      background: var(--or); color: var(--nuit); font: 600 15px Inter, system-ui, sans-serif;
+      background: var(--or); color: var(--nuit); font: 600 15px Outfit, system-ui, sans-serif;
       cursor: pointer;
     }
     /* Sur téléphone le bouton passe sous le champ : pleine largeur, plus facile au pouce. */
@@ -113,15 +115,12 @@
 </head>
 <body>
   <main>
-    <svg class="logo" viewBox="0 0 32 32" aria-hidden="true">
-      <rect width="32" height="32" rx="7" fill="#0F172A" stroke="#C8A24B" stroke-opacity=".5"/>
-      <g fill="#C8A24B">
-        <rect x="7" y="7" width="7" height="7" rx="1.5"/>
-        <rect x="18" y="7" width="7" height="7" rx="1.5"/>
-        <rect x="7" y="18" width="7" height="7" rx="1.5"/>
-        <rect x="19" y="19" width="3" height="3"/>
-        <rect x="23" y="23" width="2" height="2"/>
-      </g>
+    <!-- Le monogramme Convivio (ADR-006 §6) : un C ouvert et la lumière de l'invité. -->
+    <svg class="logo" viewBox="0 0 64 64" aria-hidden="true">
+      <defs><radialGradient id="lumiere" cx="50%" cy="42%" r="60%"><stop offset="0" stop-color="#fff6dc"/><stop offset="0.45" stop-color="#e9c77b"/><stop offset="1" stop-color="#b8862c"/></radialGradient></defs>
+      <path d="M45.5 18.5A19 19 0 1 0 45.5 45.5" fill="none" stroke="#e9c77b" stroke-width="4.2" stroke-linecap="round"/>
+      <path d="M41 23.5A13 13 0 1 0 41 40.5" fill="none" stroke="#e9c77b" stroke-width="1.4" stroke-linecap="round" opacity="0.5"/>
+      <ellipse cx="48.5" cy="32" rx="4.6" ry="5.8" fill="url(#lumiere)"/>
     </svg>
     <div class="marque">Convivio</div>
 

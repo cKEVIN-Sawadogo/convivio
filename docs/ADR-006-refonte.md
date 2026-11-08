@@ -391,3 +391,32 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
     distincte), sur la vitrine comme au paiement.
 - **Non fait** : rien n'est encore codé. Suite : appliquer l'identité au code
   (thème, page d'attente, courriels, console), puis le lot 4 (vitrine).
+
+**2026-11-08 — lot 3 : l'identité appliquée au site.**
+
+- **Source unique** : `frontend/src/identite/jetons.json` (couleurs nuit et jour,
+  états, accents des univers, polices, couples de contraste exigés) et
+  `identite/index.js` (contraste WCAG, piles de polices, tracés du monogramme).
+- Appliquée à : le thème MUI (clair = jour, sombre = nuit ; Cormorant Garamond +
+  Outfit, Noto pour l'arabe et le chinois ; boutons en pilule), le favicon et la
+  couleur de thème, l'en-tête de l'application, l'écran de connexion, la page
+  404, les pages légales, le fond animé, la console (monogramme), la page
+  d'attente, les courriels (`mailer.gabarit_html`) et les pages de la liste
+  d'attente. Composant `Monogramme.jsx`.
+- **Défauts trouvés et corrigés** : (1) le vert « succès » `#1f8f5f` ne faisait
+  que 4,1 : 1 sur blanc — trouvé par le test de contraste, remplacé par
+  `#1a7d52` (5,1 : 1), console comprise ; (2) le fond animé gardait un voile
+  ardoise clair EN MODE NUIT, rendant le texte secondaire illisible ; (3) la page
+  d'attente coupait son logo dès que le contenu dépassait l'écran (centrage
+  flex qui déborde par le haut) ; (4) la connexion utilisait la palette d'une
+  CARTE (marine) au lieu de la marque.
+- **Vérifié** : `tests/identite.test.mjs` (contrastes de tous les couples
+  déclarés, console, page d'attente, favicon) et `tests/test_identite.py`
+  (courriels, liste d'attente) ; 8 mutations détectées ; `npm test` 147, build,
+  backend 1 559 ; vu dans Chrome : page d'attente, connexion, tableau de bord
+  en jour et en nuit, console.
+- **Pas fait, volontairement** : la page d'accueil (`Landing.jsx`) et la page
+  publique de l'invité (`EventPublic.jsx`) gardent des couleurs écrites en dur :
+  elles sont refaites au lot 4 d'après la toile. Les habillages de CARTES
+  (`marque.jsx`, `modeles/habillages.json`) ne sont pas la marque et ne changent pas.
+- **Non vérifié** : le rendu d'un courriel dans Gmail et Outlook réels.

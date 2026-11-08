@@ -18,7 +18,7 @@
 // vient y fabriquer.
 //
 // Alors le formulaire EST une carte. Papier ivoire, filet doré en retrait, les
-// quatre équerres de la mire aux angles, le titre en Playfair. Elle est posée
+// quatre équerres de la mire aux angles, le titre en Cormorant (ADR-006 §6). Elle est posée
 // sur une table sombre où traînent deux autres cartes, à peine nettes, hors
 // cadre — la pile dans laquelle la vôtre va prendre place.
 //
@@ -31,12 +31,16 @@
 // décision à prendre sur ce qu'on sacrifie au petit écran.
 import { Box, Container, Stack, Typography } from "@mui/material";
 import { Link as RouterLink } from "react-router-dom";
-import QrCode2Icon from "@mui/icons-material/QrCode2";
 import LangSwitcher from "./LangSwitcher";
-import { PALETTES } from "./marque";
+import Monogramme from "./Monogramme";
+import { POLICE_TITRES, NUIT as MARQUE_NUIT, JOUR as MARQUE_JOUR } from "../identite/index.js";
 
-const NUIT = PALETTES.nuit_or;
-const IVOIRE = PALETTES.or_ivoire;
+// Les couleurs de la MARQUE (ADR-006 §6), plus celles d'un habillage de carte :
+// l'écran de connexion est Convivio, pas la carte d'un couple.
+const NUIT = { fond: MARQUE_NUIT.fond, encre: MARQUE_NUIT.texte, douce: MARQUE_NUIT.texte_doux,
+               filet: MARQUE_NUIT.champagne };
+const IVOIRE = { fond: MARQUE_JOUR.fond, encre: MARQUE_JOUR.encre, douce: MARQUE_JOUR.encre_douce,
+                 filet: MARQUE_JOUR.or_profond };
 
 /** Les deux cartes qui traînent sur la table, hors cadre. Décoratives, donc
  *  `aria-hidden` : un lecteur d'écran n'a rien à faire d'un décor. */
@@ -89,9 +93,8 @@ export default function AuthLayout({ titre, sous_titre, carte = "or_ivoire",
           <Box component={RouterLink} to="/"
                sx={{ display: "flex", alignItems: "center", gap: 1.2,
                      textDecoration: "none", color: NUIT.encre, flexGrow: 1 }}>
-            <Box sx={{ width: 28, height: 28, display: "grid", placeItems: "center",
-                       color: NUIT.filet }}><QrCode2Icon fontSize="small" /></Box>
-            <Typography sx={{ fontFamily: "'Playfair Display', serif",
+            <Monogramme taille={30} />
+            <Typography sx={{ fontFamily: POLICE_TITRES,
                               fontWeight: 700, fontSize: 20 }}>Convivio</Typography>
           </Box>
           <LangSwitcher />
@@ -133,7 +136,7 @@ export default function AuthLayout({ titre, sous_titre, carte = "or_ivoire",
               </Typography>
             )}
             <Typography component="h1" sx={{
-              fontFamily: "'Playfair Display', serif", fontWeight: 700,
+              fontFamily: POLICE_TITRES, fontWeight: 700,
               fontSize: { xs: 30, sm: 36 }, lineHeight: 1.12, textAlign: "center",
               color: IVOIRE.encre,
             }}>{titre}</Typography>

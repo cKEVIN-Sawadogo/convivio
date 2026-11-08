@@ -1,31 +1,34 @@
 import { createTheme } from "@mui/material/styles";
+import { NUIT, JOUR, ETATS, POLICE_TITRES, POLICE_TEXTE } from "./identite/index.js";
 
-// Palette inspirée du template SignatureCrafter : clair et épuré.
-const INK = "#0F172A";        // titres / encre (slate-900)
-const INK2 = "#1E293B";       // primaire (slate-800)
-const SLATE = "#475569";      // texte secondaire (slate-600, meilleur contraste sur blanc)
-const LINE = "#E2E8F0";       // bordures
-const BG = "#F6F8FB";         // fond de page
-const BLUE = "#2563EB";       // accent
+// L'identité « Minuit & Champagne » le soir, « Ivoire » le jour (ADR-006 §6,
+// validée le 2026-11-08). Les valeurs viennent de identite/jetons.json, leur
+// SOURCE UNIQUE — pas de couleur écrite ici. Remplace la palette ardoise et
+// bleue d'origine (inspirée de SignatureCrafter) et Playfair/Inter.
+const SERIF = POLICE_TITRES;
+const SANS = POLICE_TEXTE;
 
-const SERIF = '"Playfair Display", Georgia, serif';
-const SANS = '"Inter", "Segoe UI", Roboto, sans-serif';
-
-// Jetons par mode (clair / sombre).
+// Jetons par mode (clair = jour, sombre = nuit).
 const TOKENS = {
   light: {
-    primary: { main: INK2, dark: INK, light: "#475569", contrastText: "#fff" },
-    bgDefault: BG, bgPaper: "#FFFFFF",
-    textPrimary: INK, textSecondary: SLATE, line: LINE,
-    appBar: "rgba(255,255,255,0.85)", appBarText: INK,
-    cardShadow: "0 10px 30px rgba(15,23,42,0.05)",
+    primary: { main: JOUR.encre, dark: "#0f0a14", light: JOUR.encre_douce, contrastText: JOUR.fond },
+    secondary: { main: JOUR.or_profond, dark: "#6b4d10", light: NUIT.champagne, contrastText: "#ffffff" },
+    bgDefault: JOUR.fond, bgPaper: JOUR.papier,
+    textPrimary: JOUR.encre, textSecondary: JOUR.encre_douce, line: JOUR.filet,
+    appBar: "rgba(250,246,239,0.88)", appBarText: JOUR.encre,
+    cardShadow: "0 10px 30px rgba(28,20,36,0.06)",
+    focus: JOUR.or_profond, lien: JOUR.or_profond,
+    etats: { success: ETATS.ok, warning: ETATS.alerte, error: ETATS.danger, info: ETATS.info },
   },
   dark: {
-    primary: { main: "#E2E8F0", dark: "#CBD5E1", light: "#F1F5F9", contrastText: "#0F172A" },
-    bgDefault: "#0B1220", bgPaper: "#131A2A",
-    textPrimary: "#E8EDF5", textSecondary: "#94A3B8", line: "#243049",
-    appBar: "rgba(11,18,32,0.85)", appBarText: "#E8EDF5",
-    cardShadow: "0 10px 30px rgba(0,0,0,0.35)",
+    primary: { main: NUIT.champagne, dark: "#c9a24b", light: NUIT.champagne_clair, contrastText: NUIT.sur_champagne },
+    secondary: { main: NUIT.rose, dark: "#c96a7e", light: "#f1b3c0", contrastText: NUIT.sur_champagne },
+    bgDefault: NUIT.fond, bgPaper: NUIT.fond_2,
+    textPrimary: NUIT.texte, textSecondary: NUIT.texte_doux, line: "#2c2238",
+    appBar: "rgba(13,10,18,0.88)", appBarText: NUIT.texte,
+    cardShadow: "0 10px 30px rgba(0,0,0,0.4)",
+    focus: NUIT.champagne, lien: NUIT.champagne,
+    etats: { success: ETATS.ok_nuit, warning: ETATS.alerte_nuit, error: ETATS.danger_nuit, info: ETATS.info_nuit },
   },
 };
 
@@ -36,24 +39,28 @@ export function makeTheme(mode = "light", dir = "ltr") {
     palette: {
       mode,
       primary: t.primary,
-      secondary: { main: BLUE, dark: "#1D4ED8", light: "#60A5FA", contrastText: "#fff" },
+      secondary: t.secondary,
       background: { default: t.bgDefault, paper: t.bgPaper },
       text: { primary: t.textPrimary, secondary: t.textSecondary },
-      success: { main: "#16A34A" },
-      warning: { main: "#D97706" },
-      error: { main: "#DC2626" },
+      success: { main: t.etats.success },
+      warning: { main: t.etats.warning },
+      error: { main: t.etats.error },
+      info: { main: t.etats.info },
       divider: t.line,
     },
     shape: { borderRadius: 14 },
     typography: {
       fontFamily: SANS,
-      h1: { fontFamily: SERIF, fontWeight: 600 },
-      h2: { fontFamily: SERIF, fontWeight: 600 },
-      h3: { fontFamily: SERIF, fontWeight: 600 },
+      // Cormorant est fine et petite à taille égale : un cran de graisse et de
+      // corps de plus que Playfair pour garder la même présence.
+      h1: { fontFamily: SERIF, fontWeight: 500, lineHeight: 1.05 },
+      h2: { fontFamily: SERIF, fontWeight: 500, lineHeight: 1.08 },
+      h3: { fontFamily: SERIF, fontWeight: 500, lineHeight: 1.1 },
       h4: { fontFamily: SERIF, fontWeight: 600, letterSpacing: "0.2px" },
-      h5: { fontFamily: SERIF, fontWeight: 600 },
-      h6: { fontFamily: SANS, fontWeight: 700 },
-      button: { textTransform: "none", fontWeight: 600, letterSpacing: "0.2px" },
+      h5: { fontFamily: SERIF, fontWeight: 600, fontSize: "1.6rem" },
+      h6: { fontFamily: SANS, fontWeight: 600 },
+      body1: { fontWeight: 400 },
+      button: { textTransform: "none", fontWeight: 500, letterSpacing: "0.2px" },
       subtitle2: { fontWeight: 600 },
     },
     components: {
@@ -61,9 +68,9 @@ export function makeTheme(mode = "light", dir = "ltr") {
         styleOverrides: {
           html: { WebkitFontSmoothing: "antialiased", scrollBehavior: "smooth" },
           body: { textRendering: "optimizeLegibility" },
-          "::selection": { background: "rgba(37,99,235,0.18)" },
+          "::selection": { background: "rgba(233,199,123,0.35)" },
           "*:focus-visible": {
-            outline: `2px solid ${BLUE}`,
+            outline: `2px solid ${t.focus}`,
             outlineOffset: "2px",
             borderRadius: "6px",
           },
@@ -79,16 +86,17 @@ export function makeTheme(mode = "light", dir = "ltr") {
       },
       MuiLink: {
         styleOverrides: {
-          root: { color: BLUE, textDecorationColor: "rgba(37,99,235,0.4)", fontWeight: 600 },
+          root: { color: t.lien, textDecorationColor: "currentColor", fontWeight: 500 },
         },
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
         styleOverrides: {
-          root: { borderRadius: 12, paddingInline: 18, paddingBlock: 9 },
+          // Les boutons de la marque sont des pilules (maquettes validées).
+          root: { borderRadius: 999, paddingInline: 22, paddingBlock: 10 },
           containedPrimary: {
-            boxShadow: "0 6px 18px rgba(15,23,42,0.18)",
-            "&:hover": { boxShadow: "0 8px 22px rgba(15,23,42,0.24)" },
+            boxShadow: "0 6px 18px rgba(28,20,36,0.18)",
+            "&:hover": { boxShadow: "0 8px 22px rgba(28,20,36,0.24)" },
           },
         },
       },
@@ -121,11 +129,11 @@ export function makeTheme(mode = "light", dir = "ltr") {
         styleOverrides: {
           root: {
             borderRadius: 12,
-            "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: BLUE },
+            "&.Mui-focused .MuiOutlinedInput-notchedOutline": { borderColor: t.focus },
           },
         },
       },
-      MuiTooltip: { styleOverrides: { tooltip: { backgroundColor: INK, fontSize: 12 } } },
+      MuiTooltip: { styleOverrides: { tooltip: { backgroundColor: JOUR.encre, fontSize: 12 } } },
     },
   });
 }

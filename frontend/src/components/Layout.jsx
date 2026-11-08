@@ -4,7 +4,6 @@ import {
   AppBar, Toolbar, Typography, Container, Box, Avatar, IconButton,
   Menu, MenuItem, ListItemIcon, Divider, Tooltip,
 } from "@mui/material";
-import QrCode2Icon from "@mui/icons-material/QrCode2";
 import LogoutIcon from "@mui/icons-material/Logout";
 import DashboardIcon from "@mui/icons-material/GridView";
 import ManageAccountsIcon from "@mui/icons-material/ManageAccounts";
@@ -18,6 +17,8 @@ import { useT } from "../i18n";
 import LangSwitcher from "./LangSwitcher";
 import PageTransition from "./PageTransition";
 import AnimatedBackground from "./AnimatedBackground";
+import Monogramme from "./Monogramme";
+import { POLICE_TITRES } from "../identite/index.js";
 
 function initiales(compte) {
   const src = (compte?.nom || compte?.email || "?").trim();
@@ -41,14 +42,11 @@ export default function Layout() {
         <Toolbar sx={{ gap: 1 }}>
           <Box onClick={() => nav("/")}
             sx={{ display: "flex", alignItems: "center", gap: 1.2, cursor: "pointer" }}>
-            <Box sx={{
-              width: 34, height: 34, borderRadius: 2, bgcolor: "primary.main",
-              color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
-            }}>
-              <QrCode2Icon fontSize="small" />
-            </Box>
+            {/* Le monogramme (ADR-006 §6) remplace l'icône QR d'origine : le scan
+                n'est qu'une partie de ce que fait Convivio. */}
+            <Monogramme taille={34} />
             <Box sx={{ lineHeight: 1 }}>
-              <Typography sx={{ fontFamily: '"Playfair Display", serif', fontWeight: 700, fontSize: 18 }}>
+              <Typography sx={{ fontFamily: POLICE_TITRES, fontWeight: 600, fontSize: 22, letterSpacing: "0.02em" }}>
                 Convivio
               </Typography>
               <Typography variant="caption" color="text.secondary" sx={{ display: { xs: "none", sm: "block" } }}>

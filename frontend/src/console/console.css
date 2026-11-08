@@ -78,7 +78,7 @@
   --cvc-texte-3: rgba(28, 20, 36, 0.55);
   /* Le champagne est trop pâle pour du texte sur fond clair : or profond. */
   --cvc-accent-texte: #8a6416;
-  --cvc-ok: #1f8f5f;
+  --cvc-ok: #1a7d52; /* 5,1 : 1 sur blanc ; #1f8f5f ne faisait que 4,1 (corrigé le 2026-11-08, test identite) */
   --cvc-alerte: #a8670a;
   --cvc-danger: #c8323f;
   --cvc-info: #2f6fb3;
@@ -136,9 +136,9 @@
 .cvc-logo {
   width: 42px; height: 42px; border-radius: 12px; flex: 0 0 auto;
   display: grid; place-items: center;
-  background: linear-gradient(135deg, var(--cvc-prune), var(--cvc-champagne));
-  box-shadow: 0 8px 28px rgba(233, 199, 123, 0.25);
-  color: #1a1020; font-weight: 700; font-size: 19px;
+  /* Le monogramme sur fond nuit (ADR-006 §6), comme l'icône de l'application. */
+  background: var(--cvc-fond); border: 1px solid rgba(233, 199, 123, 0.35);
+  box-shadow: 0 8px 28px rgba(233, 199, 123, 0.18);
 }
 .cvc-marque-texte { font-size: 20px; font-weight: 600; letter-spacing: 0.02em; }
 .cvc-marque-texte small {

@@ -30,6 +30,7 @@
 // égaux donnent une liste ; des écarts gradués donnent une composition. C'est
 // vrai sur une carte de 105 mm comme sur une page de 1440 px.
 import { Box, Typography } from "@mui/material";
+import { POLICE_TITRES } from "../identite/index.js";
 
 // Recopié de `modeles/habillages.json`. DEUX SOURCES POUR UNE MÊME DÉCISION,
 // et c'est assumé plutôt que caché : le front ne peut pas lire un fichier du
@@ -94,7 +95,7 @@ export function Chiffre({ avant, valeur, apres, palette, sx }) {
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5 }}>
         <Box sx={{ flex: 1, height: 0, borderTop: `1px solid ${palette.filet}`, opacity: .5 }} />
         <Typography component="span" sx={{
-          fontFamily: "'Playfair Display', serif", fontWeight: 700, lineHeight: .9,
+          fontFamily: POLICE_TITRES, fontWeight: 700, lineHeight: .9,
           fontSize: { xs: 40, md: 54 }, color: palette.encre,
         }}>{valeur}</Typography>
         <Box sx={{ flex: 1, height: 0, borderTop: `1px solid ${palette.filet}`, opacity: .5 }} />
@@ -122,7 +123,7 @@ export function TitreSection({ sur, children, palette, centre = false, sx }) {
                           color: palette.filet, fontWeight: 700, mb: 1.5 }}>{sur}</Typography>
       )}
       <Typography component="h2" sx={{
-        fontFamily: "'Playfair Display', serif", fontWeight: 700,
+        fontFamily: POLICE_TITRES, fontWeight: 700,
         fontSize: { xs: 30, md: 44 }, lineHeight: 1.08, letterSpacing: "-.015em",
         color: palette.encre, maxWidth: centre ? 760 : 620, mx: centre ? "auto" : 0,
       }}>{children}</Typography>

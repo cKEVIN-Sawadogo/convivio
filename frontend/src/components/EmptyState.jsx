@@ -10,7 +10,7 @@ export default function EmptyState({ icon, title, description, actionLabel, onAc
       {icon && (
         <Box sx={{
           width: 64, height: 64, mx: "auto", mb: 2, borderRadius: "50%",
-          bgcolor: "rgba(37,99,235,0.08)", color: "secondary.main",
+          bgcolor: "action.hover", color: "secondary.main",
           display: "flex", alignItems: "center", justifyContent: "center",
           "& svg": { fontSize: 32 },
         }}>{icon}</Box>

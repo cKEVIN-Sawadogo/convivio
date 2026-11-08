@@ -90,12 +90,17 @@ class BrevoMailer(Mailer):
 def gabarit_html(titre, paragraphes, bouton=None, pied=None):
     """Construit un e-mail HTML simple, sobre et responsive, aux couleurs Convivio.
 
+    Couleurs et polices : l'identité « Minuit & Champagne » (ADR-006 §6), recopiées
+    de frontend/src/identite/jetons.json ; tests/test_identite.py vérifie qu'elles
+    n'ont pas dérivé. Pas de monogramme dessiné : Gmail et Outlook refusent le SVG,
+    le nom en Cormorant (repli Georgia) porte la marque.
+
     paragraphes : liste de chaînes (chaque élément = un paragraphe).
     bouton      : (texte, url) optionnel.
     pied        : note de bas de page optionnelle.
     """
     corps = "".join(
-        f'<p style="margin:0 0 16px;color:#334155;font-size:15px;line-height:1.6">{p}</p>'
+        f'<p style="margin:0 0 16px;color:#1c1424;font-size:15px;line-height:1.6">{p}</p>'
         for p in paragraphes
     )
     btn = ""
@@ -113,33 +118,33 @@ def gabarit_html(titre, paragraphes, bouton=None, pied=None):
         # déborde de la carte sur mobile et devient illisible.
         btn = (
             f'<table role="presentation" cellspacing="0" cellpadding="0" style="margin:8px 0 12px">'
-            f'<tr><td style="border-radius:10px;background:#2563EB">'
-            f'<a href="{url}" style="display:inline-block;padding:12px 22px;color:#ffffff;'
-            f'text-decoration:none;font-weight:600;font-size:15px;border-radius:10px">{texte}</a>'
+            f'<tr><td style="border-radius:999px;background:#e9c77b">'
+            f'<a href="{url}" style="display:inline-block;padding:13px 26px;color:#1a1020;'
+            f'text-decoration:none;font-weight:600;font-size:15px;border-radius:999px">{texte}</a>'
             f'</td></tr></table>'
-            f'<p style="margin:0 0 20px;color:#94a3b8;font-size:12px;line-height:1.5">'
+            f'<p style="margin:0 0 20px;color:#5a4d63;font-size:12px;line-height:1.5">'
             f'Le bouton ne fonctionne pas ? Copiez cette adresse dans votre navigateur :<br>'
-            f'<a href="{url}" style="color:#2563EB;word-break:break-all">{url}</a></p>'
+            f'<a href="{url}" style="color:#8a6416;word-break:break-all">{url}</a></p>'
         )
-    note = (f'<p style="margin:18px 0 0;color:#94a3b8;font-size:12px;line-height:1.5">{pied}</p>'
+    note = (f'<p style="margin:18px 0 0;color:#5a4d63;font-size:12px;line-height:1.5">{pied}</p>'
             if pied else "")
     return f"""\
-<!doctype html><html><body style="margin:0;background:#f6f8fb;padding:24px;
-font-family:'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
+<!doctype html><html><body style="margin:0;background:#faf6ef;padding:24px;
+font-family:Outfit,'Segoe UI',Roboto,Helvetica,Arial,sans-serif">
   <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
     <tr><td align="center">
       <table role="presentation" width="520" cellspacing="0" cellpadding="0"
         style="max-width:520px;width:100%;background:#ffffff;border-radius:16px;
-        box-shadow:0 6px 24px rgba(15,23,42,0.06);overflow:hidden">
-        <tr><td style="background:#0F172A;padding:20px 28px">
-          <span style="color:#ffffff;font-weight:700;font-size:18px;letter-spacing:.3px">Convivio</span>
+        box-shadow:0 6px 24px rgba(28,20,36,0.06);overflow:hidden">
+        <tr><td style="background:#0d0a12;padding:22px 28px;border-bottom:2px solid #e9c77b">
+          <span style="color:#f6f1ea;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:24px;letter-spacing:.04em">Convivio</span>
         </td></tr>
         <tr><td style="padding:28px">
-          <h1 style="margin:0 0 16px;color:#0F172A;font-size:20px">{titre}</h1>
+          <h1 style="margin:0 0 16px;color:#1c1424;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;line-height:1.15">{titre}</h1>
           {corps}{btn}{note}
         </td></tr>
-        <tr><td style="padding:16px 28px;border-top:1px solid #e2e8f0">
-          <span style="color:#94a3b8;font-size:12px">Convivio — invitations &amp; contrôle d'accès</span>
+        <tr><td style="padding:16px 28px;border-top:1px solid #e6ddd0">
+          <span style="color:#5a4d63;font-size:12px">Convivio · l'hôte des grandes fêtes</span>
         </td></tr>
       </table>
     </td></tr>

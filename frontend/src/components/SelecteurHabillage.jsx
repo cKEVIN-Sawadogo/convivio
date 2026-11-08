@@ -28,6 +28,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Box, Stack, Typography } from "@mui/material";
 import { PALETTES } from "./marque";
+import { POLICE_TITRES } from "../identite/index.js";
 
 // L'ordre raconte quelque chose : on part du code de la papeterie de mariage
 // (l'or sur ivoire), on va vers le plus éloigné (l'affiche de concert), et on
@@ -95,7 +96,7 @@ export default function SelecteurHabillage({ t, palette }) {
           bloc entier tressaute quand le nom change de longueur. */}
       <Box sx={{ height: 30, mt: 3, textAlign: "center" }}>
         <Typography aria-live="polite" sx={{
-          fontFamily: "'Playfair Display', serif", fontSize: 19,
+          fontFamily: POLICE_TITRES, fontSize: 21,
           color: palette.encre, transition: doux ? "none" : "opacity .3s ease",
         }}>
           {courant.nom}

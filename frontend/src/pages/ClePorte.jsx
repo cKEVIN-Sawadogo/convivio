@@ -9,6 +9,7 @@ import {
 } from "../api/client";
 import { ScanneurUI } from "./Scanner";
 import { useT } from "../i18n";
+import { NUIT } from "../identite/index.js";
 
 // L'agent scanne le QR tendu par l'organisateur avec l'appareil photo de son
 // téléphone : cette page s'ouvre, la clé se lie à CET appareil, et le scanner
@@ -50,7 +51,7 @@ export default function ClePorte() {
 
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center",
-      bgcolor: "#0F172A", p: 2 }}>
+      bgcolor: NUIT.fond, p: 2 }}>
       <Paper sx={{ p: 4, width: 360, maxWidth: "92vw", textAlign: "center" }}>
         <Avatar sx={{ bgcolor: "primary.main", width: 48, height: 48, mx: "auto", mb: 2 }}>
           <VpnKeyIcon />

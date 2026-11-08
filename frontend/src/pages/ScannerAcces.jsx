@@ -7,6 +7,7 @@ import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import { scanOuvrir, scanCodes, scanVerifier, scanConfirmer } from "../api/client";
 import { ScanneurUI } from "./Scanner";
 import { useT } from "../i18n";
+import { NUIT } from "../identite/index.js";
 
 // Scanner délégué : ouvert via le code PIN de l'événement, sans compte organisateur.
 export default function ScannerAcces() {
@@ -42,7 +43,7 @@ export default function ScannerAcces() {
 
   return (
     <Box sx={{ minHeight: "100vh", display: "grid", placeItems: "center",
-      bgcolor: "#0F172A", p: 2 }}>
+      bgcolor: NUIT.fond, p: 2 }}>
       <Paper sx={{ p: 4, width: 360, maxWidth: "92vw", textAlign: "center" }}>
         <Avatar sx={{ bgcolor: "primary.main", width: 48, height: 48, mx: "auto", mb: 1 }}>
           <QrCodeScannerIcon />

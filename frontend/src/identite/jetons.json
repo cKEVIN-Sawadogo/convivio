@@ -1,0 +1,70 @@
+{
+  "_lisez_moi": "Identité Convivio (ADR-006 §6, validée le 2026-11-08 sur la toile Claude Design). SOURCE UNIQUE des couleurs et des polices de la marque. Le thème de l'application la lit directement ; la console (console.css), la page d'attente (maintenance/index.html), les courriels (backend/mailer.py) et les pages de la liste d'attente (backend/liste_attente.py) en recopient les valeurs, et des tests vérifient qu'elles n'ont pas dérivé. Les habillages des CARTES (modeles/habillages.json) sont autre chose : le choix de chaque couple, pas la marque.",
+  "nuit": {
+    "fond": "#0d0a12",
+    "fond_2": "#17111f",
+    "fond_3": "#241933",
+    "texte": "#f6f1ea",
+    "texte_doux": "#b8b0ad",
+    "champagne": "#e9c77b",
+    "champagne_clair": "#f5e2b0",
+    "rose": "#e58a9d",
+    "prune": "#7a4a9c",
+    "sur_champagne": "#1a1020"
+  },
+  "jour": {
+    "fond": "#faf6ef",
+    "fond_2": "#f1e9dc",
+    "papier": "#ffffff",
+    "encre": "#1c1424",
+    "encre_douce": "#5a4d63",
+    "or_profond": "#8a6416",
+    "filet": "#e6ddd0"
+  },
+  "etats": {
+    "ok": "#1a7d52",
+    "alerte": "#a8670a",
+    "danger": "#c8323f",
+    "info": "#2f6fb3",
+    "ok_nuit": "#3fc48b",
+    "alerte_nuit": "#f0b44c",
+    "danger_nuit": "#ef5d6b",
+    "info_nuit": "#6fb0f2"
+  },
+  "univers": {
+    "mariage": "#e9c77b",
+    "anniversaire": "#f08a6e",
+    "bapteme": "#8fbbe8",
+    "gala": "#d8d2e6"
+  },
+  "polices": {
+    "titres": "Cormorant Garamond",
+    "texte": "Outfit",
+    "arabe": "Noto Naskh Arabic",
+    "chinois": "Noto Sans SC"
+  },
+  "contrastes_exiges": [
+    ["jour.encre", "jour.fond", 4.5],
+    ["jour.encre", "jour.papier", 4.5],
+    ["jour.encre_douce", "jour.fond", 4.5],
+    ["jour.encre_douce", "jour.papier", 4.5],
+    ["jour.or_profond", "jour.fond", 4.5],
+    ["jour.or_profond", "jour.papier", 4.5],
+    ["etats.ok", "jour.papier", 4.5],
+    ["etats.alerte", "jour.papier", 4.5],
+    ["etats.danger", "jour.papier", 4.5],
+    ["etats.info", "jour.papier", 4.5],
+    ["etats.ok", "jour.fond", 4.5],
+    ["nuit.texte", "nuit.fond", 4.5],
+    ["nuit.texte", "nuit.fond_2", 4.5],
+    ["nuit.texte_doux", "nuit.fond", 4.5],
+    ["nuit.texte_doux", "nuit.fond_2", 4.5],
+    ["nuit.champagne", "nuit.fond", 4.5],
+    ["nuit.champagne", "nuit.fond_2", 4.5],
+    ["nuit.rose", "nuit.fond", 4.5],
+    ["nuit.sur_champagne", "nuit.champagne", 4.5],
+    ["jour.fond", "jour.encre", 4.5],
+    ["etats.ok_nuit", "nuit.fond_2", 4.5],
+    ["etats.danger_nuit", "nuit.fond_2", 4.5]
+  ]
+}

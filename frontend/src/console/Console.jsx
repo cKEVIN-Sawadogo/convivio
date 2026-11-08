@@ -17,6 +17,7 @@ import {
   quandRelatif, initiales, echelleCommune, tonAction, STATUTS, motifValable,
 } from "./format";
 import Cagnottes from "./Cagnottes";
+import Monogramme from "../components/Monogramme";
 import "./console.css";
 
 // --- Icônes (traits, 24×24, héritent de la couleur) ---------------------------
@@ -471,7 +472,7 @@ export default function Console() {
 
       <aside className="cvc-barre" data-ouverte={barreOuverte} aria-label="Navigation de la console">
         <div className="cvc-marque">
-          <div className="cvc-logo">C</div>
+          <div className="cvc-logo"><Monogramme taille={30} trait="#e9c77b" /></div>
           <div className="cvc-marque-texte">Convivio<small>Console</small></div>
         </div>
         <div className="cvc-section-titre">Contrôle</div>

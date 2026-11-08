@@ -170,20 +170,20 @@ def composer_confirmation(base_url, jeton):
 # changé de site. Tout est en ligne (aucune ressource à charger, aucun script).
 
 _STYLE = """
-:root{--nuit:#0F172A;--or:#C8A24B;--ivoire:#FAF7F0;--texte:#E7E2D6;--doux:#A8A291}
+:root{--nuit:#0d0a12;--or:#e9c77b;--ivoire:#faf6ef;--texte:#f6f1ea;--doux:#b8b0ad}
 *{box-sizing:border-box;margin:0}
-body{min-height:100vh;background:radial-gradient(120% 90% at 50% 0%,#1B2540 0%,var(--nuit) 60%);
-color:var(--texte);font-family:Inter,system-ui,-apple-system,"Segoe UI",sans-serif;line-height:1.6;
+body{min-height:100vh;background:radial-gradient(120% 90% at 50% 0%,#241933 0%,var(--nuit) 60%);
+color:var(--texte);font-family:Outfit,"Segoe UI",system-ui,-apple-system,sans-serif;line-height:1.6;
 display:flex;align-items:center;justify-content:center;padding:32px 16px}
 main{max-width:520px;width:100%;text-align:center}
-.marque{font-family:"Playfair Display",Georgia,serif;color:var(--or);letter-spacing:.22em;
+.marque{font-family:"Cormorant Garamond",Georgia,serif;color:var(--or);letter-spacing:.22em;
 text-transform:uppercase;font-size:13px;margin-bottom:32px}
-h1{font-family:"Playfair Display",Georgia,serif;font-weight:500;color:var(--ivoire);
+h1{font-family:"Cormorant Garamond",Georgia,serif;font-weight:500;color:var(--ivoire);
 font-size:clamp(24px,5vw,32px);line-height:1.25;margin-bottom:12px}
 p{font-size:16px;margin-bottom:8px}
 .en{color:var(--doux);margin-top:24px}
 button{margin-top:28px;background:var(--or);color:var(--nuit);border:0;border-radius:999px;
-padding:14px 28px;font:600 16px Inter,system-ui,sans-serif;cursor:pointer}
+padding:14px 28px;font:600 16px Outfit,system-ui,sans-serif;cursor:pointer}
 button:focus-visible,a:focus-visible{outline:2px solid var(--ivoire);outline-offset:3px}
 a{color:var(--or)}
 .retour{display:inline-block;margin-top:32px;font-size:14px}
@@ -204,7 +204,10 @@ def page(titre_fr, texte_fr, titre_en, texte_en, formulaire=None):
         '<!doctype html><html lang="fr"><head><meta charset="utf-8">'
         '<meta name="viewport" content="width=device-width, initial-scale=1">'
         '<meta name="robots" content="noindex">'
-        f"<title>Convivio — {e(titre_fr)}</title><style>{_STYLE}</style></head>"
+        f"<title>Convivio — {e(titre_fr)}</title>"
+        # Les polices de la marque (ADR-006 §6) ; la CSP permet Google Fonts.
+        '<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600&amp;family=Outfit:wght@300;400;600&amp;display=swap">'
+        f"<style>{_STYLE}</style></head>"
         '<body><main><div class="marque">Convivio</div>'
         f"<h1>{e(titre_fr)}</h1><p>{e(texte_fr)}</p>"
         f'<div class="en" lang="en"><h1>{e(titre_en)}</h1><p>{e(texte_en)}</p></div>'

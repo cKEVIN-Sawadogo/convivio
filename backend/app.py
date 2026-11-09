@@ -3259,6 +3259,10 @@ def create_app():
             "sous_titre": ev.sous_titre,
             "date": ev.date_ceremonie,
             "heure": ev.heure_ceremonie,
+            # Absente jusqu'au 2026-11-09 : la page invité sait afficher l'heure
+            # de la réception (Lieu heure=…) mais ne la recevait jamais. Vu en
+            # construisant la démo (lot 4·c), qui doit avoir la même forme.
+            "heure_reception": ev.heure_reception,
             "lieu_ceremonie": ev.lieu_ceremonie,
             "lieu_reception": ev.lieu_reception,
             "mot_hotes": types_evenement.phrase_publique(ev.type),
@@ -3272,6 +3276,46 @@ def create_app():
             # Ouverte aux invités = activée ET compte approuvé (lot 2·b).
             "cagnotte_active": _cagnotte_ouverte(ev),
         })
+
+    # --- L'invitation de démonstration (ADR-006, lot 4·c) ----------------
+    # Trois lectures, aucune écriture : les garanties sont dans demo.py.
+    @app.get("/api/demo")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def demo_paquet():
+        import demo
+        return jsonify(demo.paquet(request.args.get("langue")))
+
+    @app.get("/api/demo/carte.png")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def demo_carte():
+        import demo
+        r = send_file(_io.BytesIO(demo.carte_png(request.args.get("langue"))),
+                      mimetype="image/png")
+        # Elle ne change qu'une fois par jour (la date de la fête glisse).
+        r.headers["Cache-Control"] = "public, max-age=3600"
+        return r
+
+    @app.get("/api/demo/decompte")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def demo_decompte():
+        """Le VRAI décompte (frais.decompte) : la démo ne doit pas faire croire
+        qu'un don est sans frais. Frais à la charge du donateur, le réglage
+        par défaut d'une cagnotte."""
+        import demo
+        import frais as _frais
+        devise = demo.devise(request.args.get("langue"))
+        try:
+            montant = float(request.args.get("montant", 0))
+        except (TypeError, ValueError):
+            montant = 0
+        mini = _frais.minimum(devise, True)
+        if montant < mini:
+            return jsonify({"minimum": mini, "devise": devise, "frais_donateur": True})
+        try:
+            d = _frais.decompte(montant, devise, True)
+        except ValueError:
+            return jsonify({"erreur": "Contribution indisponible"}), 503
+        return jsonify({**d, "minimum": mini})
 
     @app.get("/api/public/evenement/<evenement_id>/invite/<code>/apercu")
     @limiter.limit(config.RATE_LIMIT_SCAN)

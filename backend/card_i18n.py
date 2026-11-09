@@ -105,14 +105,18 @@ CHROME = {
 }
 
 # Phrase d'introduction par défaut, par type d'événement, par langue.
+# Le français était écrit sans accents (« Vous etes convie a ») et s'imprimait
+# tel quel sur chaque carte du moteur historique — vu le 2026-11-09 en rendant
+# la carte de démonstration (lot 4·c). DejaVu porte les accents : aucune raison
+# de s'en priver. Gardé par tests/test_demo.py.
 INTRO = {
     "fr": {
-        "mariage": "Vous etes convie au mariage de",
-        "anniversaire": "Vous etes convie a l'anniversaire de",
-        "bapteme": "Vous etes convie au bapteme de",
-        "gala": "Vous etes convie a",
-        "conference": "Invitation a",
-        "concert": "Vous etes convie a",
+        "mariage": "Vous êtes conviés au mariage de",
+        "anniversaire": "Vous êtes conviés à l'anniversaire de",
+        "bapteme": "Vous êtes conviés au baptême de",
+        "gala": "Vous êtes conviés à",
+        "conference": "Invitation à",
+        "concert": "Vous êtes conviés à",
     },
     "en": {
         "mariage": "You are invited to the wedding of",
@@ -156,7 +160,7 @@ INTRO = {
     },
 }
 
-_DEFAUT_INTRO = {"fr": "Vous etes convie a", "en": "You are invited to",
+_DEFAUT_INTRO = {"fr": "Vous êtes conviés à", "en": "You are invited to",
                  "es": "Estás invitado a", "pt": "Está convidado para",
                  "ar": "أنتم مدعوون إلى", "zh": "诚邀您参加"}
 

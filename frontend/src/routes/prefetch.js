@@ -32,6 +32,8 @@ export const importeurs = {
   // L'accueil refait (ADR-006, lot 4) ; l'ancien pages/Landing.jsx reste le
   // temps de vérifier qu'aucune fonction ne s'est perdue, puis il partira.
   Landing: () => import("../vitrine/Accueil"),
+  // L'invitation de démonstration (lot 4·c) : la vraie page invité, en mémoire.
+  Demo: () => import("../vitrine/Demo"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
   Livraison: () => import("../pages/Livraison"),
   ATonTour: () => import("../pages/ATonTour"),
@@ -63,6 +65,7 @@ const ROUTES = [
   [/^\/rsvp\//, "Rsvp"],
   [/^\/galerie\//, "Galerie"],
   [/^\/e\//, "EventPublic"],
+  [/^\/demo/, "Demo"],
   [/^\/confidentialite/, "Confidentialite"],
   [/^\/conditions/, "Conditions"],
   [/^\/scan\//, "ScannerAcces"],

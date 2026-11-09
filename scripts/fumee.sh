@@ -258,6 +258,23 @@ case "$CODE_CONSOLE" in
 esac
 
 # --------------------------------------------------------------------------
+titre "Invitation de démonstration (ADR-006, lot 4·c)"
+# --------------------------------------------------------------------------
+# La page /demo n'a de sens que si sa carte sort vraiment du moteur DANS
+# l'image de production (polices DejaVu) : c'est la seule chose que les
+# tests locaux ne peuvent pas voir.
+if contient 'Awa & Kofi' "$BASE/api/demo?langue=fr"; then
+  vert "contenu de la démo servi"
+else
+  rouge "/api/demo ne sert pas l'invitation d'Awa & Kofi"
+fi
+TYPE_CARTE="$($C -o /dev/null -w '%{http_code} %{content_type}' "$BASE/api/demo/carte.png?langue=fr" || true)"
+case "$TYPE_CARTE" in
+  "200 image/png"*) vert "carte de démonstration rendue (PNG)" ;;
+  *) rouge "carte de démonstration : $TYPE_CARTE (attendu 200 image/png)" ;;
+esac
+
+# --------------------------------------------------------------------------
 titre "Grille tarifaire"
 # --------------------------------------------------------------------------
 # La page d'accueil lit ses prix ici. Si la route ne répond pas, elle bascule

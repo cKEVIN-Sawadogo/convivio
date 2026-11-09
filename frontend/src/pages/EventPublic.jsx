@@ -19,11 +19,25 @@ import { useT } from "../i18n";
 import { track } from "../analytics";
 import LangSwitcher from "../components/LangSwitcher";
 import { SkeletonPublic } from "../components/Loaders";
+import { POLICE_TITRES } from "../identite";
+import { formaterDateFete } from "../utils/dateFete";
 import {
   publicEvenement, galerieListe, galerieImageUrl,
   cagnottePublique, cagnotteContribuer, cagnotteDecompte,
   rsvpInfo, rsvpRepondre, publicInviteApercuUrl,
 } from "../api/client";
+
+// D'où la page tire ses données. Par défaut, l'API ; la vitrine lui passe
+// une source en mémoire pour l'invitation de démonstration (vitrine/sourceDemo.js,
+// ADR-006 lot 4·c). La page reste UNE : la démo montre exactement ce que
+// voient nos invités, et ne peut pas dériver d'une copie.
+// Toute méthode ajoutée ici doit l'être aussi dans vitrine/sourceDemo.js
+// (tests/vitrine.test.mjs lit les `source.xxx` de ce fichier).
+const SOURCE_API = {
+  publicEvenement, galerieListe, galerieImageUrl,
+  cagnottePublique, cagnotteContribuer, cagnotteDecompte,
+  rsvpInfo, rsvpRepondre, publicInviteApercuUrl,
+};
 
 // Compte à rebours simple à partir d'une date "YYYY-MM-DD" (+ heure éventuelle).
 function useCompteARebours(dateStr, heureStr) {
@@ -51,20 +65,25 @@ function lienCarte(lieu) {
 
 // Page publique invité : thème clair forcé (lisible même en mode sombre),
 // avec la direction d'écriture courante (RTL pour l'arabe).
-export default function EventPublic() {
+//
+// `demo` (vitrine seulement) : { id, code, source, bandeau, messageCagnotte }.
+export default function EventPublic({ demo = null }) {
   const { dir } = useT();
   const themeClair = useMemo(() => makeTheme("light", dir), [dir]);
   return (
     <ThemeProvider theme={themeClair}>
       <CssBaseline />
-      <EventPublicInner />
+      <EventPublicInner demo={demo} />
     </ThemeProvider>
   );
 }
 
-function EventPublicInner() {
-  const { t } = useT();
-  const { id, code: codeInvite } = useParams();
+function EventPublicInner({ demo }) {
+  const { t, langue } = useT();
+  const parametres = useParams();
+  const id = demo ? demo.id : parametres.id;
+  const codeInvite = demo ? demo.code : parametres.code;
+  const source = demo ? demo.source : SOURCE_API;
   const navigate = useNavigate();
   const [ev, setEv] = useState(null);
   const [erreur, setErreur] = useState("");
@@ -76,24 +95,24 @@ function EventPublicInner() {
 
   useEffect(() => {
     if (codeInvite) {
-      rsvpInfo(id, codeInvite)
+      source.rsvpInfo(id, codeInvite)
         .then((d) => setInvite(d.invite ? { ...d.invite, questions: d.evenement?.questions_rsvp || [] } : null))
         .catch(() => setInviteErreur(t("pub.inviteNotFound")));
     }
-  }, [id, codeInvite]);
+  }, [id, codeInvite, source]);
 
   useEffect(() => {
-    publicEvenement(id).then(setEv).catch((e) => setErreur(e.message));
-  }, [id]);
+    source.publicEvenement(id).then(setEv).catch((e) => setErreur(e.message));
+  }, [id, source]);
 
   useEffect(() => {
     if (ev?.galerie_active) {
-      galerieListe(id).then((d) => setPhotos(d.photos || [])).catch(() => {});
+      source.galerieListe(id).then((d) => setPhotos(d.photos || [])).catch(() => {});
     }
     if (ev?.cagnotte_active) {
-      cagnottePublique(id).then(setCagnotte).catch(() => {});
+      source.cagnottePublique(id).then(setCagnotte).catch(() => {});
     }
-  }, [ev, id]);
+  }, [ev, id, source]);
 
   const rebours = useCompteARebours(ev?.date, ev?.heure);
 
@@ -114,6 +133,7 @@ function EventPublicInner() {
 
   return (
     <Box sx={{ minHeight: "100vh", bgcolor: "#F6F8FB", pb: 8 }}>
+      {demo?.bandeau}
       {/* Bandeau d'en-tête */}
       <Box
         sx={{
@@ -127,7 +147,7 @@ function EventPublicInner() {
           <LangSwitcher couleur="#fff" />
         </Box>
         <Typography sx={{ fontSize: 54, lineHeight: 1, mb: 1 }}>{ev.motif || "✦"}</Typography>
-        <Typography variant="h3" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
+        <Typography variant="h3" sx={{ fontFamily: POLICE_TITRES, fontWeight: 700 }}>
           {ev.titre}
         </Typography>
         {ev.sous_titre && (
@@ -143,7 +163,7 @@ function EventPublicInner() {
         {ev.date && (
           <Chip
             icon={<EventIcon sx={{ color: "#fff !important" }} />}
-            label={`${ev.date}${ev.heure ? ` · ${ev.heure}` : ""}`}
+            label={`${formaterDateFete(ev.date, langue)}${ev.heure ? ` · ${ev.heure}` : ""}`}
             sx={{ mt: 2.5, color: "#fff", bgcolor: "rgba(255,255,255,0.18)", fontWeight: 600 }}
           />
         )}
@@ -178,7 +198,10 @@ function EventPublicInner() {
         </Stack>
       </Box>
 
-      <Container maxWidth="sm" sx={{ mt: -4 }}>
+      {/* Les cartes remontent sur le bandeau (mt négatif) : il leur faut leur
+          propre plan, sinon le bandeau — positionné — se peint PAR-DESSUS et
+          coupe le haut de la première carte (vu le 2026-11-09, lot 4·c). */}
+      <Container maxWidth="sm" sx={{ mt: -4, position: "relative", zIndex: 1 }}>
         <Stack spacing={2.5}>
           {/* Mot des hôtes */}
           {ev.mot_hotes && (
@@ -209,7 +232,7 @@ function EventPublicInner() {
             <Titre couleur={primaire}>{t("pub.rsvpTitle")}</Titre>
             {codeInvite ? (
               <RsvpInline id={id} code={codeInvite} invite={invite} erreur={inviteErreur}
-                ev={ev} couleur={primaire} />
+                ev={ev} couleur={primaire} source={source} />
             ) : (
               <>
                 <Typography variant="body2" color="text.secondary" mt={0.5} mb={2}>
@@ -250,7 +273,8 @@ function EventPublicInner() {
                   {cagnotte.message}
                 </Typography>
               )}
-              <CagnotteContenu id={id} cagnotte={cagnotte} couleur={primaire} />
+              <CagnotteContenu id={id} cagnotte={cagnotte} couleur={primaire}
+                source={source} messageDemo={demo?.messageCagnotte} />
             </Carte>
           )}
 
@@ -261,7 +285,7 @@ function EventPublicInner() {
               <ImageList cols={3} gap={6} sx={{ mt: 1, mb: 0 }}>
                 {photos.slice(0, 12).map((p) => (
                   <ImageListItem key={p}>
-                    <img src={galerieImageUrl(id, p)} alt="" loading="lazy"
+                    <img src={source.galerieImageUrl(id, p)} alt="" loading="lazy"
                       style={{ borderRadius: 8, aspectRatio: "1", objectFit: "cover" }} />
                   </ImageListItem>
                 ))}
@@ -289,7 +313,7 @@ function EventPublicInner() {
   );
 }
 
-function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
+function RsvpInline({ id, code, invite, erreur, ev, couleur, source }) {
   const { t } = useT();
   const [reponse, setReponse] = useState("");
   const [nb, setNb] = useState(0);
@@ -316,7 +340,7 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
     if (!reponse) return;
     setCharge(true); setErr("");
     try {
-      const r = await rsvpRepondre(id, code, { reponse, nb, message, extra });
+      const r = await source.rsvpRepondre(id, code, { reponse, nb, message, extra });
       setTable(r?.table || null);
       setEnvoye(true);
     } catch (e) { setErr(e.message); } finally { setCharge(false); }
@@ -342,16 +366,16 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
         )}
         {reponse === "present" && (
           <Stack spacing={1.5} alignItems="center">
-            <Box component="img" src={publicInviteApercuUrl(id, code)} alt="Votre invitation"
+            <Box component="img" src={source.publicInviteApercuUrl(id, code)} alt="Votre invitation"
               onError={(e) => { e.target.style.display = "none"; }}
               sx={{ maxWidth: 260, width: "100%", borderRadius: 2, border: "1px solid #eee" }} />
             <Stack direction="row" spacing={1} flexWrap="wrap" justifyContent="center" useFlexGap>
               <Button size="small" variant="outlined"
-                onClick={() => window.open(publicInviteApercuUrl(id, code), "_blank")}>
+                onClick={() => window.open(source.publicInviteApercuUrl(id, code), "_blank")}>
                 {t("rsvp.viewInvitation")}
               </Button>
               <Button size="small" variant="contained"
-                component="a" href={publicInviteApercuUrl(id, code)}
+                component="a" href={source.publicInviteApercuUrl(id, code)}
                 download={`invitation_${code}.png`}
                 sx={{ bgcolor: couleur, "&:hover": { bgcolor: couleur, filter: "brightness(0.92)" } }}>
                 {t("rsvp.download")}
@@ -412,13 +436,14 @@ function RsvpInline({ id, code, invite, erreur, ev, couleur }) {
   );
 }
 
-function CagnotteContenu({ id, cagnotte, couleur }) {
+function CagnotteContenu({ id, cagnotte, couleur, source, messageDemo }) {
   const { t } = useT();
   const [donateur, setDonateur] = useState("");
   const [montant, setMontant] = useState("");
   const [message, setMessage] = useState("");
   const [envoi, setEnvoi] = useState(false);
   const [err, setErr] = useState("");
+  const [info, setInfo] = useState("");
 
   const fmt = (n) => `${Math.round(n).toLocaleString("fr-FR")} ${cagnotte.devise}`;
   const pct = cagnotte.objectif > 0
@@ -435,18 +460,21 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
     if (!m) { setDecompte(null); return undefined; }
     // On laisse le temps de finir de taper avant d'interroger le serveur.
     const t0 = setTimeout(() => {
-      cagnotteDecompte(id, m).then(setDecompte).catch(() => setDecompte(null));
+      source.cagnotteDecompte(id, m).then(setDecompte).catch(() => setDecompte(null));
     }, 350);
     return () => clearTimeout(t0);
-  }, [id, montant]);
+  }, [id, montant, source]);
 
   const contribuer = async () => {
     const m = parseFloat(montant || "0");
     if (!m || m < minimum) { setErr(t("cagnotte.minError", { min: minimum, devise: cagnotte.devise })); return; }
-    setEnvoi(true); setErr("");
+    setEnvoi(true); setErr(""); setInfo("");
     try {
-      const r = await cagnotteContribuer(id, { donateur, montant: m, message });
+      const r = await source.cagnotteContribuer(id, { donateur, montant: m, message });
       if (r.url_paiement) window.location.href = r.url_paiement;
+      // Démonstration : aucun paiement. On le dit, et le bouton se libère
+      // (sans cela il resterait figé sur « Redirection… »).
+      else { setInfo(messageDemo || ""); setEnvoi(false); }
     } catch (e) { setErr(e.message); setEnvoi(false); }
   };
 
@@ -472,6 +500,7 @@ function CagnotteContenu({ id, cagnotte, couleur }) {
       </Typography>
 
       {err && <Alert severity="error" sx={{ my: 1 }}>{err}</Alert>}
+      {info && <Alert severity="info" sx={{ my: 1 }}>{info}</Alert>}
 
       <Stack spacing={1.5} mt={2}>
         <TextField size="small" label={t("cagnotte.name")} value={donateur}
@@ -547,7 +576,7 @@ function Titre({ children, icon, couleur }) {
   return (
     <Stack direction="row" spacing={1} alignItems="center">
       {icon && <Box sx={{ color: couleur, display: "flex" }}>{icon}</Box>}
-      <Typography variant="h6" sx={{ fontFamily: "'Playfair Display', serif", fontWeight: 700 }}>
+      <Typography variant="h6" sx={{ fontFamily: POLICE_TITRES, fontWeight: 700 }}>
         {children}
       </Typography>
     </Stack>

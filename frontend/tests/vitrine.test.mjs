@@ -58,3 +58,95 @@ test("liste de contrôle de la bascule (informatif)", () => {
   console.log(`# promesses restant à livrer avant la bascule : ${restantes.length}`);
   assert.ok(Array.isArray(restantes));
 });
+
+// --- L'invitation de démonstration (lot 4·c) --------------------------------
+import { creerSourceDemo } from "../src/vitrine/sourceDemo.js";
+
+const PAQUET = {
+  langue: "fr",
+  evenement: { id: "demo", titre: "Awa & Kofi", cagnotte_active: true },
+  invite: { prenom: "Camille", code: "DEMO", rsvp_reponse: "", table: null },
+  questions: [{ id: "menu", type: "choix", options: ["Poisson"] }],
+  table: "Table Jasmin",
+  cagnotte: { titre: "Voyage", contributions: [] },
+};
+const sourceDemo = () => creerSourceDemo(PAQUET, {
+  decompte: async () => ({ paye: 1 }), carteUrl: "/api/demo/carte.png?langue=fr",
+});
+
+test("la source de démo offre chaque méthode que la page invité appelle", () => {
+  const page = readFileSync(racine("frontend/src/pages/EventPublic.jsx"), "utf8");
+  const appelees = new Set([...page.matchAll(/source\.(\w+)\(/g)].map((m) => m[1]));
+  assert.ok(appelees.size >= 8, "la page n'appelle plus sa source ?");
+  const s = sourceDemo();
+  for (const m of appelees) assert.equal(typeof s[m], "function", `démo : ${m} manquante`);
+});
+
+test("la démo n'importe aucune route d'écriture de l'API", () => {
+  for (const f of ["frontend/src/vitrine/sourceDemo.js", "frontend/src/vitrine/Demo.jsx"]) {
+    const src = readFileSync(racine(f), "utf8");
+    for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"[^"]*api\/client"/g)) {
+      for (const nom of m[1].split(",").map((x) => x.trim()).filter(Boolean)) {
+        assert.match(nom, /^demo[A-Z]/, `${f} importe ${nom} de l'API`);
+      }
+    }
+  }
+});
+
+test("démo : la table n'est révélée qu'à qui vient, et la réponse est retenue", async () => {
+  const s = sourceDemo();
+  assert.equal((await s.rsvpRepondre("demo", "DEMO", { reponse: "absent" })).table, null);
+  assert.equal((await s.rsvpRepondre("demo", "DEMO", { reponse: "present", nb: 1 })).table, "Table Jasmin");
+  const info = await s.rsvpInfo("demo", "DEMO");
+  assert.equal(info.invite.rsvp_reponse, "present");
+  assert.equal(info.invite.prenom, "Camille");
+  assert.deepEqual(info.evenement.questions_rsvp, PAQUET.questions);
+});
+
+test("démo : la cagnotte ne mène à aucun paiement", async () => {
+  const r = await sourceDemo().cagnotteContribuer("demo", { montant: 50 });
+  assert.equal(r.url_paiement, undefined);
+  assert.equal(r.demo, true);
+});
+
+test("aucun module ne diffère d'un voisin que par la casse ou l'extension", async () => {
+  // Défaut du 2026-11-09 : vitrine/Demo.jsx et vitrine/demo.js cohabitaient.
+  // Sous Windows (et macOS), `import("../vitrine/Demo")` ouvrait demo.js :
+  // la page plantait, alors que tous les tests passaient. Sous Linux, ce
+  // serait l'inverse — un comportement qui dépend de la machine.
+  const { readdirSync, statSync } = await import("node:fs");
+  const { join, extname, basename } = await import("node:path");
+  const parcourir = (d) => {
+    const vus = new Map();
+    for (const n of readdirSync(d)) {
+      const p = join(d, n);
+      if (statSync(p).isDirectory()) { parcourir(p); continue; }
+      if (![".js", ".jsx", ".mjs"].includes(extname(n))) continue;
+      const cle = basename(n, extname(n)).toLowerCase();
+      assert.ok(!vus.has(cle), `${d} : ${vus.get(cle)} et ${n} se confondent`);
+      vus.set(cle, n);
+    }
+  };
+  parcourir(racine("frontend/src"));
+});
+
+// --- La date lue par l'invité ---------------------------------------------
+import { formaterDateFete } from "../src/utils/dateFete.js";
+
+test("la date d'une fête se lit en toutes lettres, le bon jour, partout", () => {
+  // Un téléphone à Toronto (UTC-4) : formatée dans SON fuseau, la date de
+  // minuit UTC reculerait d'un jour. Node relit TZ à chaud.
+  const tz = process.env.TZ;
+  process.env.TZ = "America/Toronto";
+  try {
+    assert.equal(formaterDateFete("2027-04-10", "fr"), "samedi 10 avril 2027");
+  } finally {
+    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+  }
+  assert.match(formaterDateFete("2027-04-10", "en"), /Saturday, April 10, 2027/);
+  assert.match(formaterDateFete("2027-04-10", "es"), /sábado, 10 de abril de 2027/);
+  // Une date illisible n'est jamais remplacée par « Invalid Date ».
+  assert.equal(formaterDateFete("2027-02-31", "fr"), "2027-02-31");
+  assert.equal(formaterDateFete("bientôt", "fr"), "bientôt");
+  assert.equal(formaterDateFete("", "fr"), "");
+});

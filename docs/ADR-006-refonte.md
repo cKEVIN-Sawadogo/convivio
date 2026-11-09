@@ -454,3 +454,58 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
   « Devenir artisan » (/artisans/devenir) et le vrai moteur dans l'essai
   (4·b à 4·d) ; l'inscription ne pré-remplit pas encore les prénoms reçus ; la
   scène 3D Lantern River.
+
+**2026-11-09 — lot 4·c : l'invitation de démonstration (/demo).**
+
+- **Le choix** : pas de copie de la page invité, ni de fausse fête en base.
+  `/demo` affiche LA page invité (`pages/EventPublic.jsx`), à qui l'on passe
+  une source de données en mémoire (`vitrine/sourceDemo.js`) au lieu de l'API.
+  Une copie dériverait ; un événement « démo » en base serait une cible (des
+  inconnus y répondraient, y verseraient de l'argent, en liraient les réponses).
+- Serveur (`backend/demo.py`, trois routes de LECTURE `/api/demo`,
+  `/api/demo/carte.png`, `/api/demo/decompte`) : un seul contenu pour la page
+  et la carte, en fr, en, es (anglais pour les autres langues). La fête tombe
+  toujours un samedi environ cinq mois plus tard, pour que le compte à rebours
+  ne meure jamais. La carte d'entrée sort du vrai moteur
+  (`invitations.generer_images`). Son QR est signé avec une clé qu'aucune fête
+  ne peut avoir : le scanner d'une vraie fête le refuse. Elle est rendue une
+  fois par langue et par jour (cache). Le décompte de la cagnotte est le vrai
+  `frais.decompte` : la démo ne fait pas croire qu'un don est sans frais.
+- Le visiteur reçoit l'invitation d'Awa & Kofi adressée à Camille. Il répond,
+  choisit son menu et voit sa table (seulement s'il vient, comme en vrai). Il
+  télécharge sa carte et tape un montant (il voit les frais réels). Au clic sur
+  « Contribuer », un message dit qu'aucun paiement n'a lieu. Un bandeau de nuit
+  annonce la démonstration et propose « Créer la mienne ».
+- **Défauts trouvés en la construisant, et corrigés pour TOUS les invités** :
+  1. `GET /api/public/evenement` n'envoyait pas `heure_reception` : la page
+     savait l'afficher, ne la recevait jamais ;
+  2. les phrases d'accueil françaises des cartes s'imprimaient sans accents
+     (« Vous etes convie a ») ; elles portent leurs accents (« Vous êtes
+     conviés à ») ;
+  3. la page invité affichait la date brute (« 2027-04-10 ») ; elle s'écrit
+     en toutes lettres dans la langue de l'invité (`utils/dateFete.js`,
+     formatée en UTC : à Toronto elle aurait reculé d'un jour) ;
+  4. le bandeau de la page invité se peignait PAR-DESSUS la première carte et
+     en coupait le haut (chevauchement de bordure) ; les cartes ont leur plan.
+- **Défaut de l'outillage** : `vitrine/Demo.jsx` et `vitrine/demo.js` se
+  confondaient sous Windows ; la page plantait alors que tous les tests
+  passaient. Source renommée `sourceDemo.js`. Un test interdit désormais deux
+  modules qui ne diffèrent que par la casse.
+- **Vérifié** : `pytest` 1569 (dont `test_demo.py`, 10), `npm test` 160, build
+  (chunk de la démo : 1,45 Ko compressé) ; 14 mutations, toutes tombent
+  (méthode manquante, import d'une route d'écriture, table révélée à un absent,
+  lien de paiement, date en fuseau local, « Invalid Date », clé de démo
+  hexadécimale, `heure_reception` retirée, cache retiré, date passée, décompte
+  sans frais, accents retirés, champ en trop, modules confondus). Dans Chrome
+  (390 px et 1 440 px), parcours complet : « Oui, je viens », menu Végétarien,
+  envoi, Table Jasmin, carte chargée, montant 50 → décompte 52 CAD, message de
+  démonstration. Aucune erreur JavaScript, aucune écriture vers l'API (seuls
+  les pré-vols CORS du développement local).
+- **Pas vérifié** : la carte de démonstration rendue dans l'image Docker de
+  production (vue en local avec les polices DejaVu de matplotlib, Windows
+  n'ayant pas DejaVu) — `scripts/fumee.sh` le vérifie désormais après
+  chaque déploiement ; la démo en arabe ou en chinois (elle sert l'anglais,
+  par choix).
+- **Limite assumée** : la carte de la démo sort du moteur historique (Pillow),
+  le seul qui n'exige pas le service de rendu. Quand le vrai moteur arrivera
+  dans l'essai (4·b), la démo prendra un modèle du studio.

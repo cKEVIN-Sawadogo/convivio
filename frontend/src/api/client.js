@@ -573,6 +573,19 @@ export function souscrireAbonnement(periode) {
   return req("POST", "/api/abonnement/souscrire", { periode });
 }
 
+// --- L'invitation de démonstration (ADR-006 lot 4·c ; backend/demo.py) ---
+// Trois LECTURES. La démo n'a aucune route d'écriture : les réponses du
+// visiteur restent dans son navigateur (vitrine/sourceDemo.js).
+export function demoPaquet(langue) {
+  return reqPublic("GET", `/api/demo?langue=${encodeURIComponent(langue || "")}`);
+}
+export function demoDecompte(langue, montant) {
+  return reqPublic("GET", `/api/demo/decompte?langue=${encodeURIComponent(langue || "")}&montant=${encodeURIComponent(montant)}`);
+}
+export function demoCarteUrl(langue) {
+  return `${BASE}/api/demo/carte.png?langue=${encodeURIComponent(langue || "")}`;
+}
+
 // --- Cagnotte ---
 export function cagnottePublique(eventId) {
   return req("GET", `/api/cagnotte/${eventId}`);

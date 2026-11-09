@@ -26,6 +26,7 @@ const Compte = lazy(importeurs.Compte);
 const Confidentialite = lazy(importeurs.Confidentialite);
 const Conditions = lazy(importeurs.Conditions);
 const Landing = lazy(importeurs.Landing);
+const Demo = lazy(importeurs.Demo);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
 const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
@@ -70,6 +71,7 @@ export default function App() {
         <Route path="/paiement/retour" element={<PaiementRetour />} />
         <Route path="/rsvp/:id/:code" element={<Rsvp />} />
         <Route path="/galerie/:id" element={<Galerie />} />
+        <Route path="/demo" element={<Demo />} />
         <Route path="/e/:id" element={<EventPublic />} />
         <Route path="/e/:id/:code" element={<EventPublic />} />
         <Route path="/confidentialite" element={<Confidentialite />} />

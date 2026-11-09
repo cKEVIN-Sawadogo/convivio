@@ -55,3 +55,13 @@ test("le favicon de l'application est le monogramme", () => {
   assert.ok(decodeURIComponent(icone[1]).includes(MONOGRAMME.arc.toLowerCase()), "favicon : monogramme absent");
   assert.ok(!html.includes("playfair"), "index.html charge encore l'ancienne police");
 });
+
+test("l'accueil reprend les couleurs de la marque et des univers", () => {
+  const css = lire("frontend/src/vitrine/accueil.css");
+  for (const cle of ["fond", "fond_2", "texte", "texte_doux", "champagne", "champagne_clair"]) {
+    assert.ok(css.includes(JETONS.nuit[cle]), `accueil.css : nuit.${cle} absent`);
+  }
+  for (const [u, v] of Object.entries(JETONS.univers)) {
+    assert.ok(css.includes(v), `accueil.css : univers ${u} absent`);
+  }
+});

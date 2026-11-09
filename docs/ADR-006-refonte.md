@@ -209,6 +209,16 @@ Décisions de Christian (2026-11-08) :
   neutralisé (enseignes de Hội An retirées) ; « version simple » toujours
   accessible.
 
+## 8. Le registre des promesses
+
+Décision de Christian (2026-11-09) : la refonte code TOUTES les fonctions que
+montrent les maquettes. La vitrine peut donc décrire le produit complet. Pour
+qu'elle ne mente jamais à un client : `frontend/src/vitrine/promesses.js`
+relie chaque fonction promise à son état (« livree » avec une preuve dans le
+code, ou « a_construire » avec son lot). **La bascule (lot 9) n'a lieu que
+lorsque ce registre ne contient plus aucune promesse à construire.**
+`tests/vitrine.test.mjs` vérifie les preuves et affiche ce qui reste.
+
 ## 4. Le plan, un lot à la fois
 
 | Lot | Contenu |
@@ -420,3 +430,27 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
   elles sont refaites au lot 4 d'après la toile. Les habillages de CARTES
   (`marque.jsx`, `modeles/habillages.json`) ne sont pas la marque et ne changent pas.
 - **Non vérifié** : le rendu d'un courriel dans Gmail et Outlook réels.
+
+**2026-11-09 — lot 4·a : l'accueil.**
+
+- Relecture des 12 écrans de vitrine de la toile ; écarts entre maquettes et
+  code relevés et soumis à Christian (envoi courriel/SMS/papier, relances
+  automatiques, programme par invité, mode surprise, parrains, direct, rôles
+  d'équipe, invités de marque, hébergement, facture d'entreprise, artisans…).
+  Sa décision : tout sera codé → registre des promesses (§8).
+- `frontend/src/vitrine/` : `Accueil.jsx` (remplace l'ancienne page d'accueil
+  pour les visiteurs ; `pages/Landing.jsx` reste le temps de vérifier qu'aucune
+  fonction ne s'est perdue), `accueil.css`, `textes.js` (fr, en, es ; les autres
+  langues affichent l'anglais), `promesses.js`. L'essai met à jour une carte en
+  direct (prénoms, date, univers) ; « Garder ma carte » emporte ces valeurs vers
+  l'inscription. Tarifs lus depuis l'API ; formulaire de contact conservé,
+  repeint en nuit (`SectionContact` accepte une palette).
+- **Défaut trouvé à l'écran et corrigé** : le texte des boutons dorés était
+  repeint en ivoire par une règle de liens plus spécifique — illisible.
+- **Vérifié** : `npm test` 154 (dont vitrine et identité de l'accueil), build ;
+  vu dans Chrome à 1 440 px et 390 px, essai changé en « Anniversaire » avec
+  d'autres prénoms ; pas de débordement horizontal ; aucune erreur JavaScript.
+- **Pas encore** : le lien « Recevoir une invitation de démonstration » (/demo),
+  « Devenir artisan » (/artisans/devenir) et le vrai moteur dans l'essai
+  (4·b à 4·d) ; l'inscription ne pré-remplit pas encore les prénoms reçus ; la
+  scène 3D Lantern River.

@@ -28,9 +28,12 @@ import { PALETTES, TitreSection, boutonFilet } from "./marque";
 // « Or sur ivoire » — la palette de la papeterie de mariage, celle qu'on
 // reconnaît sans la nommer. La section qui invite à parler est la plus chaude
 // de la page : c'est un choix, pas un hasard.
-const PAL = PALETTES.or_ivoire;
+const PAL_DEFAUT = PALETTES.or_ivoire;
 
-export default function SectionContact({ t }) {
+// `palette` : l'accueil de nuit (ADR-006, lot 4) la passe en couleurs de nuit ;
+// sans elle, la section garde son papier ivoire d'origine.
+export default function SectionContact({ t, palette }) {
+  const PAL = palette || PAL_DEFAUT;
   const [f, setF] = useState({ nom: "", email: "", motif: "question", sujet: "", message: "", site: "" });
   const [envoi, setEnvoi] = useState(false);
   const [fait, setFait] = useState(false);

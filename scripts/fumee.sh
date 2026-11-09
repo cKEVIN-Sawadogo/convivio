@@ -39,6 +39,10 @@ for arg in "$@"; do
 done
 [ -n "$BASE" ] || { echo "Usage : $0 https://domaine [--parcours-complet] [--cert-local]"; exit 2; }
 BASE="${BASE%/}"
+# Un point final (« https://conviviotech.com. », faute de frappe vue le
+# 2026-11-08) change le nom envoyé au serveur : Caddy ne reconnaît plus le
+# site, le TLS échoue, et le script annonçait « l'API ne répond pas ».
+BASE="${BASE%.}"
 
 OK=0; KO=0
 vert()  { printf '  \033[32m✓\033[0m %s\n' "$*"; OK=$((OK+1)); }

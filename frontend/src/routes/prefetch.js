@@ -29,7 +29,9 @@ export const importeurs = {
   Compte: () => import("../pages/Compte"),
   Confidentialite: () => import("../pages/Confidentialite"),
   Conditions: () => import("../pages/Conditions"),
-  Landing: () => import("../pages/Landing"),
+  // L'accueil refait (ADR-006, lot 4) ; l'ancien pages/Landing.jsx reste le
+  // temps de vérifier qu'aucune fonction ne s'est perdue, puis il partira.
+  Landing: () => import("../vitrine/Accueil"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
   Livraison: () => import("../pages/Livraison"),
   ATonTour: () => import("../pages/ATonTour"),

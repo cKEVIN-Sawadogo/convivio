@@ -1928,6 +1928,22 @@ def create_app():
             "taux_reponse": ((confirmes + absents) / total) if total else 0,
         })
 
+    @app.get("/api/evenements/<evenement_id>/tableau-de-bord")
+    @sec.tenant_required
+    def tableau_de_bord(evenement_id):
+        # ADR-006, lot 6·a : la première page de l'espace de la fête. Le calcul
+        # vit dans tableau_bord.py (fonction pure, testée) ; ici on ne fait que
+        # lire. Après la purge RGPD, les invités n'existent plus : le résumé
+        # le dit (`donnees_purgees`) au lieu d'afficher des zéros trompeurs.
+        import tableau_bord
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        nb_tables = s.scalar(select(func.count()).select_from(Table)
+                             .where(Table.evenement_id == evenement_id)) or 0
+        cles = s.scalar(select(func.count()).select_from(ClePorte).where(
+            ClePorte.evenement_id == evenement_id, ClePorte.revoquee_le.is_(None))) or 0
+        return jsonify(tableau_bord.resume(g.evenement, invs, nb_tables, cles))
+
     @app.get("/api/evenements/<evenement_id>/export-invites.csv")
     @sec.tenant_required
     def export_invites_csv(evenement_id):

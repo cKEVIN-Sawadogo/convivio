@@ -509,3 +509,58 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
 - **Limite assumée** : la carte de la démo sort du moteur historique (Pillow),
   le seul qui n'exige pas le service de rendu. Quand le vrai moteur arrivera
   dans l'essai (4·b), la démo prendra un modèle du studio.
+
+**2026-11-09 — lot 6·a : l'espace de la fête (menu latéral et tableau de bord).**
+
+- **Ordre des lots** : décision de Christian le 2026-11-09 — l'organisateur
+  (lot 6) puis l'invité (lot 7) avant la fin de la vitrine (4·b, 4·d…).
+  Christian vérifie à la fin ; je teste moi-même chaque lot et je le commite
+  en local, sans pousser ni déployer.
+- `/evenements/:id[/:section]` ouvre `organisateur/EspaceFete.jsx` d'après
+  les maquettes « Organisateur » de la toile. Un menu latéral de nuit
+  (monogramme, la fête, neuf sections) et le contenu sur l'ivoire. Sur
+  téléphone, le menu passe en haut et les sections défilent sur une ligne.
+  Le contenu reste en jour même en mode nuit (thème clair imposé aux
+  panneaux), parce qu'une page ne mélange pas les deux mondes.
+- **Rien ne se perd** : les treize onglets de `pages/EventDetail.jsx` sont
+  déplacés, pas réécrits, dans `organisateur/panneauxFete.jsx`.
+  `organisateur/sections.js` dit quelle section affiche quels panneaux ;
+  `tests/organisateur.test.mjs` vérifie que chaque ancien panneau a une
+  section et que la section l'affiche vraiment. Chaque section sera refaite
+  d'après sa maquette dans les lots suivants (6·b invités, 6·c plan de table,
+  6·d messages, 6·e création en 4 étapes).
+- **Tableau de bord** (`organisateur/TableauDeBord.jsx`) : réponses
+  (acceptées, sans réponse, déclinées, places, mots laissés), « À faire »,
+  « En direct » et « Pour le traiteur ». Tout est calculé par une seule
+  fonction serveur pure (`backend/tableau_bord.py`, route
+  `GET /api/evenements/<id>/tableau-de-bord`).
+  - Le traiteur compte UNE réponse par invitation, et le libellé le dit.
+  - Une réponse dont l'option a été renommée est comptée à part, pas perdue.
+  - Une bénédiction masquée par les mariés ne ressort pas.
+- **Écarts voulus avec la maquette** : pas de « relance prévue le… », de
+  « date limite » ni d'« envoyer au traiteur ». Ces fonctions n'existent pas
+  encore (promesses du lot 6) ; on télécharge la liste à la place. Afficher
+  une relance qui ne partira pas ferait attendre l'organisateur pour rien.
+- **Défauts trouvés et corrigés** :
+  1. au paiement, Prestige portait encore un badge « Recommandé » et un
+     bouton plein, contraires à la décision « aucune formule mise en avant » ;
+     retirés ;
+  2. l'heure des réponses : SQLite rend des dates sans fuseau, que le
+     navigateur lit comme une heure locale (« dans 5 heures » à Montréal).
+     Le serveur les dit désormais en UTC ;
+  3. le singulier : « 1 ont laissé un mot ». Une clé peut maintenant avoir
+     une forme `<clé>.un`, choisie par `Intl.PluralRules`
+     (`i18n/pluriel.js`).
+- **Vérifié** :
+  - `pytest` 1578, dont `test_tableau_bord.py` (9) ; `npm test` 167 ; build ;
+  - 11 mutations, toutes tombent : personnes à placer comptées en lignes,
+    bénédiction masquée affichée, réponses orphelines perdues, fuseau retiré,
+    traiteur comptant les absents, route sans contrôle du compte, panneau
+    sans section, section qui n'affiche pas son panneau, tâche sans section,
+    singulier ignoré, adresse changée ;
+  - dans Chrome à 1 440 px et 390 px, sur une fête semée (10 invités,
+    5 réponses) : les neuf sections s'ouvrent, l'entrée active est marquée,
+    aucun débordement horizontal, aucune erreur JavaScript.
+- **Pas vérifié** : les sections en arabe (sens de lecture droite à gauche
+  du menu) ; les panneaux déplacés n'ont été que survolés, sans refaire leurs
+  parcours.

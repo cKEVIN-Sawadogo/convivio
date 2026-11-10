@@ -22,6 +22,7 @@ import { es } from "./locales/es";
 import { pt } from "./locales/pt";
 import { ar } from "./locales/ar";
 import { zh } from "./locales/zh";
+import { cleSelonNombre } from "./pluriel.js";
 
 export const LANGUES = [
   { code: "fr", nom: "Français", dir: "ltr" },
@@ -71,6 +72,7 @@ export function I18nProvider({ children }) {
 
   const t = useCallback((cle, vars) => {
     const d = DICTS[langue] || DICTS.fr;
+    cle = cleSelonNombre(d, cle, vars, langue);
     let s = (d && d[cle] != null) ? d[cle] : (DICTS.fr[cle] != null ? DICTS.fr[cle] : cle);
     if (vars) for (const k in vars) s = s.split(`{${k}}`).join(String(vars[k]));
     return s;

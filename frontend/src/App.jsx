@@ -15,7 +15,7 @@ const ForgotPassword = lazy(importeurs.ForgotPassword);
 const ResetPassword = lazy(importeurs.ResetPassword);
 const Dashboard = lazy(importeurs.Dashboard);
 const EventCreate = lazy(importeurs.EventCreate);
-const EventDetail = lazy(importeurs.EventDetail);
+const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
 const Rsvp = lazy(importeurs.Rsvp);
@@ -111,6 +111,12 @@ export default function App() {
             </Protected>
           }
         />
+        {/* L'espace de la fête (ADR-006, lot 6·a) : hors du Layout, il a son
+            propre menu latéral. Les routes fixes (/scanner, /studio, /nouveau)
+            l'emportent sur `:section` : React Router classe le statique avant
+            le dynamique. */}
+        <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />
+        <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* Racine : landing pour les visiteurs, tableau de bord pour les connectés */}
         <Route path="/" element={<Racine />}>
           <Route index element={<Dashboard />} />
@@ -123,7 +129,6 @@ export default function App() {
           }
         >
           <Route path="/evenements/nouveau" element={<EventCreate />} />
-          <Route path="/evenements/:id" element={<EventDetail />} />
           <Route path="/compte" element={<Compte />} />
         </Route>
         <Route path="*" element={<NotFound />} />

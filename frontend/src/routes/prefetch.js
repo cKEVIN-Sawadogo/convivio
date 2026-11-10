@@ -19,7 +19,8 @@ export const importeurs = {
   ResetPassword: () => import("../pages/ResetPassword"),
   Dashboard: () => import("../pages/Dashboard"),
   EventCreate: () => import("../pages/EventCreate"),
-  EventDetail: () => import("../pages/EventDetail"),
+  // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
+  EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),
   PaiementRetour: () => import("../pages/PaiementRetour"),
   Rsvp: () => import("../pages/Rsvp"),
@@ -72,7 +73,7 @@ const ROUTES = [
   [/^\/evenements\/[^/]+\/scanner/, "Scanner"],
   [/^\/evenements\/[^/]+\/studio/, "Studio"],
   [/^\/evenements\/nouveau/, "EventCreate"],
-  [/^\/evenements\//, "EventDetail"],
+  [/^\/evenements\//, "EspaceFete"],
   [/^\/compte/, "Compte"],
   [/^\/console/, "Console"],
   [/^\/$/, "Dashboard"],

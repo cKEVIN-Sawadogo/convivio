@@ -1,44 +1,34 @@
-import { useEffect, useState, useCallback } from "react";
-import { useParams, useNavigate } from "react-router-dom";
+// LES PANNEAUX DE L'ESPACE DE LA FÊTE (ADR-006, lot 6·a).
+//
+// Ils vivaient dans pages/EventDetail.jsx, rangés en treize onglets. L'espace
+// de la fête (organisateur/EspaceFete.jsx) les répartit désormais en sections
+// d'un menu latéral (organisateur/sections.js). Leur contenu n'a pas changé à
+// ce lot : on déplace sans réécrire, pour qu'aucune fonction ne se perde ;
+// chaque section sera refaite d'après sa maquette dans les lots suivants.
+import { useEffect, useState } from "react";
 import {
-  Box, Paper, Tabs, Tab, Typography, Button, Grid, TextField, Alert,
+  Box, Typography, Button, Grid, TextField, Alert,
   Stack, Chip, Table, TableHead, TableRow, TableCell, TableBody, Dialog,
   DialogTitle, DialogContent, DialogActions, CircularProgress, LinearProgress,
-  Card, CardContent, MenuItem, IconButton, Tooltip, Divider,
+  Card, CardContent, MenuItem, IconButton, Divider,
 } from "@mui/material";
-import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import AddIcon from "@mui/icons-material/Add";
-import QrCodeScannerIcon from "@mui/icons-material/QrCodeScanner";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutline";
 import CheckIcon from "@mui/icons-material/Check";
-import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import RadioButtonUncheckedIcon from "@mui/icons-material/RadioButtonUnchecked";
-import CloseIcon from "@mui/icons-material/Close";
 import DownloadIcon from "@mui/icons-material/Download";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import dayjs from "dayjs";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
-import ShareIcon from "@mui/icons-material/Share";
-import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
 import { api, supprimerInvite, exporterInvitesCsv, telechargerRapportPdf, fetchImageObjectURL, listerRelances, cagnotteSuivi } from "../api/client";
 import { useToast } from "../components/Toast";
-import InvitationsTab from "../components/InvitationsTab";
 import PhotoUpload from "../components/PhotoUpload";
 import ImportInvites from "../components/ImportInvites";
 import ReprendreInvites from "../components/ReprendreInvites";
 import AnimatedNumber from "../components/AnimatedNumber";
 import LieuPicker from "../components/LieuPicker";
 import { grilleTarifaire, formaterPrix, plan as planDe } from "../tarifs";
-import GaleriePanel from "../components/GaleriePanel";
-import BenedictionsPanel from "../components/BenedictionsPanel";
-import CotesPanel from "../components/CotesPanel";
-import TrousseauPanel from "../components/TrousseauPanel";
-import DonsPanel from "../components/DonsPanel";
-import LivraisonPanel from "../components/LivraisonPanel";
-import PlanTable from "../components/PlanTable";
-import { SkeletonDetail } from "../components/Loaders";
 import BoutonCopier from "../components/BoutonCopier";
 import { useT } from "../i18n";
 
@@ -53,143 +43,7 @@ import { useT } from "../i18n";
 // Du code mort qui affirme un prix est pire que du code mort tout court : on
 // le recopie un jour en croyant qu'il fait autorité.
 
-export default function EventDetail() {
-  const { t } = useT();
-  const planLabel = (p) => ({ gratuit: "dash.planGratuit", essentiel: "dash.planEssentiel",
-    prestige: "dash.planPrestige" }[p] ? t({ gratuit: "dash.planGratuit", essentiel: "dash.planEssentiel",
-    prestige: "dash.planPrestige" }[p]) : (p ? p.charAt(0).toUpperCase() + p.slice(1) : ""));
-  const { id } = useParams();
-  const nav = useNavigate();
-  const [onglet, setOnglet] = useState(0);
-  const [ev, setEv] = useState(null);
-  const [invites, setInvites] = useState([]);
-  const [stats, setStats] = useState(null);
-  const [erreur, setErreur] = useState("");
-  const [charge, setCharge] = useState(true);
-  const [partage, setPartage] = useState(false);
-  const [confirmSuppr, setConfirmSuppr] = useState(false);
-  const [suppression, setSuppression] = useState(false);
-
-  const supprimerEvenement = async () => {
-    setSuppression(true);
-    try {
-      await api.supprimerEvenement(id);
-      nav("/");
-    } catch (e) { setErreur(e.message); setSuppression(false); setConfirmSuppr(false); }
-  };
-
-  const recharger = useCallback(async () => {
-    setCharge(true);
-    try {
-      const [e, inv, st] = await Promise.all([
-        api.voirEvenement(id), api.listerInvites(id), api.statistiques(id),
-      ]);
-      setEv(e); setInvites(inv); setStats(st);
-    } catch (err) {
-      setErreur(err.message);
-    } finally {
-      setCharge(false);
-    }
-  }, [id]);
-
-  useEffect(() => { recharger(); }, [recharger]);
-
-  if (charge && !ev) return <SkeletonDetail />;
-  if (erreur && !ev) return <Alert severity="error">{erreur}</Alert>;
-
-  return (
-    <Box>
-      <Button startIcon={<ArrowBackIcon />} onClick={() => nav("/")} sx={{ mb: 2 }}>
-        {t("create.back")}
-      </Button>
-      <Stack direction="row" spacing={2} alignItems="center" mb={2} flexWrap="wrap">
-        <Typography variant="h4" fontWeight={700}>
-          {ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || t("type.event")}
-        </Typography>
-        <Chip label={planLabel(ev?.plan)}
-          color={ev?.plan === "gratuit" ? "default" : "secondary"} />
-        <Chip label={ev?.statut_paiement === "paye" ? t("dash.paid") : t("dash.unpaid")}
-          color={ev?.statut_paiement === "paye" ? "success" : "warning"} />
-        {ev?.devise && <Chip label={ev.devise} variant="outlined" size="small" />}
-        <Box sx={{ flexGrow: 1 }} />
-        <Button variant="outlined" startIcon={<ShareIcon />} onClick={() => setPartage(true)}>
-          {t("dash.publicPage")}
-        </Button>
-        <Button variant="outlined" startIcon={<QrCodeScannerIcon />}
-          onClick={() => nav(`/evenements/${id}/scanner`)}>
-          {t("ed.scannerMode")}
-        </Button>
-        <Tooltip title={t("ed.deleteEvent")}>
-          <IconButton color="error" aria-label={t("ed.deleteEvent")}
-            onClick={() => setConfirmSuppr(true)}>
-            <DeleteOutlineIcon />
-          </IconButton>
-        </Tooltip>
-      </Stack>
-      <PartageDialog id={id} ev={ev} ouvert={partage} onClose={() => setPartage(false)} />
-
-      <DemarrageChecklist id={id} ev={ev} invites={invites} stats={stats}
-        onAller={setOnglet} onPartager={() => setPartage(true)} />
-
-      <Dialog open={confirmSuppr} onClose={() => !suppression && setConfirmSuppr(false)} maxWidth="xs" fullWidth>
-        <DialogTitle>{t("ed.deleteEventQ")}</DialogTitle>
-        <DialogContent>
-          <Typography>
-            {t("ed.deleteEventBody", { name: ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || t("ed.thisEvent") })}
-          </Typography>
-        </DialogContent>
-        <DialogActions>
-          <Button onClick={() => setConfirmSuppr(false)} disabled={suppression}>{t("ed.cancel")}</Button>
-          <Button color="error" variant="contained" onClick={supprimerEvenement} disabled={suppression}>
-            {suppression ? t("ed.deleting") : t("ed.deletePermanent")}
-          </Button>
-        </DialogActions>
-      </Dialog>
-
-      <Paper variant="outlined">
-        <Tabs value={onglet} onChange={(_, v) => setOnglet(v)} variant="scrollable"
-          scrollButtons="auto" allowScrollButtonsMobile
-          sx={{ borderBottom: 1, borderColor: "divider" }}>
-          <Tab label={t("ed.tabInfo")} />
-          <Tab label={t("ed.tabGuests", { n: invites.length })} />
-          <Tab label={t("ed.tabInvitations")} />
-          <Tab label={t("ed.tabPayment")} />
-          <Tab label={t("ed.tabStats")} />
-          <Tab label={t("ed.tabRsvp")} />
-          <Tab label={t("ed.tabSeating")} />
-          <Tab label={t("ed.tabGallery")} />
-          <Tab label={t("ed.tabBlessings")} />
-          <Tab label={t("ed.tabPagne")} />
-          <Tab label={t("ed.tabKeys")} />
-          <Tab label={t("ed.tabGift")} />
-          <Tab label={t("ed.tabDelivery")} />
-        </Tabs>
-        <Box p={3}>
-          {onglet === 0 && <OngletInfos ev={ev} onSave={recharger} onNext={() => setOnglet(1)} />}
-          {onglet === 1 && <OngletInvites id={id} ev={ev} invites={invites} onChange={recharger} onNext={() => setOnglet(2)} />}
-          {onglet === 2 && <InvitationsTab id={id} ev={ev} invites={invites} onChange={recharger} onNext={() => setOnglet(3)} />}
-          {onglet === 3 && <OngletPaiement id={id} ev={ev} onChange={recharger} onNext={() => setOnglet(4)} />}
-          {onglet === 4 && <OngletStats stats={stats} id={id} ev={ev} />}
-          {onglet === 5 && <OngletRsvp id={id} ev={ev} onChange={recharger} />}
-          {onglet === 6 && <PlanTable id={id} />}
-          {onglet === 7 && <GaleriePanel id={id} ev={ev} onChange={recharger} />}
-          {/* « La parole des absents » : les vœux de ceux qui n'ont pas pu venir. */}
-          {onglet === 8 && <BenedictionsPanel id={id} />}
-          {/* « Aux couleurs des tiens » : l'aso-ebi, groupe par groupe. */}
-          {onglet === 9 && <CotesPanel id={id} />}
-          {/* Le trousseau : confier la porte sans donner un code partagé. */}
-          {onglet === 10 && <TrousseauPanel id={id} />}
-          {/* « À ton tour » : le cadeau des mariés à un proche. */}
-          {onglet === 11 && <DonsPanel id={id} />}
-          {/* La livraison professionnelle : on livre à une salle. */}
-          {onglet === 12 && <LivraisonPanel id={id} />}
-        </Box>
-      </Paper>
-    </Box>
-  );
-}
-
-function OngletRsvp({ id, ev, onChange }) {
+export function OngletRsvp({ id, ev, onChange }) {
   const { t } = useT();
   const toast = useToast();
   const [questions, setQuestions] = useState(ev?.questions_rsvp || []);
@@ -307,7 +161,7 @@ function OngletRsvp({ id, ev, onChange }) {
   );
 }
 
-function CagnotteOrga({ id, ev, onChange }) {
+export function CagnotteOrga({ id, ev, onChange }) {
   const { t } = useT();
   const toast = useToast();
   const [active, setActive] = useState(!!ev?.cagnotte_active);
@@ -431,60 +285,7 @@ function CagnotteOrga({ id, ev, onChange }) {
   );
 }
 
-function DemarrageChecklist({ id, ev, invites, stats, onAller, onPartager }) {
-  const { t } = useT();
-  const cle = `demarrage_masque_${id}`;
-  const [masque, setMasque] = useState(() => localStorage.getItem(cle) === "1");
-
-  const estMariage = (ev?.type || "mariage") === "mariage";
-  const identiteOk = estMariage
-    ? !!(ev?.nom_marie || ev?.nom_mariee)
-    : !!ev?.titre;
-  const etapes = [
-    { fait: identiteOk, label: t("ed.stepIdentity"), onglet: 0 },
-    { fait: !!(ev?.date_ceremonie && ev?.lieu_ceremonie), label: t("ed.stepDatePlace"), onglet: 0 },
-    { fait: (invites?.length || 0) > 0, label: t("ed.stepGuests"), onglet: 1 },
-    { fait: (invites || []).some((i) => i.statut && i.statut !== "en_attente"), label: t("ed.stepGenerate"), onglet: 2 },
-    { fait: (stats?.taux_reponse || 0) > 0, label: t("ed.stepBroadcast"), onglet: null },
-  ];
-  const faits = etapes.filter((e) => e.fait).length;
-  const pct = Math.round((faits / etapes.length) * 100);
-
-  if (masque || faits === etapes.length) return null;
-
-  const masquer = () => { localStorage.setItem(cle, "1"); setMasque(true); };
-
-  return (
-    <Paper variant="outlined" sx={{ p: 2.5, mb: 2, borderColor: "secondary.light",
-      bgcolor: "rgba(37,99,235,0.04)" }}>
-      <Stack direction="row" alignItems="center" mb={1}>
-        <Typography variant="subtitle1" fontWeight={700} sx={{ flexGrow: 1 }}>
-          {t("ed.getStarted", { n: faits, total: etapes.length })}
-        </Typography>
-        <IconButton size="small" onClick={masquer} aria-label={t("ed.hide")}><CloseIcon fontSize="small" /></IconButton>
-      </Stack>
-      <LinearProgress variant="determinate" value={pct} sx={{ height: 8, borderRadius: 4, mb: 1.5 }} />
-      <Stack spacing={0.5}>
-        {etapes.map((e, i) => (
-          <Stack key={i} direction="row" spacing={1} alignItems="center"
-            sx={{ cursor: e.onglet != null ? "pointer" : "default", py: 0.3 }}
-            onClick={() => e.onglet != null ? onAller(e.onglet) : onPartager()}>
-            {e.fait
-              ? <CheckCircleIcon fontSize="small" color="success" />
-              : <RadioButtonUncheckedIcon fontSize="small" color="disabled" />}
-            <Typography variant="body2"
-              sx={{ textDecoration: e.fait ? "line-through" : "none",
-                color: e.fait ? "text.disabled" : "text.primary" }}>
-              {e.label}
-            </Typography>
-          </Stack>
-        ))}
-      </Stack>
-    </Paper>
-  );
-}
-
-function PartageDialog({ id, ev, ouvert, onClose }) {
+export function PartageDialog({ id, ev, ouvert, onClose }) {
   const { t } = useT();
   const toast = useToast();
   const [qr, setQr] = useState("");
@@ -550,7 +351,7 @@ function PartageDialog({ id, ev, ouvert, onClose }) {
   );
 }
 
-function OngletInfos({ ev, onSave, onNext }) {
+export function OngletInfos({ ev, onSave, onNext }) {
   const { t } = useT();
   const toast = useToast();
   const [form, setForm] = useState(ev);
@@ -667,7 +468,7 @@ function OngletInfos({ ev, onSave, onNext }) {
   );
 }
 
-function OngletInvites({ id, ev, invites, onChange, onNext }) {
+export function OngletInvites({ id, ev, invites, onChange, onNext }) {
   const { t } = useT();
   const toast = useToast();
   const [ouvert, setOuvert] = useState(false);
@@ -829,7 +630,7 @@ function OngletInvites({ id, ev, invites, onChange, onNext }) {
   );
 }
 
-function OngletPaiement({ id, ev, onChange, onNext }) {
+export function OngletPaiement({ id, ev, onChange, onNext }) {
   const { t, langue } = useT();
   // La grille tarifaire du serveur. Un seul appel par session, partagé avec
   // la page d'accueil (le module mémorise la promesse).
@@ -882,10 +683,14 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
     return formaterPrix(p.prix[devise], devise, langue);
   };
 
+  // Aucune formule mise en avant, au paiement comme sur la vitrine (décision
+  // de Christian sur la toile, 2026-11-08). Ce panneau gardait un badge
+  // « Recommandé » et un bouton plein sur Prestige : retirés le 2026-11-09
+  // en le déplaçant dans l'espace de la fête.
   const plansI18n = [
-    { id: "essentiel", nom: t("dash.planEssentiel"), reco: false,
+    { id: "essentiel", nom: t("dash.planEssentiel"),
       features: [t("ed.featEss1"), t("ed.featEss2"), t("ed.featEss3"), t("ed.featEss4")] },
-    { id: "prestige", nom: t("dash.planPrestige"), reco: true,
+    { id: "prestige", nom: t("dash.planPrestige"),
       features: [t("ed.featPres1"), t("ed.featPres2"), t("ed.featPres3"), t("ed.featPres4")] },
   ];
 
@@ -900,13 +705,7 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
         {plansI18n.map((p) => (
           <Grid item xs={12} sm={6} md={5} key={p.id}>
             <Card variant="outlined"
-              sx={{ height: "100%", position: "relative",
-                borderColor: p.reco ? "secondary.main" : "divider",
-                borderWidth: p.reco ? 2 : 1 }}>
-              {p.reco && (
-                <Chip size="small" color="secondary" label={t("ed.recommended")}
-                  sx={{ position: "absolute", top: 12, insetInlineEnd: 12 }} />
-              )}
+              sx={{ height: "100%" }}>
               <CardContent>
                 <Typography variant="h6">{p.nom}</Typography>
                 <Typography variant="h4" color="primary.dark" sx={{ my: 1 }}>{prixAffiche(p.id)}</Typography>
@@ -919,7 +718,7 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
                     </Stack>
                   ))}
                 </Stack>
-                <Button fullWidth variant={p.reco ? "contained" : "outlined"}
+                <Button fullWidth variant="outlined"
                   onClick={() => payer(p.id)} disabled={!!charge}>
                   {charge === p.id ? t("ed.redirecting") : t("ed.choosePlan")}
                 </Button>
@@ -944,7 +743,7 @@ function OngletPaiement({ id, ev, onChange, onNext }) {
   );
 }
 
-function OngletStats({ stats, id, ev }) {
+export function OngletStats({ stats, id, ev }) {
   const { t } = useT();
   const toast = useToast();
   if (!stats) return <CircularProgress />;

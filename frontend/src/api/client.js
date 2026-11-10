@@ -125,6 +125,8 @@ export const api = {
     req("PUT", `/api/evenements/${id}/carte`, { document, maj_le }),
   // Stats & paiement
   statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
+  // ADR-006, lot 6·a : la première page de l'espace de la fête (backend/tableau_bord.py).
+  tableauDeBord: (id) => req("GET", `/api/evenements/${id}/tableau-de-bord`),
   payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),
   statutPaiement: (ref) => reqPublic("GET", `/api/paiement/statut/${encodeURIComponent(ref)}`),
 };

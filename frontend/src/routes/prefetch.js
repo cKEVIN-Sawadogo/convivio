@@ -34,6 +34,9 @@ export const importeurs = {
   // L'accueil de la refonte (ADR-007, phase 2). L'ancien vitrine/Accueil.jsx
   // ne sert plus et partira avec le nettoyage de fin de phase.
   Accueil: () => import("../public/Accueil"),
+  LeFil: () => import("../public/LeFil"),
+  CommentCaMarche: () => import("../public/CommentCaMarche"),
+  Tarifs: () => import("../public/Tarifs"),
   // L'invitation de démonstration (lot 4·c) : la vraie page invité, en mémoire.
   Demo: () => import("../vitrine/Demo"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
@@ -81,6 +84,9 @@ const ROUTES = [
   [/^\/console/, "Console"],
   [/^\/mes-fetes/, "Dashboard"],
   [/^\/$/, "Accueil"],
+  [/^\/le-fil/, "LeFil"],
+  [/^\/comment-ca-marche/, "CommentCaMarche"],
+  [/^\/tarifs/, "Tarifs"],
 ];
 
 const _dejaCharges = new Set();

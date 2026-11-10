@@ -42,17 +42,19 @@
 }
 
 /* ---------- Pied de page ---------- */
-.cv-pied { background: var(--nuit-0); color: var(--creme-douce); border-top: 1px solid var(--filet); padding: 40px max(16px, 4vw); font-size: 14px; }
+/* Le pied prend l'ambiance de la page : aucune bande de nuit sous une page
+   ivoire (règle de Christian : pas de changement de couleur brusque). */
+.cv-pied { background: var(--fond); color: var(--texte-doux); border-top: 1px solid var(--filet); padding: 40px max(16px, 4vw); font-size: 14px; }
 .cv-pied__rangee { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; }
 .cv-pied__liens { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
-.cv-page .cv-pied a { color: var(--creme-douce); }
-.cv-page .cv-pied a:hover { color: var(--or-clair); }
+.cv-page .cv-pied a { color: var(--texte-doux); }
+.cv-page .cv-pied a:hover { color: var(--lien-survol); }
 .cv-pied__langues { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .cv-pied__langues button {
-  background: none; border: 0; color: var(--creme-douce); font: inherit; padding: 6px 8px; min-height: var(--zone-tactile);
+  background: none; border: 0; color: var(--texte-doux); font: inherit; padding: 6px 8px; min-height: var(--zone-tactile);
   border-radius: var(--rayon-menu); cursor: pointer;
 }
-.cv-pied__langues button[aria-pressed="true"] { color: var(--or); font-weight: 500; }
+.cv-pied__langues button[aria-pressed="true"] { color: var(--accent-texte); font-weight: 500; }
 
 /* ---------- Espaces à barre latérale (organisateur, artisan, back-office) ---------- */
 .cv-espace { display: flex; align-items: stretch; }

@@ -36,3 +36,31 @@ export function usePrixFormules(langue) {
   }, [langue]);
   return prix;
 }
+
+/** Le nombre d'invités d'une formule : la grille du serveur, ou valeurs.json pour Signature. */
+export function quotaFormule(cle, grille) {
+  if (cle === "signature") {
+    const v = valeur("prix.formules.signature.invites");
+    return v == null || v === "" ? null : Number(v);
+  }
+  const q = (grille?.plans || []).find((p) => p.id === cle)?.quota;
+  return q == null ? null : q;
+}
+
+/** Prix ET quotas des trois formules, dans la devise du visiteur. */
+export function useFormules(langue) {
+  const [etat, setEtat] = useState({ prix: { essentiel: "[PRIX]", signature: "[PRIX]", prestige: "[PRIX]" }, quotas: {} });
+  useEffect(() => {
+    let vivant = true;
+    grilleTarifaire().then((g) => {
+      if (!vivant) return;
+      const devise = deviseDuVisiteur(g);
+      setEtat({
+        prix: Object.fromEntries(FORMULES.map((f) => [f, prixFormule(f, g, devise, langue)])),
+        quotas: Object.fromEntries(FORMULES.map((f) => [f, quotaFormule(f, g)])),
+      });
+    });
+    return () => { vivant = false; };
+  }, [langue]);
+  return etat;
+}

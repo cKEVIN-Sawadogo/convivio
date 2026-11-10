@@ -108,7 +108,7 @@ export function PagePublique({ ambiance = "nuit", actif, entete, connecte, child
       <Evitement />
       {entete === undefined ? <header className="cv-entete-simple"><NavigationPublique ambiance={ambiance} actif={actif} connecte={connecte} /></header> : entete}
       <main id="contenu" tabIndex={-1}>{children}</main>
-      {pied && <div data-ambiance="nuit"><PiedDePage /></div>}
+      {pied && <PiedDePage />}
     </div>
   );
 }

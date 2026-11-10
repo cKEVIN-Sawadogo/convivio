@@ -13,8 +13,11 @@ import communs from "./communs.js";
 import etats from "./etats.js";
 import connexion from "./connexion.js";
 import accueil from "./accueil.js";
+import lefil from "./lefil.js";
+import comment from "./comment.js";
+import tarifs from "./tarifs.js";
 
-export const MODULES = { communs, etats, connexion, accueil };
+export const MODULES = { lefil, comment, communs, etats, connexion, accueil, tarifs };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

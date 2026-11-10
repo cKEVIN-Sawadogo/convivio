@@ -28,6 +28,9 @@ const Compte = lazy(importeurs.Compte);
 const Confidentialite = lazy(importeurs.Confidentialite);
 const Conditions = lazy(importeurs.Conditions);
 const Accueil = lazy(importeurs.Accueil);
+const LeFil = lazy(importeurs.LeFil);
+const CommentCaMarche = lazy(importeurs.CommentCaMarche);
+const Tarifs = lazy(importeurs.Tarifs);
 const Demo = lazy(importeurs.Demo);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
 const Livraison = lazy(importeurs.Livraison);
@@ -139,6 +142,9 @@ export default function App() {
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
         <Route path="/" element={<Accueil />} />
+        <Route path="/le-fil" element={<LeFil />} />
+        <Route path="/comment-ca-marche" element={<CommentCaMarche />} />
+        <Route path="/tarifs" element={<Tarifs />} />
         <Route
           element={
             <Protected>

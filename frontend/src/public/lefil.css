@@ -1,0 +1,55 @@
+/* La vitrine du fil (public/LeFil.jsx). */
+
+.lf-ouverture { padding: clamp(48px, 7vw, 96px) max(16px, 4vw) 72px; background: radial-gradient(40% 60% at 70% 30%, rgba(233, 199, 123, 0.1), rgba(233, 199, 123, 0) 70%), var(--nuit-0); }
+.lf-deux { max-width: 1240px; margin: 0 auto; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: clamp(32px, 6vw, 72px); align-items: center; }
+.lf-colonne { display: flex; flex-direction: column; gap: 20px; }
+.lf-colonne .pub-h1 em, .lf-section .pub-h2 em, .lf-fin .pub-h1 em { color: var(--or); }
+.lf-boutons { display: flex; gap: 12px; flex-wrap: wrap; }
+.lf-fin .lf-boutons { justify-content: center; }
+
+.lf-collage { position: relative; min-height: 380px; padding: 0 30px; }
+.lf-photos { display: grid; grid-template-columns: 1fr 1fr 1fr; grid-template-rows: 1fr 1fr 1fr; gap: 10px; height: 380px; max-width: 360px; margin-inline: auto; }
+.lf-photos span { border-radius: 14px; }
+.lf-photos span:nth-child(1) { grid-column: 1 / 3; grid-row: 1 / 3; background: radial-gradient(40% 40% at 45% 55%, rgba(233, 199, 123, 0.6), rgba(233, 199, 123, 0) 70%), var(--portfolio-1); }
+.lf-photos span:nth-child(2) { background: radial-gradient(40% 40% at 50% 50%, rgba(229, 138, 157, 0.6), rgba(229, 138, 157, 0) 70%), var(--anniversaire-nuit); }
+.lf-photos span:nth-child(3) { background: radial-gradient(40% 40% at 50% 60%, rgba(143, 187, 232, 0.5), rgba(143, 187, 232, 0) 70%), var(--bapteme-nuit); }
+.lf-photos span:nth-child(4) { background: radial-gradient(40% 40% at 50% 50%, rgba(240, 138, 110, 0.6), rgba(240, 138, 110, 0) 70%), var(--portfolio-2); }
+.lf-photos span:nth-child(5) { background: radial-gradient(40% 40% at 50% 50%, rgba(233, 199, 123, 0.45), rgba(233, 199, 123, 0) 70%), var(--portfolio-3); }
+.lf-photos span:nth-child(6) { background: radial-gradient(40% 40% at 50% 50%, rgba(63, 196, 139, 0.4), rgba(63, 196, 139, 0) 70%), var(--avatar-5); }
+.lf-bulle {
+  position: absolute; display: flex; gap: 8px; align-items: center; max-width: 240px; padding: 8px 12px; font-size: 12px; line-height: 1.35;
+  background: rgba(23, 17, 31, 0.92); border: 1px solid var(--filet); border-radius: 12px; color: var(--creme);
+}
+.lf-bulle strong { color: var(--or); font-weight: 500; }
+.lf-bulle--1 { left: 0; top: 24px; }
+.lf-bulle--2 { right: 0; top: 160px; }
+.lf-bulle--3 { left: 18px; bottom: 30px; }
+
+.lf-section { padding: clamp(56px, 7vw, 96px) max(16px, 4vw); background: var(--nuit-0); }
+.lf-section--violet { background: var(--nuit-1); }
+.lf-trois { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap: 18px; }
+.lf-moment { background: var(--nuit-1); border: 1px solid var(--filet); border-radius: var(--rayon-carte); overflow: hidden; }
+.lf-moment__image { display: block; height: 130px; }
+.lf-moment--avant .lf-moment__image { background: radial-gradient(50% 40% at 50% 45%, rgba(229, 138, 157, 0.6), rgba(229, 138, 157, 0) 70%), var(--anniversaire-nuit); }
+.lf-moment--pendant .lf-moment__image { background: radial-gradient(50% 40% at 50% 60%, rgba(233, 199, 123, 0.6), rgba(233, 199, 123, 0) 70%), var(--portfolio-1); }
+.lf-moment--apres .lf-moment__image { background: radial-gradient(50% 40% at 50% 60%, rgba(143, 187, 232, 0.6), rgba(143, 187, 232, 0) 70%), var(--bapteme-nuit); }
+.lf-moment__corps { padding: 22px; display: flex; flex-direction: column; gap: 10px; }
+.lf-moment__num { font-family: var(--police-titres); color: var(--or); font-size: 18px; }
+
+.lf-direct { background: var(--nuit-0); border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 20px 22px; display: flex; flex-direction: column; gap: 8px; }
+.lf-direct__tete { display: flex; align-items: center; gap: 10px; font-size: 13px; }
+.lf-direct__badge { font-size: 11px; font-weight: 600; letter-spacing: 0.12em; color: var(--blanc); background: var(--erreur-texte); border-radius: 6px; padding: 3px 7px; }
+.lf-direct ul { list-style: none; margin: 0; padding: 0; }
+.lf-direct li { display: flex; justify-content: space-between; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--filet); font-size: 15px; }
+
+.lf-quatre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 24px; }
+.lf-garantie { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--filet); padding-top: 18px; }
+.lf-garantie .cv-icone { color: var(--or); }
+.lf-garantie__titre { font-size: 24px; }
+.lf-fin { background: radial-gradient(60% 80% at 50% 100%, rgba(233, 199, 123, 0.16), rgba(233, 199, 123, 0) 70%), var(--nuit-0); }
+
+@media (max-width: 600px) {
+  .lf-collage { padding: 0; min-height: 320px; }
+  .lf-photos { height: 320px; }
+  .lf-bulle { max-width: 200px; }
+}

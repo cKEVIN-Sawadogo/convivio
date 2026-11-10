@@ -203,6 +203,29 @@ vert "  ✓ conteneurs relancés"
 # `reload` recharge à chaud, sans coupure ni perte de connexion. La config a
 # déjà été validée à l'étape 1, donc un échec ici signale autre chose (Caddy
 # injoignable) et ne doit pas passer sous silence.
+# DEUXIÈME PIÈGE, vu le 2026-11-09 (lot 6·e) : le reload réussissait, et la
+# CSP restait l'ancienne. Le Caddyfile est monté FICHIER PAR FICHIER ; Docker
+# accroche alors l'inode du fichier, pas son nom. `git pull` ne réécrit pas le
+# fichier : il en crée un nouveau et le renomme par-dessus. Le conteneur garde
+# donc l'ANCIEN inode, l'ancien contenu, et `caddy reload` relit fidèlement…
+# l'ancienne version. fumee.sh l'a vu (« frame-src n'autorise pas 'self' »).
+#
+# Remède : comparer ce que voit le conteneur à ce qui est sur le disque, et
+# recréer Caddy s'ils diffèrent (une à deux secondes de coupure ; les
+# certificats vivent dans le volume caddy_data, rien n'est redemandé).
+HOTE_CADDY="$(sha256sum Caddyfile | cut -d' ' -f1)"
+VU_CADDY="$($COMPOSE exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -d' ' -f1 || true)"
+if [ "$HOTE_CADDY" != "$VU_CADDY" ]; then
+  jaune "  ! Caddy voit un ancien Caddyfile (montage figé après git pull) : recréation"
+  $COMPOSE up -d --no-deps --force-recreate caddy
+  VU_CADDY="$($COMPOSE exec -T caddy sha256sum /etc/caddy/Caddyfile 2>/dev/null | cut -d' ' -f1 || true)"
+  if [ "$HOTE_CADDY" = "$VU_CADDY" ]; then
+    vert "  ✓ Caddy recréé, il voit le Caddyfile du disque"
+  else
+    rouge "  ✗ Caddy voit toujours un autre Caddyfile que celui du disque"
+  fi
+fi
+
 if $COMPOSE exec -T caddy caddy reload --config /etc/caddy/Caddyfile >/dev/null 2>&1; then
   vert "  ✓ Caddy rechargé (en-têtes et CSP à jour)"
 else

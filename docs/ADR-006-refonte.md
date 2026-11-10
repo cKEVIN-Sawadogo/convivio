@@ -875,3 +875,23 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
   - le paiement Stripe lancé depuis l'étape 4 (c'est le panneau existant,
     inchangé) ;
   - la création en arabe.
+
+**2026-11-09 — après le déploiement des lots 6·a à 6·e : la CSP restait l'ancienne.**
+
+- **Symptôme.** `fumee.sh` affiche « ✗ frame-src n'autorise pas 'self' :
+  l'aperçu de la création sera vide », alors que le Caddyfile du disque est
+  à jour et que `deployer.sh` annonce « Caddy rechargé ».
+- **Cause probable.** Le Caddyfile est monté fichier par fichier
+  (`./Caddyfile:/etc/caddy/Caddyfile:ro`), et Docker accroche alors l'inode
+  du fichier. `git pull` écrit un nouveau fichier et le renomme par-dessus
+  l'ancien. Le conteneur garde l'ancien inode, et `caddy reload` relit
+  l'ancienne configuration. La validation passait, parce qu'elle tourne dans
+  un conteneur neuf (`run --rm`), qui voit le nouveau fichier. Le contrôle
+  de fumée ajouté au lot 6·e a donc payé dès son premier passage.
+- **Correction.** `deployer.sh` compare l'empreinte (sha256) du Caddyfile
+  du disque avec celle que voit le conteneur. Si elles diffèrent, il recrée
+  Caddy (une à deux secondes de coupure ; les certificats restent dans
+  `caddy_data`) et vérifie de nouveau.
+- **Non vérifié** : la cause sur le serveur lui-même (comparer les deux
+  empreintes avant de recréer). La correction est sans effet si les
+  empreintes sont égales.

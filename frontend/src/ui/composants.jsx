@@ -308,3 +308,14 @@ export function Ambiance({ valeur, children }) {
   const seul = Children.only(children);
   return isValidElement(seul) ? cloneElement(seul, { "data-ambiance": valeur }) : seul;
 }
+
+/* ---------- Lanterne ---------- */
+// Décor des pages de nuit. `couleur` : or | anniversaire | bapteme | gala | rose.
+export function Lanterne({ couleur = "or", x, y, largeur = 30, halo = 60, duree = 8 }) {
+  return (
+    <span aria-hidden="true" className="cv-lanterne" style={{
+      left: x, top: y, width: largeur, height: Math.round(largeur * 1.35), "--halo": `${halo}px`, "--duree": `${duree}s`,
+      "--l1": `var(--flamme-${couleur}-1)`, "--l2": `var(--flamme-${couleur}-2)`, "--l3": `var(--flamme-${couleur}-3)`,
+    }} />
+  );
+}

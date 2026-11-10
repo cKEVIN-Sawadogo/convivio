@@ -3,3 +3,5 @@ export { default as Icone } from "./Icone";
 export { default as Logo } from "./Logo";
 export * from "./composants";
 export { initiales, couleurAvatar } from "./outils";
+export * from "./MisesEnPage";
+export { chemins, jetonInvite, lireJeton } from "./chemins";

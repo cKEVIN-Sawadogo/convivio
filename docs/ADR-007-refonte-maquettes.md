@@ -95,4 +95,58 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - **Non vérifié** : le rendu dans un vrai navigateur. Aucune page ne
     consomme encore ces composants ; la vérification visuelle se fera avec
     les mises en page (1·b), à 360, 768 et 1440 px.
+- **2026-11-10 — Phase 1·b à 1·d : mises en page, connexion par lien, états.**
+  - **Mises en page** (`ui/MisesEnPage.jsx`, `ui/mises-en-page.css`) :
+    - publique : nuit ou ivoire, menu repliable sous 1080 px, pied de page
+      avec choix de langue ;
+    - organisateur : barre latérale dans l'ordre de REFONTE.md §5 ; sur
+      téléphone, en-tête prune et cinq onglets en bas ;
+    - invité : colonne de 480 px et cinq onglets ;
+    - artisan, back-office, écran de salle.
+    - Partout : lien d'évitement et `aria-current`.
+  - **Adresses** : `ui/chemins.js`, un seul endroit. Le lien d'invité est
+    `/i/<id>-<code>`, coupé au premier tiret (l'id est un uuid
+    hexadécimal sans tiret).
+  - **Textes** (`src/textes/`, décision 14) : français et anglais exigés ;
+    les autres langues se replient sur l'anglais, puis le français. Aucune
+    clé de la refonte n'écrase une clé ancienne (`tests/textes.test.mjs`).
+  - **Connexion par lien** :
+    - serveur : `backend/liens_connexion.py`, `/api/auth/lien` et
+      `/api/auth/lien/verifier`, migration 0043 réversible (montée, descente
+      et remontée vérifiées) ;
+    - site : `public/Connexion.jsx` et `public/ConnexionLien.jsx`.
+    - Règles : usage unique (consommation atomique), expiration, seule
+      l'empreinte SHA-256 est stockée, un nouveau lien annule l'ancien,
+      même réponse que le compte existe ou non, la suite est forcément
+      interne, un compte suspendu est refusé, la consommation se fait par
+      POST et non par GET (les messageries ouvrent les liens pour les
+      inspecter).
+    - Le mot de passe reste accepté derrière « Utiliser un mot de passe »
+      (décision 3). `/inscription` mène à l'onglet « Créer un compte » en
+      gardant l'essai de l'accueil.
+  - **États** (`etats/Etats.jsx`) : 404, erreur 500 avec code pour le
+    support (elle remplace l'ancien ErrorBoundary), lien expiré, paiement
+    refusé, fête terminée, liste vide, chargement en blocs, hors ligne,
+    envoi en cours.
+  - **Valeurs** : `valeurs/valeurs.json` est lu par `backend/valeurs.py` et
+    `src/valeurs.js` ; il est copié dans les deux images Docker et autorisé
+    dans le serveur de développement Vite.
+  - **Vu dans Chrome** à 1440, 768 et 360 px (aperçus de développement
+    `/_apercu/*`, absents du paquet de production) : connexion, lien
+    expiré, 404, les six mises en page, les états. Résultat : aucun
+    débordement horizontal, aucune zone tactile sous 44 px, aucun contrôle
+    sans nom, aucune erreur JavaScript.
+    - Parcours vérifié de bout en bout : demande de lien, courriel (dans le
+      journal du serveur), connexion et retour à la suite ; le même lien
+      une seconde fois donne « Ce lien a expiré » ; connexion par mot de
+      passe ; `/inscription`.
+  - **Mutations** : 17. Seize tombent. La seizième, L1, a montré qu'un test
+    « déjà utilisé » faisait double emploi avec la consommation atomique :
+    il a été retiré, et c'est L2 qui garde.
+  - **Tests** : 214 côté site, 1614 côté serveur ; build propre.
+  - **Non vérifié** :
+    - l'envoi réel du courriel par Brevo ou SMTP (seul le ConsoleMailer a
+      servi en local) ;
+    - Google et Apple, affichés « bientôt » ;
+    - le rendu de Safari sur iOS.
 

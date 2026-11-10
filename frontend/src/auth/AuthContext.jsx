@@ -20,6 +20,14 @@ export function AuthProvider({ children }) {
     _appliquer(await api.connexion({ email, mot_de_passe: mdp }));
   }, [_appliquer]);
 
+  // Connexion par lien (refonte) : le jeton du courriel est échangé contre
+  // une session.
+  const connexionParLien = useCallback(async (jeton) => {
+    const data = await api.verifierLien(jeton);
+    _appliquer(data);
+    return data.compte;
+  }, [_appliquer]);
+
   // `don` : jeton « À ton tour » quand le filleul arrive avec un cadeau.
   // Il n'est pas consommé ici — il se pose sur son premier événement.
   const inscription = useCallback(async (email, mdp, nom, don) => {
@@ -40,7 +48,7 @@ export function AuthProvider({ children }) {
   const estConnecte = !!getToken() && !!compte;
 
   return (
-    <AuthContext.Provider value={{ compte, estConnecte, pret, connexion, inscription, deconnexion, majCompte }}>
+    <AuthContext.Provider value={{ compte, estConnecte, pret, connexion, connexionParLien, inscription, deconnexion, majCompte }}>
       {children}
     </AuthContext.Provider>
   );

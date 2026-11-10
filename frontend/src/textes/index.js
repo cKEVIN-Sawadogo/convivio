@@ -1,0 +1,28 @@
+// LES TEXTES DE LA REFONTE (ADR-007, décision 14).
+//
+// Chaque module de ce dossier exporte { fr: {...}, en: {...}, es?, pt?, ar?, zh? }.
+// On les fusionne ici, puis i18n/index.jsx les ajoute aux dictionnaires
+// existants.
+//
+// Le français est la source. L'anglais est exigé, car nos marchés sont le
+// Canada, les États-Unis et l'Europe. Pour une clé qui manque, les autres
+// langues tombent sur l'anglais, puis sur le français. Les clés de la refonte
+// ne doivent jamais écraser une clé des anciens dictionnaires
+// (tests/textes.test.mjs).
+import communs from "./communs.js";
+import etats from "./etats.js";
+import connexion from "./connexion.js";
+
+export const MODULES = { communs, etats, connexion };
+
+export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
+
+export function fusionner(modules = MODULES) {
+  const sortie = Object.fromEntries(LANGUES_TEXTES.map((l) => [l, {}]));
+  for (const m of Object.values(modules)) {
+    for (const l of LANGUES_TEXTES) Object.assign(sortie[l], m[l] || {});
+  }
+  return sortie;
+}
+
+export const TEXTES = fusionner();

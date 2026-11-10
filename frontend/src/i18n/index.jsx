@@ -23,6 +23,7 @@ import { pt } from "./locales/pt";
 import { ar } from "./locales/ar";
 import { zh } from "./locales/zh";
 import { cleSelonNombre } from "./pluriel.js";
+import { TEXTES } from "../textes/index.js";
 
 export const LANGUES = [
   { code: "fr", nom: "Français", dir: "ltr" },
@@ -33,7 +34,22 @@ export const LANGUES = [
   { code: "zh", nom: "中文", dir: "ltr" },
 ];
 
-const DICTS = { fr, en, es, pt, ar, zh };
+// Les textes de la refonte (src/textes, ADR-007) s'ajoutent aux anciens
+// dictionnaires. tests/textes.test.mjs vérifie qu'aucune clé n'en écrase une
+// autre.
+const DICTS = Object.fromEntries(
+  Object.entries({ fr, en, es, pt, ar, zh }).map(([l, d]) => [l, { ...d, ...TEXTES[l] }]));
+
+// Le repli d'une clé absente : la langue demandée, puis l'anglais (sauf pour
+// le français), puis le français. Les anciens dictionnaires sont complets
+// (locales/parite.test.mjs) ; seules les clés de la refonte peuvent manquer
+// hors du français et de l'anglais (décision 14).
+export function texteDe(langue, cle) {
+  const d = DICTS[langue] || DICTS.fr;
+  if (d[cle] != null) return d[cle];
+  if (langue !== "fr" && DICTS.en[cle] != null) return DICTS.en[cle];
+  return DICTS.fr[cle] != null ? DICTS.fr[cle] : cle;
+}
 
 export function dirDe(code) {
   return (LANGUES.find((l) => l.code === code) || {}).dir || "ltr";
@@ -73,7 +89,7 @@ export function I18nProvider({ children }) {
   const t = useCallback((cle, vars) => {
     const d = DICTS[langue] || DICTS.fr;
     cle = cleSelonNombre(d, cle, vars, langue);
-    let s = (d && d[cle] != null) ? d[cle] : (DICTS.fr[cle] != null ? DICTS.fr[cle] : cle);
+    let s = texteDe(langue, cle);
     if (vars) for (const k in vars) s = s.split(`{${k}}`).join(String(vars[k]));
     return s;
   }, [langue]);
@@ -86,7 +102,11 @@ export function useT() {
   const ctx = useContext(I18nCtx);
   if (!ctx) {
     // Repli sûr si un composant est monté hors du provider (ne casse jamais le rendu).
-    return { langue: "fr", dir: "ltr", setLangue: () => {}, t: (c) => (fr[c] ?? c) };
+    return { langue: "fr", dir: "ltr", setLangue: () => {}, t: (c, vars) => {
+      let s = texteDe("fr", c);
+      if (vars) for (const k in vars) s = s.split(`{${k}}`).join(String(vars[k]));
+      return s;
+    } };
   }
   return ctx;
 }

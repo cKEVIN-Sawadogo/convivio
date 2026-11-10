@@ -1,0 +1,155 @@
+// CONNEXION ET INSCRIPTION (maquette Connexion ; REFONTE.md §6 ; ADR-007 1·c).
+//
+// La voie principale est un lien reçu par courriel : pas de mot de passe à
+// retenir. Le mot de passe existant reste accepté derrière « Utiliser un mot
+// de passe » pendant la transition (décision 3).
+//
+// Google et Apple sont affichés comme dans la maquette, mais désactivés :
+// leurs comptes développeur n'existent pas encore (décision 9). Un bouton
+// qui ne mène nulle part serait pire qu'un bouton qui dit « bientôt ».
+import "./connexion.css";
+import { useState } from "react";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import { useT } from "../i18n";
+import { useAuth } from "../auth/AuthContext";
+import { api } from "../api/client";
+import { Bouton, Champ, Lanterne, Logo, Onglets, chemins } from "../ui";
+import { minutesLienConnexion } from "../valeurs";
+
+const COURRIEL = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+
+export function suiteSure(suite) {
+  // Même règle que le serveur : une adresse interne seulement.
+  return typeof suite === "string" && suite.startsWith("/") && !suite.startsWith("//") && !suite.includes("\\") ? suite : "";
+}
+
+export function MoitieNuit() {
+  const { t } = useT();
+  return (
+    <aside aria-hidden="true" className="cx-nuit">
+      <Lanterne couleur="or" x="58%" y="26%" largeur={40} halo={80} duree={7} />
+      <Lanterne couleur="anniversaire" x="34%" y="46%" largeur={22} halo={50} duree={9} />
+      <Lanterne couleur="bapteme" x="72%" y="58%" largeur={18} halo={44} duree={8} />
+      <span className="cx-nuit__marque"><Logo trait="or" tailleNom={24} titre="" /></span>
+      <span className="cx-nuit__phrase">{t("cx.accroche")} <em>{t("cx.accrocheEm")}</em></span>
+    </aside>
+  );
+}
+
+export default function Connexion() {
+  const { t, langue } = useT();
+  const { connexion } = useAuth();
+  const nav = useNavigate();
+  const [params] = useSearchParams();
+  const [onglet, setOnglet] = useState(params.get("onglet") === "creer" ? "creer" : "connexion");
+  const [mode, setMode] = useState("lien");             // lien | mdp
+  const [email, setEmail] = useState(params.get("email") || "");
+  const [prenom, setPrenom] = useState("");
+  const [mdp, setMdp] = useState("");
+  const [erreurs, setErreurs] = useState({});
+  const [general, setGeneral] = useState("");
+  const [encours, setEncours] = useState(false);
+  const [envoye, setEnvoye] = useState(false);
+  const suite = suiteSure(params.get("suite"));
+  const duree = t("etat.minutes", { n: minutesLienConnexion() });
+  const creer = onglet === "creer";
+
+  const valider = () => {
+    const e = {};
+    if (!COURRIEL.test(email.trim())) e.email = t("cx.err.courriel");
+    if (mode === "mdp" && !creer && !mdp) e.mdp = t("cx.err.mdp");
+    setErreurs(e);
+    return !Object.keys(e).length;
+  };
+
+  const soumettre = async (ev) => {
+    ev.preventDefault();
+    setGeneral("");
+    if (!valider()) return;
+    setEncours(true);
+    try {
+      if (mode === "mdp" && !creer) {
+        await connexion(email.trim(), mdp);
+        nav(suite || chemins.mesFetes());
+      } else {
+        await api.demanderLien({ email: email.trim(), creer, prenom: prenom.trim(), langue, suite });
+        setEnvoye(true);
+      }
+    } catch (e) {
+      if (e.champ === "email") setErreurs({ email: t("cx.err.courriel") });
+      else if (e.statut === 401) setErreurs({ mdp: t("cx.err.mdp") });
+      else if (e.statut === 429) setGeneral(t("cx.err.trop"));
+      else if (e.code === "compte_non_actif") setGeneral(t("cx.err.compteSuspendu"));
+      else setGeneral(t("cx.err.reseau"));
+    } finally {
+      setEncours(false);
+    }
+  };
+
+  return (
+    <div className="cv-page cx" data-ambiance="ivoire">
+      <MoitieNuit />
+      <main id="contenu" className="cx-formulaire">
+        <div className="cx-colonne">
+          <Link to={chemins.accueil()} className="cx-retour">{t("cx.retour")}</Link>
+
+          {envoye ? (
+            <div className="cx-envoye" role="status">
+              <h1 className="cv-titre cv-titre--1">{t("cx.envoye.titre")}</h1>
+              <p className="cv-doux">{t(creer ? "cx.envoye.cree" : "cx.envoye.texte", { email: email.trim(), duree })}</p>
+              <p className="cv-doux cv-petit">{t("etat.lien.indesirables")}</p>
+              <Bouton variante="lien" onClick={() => { setEnvoye(false); setEmail(""); }}>{t("cx.envoye.autre")}</Bouton>
+            </div>
+          ) : (
+            <>
+              <Onglets className="cv-bascule" libelle={t("cx.onglets")} actif={onglet} onChange={(o) => { setOnglet(o); setErreurs({}); setGeneral(""); if (o === "creer") setMode("lien"); }}
+                onglets={[{ cle: "connexion", libelle: t("cx.seConnecter") }, { cle: "creer", libelle: t("cx.creer") }]} />
+              <h1 className="cv-titre cx-titre">
+                {creer ? t("cx.titre.creer") : t("cx.titre.connexion")} <em>{creer ? t("cx.titre.creerEm") : t("cx.titre.connexionEm")}</em>
+              </h1>
+
+              <div className="cx-fournisseurs">
+                <Bouton variante="contour" className="cv-bouton--fournisseur" disabled aria-disabled="true">{t("cx.google")} · {t("cx.bientot")}</Bouton>
+                <Bouton variante="contour" className="cv-bouton--fournisseur" disabled aria-disabled="true">{t("cx.apple")} · {t("cx.bientot")}</Bouton>
+              </div>
+              <div className="cv-separateur" aria-hidden="true">{t("cx.ou")}</div>
+
+              <form onSubmit={soumettre} noValidate className="cx-form">
+                {general && <div role="alert" className="cv-alerte"><span className="cv-alerte__titre">{general}</span></div>}
+                {creer && <Champ label={t("cx.prenom")} value={prenom} onChange={(e) => setPrenom(e.target.value)} autoComplete="given-name" />}
+                <Champ id="cx-mail" label={t("cx.courriel")} type="email" value={email} autoComplete="email" inputMode="email"
+                  erreur={erreurs.email} onChange={(e) => setEmail(e.target.value)} />
+                {mode === "mdp" && !creer && (
+                  <Champ id="cx-mdp" label={t("cx.mdp")} type="password" value={mdp} autoComplete="current-password"
+                    erreur={erreurs.mdp} onChange={(e) => setMdp(e.target.value)} />
+                )}
+                <Bouton type="submit" variante="prune" large disabled={encours}>
+                  {encours ? t("cx.envoi") : mode === "mdp" && !creer ? t("cx.connecter") : t("cx.recevoir")}
+                </Bouton>
+                {!creer && mode === "lien" && (
+                  <p className="cv-doux cx-aide">
+                    {t("cx.explication", { duree })}{" "}
+                    <Bouton variante="lien" className="cx-lien-inline" onClick={() => setMode("mdp")}>{t("cx.utiliserMdp")}</Bouton>
+                  </p>
+                )}
+                {!creer && mode === "mdp" && (
+                  <p className="cv-doux cx-aide">
+                    <Link to="/mot-de-passe-oublie">{t("cx.mdpOublie")}</Link>{" · "}
+                    <Bouton variante="lien" className="cx-lien-inline" onClick={() => setMode("lien")}>{t("cx.utiliserLien")}</Bouton>
+                  </p>
+                )}
+                {creer && <p className="cv-doux cv-petit">{t("cx.conditions")}{" "}<Link to={chemins.confidentialite("conditions")}>{t("pied.conditions")}</Link></p>}
+              </form>
+
+              <div className="cv-encart">
+                <span style={{ fontWeight: 500 }}>{t("cx.invitation.titre")}</span>
+                <span className="cv-doux">{t("cx.invitation.texte")}</span>
+              </div>
+              <p className="cv-doux cv-petit">{t("cx.artisan")} <Link to={chemins.artisanEspace("demandes")}>{t("cx.artisanLien")}</Link>.</p>
+            </>
+          )}
+        </div>
+      </main>
+    </div>
+  );
+}

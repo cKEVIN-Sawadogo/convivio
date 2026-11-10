@@ -32,6 +32,8 @@ ACTIONS = {
     "connexion": "Connexion",
     "connexion_echec": "Échec de connexion",
     "connexion_refusee": "Connexion refusée (compte non actif)",
+    "lien_connexion_envoye": "Lien de connexion envoyé",
+    "lien_connexion_refuse": "Lien de connexion refusé (expiré, déjà utilisé ou inconnu)",
     "inscription": "Inscription",
     "mdp_oublie": "Demande de réinitialisation",
     "mdp_reinitialise": "Mot de passe réinitialisé",

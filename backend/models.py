@@ -56,6 +56,10 @@ class Compte(Base):
     email: Mapped[str] = mapped_column(String(255), unique=True, nullable=False, index=True)
     mot_de_passe_hash: Mapped[str] = mapped_column(String(255), nullable=False)
     nom: Mapped[str] = mapped_column(String(255), default="")
+    # Refonte (ADR-007, 1·c) : « Bonjour Awa » et la langue de l'interface et
+    # des courriels (vide = celle du navigateur).
+    prenom: Mapped[str] = mapped_column(String(120), default="")
+    langue: Mapped[str] = mapped_column(String(5), default="")
     type: Mapped[str] = mapped_column(String(20), default="particulier")  # particulier|agence
     # Abonnement « Agence » (événements illimités, au niveau du compte)
     abonnement_actif: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -96,7 +100,8 @@ class Compte(Base):
     def to_dict(self):
         # `role` voyage pour que le front sache s'il doit montrer la console ;
         # il ne protège rien — c'est admin_required, côté serveur, qui décide.
-        return {"id": self.id, "email": self.email, "nom": self.nom, "type": self.type,
+        return {"id": self.id, "email": self.email, "nom": self.nom, "prenom": self.prenom or "",
+                "langue": self.langue or "", "type": self.type,
                 "abonnement_actif": bool(self.abonnement_actif),
                 "role": self.role or "client"}
 
@@ -1095,3 +1100,23 @@ class EnvoiMessage(Base):
         ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True)
     canal: Mapped[str] = mapped_column(String(12), default="")
     le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class LienConnexion(Base):
+    """Un lien de connexion envoyé par courriel (ADR-007, 1·c ; liens_connexion.py).
+
+    `empreinte` est le SHA-256 du jeton : le jeton lui-même n'est jamais
+    stocké. Un lien sert une fois (`utilise_le`) ; un nouveau lien annule les
+    précédents (`annule_le`).
+    """
+    __tablename__ = "liens_connexion"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    compte_id: Mapped[str] = mapped_column(
+        ForeignKey("comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    empreinte: Mapped[str] = mapped_column(String(64), nullable=False, unique=True, index=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    expire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    utilise_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    annule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    ip: Mapped[str] = mapped_column(String(64), default="")

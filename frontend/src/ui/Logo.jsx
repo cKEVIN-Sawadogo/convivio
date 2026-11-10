@@ -25,7 +25,8 @@ export default function Logo({ trait = "or", anneau = false, flamme = "or", tail
   const teinte = (n) => ({ stopColor: `var(--flamme-${f}-${n})` });
   return (
     <span style={{ display: "inline-flex", alignItems: "center", gap: 10 }}>
-      <svg width={taille} height={taille} viewBox="0 0 64 64" role="img" aria-label={titre}>
+      {/* titre="" : le lien qui entoure le logo le nomme déjà ; le dessin se tait. */}
+      <svg width={taille} height={taille} viewBox="0 0 64 64" {...(titre ? { role: "img", "aria-label": titre } : { "aria-hidden": "true", focusable: "false" })}>
         <defs>
           <radialGradient id={`fl-${id}`} cx="50%" cy="42%" r="60%">
             <stop offset="0" style={teinte(1)} />

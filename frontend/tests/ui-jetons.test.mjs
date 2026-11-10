@@ -2,7 +2,7 @@
 // couleurs, des contrastes AA mesurés, et rien en dur dans les composants.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync, readdirSync } from "node:fs";
+import { readFileSync, readdirSync, existsSync, statSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { contraste } from "../src/identite/index.js";
 import { ICONES, PLEINES } from "../src/ui/icones.js";
@@ -10,6 +10,23 @@ import { NB_COULEURS_AVATAR } from "../src/ui/outils.js";
 
 const UI = fileURLToPath(new URL("../src/ui/", import.meta.url));
 const lire = (f) => readFileSync(UI + f, "utf8");
+// Les dossiers de la NOUVELLE couche visible : la règle « jetons seulement »
+// les couvre tous, au fur et à mesure qu'ils naissent (ADR-007).
+const SRC = fileURLToPath(new URL("../src/", import.meta.url));
+const DOSSIERS_REFONTE = ["ui", "public", "etats", "orga", "invite", "fil", "jourj", "artisan", "admin"];
+function fichiersRefonte() {
+  const sortie = [];
+  const parcourir = (rel) => {
+    for (const n of readdirSync(SRC + rel)) {
+      const r = `${rel}/${n}`;
+      if (statSync(SRC + r).isDirectory()) parcourir(r);
+      else if (/\.(css|jsx?|mjs)$/.test(n) && r !== "ui/jetons.css" && r !== "etats/Apercu.jsx") sortie.push(r);
+    }
+  };
+  for (const d of DOSSIERS_REFONTE) if (existsSync(SRC + d)) parcourir(d);
+  return sortie;
+}
+const lireSrc = (r) => readFileSync(SRC + r, "utf8");
 const sansCommentaires = (s) => s.replace(/\/\*[\s\S]*?\*\//g, "").replace(/(^|[^:"'`])\/\/.*$/gm, "$1");
 
 const JETONS_CSS = lire("jetons.css");
@@ -54,10 +71,12 @@ test("l'or #e9c77b n'est jamais une couleur de texte sur fond clair", () => {
   }
 });
 
-test("aucune couleur en dur dans src/ui ailleurs que dans jetons.css", () => {
+test("aucune couleur en dur dans la nouvelle couche visible ailleurs que dans jetons.css", () => {
   const fautes = [];
-  for (const f of readdirSync(UI).filter((n) => n !== "jetons.css")) {
-    const s = sansCommentaires(lire(f));
+  const fichiers = fichiersRefonte();
+  assert.ok(fichiers.some((f) => f.startsWith("public/")) && fichiers.some((f) => f.startsWith("etats/")));
+  for (const f of fichiers) {
+    const s = sansCommentaires(lireSrc(f));
     for (const m of s.matchAll(/#[0-9a-f]{3,8}\b/gi)) {
       // Une référence de dégradé SVG (url(#fl-…)) n'est pas une couleur.
       if (/^#[0-9a-f]+$/i.test(m[0]) && !/url\(#$/.test(s.slice(m.index - 5, m.index + 1))) fautes.push(`${f}: ${m[0]}`);
@@ -73,12 +92,12 @@ test("aucune couleur en dur dans src/ui ailleurs que dans jetons.css", () => {
 test("chaque variable utilisée par les composants est déclarée", () => {
   const declarees = new Set([...JETONS_CSS.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   // Variables locales posées par les composants eux-mêmes.
-  for (const locale of ["--taille", "--avatar-fond", "--colonne"]) declarees.add(locale);
+  for (const locale of ["--taille", "--avatar-fond", "--colonne", "--l1", "--l2", "--l3", "--halo", "--duree"]) declarees.add(locale);
   const inconnues = new Set();
-  for (const f of readdirSync(UI).filter((n) => n !== "jetons.css")) {
+  for (const f of fichiersRefonte()) {
     // Un nom qui finit par « - » est complété à l'exécution (`--avatar-${n}`,
     // `--flamme-${univers}-${n}`) : les deux tests suivants couvrent ces familles.
-    for (const m of lire(f).matchAll(/var\((--[a-z0-9-]+)/g)) {
+    for (const m of lireSrc(f).matchAll(/var\((--[a-z0-9-]+)/g)) {
       if (!m[1].endsWith("-") && !declarees.has(m[1])) inconnues.add(`${f}: ${m[1]}`);
     }
   }

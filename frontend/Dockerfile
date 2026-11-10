@@ -34,6 +34,8 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/ ./
 # Le moteur partagé, et lui seul (voir vite.config.js).
 COPY rendu/document-vers-fabric.mjs /app/rendu/document-vers-fabric.mjs
+# Les valeurs pas encore décidées (ADR-007), importées par src/valeurs.js.
+COPY valeurs/valeurs.json /app/valeurs/valeurs.json
 # L'API est servie sur la meme origine (nginx relaie /api) -> base vide.
 # Les chemins du client commencent deja par /api, donc VITE_API_URL doit etre vide.
 ARG VITE_API_URL=

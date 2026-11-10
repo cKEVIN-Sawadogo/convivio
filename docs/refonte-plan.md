@@ -362,7 +362,7 @@ avec ses raisons ; elles sont reprises dans l'ADR-007.
 | # | Décision | Pourquoi |
 |---|---|---|
 | 1 | Les vues des lots 6·a à 6·e sont réécrites. Leur logique et leurs tests sont gardés. L'ADR-006 est clos, l'ADR-007 est ouvert. | Une seule identité visuelle, sans jeter du calcul déjà prouvé. |
-| 2 | `jeton = <id>-<code>`. On coupe au **premier** tiret : l'id est un entier, et le code (choisi à l'import, jusqu'à 40 caractères) peut lui-même contenir des tirets. Le code est encodé dans l'URL. | Zéro réimpression ; les QR et les cartes déjà distribués restent valides (registre A). |
+| 2 | `jeton = <id>-<code>`. On coupe au **premier** tiret : l'id est un uuid hexadécimal sans tiret, et le code (choisi à l'import, jusqu'à 40 caractères) peut lui-même contenir des tirets. Le code est encodé dans l'URL. | Zéro réimpression ; les QR et les cartes déjà distribués restent valides (registre A). |
 | 3 | La connexion par lien devient la voie principale. Le mot de passe reste accepté derrière « J'ai un mot de passe » pendant la transition. Google et Apple sont des emplacements. | Aucun client actuel n'est enfermé dehors ; le retrait du mot de passe sera une décision à part. |
 | 4 | Le studio est gardé, à un clic de Création 2. Il est réhabillé aux jetons en dernière phase. | C'est le cœur du registre B, et des mois de travail prouvé. |
 | 5 | Le courriel automatique est construit (relance, veille, lendemain). WhatsApp et SMS restent un lien à toucher. | Le SMTP existe ; aucun fournisseur WhatsApp ou SMS n'est choisi. |

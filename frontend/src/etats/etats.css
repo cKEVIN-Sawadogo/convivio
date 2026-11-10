@@ -1,0 +1,51 @@
+/* Écrans d'état (etats/Etats.jsx). Jetons seulement (tests/ui-jetons.test.mjs). */
+
+.etat-plein { min-height: 100vh; display: flex; align-items: center; justify-content: center; padding: 48px 16px; }
+.etat-carte, .etat-bloc {
+  width: 100%; max-width: 560px; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center;
+}
+.etat-bloc { padding: 40px max(18px, 3vw); border-radius: var(--rayon-carte); }
+.etat-bloc--ivoire { background: var(--surface); border: 1px solid var(--filet); }
+.etat-titre { font-size: clamp(34px, 4vw, 44px); line-height: 1.02; }
+.etat-actions { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+.etat-form { width: 100%; display: flex; flex-direction: column; gap: 14px; text-align: start; }
+
+.etat-pastille {
+  width: 84px; height: 84px; border-radius: 50%; display: inline-flex; align-items: center; justify-content: center;
+  background: rgba(233, 199, 123, 0.14); color: var(--accent-texte);
+}
+.etat-pastille--erreur { background: var(--erreur-fond); color: var(--erreur-texte); }
+
+.etat-lanterne {
+  width: 46px; height: 62px; border-radius: 50% / 46%;
+  background: radial-gradient(circle at 50% 38%, var(--flamme-or-1), var(--flamme-or-2) 45%, var(--flamme-or-3));
+  box-shadow: 0 0 70px 22px rgba(233, 199, 123, 0.35);
+  animation: cv-flotte 7s ease-in-out infinite;
+}
+
+.etat-fiches { display: flex; gap: 8px; }
+.etat-fiches span { width: 64px; height: 84px; border-radius: 12px; background: var(--sable); border: 1px solid var(--filet); }
+.etat-fiches span:nth-child(2) { transform: translateY(-8px); background: var(--surface); }
+
+/* Chargement : blocs qui gardent la place. */
+.etat-chargement { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.etat-squelette {
+  display: block; border-radius: 14px;
+  background: linear-gradient(90deg, var(--surface-douce) 0%, var(--surface) 50%, var(--surface-douce) 100%);
+  background-size: 200% 100%; animation: etat-luit 1.4s ease-in-out infinite;
+}
+.etat-squelette--titre { height: 44px; width: min(420px, 80%); }
+.etat-squelette--ligne { height: 16px; width: min(260px, 60%); }
+.etat-squelette--bloc { height: 140px; border-radius: var(--rayon-carte); }
+.etat-squelette-grille { display: grid; gap: 20px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+@keyframes etat-luit { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+
+/* Envoi en cours : une jauge par canal. */
+.etat-canal { width: 100%; display: flex; flex-direction: column; gap: 6px; text-align: start; }
+.etat-canal__tete { display: flex; justify-content: space-between; gap: 12px; font-size: 14px; }
+.etat-jauge { display: block; height: 8px; border-radius: var(--rayon-pilule); background: var(--surface-douce); overflow: hidden; }
+.etat-jauge > span { display: block; height: 100%; background: var(--or-fonce); border-radius: inherit; }
+[data-ambiance="nuit"] .etat-jauge > span { background: var(--or); }
+
+/* Un lien seul sur sa ligne garde une zone tactile de 44 px. */
+.etat-lien-seul { display: inline-flex; align-items: center; min-height: var(--zone-tactile); }

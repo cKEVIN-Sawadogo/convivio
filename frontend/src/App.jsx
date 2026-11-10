@@ -1,7 +1,10 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Routes, Route, Navigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation } from "react-router-dom";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
+// Les écrans d'état sont déjà dans le paquet principal (ErrorBoundary) : la
+// 404 n'a pas besoin de son propre morceau.
+import { Introuvable } from "./etats/Etats";
 import Layout from "./components/Layout";
 import {
   importeurs, importeursALaDemande, prechargerToutesLesRoutes, installerPrefetchAuSurvol,
@@ -9,8 +12,8 @@ import {
 
 // Chargement à la demande (code-splitting). Les fonctions d'import vivent dans
 // ./routes/prefetch.js (source unique), ce qui permet aussi de précharger les chunks.
-const Login = lazy(importeurs.Login);
-const Register = lazy(importeurs.Register);
+const Connexion = lazy(importeurs.Connexion);
+const ConnexionLien = lazy(importeurs.ConnexionLien);
 const ForgotPassword = lazy(importeurs.ForgotPassword);
 const ResetPassword = lazy(importeurs.ResetPassword);
 const Dashboard = lazy(importeurs.Dashboard);
@@ -21,7 +24,6 @@ const PaiementRetour = lazy(importeurs.PaiementRetour);
 const Rsvp = lazy(importeurs.Rsvp);
 const Galerie = lazy(importeurs.Galerie);
 const EventPublic = lazy(importeurs.EventPublic);
-const NotFound = lazy(importeurs.NotFound);
 const Compte = lazy(importeurs.Compte);
 const Confidentialite = lazy(importeurs.Confidentialite);
 const Conditions = lazy(importeurs.Conditions);
@@ -32,12 +34,25 @@ const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
 const ClePorte = lazy(importeurs.ClePorte);
 const Studio = lazy(importeursALaDemande.Studio);
+// Aperçu des mises en page : en développement seulement ; absent du paquet de production.
+const Apercu = import.meta.env.DEV ? lazy(() => import("./etats/Apercu")) : null;
 const Console = lazy(importeursALaDemande.Console);
 
 
+// L'ancienne adresse d'inscription garde ses paramètres (l'essai de
+// l'accueil : prénoms, date, fête) et ouvre l'onglet « Créer un compte ».
+function VersInscription() {
+  const { search } = useLocation();
+  const p = new URLSearchParams(search);
+  p.set("onglet", "creer");
+  return <Navigate to={`/connexion?${p}`} replace />;
+}
+
 function Protected({ children }) {
   const { estConnecte } = useAuth();
-  return estConnecte ? children : <Navigate to="/connexion" replace />;
+  const { pathname, search } = useLocation();
+  // On revient là où on allait, une fois connecté (la suite voyage dans le lien).
+  return estConnecte ? children : <Navigate to={`/connexion?suite=${encodeURIComponent(pathname + search)}`} replace />;
 }
 
 // Racine : page d'accueil marketing pour les visiteurs, app pour les connectés.
@@ -64,8 +79,11 @@ export default function App() {
   return (
     <Suspense fallback={<Chargement />}>
       <Routes>
-        <Route path="/connexion" element={<Login />} />
-        <Route path="/inscription" element={<Register />} />
+        {/* Connexion par lien (refonte 1·c). /inscription mène à l'onglet
+            « Créer un compte » en gardant l'essai de l'accueil (prénoms, date). */}
+        <Route path="/connexion" element={<Connexion />} />
+        <Route path="/connexion/lien" element={<ConnexionLien />} />
+        <Route path="/inscription" element={<VersInscription />} />
         <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
         <Route path="/reinitialiser" element={<ResetPassword />} />
         <Route path="/paiement/retour" element={<PaiementRetour />} />
@@ -134,7 +152,8 @@ export default function App() {
         >
           <Route path="/compte" element={<Compte />} />
         </Route>
-        <Route path="*" element={<NotFound />} />
+        {Apercu && <Route path="/_apercu/:quoi" element={<Apercu />} />}
+        <Route path="*" element={<Introuvable />} />
       </Routes>
     </Suspense>
   );

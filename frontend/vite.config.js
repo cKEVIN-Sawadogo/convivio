@@ -17,6 +17,11 @@ export const MOTEUR_CARTE = fileURLToPath(
   new URL("../rendu/document-vers-fabric.mjs", import.meta.url),
 );
 
+// Les valeurs pas encore décidées (ADR-007) : un seul fichier, lu par le
+// serveur ET par le site (src/valeurs.js). Même règle que le moteur : on
+// n'ouvre que ce fichier-là.
+export const VALEURS = fileURLToPath(new URL("../valeurs/valeurs.json", import.meta.url));
+
 export default defineConfig({
   plugins: [react()],
   resolve: {
@@ -26,7 +31,7 @@ export default defineConfig({
     port: 5173,
     // Fixer `allow` remplace la valeur par défaut (la racine du dépôt) :
     // on rend explicite ce qui peut être lu, et rien d'autre.
-    fs: { allow: [fileURLToPath(new URL(".", import.meta.url)), MOTEUR_CARTE] },
+    fs: { allow: [fileURLToPath(new URL(".", import.meta.url)), MOTEUR_CARTE, VALEURS] },
   },
   build: {
     // On relève simplement le seuil d'avertissement (le code est déjà

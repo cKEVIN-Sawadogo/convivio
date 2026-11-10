@@ -49,6 +49,8 @@ RUN pip install --no-cache-dir -r requirements.lock
 COPY polices   /app/polices
 COPY ornements /app/ornements
 COPY modeles   /app/modeles
+# Les valeurs pas encore décidées (ADR-007) : backend/valeurs.py les lit en ../valeurs.
+COPY valeurs   /app/valeurs
 
 COPY backend/ /app/backend/
 

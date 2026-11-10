@@ -1,0 +1,81 @@
+"""La connexion par lien envoyé par courriel (REFONTE.md §6 ; ADR-007, phase 1·c).
+
+Les règles :
+- **Usage unique.** Un lien consommé ne sert plus jamais.
+- **Expiration.** La durée vient de valeurs.lien_connexion_minutes() (15 min
+  par défaut).
+- **Rien d'exploitable en base.** On stocke l'empreinte SHA-256 du jeton,
+  jamais le jeton. Une fuite de la base ne donne aucun lien utilisable.
+- **Un nouveau lien annule les précédents encore valides** du même compte.
+  Seul le dernier courriel reçu fonctionne, ce qui évite la confusion et
+  limite la fenêtre d'attaque.
+- **La consommation se fait par POST, jamais au simple GET du lien.** Les
+  messageries d'entreprise (Outlook « liens sécurisés », antivirus) ouvrent
+  les liens des courriels pour les inspecter. Un GET qui consommerait le
+  jeton brûlerait le lien avant que la personne ne clique. La page
+  /connexion/lien du site fait le POST, en JavaScript, une fois ouverte par
+  un humain.
+"""
+import hashlib
+import secrets
+from datetime import datetime, timedelta, timezone
+
+from sqlalchemy import select, update
+
+from models import Compte, LienConnexion
+import valeurs
+
+
+def empreinte(jeton: str) -> str:
+    return hashlib.sha256(jeton.encode("utf-8")).hexdigest()
+
+
+def _utc(d):
+    # SQLite rend des dates naïves : elles ont été écrites en UTC.
+    return d if d is None or d.tzinfo else d.replace(tzinfo=timezone.utc)
+
+
+def creer(s, compte: Compte, maintenant: datetime = None, ip: str = "") -> str:
+    """Crée un lien pour ce compte et renvoie le jeton EN CLAIR (à envoyer, jamais à stocker)."""
+    maintenant = maintenant or datetime.now(timezone.utc)
+    s.execute(update(LienConnexion)
+              .where(LienConnexion.compte_id == compte.id, LienConnexion.utilise_le.is_(None),
+                     LienConnexion.annule_le.is_(None))
+              .values(annule_le=maintenant))
+    jeton = secrets.token_urlsafe(32)
+    s.add(LienConnexion(
+        compte_id=compte.id, empreinte=empreinte(jeton), cree_le=maintenant,
+        expire_le=maintenant + timedelta(minutes=valeurs.lien_connexion_minutes()), ip=(ip or "")[:64]))
+    s.commit()
+    return jeton
+
+
+def consommer(s, jeton: str, maintenant: datetime = None):
+    """Renvoie (compte, None) si le lien est bon, sinon (None, raison).
+
+    raison : « invalide » (inconnu ou mal formé), « utilise », « annule »,
+    « expire ». La page dit la même chose pour les quatre (« ce lien a
+    expiré, recevez-en un nouveau ») ; la raison sert au journal.
+    """
+    maintenant = maintenant or datetime.now(timezone.utc)
+    if not jeton or len(jeton) > 200:
+        return None, "invalide"
+    lien = s.scalar(select(LienConnexion).where(LienConnexion.empreinte == empreinte(jeton)))
+    if not lien:
+        return None, "invalide"
+    # Un lien déjà utilisé n'est pas testé ici : la consommation atomique
+    # plus bas le refuse (« utilise »). Vu le 2026-11-10 : un test préalable
+    # faisait double emploi, sa suppression (mutation L1) ne cassait rien.
+    if lien.annule_le is not None:
+        return None, "annule"
+    if _utc(lien.expire_le) <= maintenant:
+        return None, "expire"
+    # Consommation atomique : si deux onglets postent le même jeton en même
+    # temps, un seul UPDATE trouve la ligne encore libre.
+    r = s.execute(update(LienConnexion)
+                  .where(LienConnexion.id == lien.id, LienConnexion.utilise_le.is_(None))
+                  .values(utilise_le=maintenant))
+    s.commit()
+    if r.rowcount != 1:
+        return None, "utilise"
+    return s.get(Compte, lien.compte_id), None

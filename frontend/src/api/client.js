@@ -48,7 +48,10 @@ async function _fetchJson(method, path, body) {
     }
     // Le statut voyage avec l'erreur : décider sur « 404 » plutôt que sur le
     // libellé, qui peut être reformulé sans que personne pense aux appelants.
-    throw Object.assign(new Error(data.erreur || `Erreur ${res.status}`), { statut: res.status });
+    // `code` et `champ` (refonte) : la page relie l'erreur au bon champ et
+    // choisit son écran d'état sans lire le libellé.
+    throw Object.assign(new Error(data.erreur || `Erreur ${res.status}`),
+      { statut: res.status, code: data.code, champ: data.champ, donnees: data });
   }
   return data;
 }
@@ -81,6 +84,9 @@ export const api = {
   connexion: (p) => req("POST", "/api/auth/connexion", p),
   motDePasseOublie: (email) => req("POST", "/api/auth/mot-de-passe-oublie", { email }),
   reinitialiser: (token, mot_de_passe) => req("POST", "/api/auth/reinitialiser", { token, mot_de_passe }),
+  // Connexion par lien (refonte, ADR-007 1·c).
+  demanderLien: (p) => req("POST", "/api/auth/lien", p),
+  verifierLien: (jeton) => req("POST", "/api/auth/lien/verifier", { jeton }),
   // Événements
   listerEvenements: () => req("GET", "/api/evenements"),
   creerEvenement: (p) => req("POST", "/api/evenements", p),

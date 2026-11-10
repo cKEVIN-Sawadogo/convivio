@@ -1,0 +1,131 @@
+/* MISES EN PAGE DE LA REFONTE (ui/MisesEnPage.jsx ; REFONTE.md §5).
+ * Mêmes règles que convivio.css : seulement des variables de jetons.css,
+ * avec des transparences de couleurs de la palette. */
+
+.cv-evitement {
+  position: absolute; left: 12px; top: -60px; z-index: 2000; padding: 10px 16px;
+  background: var(--or); color: var(--encre-sur-or); border-radius: var(--rayon-pilule);
+  font-weight: 500; text-decoration: none;
+}
+.cv-page a.cv-evitement { color: var(--encre-sur-or); }
+.cv-evitement:focus { top: 12px; }
+.cv-page main:focus { outline: none; }
+
+.cv-conteneur { max-width: 1240px; margin: 0 auto; padding-inline: max(16px, 4vw); }
+.cv-conteneur--etroit { max-width: 880px; }
+
+/* ---------- Navigation publique ---------- */
+.cv-entete-simple { padding: 0 max(16px, 4vw); }
+[data-ambiance="ivoire"] .cv-entete-simple { border-bottom: 1px solid var(--filet); }
+.cv-nav { position: relative; z-index: 20; max-width: 1240px; margin: 0 auto; }
+.cv-nav__rangee { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 22px 0; flex-wrap: wrap; }
+.cv-page .cv-nav__marque { display: inline-flex; align-items: center; color: var(--texte); text-decoration: none; min-height: var(--zone-tactile); }
+.cv-nav__tiroir { display: flex; align-items: center; gap: 28px; flex-wrap: wrap; }
+.cv-nav__liens { list-style: none; margin: 0; padding: 0; display: flex; gap: 26px; flex-wrap: wrap; font-size: 15px; }
+.cv-page .cv-nav__liens a { color: var(--texte-doux); text-decoration: none; display: inline-flex; align-items: center; min-height: var(--zone-tactile); }
+.cv-page .cv-nav__liens a:hover { color: var(--texte); }
+.cv-page .cv-nav__liens a[aria-current="page"] { color: var(--texte); font-weight: 500; box-shadow: inset 0 -2px 0 var(--or); }
+.cv-nav__actions { display: flex; gap: 10px; align-items: center; }
+.cv-page .cv-nav__connexion { color: var(--texte); text-decoration: none; font-size: 15px; padding: 12px 10px; }
+.cv-nav__burger {
+  display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--filet-fort);
+  background: transparent; color: var(--texte); align-items: center; justify-content: center; cursor: pointer;
+}
+@media (max-width: 1080px) {
+  .cv-nav__burger { display: inline-flex; }
+  .cv-nav__tiroir { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 12px; }
+  .cv-nav__tiroir--ouvert { display: flex; }
+  .cv-nav__liens { flex-direction: column; gap: 0; font-size: 17px; }
+  .cv-page .cv-nav__liens a { width: 100%; border-bottom: 1px solid var(--filet); }
+  .cv-nav__actions { flex-direction: column; align-items: stretch; }
+  .cv-nav__actions .cv-bouton { width: 100%; }
+}
+
+/* ---------- Pied de page ---------- */
+.cv-pied { background: var(--nuit-0); color: var(--creme-douce); border-top: 1px solid var(--filet); padding: 40px max(16px, 4vw); font-size: 14px; }
+.cv-pied__rangee { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; }
+.cv-pied__liens { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
+.cv-page .cv-pied a { color: var(--creme-douce); }
+.cv-page .cv-pied a:hover { color: var(--or-clair); }
+.cv-pied__langues { display: inline-flex; gap: 4px; flex-wrap: wrap; }
+.cv-pied__langues button {
+  background: none; border: 0; color: var(--creme-douce); font: inherit; padding: 6px 8px; min-height: var(--zone-tactile);
+  border-radius: var(--rayon-menu); cursor: pointer;
+}
+.cv-pied__langues button[aria-pressed="true"] { color: var(--or); font-weight: 500; }
+
+/* ---------- Espaces à barre latérale (organisateur, artisan, back-office) ---------- */
+.cv-espace { display: flex; align-items: stretch; }
+[data-espace="admin"].cv-espace { background: var(--ivoire-admin); }
+.cv-laterale {
+  flex: 0 0 250px; min-height: 100vh; position: sticky; top: 0; align-self: flex-start; max-height: 100vh; overflow-y: auto;
+  background: var(--prune); color: var(--creme); padding: 24px 18px; display: flex; flex-direction: column; gap: 26px;
+}
+.cv-laterale--artisan { background: var(--prune-artisan); }
+.cv-laterale--admin { background: var(--prune-admin); }
+.cv-page .cv-laterale a { color: rgba(246, 241, 234, 0.85); text-decoration: none; }
+.cv-page .cv-laterale__marque { display: inline-flex; align-items: center; gap: 10px; padding: 0 8px; min-height: var(--zone-tactile); color: var(--creme); }
+.cv-page a.cv-laterale__fete, .cv-laterale__fete {
+  display: flex; flex-direction: column; line-height: 1.3; gap: 2px; color: var(--creme);
+  background: rgba(255, 255, 255, 0.06); border-radius: 14px; padding: 14px;
+}
+.cv-laterale__nom { font-family: var(--police-titres); font-size: 22px; color: var(--creme); }
+.cv-laterale__detail { font-size: 13px; color: rgba(246, 241, 234, 0.7); }
+.cv-laterale__liens { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 15px; }
+.cv-page .cv-laterale__liens a { display: flex; justify-content: space-between; align-items: center; border-radius: var(--rayon-menu); padding: 11px 14px; min-height: var(--zone-tactile); }
+.cv-page .cv-laterale__liens a:hover { background: rgba(255, 255, 255, 0.06); color: var(--creme); }
+.cv-page .cv-laterale__liens a[aria-current="page"] { background: var(--or); color: var(--prune); font-weight: 500; }
+.cv-laterale__compte { font-size: 13px; color: rgba(246, 241, 234, 0.6); }
+.cv-page .cv-laterale__liens a[aria-current="page"] .cv-laterale__compte { color: var(--prune); }
+.cv-laterale__bas { margin-top: auto; display: flex; flex-direction: column; gap: 6px; font-size: 14px; }
+.cv-page .cv-laterale__bas a { color: rgba(246, 241, 234, 0.7); padding: 8px; min-height: var(--zone-tactile); display: flex; align-items: center; }
+.cv-page .cv-laterale__bas a[aria-current="page"] { color: var(--or); }
+.cv-espace__contenu { flex: 1 1 640px; min-width: 0; padding: 36px max(16px, 3vw) 56px; display: flex; flex-direction: column; gap: 28px; }
+
+.cv-entete-mobile { display: none; }
+.cv-onglets-bas { display: none; }
+
+@media (max-width: 899px) {
+  .cv-espace { display: block; }
+  .cv-laterale--orga { display: none; }
+  .cv-laterale--artisan, .cv-laterale--admin { position: static; min-height: 0; max-height: none; padding: 16px; gap: 14px; }
+  .cv-laterale--artisan .cv-laterale__liens, .cv-laterale--admin .cv-laterale__liens { flex-direction: row; flex-wrap: wrap; }
+  .cv-entete-mobile { display: block; background: var(--prune); color: var(--creme); padding: 14px 16px; border-radius: 0 0 28px 28px; }
+  .cv-entete-mobile__rangee { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+  .cv-page .cv-entete-mobile__fete { display: inline-flex; align-items: center; gap: 8px; color: var(--creme); text-decoration: none; font-size: 15px; min-height: var(--zone-tactile); }
+  .cv-page .cv-entete-mobile__oeil { width: 44px; height: 44px; border-radius: 50%; background: rgba(255, 255, 255, 0.08); color: var(--creme); display: inline-flex; align-items: center; justify-content: center; }
+  .cv-espace__contenu { padding: 20px 16px 110px; gap: 20px; }
+}
+
+/* ---------- Barre d'onglets du bas (invité, organisateur sur téléphone) ---------- */
+.cv-onglets-bas a {
+  position: relative; flex: 1; display: flex; flex-direction: column; align-items: center; gap: 3px;
+  font-size: 11px; font-weight: 400; padding: 8px 0; min-height: 52px; text-decoration: none;
+}
+.cv-page .cv-onglets-bas a[aria-current="page"] { font-weight: 500; }
+.cv-onglets-bas__pastille {
+  position: absolute; top: 2px; right: calc(50% - 22px); min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--rayon-pilule);
+  background: var(--erreur); color: var(--blanc); font-size: 10px; font-weight: 600; display: flex; align-items: center; justify-content: center;
+}
+.cv-onglets-bas--nuit { display: flex; background: rgba(13, 10, 18, 0.96); border-top: 1px solid var(--filet); padding: 4px 6px max(14px, env(safe-area-inset-bottom)); }
+.cv-page .cv-onglets-bas--nuit a { color: rgba(246, 241, 234, 0.7); }
+.cv-page .cv-onglets-bas--nuit a[aria-current="page"] { color: var(--or); }
+@media (max-width: 899px) {
+  .cv-onglets-bas--ivoire {
+    display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
+    background: var(--blanc); border-top: 1px solid var(--filet); padding: 8px 10px max(22px, env(safe-area-inset-bottom));
+  }
+  .cv-page .cv-onglets-bas--ivoire a { color: var(--texte-doux); }
+  .cv-page .cv-onglets-bas--ivoire a[aria-current="page"] { color: var(--or-fonce); }
+}
+
+/* ---------- Espace invité : une colonne de téléphone ---------- */
+.cv-invite__colonne { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
+.cv-invite__contenu { flex: 1; padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 16px; }
+.cv-invite .cv-onglets-bas { position: sticky; bottom: 0; z-index: 40; }
+@media (min-width: 481px) {
+  .cv-invite__colonne { border-inline: 1px solid var(--filet); }
+}
+
+/* ---------- Écran de salle (1920×1080) ---------- */
+.cv-salle { width: 100vw; height: 100vh; overflow: hidden; }

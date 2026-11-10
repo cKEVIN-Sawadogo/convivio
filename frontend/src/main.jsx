@@ -27,6 +27,7 @@ import App from "./App";
 // La refonte (ADR-007) : jetons et composants, chargés une fois pour tout le site.
 import "./ui/jetons.css";
 import "./ui/convivio.css";
+import "./ui/mises-en-page.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

@@ -13,8 +13,9 @@
 
 // 1) La table des modules de page. UNE entrée par écran.
 export const importeurs = {
-  Login: () => import("../pages/Login"),
-  Register: () => import("../pages/Register"),
+  // Refonte (ADR-007).
+  Connexion: () => import("../public/Connexion"),
+  ConnexionLien: () => import("../public/ConnexionLien"),
   ForgotPassword: () => import("../pages/ForgotPassword"),
   ResetPassword: () => import("../pages/ResetPassword"),
   Dashboard: () => import("../pages/Dashboard"),
@@ -27,7 +28,6 @@ export const importeurs = {
   Rsvp: () => import("../pages/Rsvp"),
   Galerie: () => import("../pages/Galerie"),
   EventPublic: () => import("../pages/EventPublic"),
-  NotFound: () => import("../pages/NotFound"),
   Compte: () => import("../pages/Compte"),
   Confidentialite: () => import("../pages/Confidentialite"),
   Conditions: () => import("../pages/Conditions"),
@@ -59,8 +59,9 @@ export const importeursALaDemande = {
 // 2) Association chemin → page, pour le préchargement au survol d'un lien.
 //    L'ordre compte : on prend la première expression qui correspond.
 const ROUTES = [
-  [/^\/connexion/, "Login"],
-  [/^\/inscription/, "Register"],
+  [/^\/connexion\/lien/, "ConnexionLien"],
+  [/^\/connexion/, "Connexion"],
+  [/^\/inscription/, "Connexion"],
   [/^\/mot-de-passe-oublie/, "ForgotPassword"],
   [/^\/reinitialiser/, "ResetPassword"],
   [/^\/paiement\/retour/, "PaiementRetour"],

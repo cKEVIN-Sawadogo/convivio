@@ -302,6 +302,91 @@ def create_app():
         journal.noter(s, "mdp_reinitialise", compte)
         return jsonify({"ok": True})
 
+    # --- Connexion par lien (refonte, ADR-007 1·c ; liens_connexion.py) ---
+    @app.post("/api/auth/lien")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def demander_lien():
+        """Envoie un lien de connexion. Avec `creer`, ouvre le compte s'il n'existe pas.
+
+        La réponse est la MÊME qu'un compte existe ou non : sinon ce formulaire
+        dirait à n'importe qui quelles adresses sont clientes de Convivio.
+        """
+        import re
+        import secrets as _secrets
+        from urllib.parse import quote
+        import liens_connexion
+        import valeurs
+        data = request.get_json(force=True, silent=True) or {}
+        email = (data.get("email") or "").strip().lower()
+        if len(email) > 255 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            return jsonify({"erreur": "Adresse courriel invalide", "code": "courriel_invalide",
+                            "champ": "email"}), 400
+        langue = (data.get("langue") or "fr")[:5]
+        s = db()
+        compte = s.scalar(select(Compte).where(Compte.email == email))
+        if not compte and data.get("creer"):
+            # Un compte né d'un lien n'a pas de mot de passe : on pose
+            # l'empreinte d'un secret aléatoire, jeté aussitôt. Personne ne
+            # peut la deviner, et « mot de passe oublié » permet d'en choisir un.
+            compte = Compte(email=email, mot_de_passe_hash=sec.hacher_mot_de_passe(_secrets.token_urlsafe(32)),
+                            prenom=(data.get("prenom") or "").strip()[:120], langue=langue)
+            s.add(compte)
+            s.commit()
+            journal.noter(s, "inscription", compte, details={"par": "lien"})
+        if compte and (compte.statut or "actif") == "actif":
+            jeton = liens_connexion.creer(s, compte, ip=request.remote_addr or "")
+            suite = data.get("suite") or ""
+            # Seule une adresse INTERNE peut servir de suite : sinon le lien
+            # deviendrait une redirection ouverte vers n'importe quel site.
+            if not (suite.startswith("/") and not suite.startswith("//") and "\\" not in suite):
+                suite = ""
+            lien = f"{config.PUBLIC_BASE_URL}/connexion/lien?jeton={jeton}" + (f"&suite={quote(suite)}" if suite else "")
+            minutes = valeurs.lien_connexion_minutes()
+            en = (compte.langue or langue).startswith("en")
+            salut = f" {compte.prenom}" if compte.prenom else ""
+            if en:
+                sujet = "Your Convivio sign-in link"
+                paragraphes = [f"Hello{salut},", "Here is your link to sign in to Convivio. No password needed."]
+                bouton = ("Sign in to Convivio", lien)
+                pied = (f"This link is valid for {minutes} minutes and works only once. "
+                        "If you did not ask for it, ignore this email: nobody can sign in without it.")
+            else:
+                sujet = "Votre lien de connexion Convivio"
+                paragraphes = [f"Bonjour{salut},",
+                               "Voici votre lien pour vous connecter à Convivio. Pas de mot de passe à retenir."]
+                bouton = ("Me connecter à Convivio", lien)
+                pied = (f"Ce lien est valable {minutes} minutes et ne sert qu'une fois. "
+                        "Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel : "
+                        "personne ne peut se connecter sans lui.")
+            corps = "\n\n".join(paragraphes + [lien, pied])
+            try:
+                mailer.get_mailer().envoyer(compte.email, sujet, corps,
+                                            html=mailer.gabarit_html(sujet, paragraphes, bouton=bouton, pied=pied))
+            except Exception:
+                app.logger.exception("Echec envoi du lien de connexion")
+            journal.noter(s, "lien_connexion_envoye", compte)
+        elif compte:
+            # Compte suspendu ou banni : aucun lien, et la même réponse.
+            journal.noter(s, "connexion_refusee", compte, details={"par": "lien"})
+        return jsonify({"ok": True, "minutes": valeurs.lien_connexion_minutes()})
+
+    @app.post("/api/auth/lien/verifier")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def verifier_lien():
+        import liens_connexion
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        compte, raison = liens_connexion.consommer(s, (data.get("jeton") or "").strip())
+        if not compte:
+            journal.noter(s, "lien_connexion_refuse", None, details={"raison": raison})
+            return jsonify({"erreur": "Ce lien n'est plus valable", "code": "lien_expire", "raison": raison}), 410
+        if (compte.statut or "actif") != "actif":
+            journal.noter(s, "connexion_refusee", compte, details={"par": "lien"})
+            return jsonify({"erreur": sec.MESSAGE_COMPTE_NON_ACTIF, "code": "compte_non_actif"}), 403
+        journal.noter(s, "connexion", compte, details={"par": "lien"})
+        return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
+                        "compte": compte.to_dict()})
+
     @app.post("/api/auth/deconnexion-globale")
     @sec.auth_required
     def deconnexion_globale():

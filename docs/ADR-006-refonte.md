@@ -1,6 +1,6 @@
 # ADR-006 — La refonte globale : Convivio, l'outil des grandes fêtes
 
-**Statut : accepté (Christian, 2026-11-08).**
+**Statut : accepté (Christian, 2026-11-08) ; clos le 2026-11-10 après le lot 6·e, la suite est l'ADR-007.**
 **Englobe : ADR-005 (le studio), qui devient le lot 6 de cette refonte.**
 
 ## 1. Contexte
@@ -895,3 +895,7 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
 - **Non vérifié** : la cause sur le serveur lui-même (comparer les deux
   empreintes avant de recréer). La correction est sans effet si les
   empreintes sont égales.
+
+### 2026-11-10 — clôture
+
+Christian livre `REFONTE.md` et 76 maquettes : toute la couche visible est réécrite. La suite (lots 6·f, 6·g, 7, 4·b…) est absorbée par les phases de l'ADR-007. Ce qui reste de cet ADR : la logique serveur et les modules purs des lots 6·a à 6·e, ainsi que leurs tests.

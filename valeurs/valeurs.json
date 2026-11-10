@@ -1,0 +1,55 @@
+{
+  "_lisez_moi": "Les valeurs PAS ENCORE DÉCIDÉES de la refonte (REFONTE.md §12, ADR-007). Christian les remplit ici, et nulle part ailleurs. Tant qu'une valeur vaut null, le site affiche son emplacement entre crochets (ex. [PRIX]) : rien n'est inventé. Une durée s'écrit en jours (« _jours ») ou en minutes (« _minutes »). Un prix s'écrit en dollars canadiens, avec deux décimales en texte (ex. \"49.00\").",
+  "prix": {
+    "_note": "Les prix d'Essentiel et de Prestige existent déjà : ils vivent dans backend/config.py (TARIFS_PAR_DEVISE, la grille qui débite la carte) et ne sont PAS recopiés ici. Signature est une formule nouvelle des maquettes : tant que son prix et son quota sont vides, elle s'affiche avec [PRIX] et ne peut pas être achetée.",
+    "formules": {
+      "essentiel": {
+        "direct": null,
+        "mur_de_salle": null
+      },
+      "signature": {
+        "prix_cad": null,
+        "prix_xof": null,
+        "invites": null,
+        "direct": null,
+        "mur_de_salle": null
+      },
+      "prestige": {
+        "direct": null,
+        "mur_de_salle": null
+      }
+    },
+    "frais_cagnotte": null,
+    "frais_de_change": null,
+    "taxes": null,
+    "quota_espace": null
+  },
+  "durees": {
+    "lien_connexion_minutes": null,
+    "conservation_allergies_jours": null,
+    "conservation_contacts_jours": null,
+    "conservation_album_jours": null,
+    "verification_artisan_jours": null
+  },
+  "legal": {
+    "date_mise_a_jour": null,
+    "responsable_nom": null,
+    "responsable_courriel": null,
+    "adresse_postale": null,
+    "raison_sociale": null,
+    "numeros_de_taxes": null,
+    "hebergement_pays_ou_region": null,
+    "fournisseur_traduction": null,
+    "regle_photos_enfants": null,
+    "procedure_contenus_illegaux": null
+  },
+  "artisans": {
+    "conditions_et_tarif": null,
+    "preuve_entreprise_par_pays": null
+  },
+  "album_imprime": {
+    "partenaire_impression": null,
+    "pays_de_livraison": null,
+    "prix": null
+  }
+}

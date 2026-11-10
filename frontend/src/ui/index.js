@@ -1,0 +1,5 @@
+// Point d'entrée des éléments d'interface de la refonte (ADR-007).
+export { default as Icone } from "./Icone";
+export { default as Logo } from "./Logo";
+export * from "./composants";
+export { initiales, couleurAvatar } from "./outils";

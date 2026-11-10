@@ -24,6 +24,9 @@ import { ToastProvider } from "./components/Toast";
 import ErrorBoundary from "./components/ErrorBoundary";
 import { I18nProvider } from "./i18n";
 import App from "./App";
+// La refonte (ADR-007) : jetons et composants, chargés une fois pour tout le site.
+import "./ui/jetons.css";
+import "./ui/convivio.css";
 
 ReactDOM.createRoot(document.getElementById("root")).render(
   <React.StrictMode>

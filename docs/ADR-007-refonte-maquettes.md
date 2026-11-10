@@ -67,3 +67,32 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - **Non vérifié :** les maquettes ont été lues par extraction automatique
     (titres, champs, liens, emplacements) et sur quelques captures. Chacune
     sera relue en entier au début de sa phase.
+- **2026-11-10 — Phase 1·a : jetons, icônes, composants.**
+  - **Jetons** (`frontend/src/ui/jetons.css`) : toutes les couleurs de
+    REFONTE.md §4. Ce sont des variables de rôle, posées par
+    `data-ambiance="nuit|ivoire"`, et la flamme du monogramme a les couleurs
+    de chaque univers.
+  - **Icônes** (`ui/icones.js` + `Icone.jsx`) : 55 tracés repris des
+    maquettes. Les variantes presque identiques sont fusionnées.
+  - **Composants** (`ui/composants.jsx`, `convivio.css`, préfixe `cv-`) :
+    Bouton, Pastille, Carte, Champ, Groupe, Case, Interrupteur,
+    AlerteFormulaire, Onglets, Avatar, Photo, Progression, Bandeau,
+    FeuilleBas, ActionFeuille, QR, ainsi que `Logo.jsx`.
+  - Les composants du fil (carte de publication, sondage, bulle de salon,
+    ligne de notification) sont repoussés au début de la phase 7, où leur
+    forme de données sera connue.
+  - **Valeurs à remplir** : `valeurs/valeurs.json`. Décisions 12 et 13
+    (prix existants gardés ; lien de connexion de 15 minutes par défaut).
+  - **Tests** :
+    - `tests/ui-jetons.test.mjs` : les couleurs de §4, 27 contrastes AA
+      mesurés, aucun hexadécimal ni transparence hors palette dans `src/ui`,
+      les variables déclarées, les icônes ;
+    - `tests/ui-composants.test.mjs` : banc jsdom dans le processus
+      (`tests/ui/banc.mjs`), les rôles ARIA, le clavier des onglets, le
+      piège à focus et le retour du focus de la feuille, les erreurs reliées.
+  - **Mutations** : 24, toutes tombent (`scratchpad/mutations_r1a.py`).
+  - `npm test` : 206 tests passent ; `npm run build` est propre.
+  - **Non vérifié** : le rendu dans un vrai navigateur. Aucune page ne
+    consomme encore ces composants ; la vérification visuelle se fera avec
+    les mises en page (1·b), à 360, 768 et 1440 px.
+

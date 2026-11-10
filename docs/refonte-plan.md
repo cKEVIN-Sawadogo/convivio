@@ -373,6 +373,9 @@ avec ses raisons ; elles sont reprises dans l'ADR-007.
 | 10 | Sous-lots livrables. Pas de déploiement de `refonte` avant la fin de la phase 5. | Jamais un site moitié ancien, moitié nouveau en production. |
 | 11 | `/demo` est retiré quand l'essai de l'accueil est en place. La liste d'attente garde sa route côté serveur seulement. | Pas de maquette ; l'essai remplit le même rôle. |
 
+| 12 | Les prix d'Essentiel et de Prestige restent ceux de `backend/config.py`, la grille qui débite la carte ; ils ne sont pas recopiés dans `valeurs/valeurs.json`. La formule Signature, nouvelle dans les maquettes, s'affiche avec `[PRIX]` et ne peut pas être achetée tant que son prix et son quota ne sont pas remplis. | Une seule source de prix, et rien d'inventé. |
+| 13 | Tant que `durees.lien_connexion_minutes` est vide, le serveur utilise **15 minutes**. Le texte affiché garde `[DURÉE]`. | Un lien de connexion sans expiration serait une faille ; 15 minutes est un réglage de sécurité, pas une promesse commerciale. |
+
 ### Les questions telles qu'elles avaient été posées
 
 1. **Le sort de l'ADR-006.** Les lots 6·a à 6·e viennent d'être livrés

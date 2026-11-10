@@ -1,0 +1,179 @@
+/* LES JETONS DE LA REFONTE (ADR-007 ; REFONTE.md §4).
+ *
+ * C'est la SEULE source des couleurs, des polices et des rayons de la
+ * nouvelle couche visible. Les composants de src/ui/ n'utilisent que ces
+ * variables. tests/ui-jetons.test.mjs y veille : il refuse toute couleur en
+ * dur dans src/ui/ ailleurs qu'ici, et il mesure les contrastes déclarés
+ * plus bas.
+ *
+ * Deux ambiances (REFONTE.md §4), posées par l'attribut data-ambiance :
+ *  - « nuit » : accueil, invitation, espace invité, fil, jour J ;
+ *  - « ivoire » : outils de l'organisateur, de l'artisan et du back-office.
+ * Les composants lisent des variables de RÔLE (--texte, --surface…). Le même
+ * bouton « contour » reste ainsi lisible sur les deux fonds sans variante
+ * dédiée.
+ */
+
+:root {
+  /* Nuit */
+  --nuit-0: #0d0a12;
+  --nuit-1: #17111f;
+  --nuit-2: #241933;
+  --nuit-ciel: radial-gradient(120% 40% at 50% 0%, #2b1d3a 0%, #0d0a12 70%);
+  --creme: #f6f1ea;
+  --creme-douce: rgba(246, 241, 234, 0.75);
+
+  /* Prune (texte foncé, barres latérales) */
+  --prune: #1c1424;
+  --prune-survol: #2c2236;
+  --prune-artisan: #14121c;
+  --prune-admin: #0f1115;
+  --encre-sur-or: #1a1020;
+
+  /* Or */
+  --or: #e9c77b;
+  --or-clair: #f5e2b0;
+  --or-bouton: linear-gradient(135deg, #f5e2b0, #e9c77b);
+  /* Sur fond clair, l'or #e9c77b n'est JAMAIS un texte (1,5 : 1). C'est l'or
+     foncé qui prend le relais : 5,1 : 1 sur l'ivoire. */
+  --or-fonce: #8a6416;
+  --or-fonce-survol: #5e430c;
+
+  /* Ivoire */
+  --ivoire: #faf6ef;
+  --sable: #f3ecdf;
+  --ivoire-admin: #f4f2ee;
+  --blanc: #ffffff;
+  --gris-doux: #5a4d63;
+
+  /* États */
+  --succes: #3fc48b;
+  --succes-bouton: #2f6b4a;
+  --attention: #f0a35e;
+  --erreur: #ef6b62;
+  --erreur-texte: #b42318;
+  --erreur-bord: #c2410c;
+  --erreur-fond: #fef3f2;
+  --erreur-filet: #f4c7c3;
+
+  /* Répartition des réponses (tableau de bord) */
+  --reponse-oui: #8a6416;
+  --reponse-attente: #e3d3b0;
+  --reponse-non: #c2543a;
+
+  /* Avatars à initiales : la couleur est tirée du nom (ui/Avatar.jsx), pour
+     qu'une même personne garde la même pastille d'un écran à l'autre. */
+  --avatar-1: #5a3341;
+  --avatar-2: #3d3020;
+  --avatar-3: #2f5f8f;
+  --avatar-4: #2c3a55;
+  --avatar-5: #1f3a2e;
+  --avatar-6: #573026;
+  --avatar-7: #4a3557;
+
+  /* Univers */
+  --bapteme: #8fbbe8;
+  --bapteme-fonce: #2f5f8f;
+  --gala: #d8d2e6;
+  --gala-nuit: #14121c;
+  --gala-fonce: #4b4366;
+  --anniversaire: #f08a6e;
+  --anniversaire-texte: #a8432b;
+
+  /* La flamme du monogramme : clair, cœur, ombre. Le cœur suit l'univers. */
+  --flamme-or-1: #fff6dc;      --flamme-or-2: #e9c77b;      --flamme-or-3: #b8862c;
+  --flamme-anniversaire-1: #ffe7dc; --flamme-anniversaire-2: #f08a6e; --flamme-anniversaire-3: #b44c33;
+  --flamme-bapteme-1: #eef6ff; --flamme-bapteme-2: #8fbbe8; --flamme-bapteme-3: #4d7fb3;
+  --flamme-gala-1: #ffffff;    --flamme-gala-2: #d8d2e6;    --flamme-gala-3: #8f86a8;
+  --trait-bapteme: #1b2433;
+
+  /* Polices */
+  --police-titres: "Cormorant Garamond", "Iowan Old Style", Georgia, "Noto Naskh Arabic", serif;
+  --police-texte: "Outfit", "Segoe UI", Roboto, "Noto Naskh Arabic", "Noto Sans SC", system-ui, sans-serif;
+
+  /* Formes */
+  --rayon-pilule: 999px;
+  --rayon-carte: 22px;
+  --rayon-bloc: 16px;
+  --rayon-champ: 12px;
+  --rayon-menu: 10px;
+  --zone-tactile: 44px;
+  --espacement-capitales: 0.16em;
+}
+
+/* Les rôles, selon l'ambiance. Par défaut, l'ivoire. */
+:root,
+[data-ambiance="ivoire"] {
+  --fond: var(--ivoire);
+  --texte: var(--prune);
+  --texte-doux: var(--gris-doux);
+  --lien: var(--or-fonce);
+  --lien-survol: var(--or-fonce-survol);
+  --accent-texte: var(--or-fonce);
+  --surface: var(--blanc);
+  --surface-douce: var(--sable);
+  --filet: rgba(28, 20, 36, 0.1);
+  --filet-fort: rgba(28, 20, 36, 0.2);
+  --champ-fond: var(--blanc);
+  --champ-bord: rgba(28, 20, 36, 0.2);
+  --contour-fond: var(--blanc);
+  --contour-texte: var(--prune);
+  --contour-bord: rgba(28, 20, 36, 0.22);
+  --pastille-fond: rgba(28, 20, 36, 0.06);
+  --focus: var(--or-fonce);
+  --erreur-message: var(--erreur-texte);
+  --interrupteur-actif: var(--or-fonce);
+}
+
+[data-ambiance="nuit"] {
+  --fond: var(--nuit-0);
+  --texte: var(--creme);
+  --texte-doux: var(--creme-douce);
+  --lien: var(--or);
+  --lien-survol: var(--or-clair);
+  --accent-texte: var(--or);
+  --surface: rgba(255, 255, 255, 0.05);
+  --surface-douce: rgba(255, 255, 255, 0.08);
+  --filet: rgba(246, 241, 234, 0.14);
+  --filet-fort: rgba(246, 241, 234, 0.25);
+  --champ-fond: var(--nuit-1);
+  --champ-bord: rgba(246, 241, 234, 0.25);
+  --contour-fond: transparent;
+  --contour-texte: var(--creme);
+  --contour-bord: rgba(246, 241, 234, 0.3);
+  --pastille-fond: rgba(255, 255, 255, 0.08);
+  --focus: var(--or);
+  /* Le rouge foncé des messages d'erreur est illisible sur la nuit ; le
+     corail y prend sa place (6,9 : 1). */
+  --erreur-message: var(--erreur);
+  --interrupteur-actif: var(--or);
+}
+
+/* Les contrastes que tests/ui-jetons.test.mjs mesure (WCAG 2.1 AA) :
+ * @contraste --prune sur --ivoire 4.5
+ * @contraste --gris-doux sur --ivoire 4.5
+ * @contraste --gris-doux sur --blanc 4.5
+ * @contraste --or-fonce sur --ivoire 4.5
+ * @contraste --or-fonce sur --blanc 4.5
+ * @contraste --or-fonce-survol sur --ivoire 4.5
+ * @contraste --erreur-texte sur --ivoire 4.5
+ * @contraste --erreur-texte sur --erreur-fond 4.5
+ * @contraste --creme sur --nuit-0 4.5
+ * @contraste --or sur --nuit-0 4.5
+ * @contraste --or-clair sur --nuit-0 4.5
+ * @contraste --encre-sur-or sur --or 4.5
+ * @contraste --ivoire sur --prune 4.5
+ * @contraste --prune sur --or 4.5
+ * @contraste --blanc sur --succes-bouton 4.5
+ * @contraste --anniversaire-texte sur --ivoire 4.5
+ * @contraste --bapteme-fonce sur --ivoire 4.5
+ * @contraste --erreur-bord sur --blanc 3
+ * @contraste --erreur sur --nuit-0 4.5
+ * @contraste --creme sur --avatar-1 4.5
+ * @contraste --creme sur --avatar-2 4.5
+ * @contraste --creme sur --avatar-3 4.5
+ * @contraste --creme sur --avatar-4 4.5
+ * @contraste --creme sur --avatar-5 4.5
+ * @contraste --creme sur --avatar-6 4.5
+ * @contraste --creme sur --avatar-7 4.5
+ */

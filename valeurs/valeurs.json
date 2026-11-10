@@ -51,5 +51,9 @@
     "partenaire_impression": null,
     "pays_de_livraison": null,
     "prix": null
+  },
+  "support": {
+    "whatsapp": null,
+    "_note": "Numéro WhatsApp du support, au format international (+1 514…). Vide : la page Aide affiche [NUMÉRO]."
   }
 }

@@ -149,4 +149,27 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
       servi en local) ;
     - Google et Apple, affichés « bientôt » ;
     - le rendu de Safari sur iOS.
+- **2026-11-10 — Phase 2 (en cours).**
+  - **Fait et vu dans Chrome** (1440, 768 et 360 px ; aucun débordement,
+    aucune erreur JavaScript) : accueil, Tarifs, Comment ça marche, Le fil
+    (vitrine), Aide.
+    - Seul signalement, attendu : le champ piège à robots du formulaire de
+      contact de l'Aide, volontairement caché.
+  - **Écarts assumés** :
+    - Les liens vers les écrans de l'organisateur sont remplacés par ce
+      qu'un visiteur peut voir.
+    - Les thèmes de l'Aide filtrent les questions au lieu d'ouvrir des
+      écrans.
+    - Sur téléphone, les artisans de l'accueil restent sur fond de nuit
+      (pas de changement de couleur brusque).
+  - **Liens à rebrancher** :
+    - « Voir un fil en exemple » mène à /demo, en attendant le fil de
+      démonstration (phase 7) ;
+    - les liens vers /creer/fete (phase 3), /artisans (phase 9) et
+      /fetes/* (suite de la phase 2) restent à remplacer.
+  - **Reste en phase 2** :
+    - les quatre pages d'univers (structures distinctes) ;
+    - Autres fêtes, Modèles, Confidentialité (avec onglets conditions et
+      témoins).
+  - **Puis** : les phases 3 à 10 de REFONTE.md §9.
 

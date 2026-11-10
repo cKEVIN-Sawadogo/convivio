@@ -12,7 +12,7 @@
 
 export const SECTIONS = [
   { cle: "tableau", chemin: "", texte: "fete.nav.tableau", panneaux: ["TableauDeBord"] },
-  { cle: "invites", chemin: "invites", texte: "fete.nav.invites", panneaux: ["OngletInvites", "CotesPanel"] },
+  { cle: "invites", chemin: "invites", texte: "fete.nav.invites", panneaux: ["ListeInvites", "CotesPanel"] },
   { cle: "carte", chemin: "carte", texte: "fete.nav.carte", panneaux: ["InvitationsTab"] },
   { cle: "plan", chemin: "plan", texte: "fete.nav.plan", panneaux: ["PlanTable"] },
   { cle: "messages", chemin: "messages", texte: "fete.nav.messages", panneaux: ["OngletRsvp"] },

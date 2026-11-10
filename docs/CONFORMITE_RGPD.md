@@ -20,7 +20,7 @@
 | Traitement | Données | Base légale | Durée de conservation |
 |---|---|---|---|
 | Compte organisateur | email, nom, hash mdp | Contrat (CGU) | Vie du compte + 30 j |
-| Liste d'invités | nom, prénom, téléphone, table, RSVP | Contrat organisateur (intérêt légitime vis-à-vis des invités) | **6 mois après l'événement** — purge automatique (`purge_rgpd.py`), configurable `PURGE_INVITES_MOIS` |
+| Liste d'invités | nom, prénom, téléphone, table, RSVP ; canal d'envoi, nombre et date des ouvertures du lien personnel (ADR-006 lot 6·b, montrés à l'organisateur seul ; deux ouvertures à moins de 30 min n'en font qu'une) | Contrat organisateur (intérêt légitime vis-à-vis des invités) | **6 mois après l'événement** — purge automatique (`purge_rgpd.py`), configurable `PURGE_INVITES_MOIS` |
 | Pointage jour J | heure d'arrivée, présents | Contrat organisateur | Identique liste d'invités (purgé ensemble) |
 | Invitations générées (fichiers) | nom de l'invité dans l'image et le chemin | Contrat organisateur | Identique liste d'invités (purgé ensemble) |
 | Cagnotte | donateur, montant, message, réf. paiement | Contrat + obligations comptables | 10 ans (pièces comptables) — **exclue de la purge** |

@@ -527,6 +527,22 @@ export function supprimerInvite(eventId, inviteId) {
   return req("DELETE", `/api/evenements/${eventId}/invites/${inviteId}`);
 }
 
+// --- Suivi des invités (ADR-006, lot 6·b) ---
+export function modifierInvite(eventId, inviteId, champs) {
+  return req("PATCH", `/api/evenements/${eventId}/invites/${inviteId}`, champs);
+}
+export function changerGroupe(eventId, ids, cote) {
+  return req("POST", `/api/evenements/${eventId}/invites/groupe`, { ids, cote });
+}
+export function noterReponse(eventId, inviteId, reponse, nb = 0) {
+  return req("POST", `/api/evenements/${eventId}/invites/${inviteId}/reponse`, { reponse, nb });
+}
+// Par où la carte est partie. Appelée au clic sur WhatsApp, SMS…, sans
+// attendre : une note de suivi perdue ne doit jamais bloquer un envoi.
+export function noterEnvoi(eventId, inviteId, canal) {
+  return req("POST", `/api/evenements/${eventId}/invites/${inviteId}/envoi`, { canal }).catch(() => null);
+}
+
 // --- Relances (invités sans réponse) ---
 export function listerRelances(eventId) {
   return req("GET", `/api/evenements/${eventId}/relances`);

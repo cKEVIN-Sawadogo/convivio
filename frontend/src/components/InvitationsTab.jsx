@@ -8,7 +8,7 @@ import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import DownloadIcon from "@mui/icons-material/Download";
 import VisibilityIcon from "@mui/icons-material/Visibility";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
-import { api, fetchImageObjectURL } from "../api/client";
+import { api, fetchImageObjectURL, noterEnvoi } from "../api/client";
 import SendIcon from "@mui/icons-material/Send";
 import StudioPanel from "./StudioPanel";
 import FlipCard from "./FlipCard";
@@ -60,6 +60,9 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
     try {
       await navigator.clipboard.writeText(`${window.location.origin}/e/${id}/${inv.code}`);
       toast(t("it.guestLinkCopied"));
+      // Le lien copié part par un autre chemin (courriel, Messenger…) : on
+      // le note, sans écraser un canal plus précis déjà connu.
+      if (!inv.envoyee_par) { noterEnvoi(id, inv.id, "lien"); onChange?.(); }
     } catch { /* ignore */ }
   };
   const [charge, setCharge] = useState(false);
@@ -130,7 +133,7 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
         </Stack>
       </Stack>
 
-      <EnvoiGroupe id={id} ev={ev} invites={invites}
+      <EnvoiGroupe id={id} ev={ev} invites={invites} onChange={onChange}
         ouvert={envoiOuvert} onClose={() => setEnvoiOuvert(false)} />
 
       {msg && <Alert severity="success" sx={{ mb: 2 }}>{msg}</Alert>}
@@ -153,7 +156,8 @@ export default function InvitationsTab({ id, ev, invites, onChange, onNext }) {
                   <Box mt={1}><FlipCard eventId={id} code={inv.code} /></Box>
                   <Stack direction="row" spacing={0.5} mt={1.5} flexWrap="wrap">
                     <Button size="small" startIcon={<WhatsAppIcon />}
-                      component={Link} href={lienWhatsApp(inv)} target="_blank" rel="noopener">
+                      component={Link} href={lienWhatsApp(inv)} target="_blank" rel="noopener"
+                      onClick={() => noterEnvoi(id, inv.id, "whatsapp")}>
                       WhatsApp
                     </Button>
                     <Button size="small" startIcon={<VisibilityIcon />}

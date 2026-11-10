@@ -31,6 +31,16 @@ def _now() -> datetime:
     return datetime.now(timezone.utc)
 
 
+def _iso_utc(moment):
+    """Une date avec son fuseau, ou None. SQLite rend des dates sans fuseau
+    que le navigateur lirait en heure locale (défaut du 2026-11-09, lot 6·a)."""
+    if moment is None:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.isoformat()
+
+
 def _charger_json(valeur, defaut):
     """Parse une colonne JSON stockée en texte, en tolérant les valeurs vides/corrompues."""
     try:
@@ -348,6 +358,15 @@ class Invite(Base):
     # Aso-ebi : l'invité déclare avoir son pagne. Alimente la jauge du groupe
     # (« 40 confirmés / 55 ») et remplace la relance manuelle sur WhatsApp.
     pagne_confirme: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Suivi (ADR-006, lot 6·b ; voir suivi_invites.py). L'ouverture est
+    # comptée quand l'invité ouvre SON lien (pas l'aperçu d'un réseau social,
+    # qui ne lance pas la page), et deux ouvertures à moins de 30 min n'en
+    # font qu'une : un rechargement n'est pas une relecture.
+    ouverte_nb: Mapped[int] = mapped_column(Integer, default=0)
+    ouverte_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    envoyee_par: Mapped[str] = mapped_column(String(12), default="")
+    envoyee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    reponse_par: Mapped[str] = mapped_column(String(12), default="")   # "invite" | "organisateur"
 
     evenement: Mapped["Evenement"] = relationship(back_populates="invites")
 
@@ -369,6 +388,11 @@ class Invite(Base):
             "rsvp_extra": _charger_json(self.rsvp_extra, {}),
             "table_id": self.table_id,
             "pagne_confirme": bool(self.pagne_confirme),
+            "ouverte_nb": self.ouverte_nb or 0,
+            "ouverte_le": _iso_utc(self.ouverte_le),
+            "envoyee_par": self.envoyee_par or "",
+            "envoyee_le": _iso_utc(self.envoyee_le),
+            "reponse_par": self.reponse_par or "",
         }
 
     def to_dict_porte(self):

@@ -564,3 +564,64 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
 - **Pas vérifié** : les sections en arabe (sens de lecture droite à gauche
   du menu) ; les panneaux déplacés n'ont été que survolés, sans refaire leurs
   parcours.
+
+**2026-11-09 — lot 6·b : invités et réponses.**
+
+- `organisateur/ListeInvites.jsx`, d'après la maquette « Après l'envoi ·
+  Invités et réponses », remplace l'ancien onglet (`OngletInvites`, retiré).
+  On y trouve :
+  - des filtres avec leur compte : tous, acceptées, sans réponse, déclinées,
+    sans contact ;
+  - une recherche qui ignore les accents ;
+  - une sélection groupée, avec « Relancer » et « Changer de groupe » ;
+  - par invité : son groupe en couleur stable, l'état de sa carte, ses
+    places, le canal d'envoi et sa réponse ;
+  - un menu par invité : noter sa réponse, remise sur papier, modifier,
+    supprimer.
+
+  Tout ce que faisait l'ancien onglet est conservé : ajouter, importer,
+  reprendre d'une autre fête, exporter, supprimer, quota. Un test le vérifie.
+- **Serveur** (`backend/suivi_invites.py`, fonctions pures ; migration
+  `0039_suivi_invites`, idempotente) :
+  - **ouvertures** du lien personnel, comptées par `GET /api/rsvp/<id>/<code>`.
+    Seule la page chargée appelle cette route, pas l'aperçu des réseaux
+    sociaux. Deux ouvertures à moins de 30 min n'en font qu'une ;
+  - **canal d'envoi** : whatsapp, sms, courriel, lien ou papier ;
+  - **réponse notée par l'organisateur**, avec les mêmes règles que celle de
+    l'invité (plafond d'accompagnants). Un invité déjà arrivé reste « arrivé ».
+    Une réponse peut s'effacer, et elle s'affiche « notée par vous » ;
+  - **modifier un invité** : baisser l'allocation ramène la réponse sous le
+    plafond ;
+  - **changer de groupe** en lot : jamais sur l'invité d'une autre fête.
+- **« Relancer » n'envoie rien tout seul** : chaque bouton ouvre la messagerie
+  de l'organisateur (WhatsApp, ou SMS au format `?&body=` lu par iOS et
+  Android) avec le message prêt.
+- **Défauts trouvés et corrigés** :
+  1. le message de relance était écrit en français en dur, même pour une
+     fête en anglais : il est maintenant dans la langue de la fête (fr, en,
+     es, pt, ar, zh ; anglais sinon) ;
+  2. le suivi des envois vivait dans le localStorage d'UN navigateur.
+     Envoyer depuis l'ordinateur puis le téléphone donnait deux listes
+     fausses. Il est maintenant sur le serveur, et le bouton « réinitialiser
+     le suivi » n'a plus lieu d'être ;
+  3. vu à l'écran : un invité qui avait répondu en ligne avant le suivi
+     s'affichait « pas encore ouverte ». Il s'affiche « A répondu en ligne ».
+- **RGPD** : le canal d'envoi et les ouvertures sont ajoutés à la politique
+  de confidentialité (fr, en) et au registre (`CONFORMITE_RGPD.md`). Ils ne
+  sont montrés qu'à l'organisateur et sont purgés avec la liste d'invités.
+- **Vérifié** :
+  - `pytest` 1586, dont `test_suivi_invites.py` (8) ; `npm test` 172 ;
+    build ;
+  - migration 0039 appliquée sur une base en 0038, puis rejouée sans effet ;
+  - 12 mutations, toutes tombent : rechargement compté, plafond ignoré,
+    arrivé écrasé, allocation non répercutée, groupe d'une autre fête
+    modifié, relance en français, ouverture non comptée, recherche avec
+    accents, « sans contact » qui diverge du tableau de bord, « répondu »
+    perdu, envois en localStorage, import perdu ;
+  - dans Chrome à 1 440 px et 390 px : filtres et comptes, sélection de
+    tous les « sans réponse », barre groupée, fenêtre de relance (lien
+    WhatsApp dans la langue de la fête), SMS noté comme canal, réponse notée
+    (« notée par vous », comptes mis à jour), recherche « ouedraogo » ;
+    aucune erreur JavaScript, aucun débordement de page.
+- **Pas vérifié** : un vrai envoi WhatsApp ou SMS depuis un téléphone ; les
+  ouvertures comptées en production derrière Caddy ; la page en arabe.

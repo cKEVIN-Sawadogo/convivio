@@ -591,6 +591,76 @@ def create_app():
         return jsonify({"supprime": True})
 
     # ---------------------------------------------------------------
+    # Suivi des invités (ADR-006, lot 6·b ; suivi_invites.py)
+    # ---------------------------------------------------------------
+    def _invite_de(s, evenement_id, invite_id):
+        return s.scalar(select(Invite).where(
+            Invite.id == invite_id, Invite.evenement_id == evenement_id))
+
+    @app.patch("/api/evenements/<evenement_id>/invites/<invite_id>")
+    @sec.tenant_required
+    def modifier_invite(evenement_id, invite_id):
+        import suivi_invites
+        s = db()
+        inv = _invite_de(s, evenement_id, invite_id)
+        if not inv:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        erreur = suivi_invites.modifier(inv, request.get_json(force=True, silent=True) or {})
+        if erreur:
+            s.rollback()
+            return jsonify({"erreur": erreur}), 400
+        s.commit()
+        return jsonify(inv.to_dict())
+
+    @app.post("/api/evenements/<evenement_id>/invites/groupe")
+    @sec.tenant_required
+    def changer_groupe(evenement_id):
+        # « Changer de groupe » sur une sélection. Les identifiants qui ne sont
+        # pas de CETTE fête sont ignorés, jamais modifiés.
+        data = request.get_json(force=True, silent=True) or {}
+        ids = [str(x) for x in (data.get("ids") or [])][:2000]
+        cote = str(data.get("cote") or "").strip()[:20]
+        s = db()
+        invs = s.scalars(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.id.in_(ids))).all() if ids else []
+        for inv in invs:
+            inv.cote = cote
+        s.commit()
+        return jsonify({"modifies": len(invs)})
+
+    @app.post("/api/evenements/<evenement_id>/invites/<invite_id>/reponse")
+    @sec.tenant_required
+    def noter_reponse(evenement_id, invite_id):
+        import suivi_invites
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        inv = _invite_de(s, evenement_id, invite_id)
+        if not inv:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        try:
+            suivi_invites.noter_reponse(inv, data.get("reponse", ""), data.get("nb", 0))
+        except ValueError:
+            return jsonify({"erreur": "Réponse invalide"}), 400
+        s.commit()
+        return jsonify(inv.to_dict())
+
+    @app.post("/api/evenements/<evenement_id>/invites/<invite_id>/envoi")
+    @sec.tenant_required
+    def noter_envoi(evenement_id, invite_id):
+        import suivi_invites
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        inv = _invite_de(s, evenement_id, invite_id)
+        if not inv:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        try:
+            suivi_invites.noter_envoi(inv, data.get("canal"))
+        except ValueError:
+            return jsonify({"erreur": "Canal inconnu"}), 400
+        s.commit()
+        return jsonify(inv.to_dict())
+
+    # ---------------------------------------------------------------
     # Photo de l'evenement
     # ---------------------------------------------------------------
     @app.post("/api/evenements/<evenement_id>/photo")
@@ -2875,6 +2945,12 @@ def create_app():
             return jsonify({"erreur": "Invitation introuvable"}), 404
         evd = ev.to_dict()
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
+        # L'invité ouvre SON lien : on le compte (ADR-006, lot 6·b). Ce GET
+        # n'est appelé que par la page une fois chargée : l'aperçu qu'un réseau
+        # social fabrique en lisant le HTML ne passe pas ici.
+        import suivi_invites
+        if suivi_invites.noter_ouverture(inv):
+            s.commit()
         # Pass vivant (E8) : la même URL, un contenu qui change de phase.
         import pass_vivant
         ph = pass_vivant.phase(ev.date_ceremonie, ev.fuseau)
@@ -3008,6 +3084,7 @@ def create_app():
         inv.rsvp_extra = json.dumps(_filtrer_extra(data.get("extra"), questions), ensure_ascii=False)
         inv.rsvp_le = datetime.now(timezone.utc)
         inv.statut = "confirme" if reponse == "present" else "decline"
+        inv.reponse_par = "invite"
         s.commit()
         # Notifie l'organisateur (best effort, ne bloque jamais la réponse).
         try:
@@ -3225,6 +3302,7 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/relances")
     @sec.tenant_required
     def relances(evenement_id):
+        import suivi_invites
         s = db()
         invs = s.scalars(select(Invite).where(
             Invite.evenement_id == evenement_id,
@@ -3237,8 +3315,7 @@ def create_app():
         for i in invs:
             lien = f"{base}/e/{evenement_id}/{i.code}"
             prenom = i.prenom or i.nom
-            message = (f"Bonjour {prenom}, vous êtes convié(e) à {titre}. "
-                       f"Ouvrez votre invitation et confirmez votre présence ici : {lien}")
+            message = suivi_invites.message_relance(g.evenement.langue, prenom, titre, lien)
             sortie.append({
                 "id": i.id, "nom": i.nom, "prenom": i.prenom,
                 "telephone": i.telephone, "code": i.code,

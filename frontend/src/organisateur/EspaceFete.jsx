@@ -38,10 +38,11 @@ import LivraisonPanel from "../components/LivraisonPanel";
 import PlanTable from "../components/PlanTable";
 import { formaterDateFete } from "../utils/dateFete";
 import {
-  CagnotteOrga, OngletInfos, OngletInvites, OngletPaiement, OngletRsvp, OngletStats,
+  CagnotteOrga, OngletInfos, OngletPaiement, OngletRsvp, OngletStats,
   PartageDialog,
 } from "./panneauxFete";
 import TableauDeBord, { CARTE_JOUR } from "./TableauDeBord";
+import ListeInvites from "./ListeInvites";
 import { SECTIONS, adresse, sectionDe, titreFete } from "./sections";
 
 function Bloc({ titre, children }) {
@@ -205,7 +206,7 @@ export default function EspaceFete() {
         return <TableauDeBord id={id} ev={ev} compte={compte} />;
       case "invites":
         return (<>
-          <Bloc><OngletInvites id={id} ev={ev} invites={invites} onChange={recharger} onNext={aller("carte")} /></Bloc>
+          <ListeInvites id={id} ev={ev} invites={invites} onChange={recharger} />
           <Bloc titre={t("ed.tabPagne")}><CotesPanel id={id} /></Bloc>
         </>);
       case "carte":

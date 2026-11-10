@@ -1,25 +1,31 @@
 import { useMemo, useState } from "react";
 import {
   Dialog, DialogTitle, DialogContent, DialogActions, Box, Typography, Button,
-  Stack, List, ListItem, ListItemText, Chip, LinearProgress, IconButton, Divider, Tooltip,
+  Stack, List, ListItem, ListItemText, LinearProgress, Divider,
 } from "@mui/material";
 import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import DownloadIcon from "@mui/icons-material/Download";
 import CheckCircleIcon from "@mui/icons-material/CheckCircle";
-import RestartAltIcon from "@mui/icons-material/RestartAlt";
 import { useToast } from "./Toast";
 import { useT } from "../i18n";
 import { track } from "../analytics";
+import { noterEnvoi } from "../api/client";
 
-const cleEnvoi = (id) => `envoi_${id}`;
-const lire = (id) => { try { return new Set(JSON.parse(localStorage.getItem(cleEnvoi(id))) || []); } catch { return new Set(); } };
-const ecrire = (id, set) => localStorage.setItem(cleEnvoi(id), JSON.stringify([...set]));
-
-export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
+// LE SUIVI DES ENVOIS VIT SUR LE SERVEUR (ADR-006, lot 6·b).
+//
+// Il vivait dans le localStorage de CE navigateur : l'organisateur qui
+// envoyait la moitié des cartes depuis son ordinateur et l'autre depuis son
+// téléphone voyait deux listes fausses, et la page « Invités » ne pouvait pas
+// dire par où une carte était partie. Désormais chaque clic sur « Envoyer »
+// note le canal sur l'invité (`envoyee_par`) ; l'ensemble local ne sert qu'à
+// cocher tout de suite, avant que la liste ne soit rechargée.
+export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose, onChange }) {
   const { t } = useT();
   const toast = useToast();
-  const [envoyes, setEnvoyes] = useState(() => lire(id));
+  const [locaux, setLocaux] = useState(() => new Set());
+  const envoyes = useMemo(() => new Set([
+    ...invites.filter((i) => i.envoyee_par).map((i) => i.code), ...locaux]), [invites, locaux]);
 
   const titre = ev?.titre || [ev?.nom_marie, ev?.nom_mariee].filter(Boolean).join(" & ") || t("eg.ourEvent");
   const lienDe = (inv) => `${window.location.origin}/e/${id}/${inv.code}`;
@@ -31,13 +37,12 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
     return tel ? `https://wa.me/${tel}?text=${msg}` : `https://wa.me/?text=${msg}`;
   };
 
-  const marquer = (code) => {
-    setEnvoyes((prev) => {
-      if (prev.size === 0) track("premier_envoi_invitation"); // N2 : fin du funnel d'activation
-      const s = new Set(prev); s.add(code); ecrire(id, s); return s;
-    });
+  const marquer = (inv) => {
+    if (envoyes.size === 0) track("premier_envoi_invitation"); // N2 : fin du funnel d'activation
+    setLocaux((prev) => new Set(prev).add(inv.code));
+    noterEnvoi(id, inv.id, "whatsapp");
   };
-  const reinitialiser = () => { setEnvoyes(new Set()); ecrire(id, new Set()); };
+  const fermer = () => { onClose(); if (locaux.size) onChange?.(); };
 
   // Trie : les non-envoyés d'abord.
   const liste = useMemo(() =>
@@ -64,7 +69,7 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
   };
 
   return (
-    <Dialog open={ouvert} onClose={onClose} maxWidth="sm" fullWidth>
+    <Dialog open={ouvert} onClose={fermer} maxWidth="sm" fullWidth>
       <DialogTitle>{t("eg.title")}</DialogTitle>
       <DialogContent>
         <Typography variant="body2" color="text.secondary" mb={1}>
@@ -74,11 +79,6 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
         <Stack direction="row" spacing={1} mb={1} flexWrap="wrap" useFlexGap>
           <Button size="small" startIcon={<ContentCopyIcon />} onClick={copierLiens}>{t("eg.copyAll")}</Button>
           <Button size="small" startIcon={<DownloadIcon />} onClick={exporterCsv}>{t("eg.exportCsv")}</Button>
-          {faits > 0 && (
-            <Tooltip title={t("eg.resetTracking")}>
-              <IconButton size="small" onClick={reinitialiser}><RestartAltIcon fontSize="small" /></IconButton>
-            </Tooltip>
-          )}
         </Stack>
 
         <Typography variant="caption" color="text.secondary">{t("eg.sentCount", { n: faits, total: invites.length })}</Typography>
@@ -93,7 +93,7 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
                 <Button size="small" variant={fait ? "text" : "contained"} color="success"
                   startIcon={<WhatsAppIcon />}
                   component="a" href={waDe(inv)} target="_blank" rel="noopener"
-                  onClick={() => marquer(inv.code)}>
+                  onClick={() => marquer(inv)}>
                   {fait ? t("eg.resend") : t("eg.send")}
                 </Button>
               }>
@@ -112,7 +112,7 @@ export default function EnvoiGroupe({ id, ev, invites, ouvert, onClose }) {
         </List>
       </DialogContent>
       <DialogActions>
-        <Button onClick={onClose}>{t("ed.close")}</Button>
+        <Button onClick={fermer}>{t("ed.close")}</Button>
       </DialogActions>
     </Dialog>
   );

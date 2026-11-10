@@ -20,6 +20,9 @@ const espace = lire("../src/organisateur/EspaceFete.jsx");
 
 // Ce que rendait pages/EventDetail.jsx avant le lot 6·a (13 onglets, plus la
 // cagnotte logée dans l'onglet des réponses, le partage et la suppression).
+// Un panneau refait d'après sa maquette prend la place de l'ancien : le
+// remplaçant doit alors faire TOUT ce que faisait l'ancien (son test le dit).
+const REMPLACES = { OngletInvites: "ListeInvites" };
 const ANCIENS_PANNEAUX = [
   "OngletInfos", "OngletInvites", "InvitationsTab", "OngletPaiement", "OngletStats",
   "OngletRsvp", "PlanTable", "GaleriePanel", "BenedictionsPanel", "CotesPanel",
@@ -37,7 +40,10 @@ function blocDuCas(cle) {
 
 test("aucun panneau de l'ancienne page ne se perd", () => {
   const ranges = SECTIONS.flatMap((s) => s.panneaux);
-  for (const p of ANCIENS_PANNEAUX) assert.ok(ranges.includes(p), `${p} n'a plus de section`);
+  for (const p of ANCIENS_PANNEAUX) {
+    const actuel = REMPLACES[p] || p;
+    assert.ok(ranges.includes(actuel), `${p} n'a plus de section`);
+  }
 });
 
 test("chaque section affiche vraiment les panneaux qu'elle annonce", () => {
@@ -103,4 +109,61 @@ test("le singulier : « 1 a laissé un mot », pas « 1 ont laissé un mot »", 
   for (const k of Object.keys(fr).filter((k) => k.endsWith(".un"))) {
     assert.ok(k.slice(0, -3) in fr, `${k} sans forme de base`);
   }
+});
+
+// --- Lot 6·b : invités et réponses -------------------------------------
+import * as L from "../src/organisateur/invites.js";
+
+const INV = [
+  { id: "1", prenom: "Mariam", nom: "Koné", telephone: "+1514", rsvp_reponse: "present", rsvp_nb: 1, accompagnants_max: 1 },
+  { id: "2", prenom: "Famille", nom: "Ouédraogo", telephone: "", rsvp_reponse: "", accompagnants_max: 3, cote: "Famille élargie" },
+  { id: "3", prenom: "Tonton", nom: "Diallo", telephone: "", rsvp_reponse: "absent", accompagnants_max: 0 },
+  { id: "4", prenom: "Julie", nom: "Tremblay", telephone: "+1514", rsvp_reponse: "", accompagnants_max: 0, ouverte_nb: 2, ouverte_le: "2027-04-11T12:00:00+00:00" },
+];
+
+test("6·b : les comptes des filtres et la recherche sans accents", () => {
+  assert.deepEqual(L.compter(INV), { tous: 4, acceptees: 1, sans_reponse: 2, declinees: 1, sans_contact: 1 });
+  assert.deepEqual(L.filtrer(INV, "tous", "ouedraogo").map((i) => i.id), ["2"]);
+  assert.deepEqual(L.filtrer(INV, "sans_reponse", "").map((i) => i.id), ["2", "4"]);
+  assert.deepEqual(L.filtrer(INV, "acceptees", "famille").map((i) => i.id), []);
+});
+
+test("6·b : « sans contact » dit la même chose que le tableau de bord", () => {
+  // Même règle que backend/tableau_bord.py : celui qui a décliné n'a plus
+  // besoin d'être joint. Si l'une change sans l'autre, les deux comptes
+  // diraient deux chiffres différents pour la même fête.
+  const py = lire("../../backend/tableau_bord.py");
+  assert.match(py, /not \(i\.telephone or ""\)\.strip\(\) and i\.rsvp_reponse != "absent"/);
+  assert.equal(L.compter(INV).sans_contact, 1);
+});
+
+test("6·b : places, état de la carte, relance", () => {
+  assert.deepEqual(INV.map(L.places), [2, 4, 0, 1]);
+  assert.equal(L.etatCarte(INV[3]).cle, "ouverte");
+  assert.equal(L.etatCarte({ envoyee_par: "papier" }).cle, "papier");
+  assert.equal(L.etatCarte({ envoyee_par: "sms" }).cle, "envoyee");
+  assert.equal(L.etatCarte({}).cle, "pas_envoyee");
+  // Qui a répondu lui-même a ouvert sa carte, même avant le suivi.
+  assert.equal(L.etatCarte({ rsvp_reponse: "present", reponse_par: "" }).cle, "repondu");
+  assert.equal(L.etatCarte({ rsvp_reponse: "present", reponse_par: "organisateur" }).cle, "pas_envoyee");
+  assert.deepEqual(INV.filter(L.peutRelancer).map((i) => i.id), ["4"]);
+  assert.equal(L.lienSms("+1 (514) 555", "a b"), "sms:+1514555?&body=a%20b");
+  assert.equal(L.lienWhatsApp("+1 514", "x"), "https://wa.me/1514?text=x");
+  assert.deepEqual(L.groupes(INV), ["Famille élargie"]);
+  assert.equal(L.teinteGroupe("Amis"), L.teinteGroupe("Amis"));
+});
+
+test("6·b : la nouvelle liste fait tout ce que faisait l'ancienne", () => {
+  const src = lire("../src/organisateur/ListeInvites.jsx");
+  for (const geste of ["<ImportInvites", "<ReprendreInvites", "exporterInvitesCsv(", "supprimerInvite(",
+    "api.ajouterInvite(", "quotaAtteint", "modifierInvite(", "noterReponse(", "changerGroupe(", "lienSms("]) {
+    assert.ok(src.includes(geste), `ListeInvites ne fait plus : ${geste}`);
+  }
+});
+
+test("6·b : le suivi des envois ne vit plus dans un seul navigateur", () => {
+  const eg = lire("../src/components/EnvoiGroupe.jsx");
+  assert.ok(!/localStorage\.(get|set)Item/.test(eg), "EnvoiGroupe range encore les envois dans localStorage");
+  assert.match(eg, /noterEnvoi\(id, inv\.id, "whatsapp"\)/);
+  assert.match(lire("../src/components/InvitationsTab.jsx"), /noterEnvoi\(id, inv\.id, "whatsapp"\)/);
 });

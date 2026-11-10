@@ -20,7 +20,9 @@ export default function Confidentialite() {
         <Typography paragraph>
           Nous collectons : les données de compte (adresse e-mail, nom, mot de passe — stocké
           uniquement sous forme chiffrée) ; les données d'événement que vous saisissez (titre, dates,
-          lieux, listes d'invités avec noms, téléphones et réponses RSVP) ; les données de paiement,
+          lieux, listes d'invités avec noms, téléphones et réponses RSVP ; pour chaque invité, le
+          moyen par lequel son invitation a été envoyée, et le nombre et la date des ouvertures de
+          son lien personnel, montrés à l'organisateur seul) ; les données de paiement,
           traitées directement par notre prestataire (Stripe) — nous ne stockons jamais vos
           numéros de carte ; et des données techniques minimales nécessaires au fonctionnement et à
           la sécurité (journaux d'erreurs, limitation de débit, et un journal des connexions :
@@ -124,7 +126,8 @@ export default function Confidentialite() {
       <Typography paragraph>
         We collect: account data (email address, name, password — stored only in encrypted form);
         the event data you enter (title, dates, venues, guest lists with names, phone numbers and
-        RSVP replies); payment data, processed directly by our provider (Stripe) — we never store
+        RSVP replies; for each guest, how their invitation was sent, and how many times and when
+        their personal link was opened, shown to the organizer only); payment data, processed directly by our provider (Stripe) — we never store
         your card numbers; and minimal technical data necessary for operation and security (error
         logs, rate limiting, and a connection log: date, IP address, device browser and operating
         system, outcome of the sign-in). If you join the waiting list for the new site: your email address,

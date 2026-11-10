@@ -543,6 +543,19 @@ export function noterEnvoi(eventId, inviteId, canal) {
   return req("POST", `/api/evenements/${eventId}/invites/${inviteId}/envoi`, { canal }).catch(() => null);
 }
 
+// --- Messages de la fête (ADR-006, lot 6·d) ---
+export const apiMessages = {
+  lister: (id) => req("GET", `/api/evenements/${id}/messages`),
+  creer: (id, titre) => req("POST", `/api/evenements/${id}/messages`, { titre }),
+  modifier: (id, mid, champs) => req("PATCH", `/api/evenements/${id}/messages/${mid}`, champs),
+  supprimer: (id, mid) => req("DELETE", `/api/evenements/${id}/messages/${mid}`),
+  destinataires: (id, mid) => req("GET", `/api/evenements/${id}/messages/${mid}/destinataires`),
+  // Comme noterEnvoi : une note perdue ne bloque jamais l'envoi lui-même.
+  envoi: (id, mid, invite_id, canal) =>
+    req("POST", `/api/evenements/${id}/messages/${mid}/envoi`, { invite_id, canal }).catch(() => null),
+  apercu: (id, texte, cible) => req("POST", `/api/evenements/${id}/messages/apercu`, { texte, cible }),
+};
+
 // --- Relances (invités sans réponse) ---
 export function listerRelances(eventId) {
   return req("GET", `/api/evenements/${eventId}/relances`);

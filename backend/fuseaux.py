@@ -63,6 +63,18 @@ def _zone(nom):
     return ZoneInfo(nom) if valide(nom) else timezone.utc
 
 
+def aujourdhui(fuseau="", maintenant=None):
+    """La date du jour LÀ OÙ A LIEU LA FÊTE (UTC si le fuseau manque).
+
+    Lot 6·d : « c'est le jour d'envoyer la relance » ne doit pas dépendre de
+    l'horloge du serveur ni de celle du navigateur — défaut vu le 2026-11-09,
+    la liste des messages (date UTC du navigateur) disait « c'est le jour »
+    pendant que le tableau de bord (date du serveur) se taisait.
+    """
+    maintenant = maintenant or datetime.now(timezone.utc)
+    return maintenant.astimezone(_zone(fuseau)).date()
+
+
 def instant(date_ceremonie, heure="00:00", fuseau=""):
     """L'instant UTC correspondant à une date/heure locale de l'événement.
 

@@ -481,6 +481,12 @@ def create_app():
             ok, message = pin_porte.valider(data["pin_orga"])
             if not ok:
                 return jsonify({"erreur": message}), 400
+        if "date_limite_reponse" in data:
+            import messages_fete
+            d = messages_fete.date_valide(data["date_limite_reponse"])
+            if d is None:
+                return jsonify({"erreur": "Date limite invalide"}), 400
+            data["date_limite_reponse"] = d
         for champ in ("type", "titre", "sous_titre",
                      "nom_marie", "nom_mariee", "date_ceremonie", "heure_ceremonie",
                      "lieu_ceremonie", "heure_reception", "lieu_reception", "theme_id", "police",
@@ -490,7 +496,7 @@ def create_app():
                      "photo_offset", "photo_zoom", "pin_orga",
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
                      "cagnotte_objectif", "cagnotte_frais_donateur",
-                     "galerie_active", "conservation_etendue"):
+                     "galerie_active", "conservation_etendue", "date_limite_reponse"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Cagnotte activée par un compte pas encore approuvé (lot 2·b) : la
@@ -2012,7 +2018,11 @@ def create_app():
                              .where(Table.evenement_id == evenement_id)) or 0
         cles = s.scalar(select(func.count()).select_from(ClePorte).where(
             ClePorte.evenement_id == evenement_id, ClePorte.revoquee_le.is_(None))) or 0
-        return jsonify(tableau_bord.resume(g.evenement, invs, nb_tables, cles))
+        import messages_fete
+        jour = fuseaux.aujourdhui(g.evenement.fuseau)
+        du_jour = messages_fete.du_jour(_messages_vus(s, g.evenement)[0], jour)
+        return jsonify(tableau_bord.resume(g.evenement, invs, nb_tables, cles, aujourdhui=jour,
+                                           messages_du_jour=du_jour))
 
     @app.get("/api/evenements/<evenement_id>/export-invites.csv")
     @sec.tenant_required
@@ -3381,6 +3391,203 @@ def create_app():
                 "lien_rsvp": lien, "message": message,
             })
         return jsonify({"sans_reponse": len(sortie), "invites": sortie})
+
+    # ---------------------------------------------------------------
+    # Messages de la fête (ADR-006, lot 6·d ; messages_fete.py)
+    # ---------------------------------------------------------------
+    def _messages_de(s, ev):
+        """Les messages de la fête ; crée les quatre modèles qui manquent."""
+        import messages_fete
+        from models import MessageFete
+        existants = {m.cle for m in s.scalars(
+            select(MessageFete).where(MessageFete.evenement_id == ev.id)).all()}
+        manquants = [c for c in messages_fete.MODELES if c not in existants]
+        if manquants:
+            for cle in manquants:
+                titre, texte = messages_fete.modele(cle, ev.langue)
+                s.add(MessageFete(evenement_id=ev.id, cle=cle, titre=titre, texte=texte,
+                                  cible=json.dumps(messages_fete.CIBLES_PAR_DEFAUT[cle])))
+            try:
+                s.commit()
+            except IntegrityError:
+                # Deux onglets ont ouvert la page en même temps : l'autre a gagné.
+                s.rollback()
+        ordre = {c: k for k, c in enumerate(messages_fete.MODELES)}
+        return sorted(s.scalars(select(MessageFete).where(MessageFete.evenement_id == ev.id)).all(),
+                      key=lambda m: (ordre.get(m.cle, 99), str(m.cree_le or "")))
+
+    def _envoyes(s, ev):
+        from models import EnvoiMessage, MessageFete
+        par = {}
+        for e in s.scalars(select(EnvoiMessage).join(MessageFete, EnvoiMessage.message_id == MessageFete.id)
+                           .where(MessageFete.evenement_id == ev.id)).all():
+            par.setdefault(e.message_id, {})[e.invite_id] = e
+        return par
+
+    def _message_vu(ev, m, invites, envoyes_par_message):
+        import messages_fete
+        cible = messages_fete.charger_cible(m.cible, m.cle)
+        dest = messages_fete.destinataires(invites, cible)
+        envoyes = envoyes_par_message.get(m.id, {})
+        return {
+            "id": m.id, "cle": m.cle, "titre": m.titre, "texte": m.texte, "cible": cible,
+            "rappel_le": m.rappel_le or "", "modele": m.cle in messages_fete.MODELES,
+            "destinataires": len(dest),
+            "envoyes": sum(1 for i in dest if i.id in envoyes),
+            "sans_contact": sum(1 for i in dest if not (i.telephone or "").strip()),
+            "champs_vides": messages_fete.champs_vides(m.texte, ev),
+        }
+
+    def _messages_vus(s, ev):
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == ev.id)).all()
+        envoyes = _envoyes(s, ev)
+        return [_message_vu(ev, m, invs, envoyes) for m in _messages_de(s, ev)], invs
+
+    @app.get("/api/evenements/<evenement_id>/messages")
+    @sec.tenant_required
+    def lister_messages(evenement_id):
+        s = db()
+        ev = g.evenement
+        vus, invs = _messages_vus(s, ev)
+        return jsonify({
+            "date_limite_reponse": ev.date_limite_reponse or "",
+            "langue": ev.langue,
+            # Le jour de la fête, pas celui du navigateur : « c'est le jour »
+            # se calcule pareil ici et au tableau de bord.
+            "aujourdhui": fuseaux.aujourdhui(ev.fuseau).isoformat(),
+            "groupes": sorted({(i.cote or "").strip() for i in invs if (i.cote or "").strip()}),
+            "messages": vus,
+        })
+
+    @app.post("/api/evenements/<evenement_id>/messages")
+    @sec.tenant_required
+    def creer_message(evenement_id):
+        import secrets
+        from models import MessageFete
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        m = MessageFete(evenement_id=evenement_id, cle=f"libre-{secrets.token_hex(6)}",
+                        titre=str(data.get("titre") or "").strip()[:120] or "Message",
+                        texte="", cible=json.dumps({"reponses": "tous", "groupes": []}))
+        s.add(m)
+        s.commit()
+        return jsonify({"id": m.id}), 201
+
+    def _message_ou_404(s, evenement_id, message_id):
+        from models import MessageFete
+        return s.scalar(select(MessageFete).where(
+            MessageFete.id == message_id, MessageFete.evenement_id == evenement_id))
+
+    @app.patch("/api/evenements/<evenement_id>/messages/<message_id>")
+    @sec.tenant_required
+    def modifier_message(evenement_id, message_id):
+        import messages_fete
+        from datetime import datetime, timezone
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        m = _message_ou_404(s, evenement_id, message_id)
+        if not m:
+            return jsonify({"erreur": "Message introuvable"}), 404
+        if "titre" in data:
+            m.titre = str(data["titre"] or "").strip()[:120] or m.titre
+        if "texte" in data:
+            m.texte = str(data["texte"] or "")[:2000]
+        if "cible" in data:
+            cible = messages_fete.cible_valide(data["cible"])
+            if cible is None:
+                return jsonify({"erreur": "Destinataires invalides"}), 400
+            m.cible = json.dumps(cible, ensure_ascii=False)
+        if "rappel_le" in data:
+            d = messages_fete.date_valide(data["rappel_le"])
+            if d is None:
+                return jsonify({"erreur": "Date invalide"}), 400
+            m.rappel_le = d
+        m.modifie_le = datetime.now(timezone.utc)
+        s.commit()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        return jsonify(_message_vu(g.evenement, m, invs, _envoyes(s, g.evenement)))
+
+    @app.delete("/api/evenements/<evenement_id>/messages/<message_id>")
+    @sec.tenant_required
+    def supprimer_message(evenement_id, message_id):
+        import messages_fete
+        s = db()
+        m = _message_ou_404(s, evenement_id, message_id)
+        if not m:
+            return jsonify({"erreur": "Message introuvable"}), 404
+        # Les quatre modèles se modifient, ne se suppriment pas : ils seraient
+        # recréés à la prochaine ouverture, et leurs envois perdus.
+        if m.cle in messages_fete.MODELES:
+            return jsonify({"erreur": "Ce message ne se supprime pas"}), 400
+        s.delete(m)
+        s.commit()
+        return jsonify({"supprime": True})
+
+    @app.get("/api/evenements/<evenement_id>/messages/<message_id>/destinataires")
+    @sec.tenant_required
+    def destinataires_message(evenement_id, message_id):
+        import messages_fete
+        s = db()
+        m = _message_ou_404(s, evenement_id, message_id)
+        if not m:
+            return jsonify({"erreur": "Message introuvable"}), 404
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        envoyes = _envoyes(s, g.evenement).get(m.id, {})
+        base = config.PUBLIC_BASE_URL
+        return jsonify([{
+            "invite_id": i.id, "nom": " ".join(p for p in (i.prenom, i.nom) if p),
+            "telephone": i.telephone or "",
+            "texte": messages_fete.rendre(m.texte, g.evenement, i, base),
+            "envoye_par": envoyes[i.id].canal if i.id in envoyes else "",
+        } for i in messages_fete.destinataires(invs, messages_fete.charger_cible(m.cible, m.cle))])
+
+    @app.post("/api/evenements/<evenement_id>/messages/<message_id>/envoi")
+    @sec.tenant_required
+    def envoi_message(evenement_id, message_id):
+        import suivi_invites
+        from datetime import datetime, timezone
+        from models import EnvoiMessage
+        data = request.get_json(force=True, silent=True) or {}
+        canal = data.get("canal")
+        if canal not in suivi_invites.CANAUX:
+            return jsonify({"erreur": "Canal inconnu"}), 400
+        s = db()
+        m = _message_ou_404(s, evenement_id, message_id)
+        inv = _invite_de(s, evenement_id, str(data.get("invite_id") or ""))
+        if not m or not inv:
+            return jsonify({"erreur": "Introuvable"}), 404
+        e = s.scalar(select(EnvoiMessage).where(
+            EnvoiMessage.message_id == m.id, EnvoiMessage.invite_id == inv.id))
+        if not e:
+            e = EnvoiMessage(message_id=m.id, invite_id=inv.id)
+            s.add(e)
+        e.canal, e.le = canal, datetime.now(timezone.utc)
+        # Envoyer « Les invitations », c'est envoyer la carte : la colonne
+        # « Envoyée par » de la liste des invités le dit aussi (lot 6·b).
+        if m.cle == "invitation":
+            suivi_invites.noter_envoi(inv, canal)
+        s.commit()
+        return jsonify({"ok": True})
+
+    @app.post("/api/evenements/<evenement_id>/messages/apercu")
+    @sec.tenant_required
+    def apercu_message(evenement_id):
+        # L'aperçu dans le téléphone : le texte tel que le recevra le premier
+        # destinataire (ou un invité d'exemple si la liste est vide).
+        import messages_fete
+        from types import SimpleNamespace
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        cible = messages_fete.cible_valide(data.get("cible") or {}) or {"reponses": "tous", "groupes": []}
+        dest = messages_fete.destinataires(invs, cible)
+        inv = dest[0] if dest else SimpleNamespace(prenom="Camille", nom="", code="EXEMPLE")
+        texte = str(data.get("texte") or "")[:2000]
+        return jsonify({
+            "prenom": inv.prenom or inv.nom,
+            "texte": messages_fete.rendre(texte, g.evenement, inv, config.PUBLIC_BASE_URL),
+            "champs_vides": messages_fete.champs_vides(texte, g.evenement),
+        })
 
     # ---------------------------------------------------------------
     # Page publique de l'événement (vitrine partageable, sans jeton)

@@ -103,8 +103,13 @@ def _traiteur(questions, presents):
     return resultat
 
 
-def resume(ev, invites, nb_tables=0, cles_porte_actives=0, aujourdhui=None):
-    """Tout le tableau de bord, en une structure sérialisable."""
+def resume(ev, invites, nb_tables=0, cles_porte_actives=0, aujourdhui=None, messages_du_jour=()):
+    """Tout le tableau de bord, en une structure sérialisable.
+
+    `messages_du_jour` (lot 6·d) : les messages dont le rappel est arrivé et
+    qui n'ont pas tout envoyé (messages_fete.du_jour) — Convivio n'envoie rien
+    tout seul, il dit à l'organisateur que c'est le jour.
+    """
     presents = [i for i in invites if i.rsvp_reponse == "present"]
     absents = [i for i in invites if i.rsvp_reponse == "absent"]
     sans_reponse = [i for i in invites if i.rsvp_reponse not in ("present", "absent")]
@@ -117,7 +122,8 @@ def resume(ev, invites, nb_tables=0, cles_porte_actives=0, aujourdhui=None):
     relancables = [i for i in sans_reponse if (i.telephone or "").strip()]
     cartes_faites = any(i.statut and i.statut != "en_attente" for i in invites)
 
-    a_faire = []
+    a_faire = [{"cle": "message", "n": m["destinataires"] - m["envoyes"], "titre": m["titre"]}
+               for m in messages_du_jour]
     if invites and not cartes_faites:
         a_faire.append({"cle": "cartes", "n": len(invites)})
     if a_placer:
@@ -138,6 +144,8 @@ def resume(ev, invites, nb_tables=0, cles_porte_actives=0, aujourdhui=None):
 
     return {
         "jours_restants": jours_restants(ev.date_ceremonie, aujourdhui),
+        "date_limite": getattr(ev, "date_limite_reponse", "") or "",
+        "jours_avant_limite": jours_restants(getattr(ev, "date_limite_reponse", ""), aujourdhui),
         "reponses": {
             "total": len(invites),
             "acceptees": len(presents),

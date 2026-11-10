@@ -117,6 +117,9 @@ class Evenement(Base):
     heure_ceremonie: Mapped[str] = mapped_column(String(10), default="")
     lieu_ceremonie: Mapped[str] = mapped_column(String(255), default="")
     heure_reception: Mapped[str] = mapped_column(String(10), default="")
+    # La date avant laquelle les invités sont priés de répondre (lot 6·d) :
+    # elle remplit « {date_limite} » dans les messages et le tableau de bord.
+    date_limite_reponse: Mapped[str] = mapped_column(String(10), default="")
     lieu_reception: Mapped[str] = mapped_column(String(255), default="")
     theme_id: Mapped[str] = mapped_column(String(50), default="classique")
     police: Mapped[str] = mapped_column(String(20), default="serif")  # serif | sans
@@ -239,6 +242,7 @@ class Evenement(Base):
             "heure_ceremonie": self.heure_ceremonie,
             "lieu_ceremonie": self.lieu_ceremonie,
             "heure_reception": self.heure_reception,
+            "date_limite_reponse": self.date_limite_reponse or "",
             "lieu_reception": self.lieu_reception,
             "theme_id": self.theme_id,
             "police": self.police or "serif",
@@ -1046,3 +1050,44 @@ class Versement(Base):
         return {"id": self.id, "montant": float(self.montant), "devise": self.devise,
                 "moyen": self.moyen, "reference": self.reference, "note": self.note,
                 "cree_le": quand.isoformat() if quand else None}
+
+
+class MessageFete(Base):
+    """Un message de la fête (ADR-006, lot 6·d ; voir messages_fete.py).
+
+    Les quatre modèles (invitation, relance, veille, merci) sont créés à la
+    première ouverture de la page ; l'organisateur peut en ajouter d'autres
+    (`cle` = « libre-… »). `rappel_le` n'envoie RIEN : c'est le jour où le
+    tableau de bord dit « c'est le jour d'envoyer ce message ».
+    """
+    __tablename__ = "messages_fete"
+    __table_args__ = (UniqueConstraint("evenement_id", "cle", name="uq_message_fete_cle"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    cle: Mapped[str] = mapped_column(String(40), nullable=False)
+    titre: Mapped[str] = mapped_column(String(120), default="")
+    cible: Mapped[str] = mapped_column(Text, default="{}")
+    texte: Mapped[str] = mapped_column(Text, default="")
+    rappel_le: Mapped[str] = mapped_column(String(10), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    modifie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class EnvoiMessage(Base):
+    """Un message parti vers un invité, par le téléphone de l'organisateur.
+
+    Une ligne par (message, invité) : renvoyer met à jour le canal et l'heure.
+    Supprimée avec l'invité (purge RGPD comprise).
+    """
+    __tablename__ = "envois_message"
+    __table_args__ = (UniqueConstraint("message_id", "invite_id", name="uq_envoi_message_invite"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    message_id: Mapped[str] = mapped_column(
+        ForeignKey("messages_fete.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(
+        ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True)
+    canal: Mapped[str] = mapped_column(String(12), default="")
+    le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

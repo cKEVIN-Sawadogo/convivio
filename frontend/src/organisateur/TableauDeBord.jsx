@@ -20,6 +20,7 @@ import { useToast } from "../components/Toast";
 import { JOUR, NUIT, ETATS, POLICE_TITRES } from "../identite";
 import { A_FAIRE, adresse, tachesAFaire } from "./sections";
 import { aujourdhui, ilYa } from "./temps";
+import { formaterDateFete } from "../utils/dateFete";
 
 export const CARTE_JOUR = {
   bgcolor: JOUR.papier, border: "1px solid rgba(28,20,36,0.1)", borderRadius: "22px",
@@ -107,7 +108,7 @@ function Tache({ tache, id, t }) {
           {t(`fete.af.${c}`, { n: tache.n })}
         </Typography>
         <Typography component="span" sx={{ fontSize: 13, color: JOUR.encre_douce }}>
-          {t(`fete.af.${c}.aide`, { sur: tache.sur ?? 0 })}
+          {c === "message" && tache.titre ? tache.titre : t(`fete.af.${c}.aide`, { sur: tache.sur ?? 0 })}
         </Typography>
       </Stack>
       <Link component={RouterLink} to={adresse(id, A_FAIRE[c])}
@@ -219,9 +220,21 @@ export default function TableauDeBord({ id, ev, compte }) {
       {d?.donnees_purgees && <Alert severity="info">{t("fete.purgee")}</Alert>}
 
       <Box component="section" aria-labelledby="t-reponses" sx={CARTE_JOUR}>
-        <Typography id="t-reponses" component="h2" sx={{ fontSize: 18, fontWeight: 500 }}>
-          {t("fete.reponses")}
-        </Typography>
+        <Stack direction="row" justifyContent="space-between" gap={1.5} flexWrap="wrap">
+          <Typography id="t-reponses" component="h2" sx={{ fontSize: 18, fontWeight: 500 }}>
+            {t("fete.reponses")}
+          </Typography>
+          {d?.date_limite && (
+            <Typography sx={{ fontSize: 14, color: d.jours_avant_limite < 0 ? ETATS.alerte : JOUR.encre_douce }}>
+              {d.jours_avant_limite < 0
+                ? t("fete.dateLimitePassee", { date: formaterDateFete(d.date_limite, langue) })
+                // `n: 0` serait un singulier en français (« demain ») : cas à part.
+                : d.jours_avant_limite === 0
+                ? t("fete.dateLimiteAujourdhui", { date: formaterDateFete(d.date_limite, langue) })
+                : t("fete.dateLimite", { date: formaterDateFete(d.date_limite, langue), n: d.jours_avant_limite })}
+            </Typography>
+          )}
+        </Stack>
         {!r ? <Skeleton variant="rounded" height={90} /> : (
           <>
             <Box sx={{ display: "grid", gap: 2,

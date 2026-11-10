@@ -19,9 +19,8 @@ import DownloadIcon from "@mui/icons-material/Download";
 import { DatePicker } from "@mui/x-date-pickers/DatePicker";
 import { TimePicker } from "@mui/x-date-pickers/TimePicker";
 import dayjs from "dayjs";
-import WhatsAppIcon from "@mui/icons-material/WhatsApp";
 import OpenInNewIcon from "@mui/icons-material/OpenInNew";
-import { api, telechargerRapportPdf, fetchImageObjectURL, listerRelances, cagnotteSuivi } from "../api/client";
+import { api, telechargerRapportPdf, fetchImageObjectURL, cagnotteSuivi } from "../api/client";
 import { useToast } from "../components/Toast";
 import PhotoUpload from "../components/PhotoUpload";
 import AnimatedNumber from "../components/AnimatedNumber";
@@ -41,17 +40,18 @@ import { useT } from "../i18n";
 // Du code mort qui affirme un prix est pire que du code mort tout court : on
 // le recopie un jour en croyant qu'il fait autorité.
 
-export function OngletRsvp({ id, ev, onChange }) {
+// Les questions posées aux invités avec leur réponse (menu, allergies…).
+// Ce panneau s'appelait OngletRsvp et portait aussi la cagnotte et la liste
+// des relances : la cagnotte a sa section (elle s'affichait DEUX fois depuis
+// le lot 6·a — défaut corrigé le 2026-11-09), les relances sont devenues la
+// page Messages (MessagesFete.jsx, lot 6·d).
+export function QuestionsRsvp({ id, ev, onChange }) {
   const { t } = useT();
   const toast = useToast();
   const [questions, setQuestions] = useState(ev?.questions_rsvp || []);
-  const [relances, setRelances] = useState(null);
   const [enreg, setEnreg] = useState(false);
 
   useEffect(() => { setQuestions(ev?.questions_rsvp || []); }, [ev]);
-  useEffect(() => {
-    listerRelances(id).then(setRelances).catch(() => {});
-  }, [id]);
 
   const ajouter = () =>
     setQuestions((q) => [...q, { id: Math.random().toString(36).slice(2, 10), label: "", type: "texte", options: [] }]);
@@ -74,11 +74,6 @@ export function OngletRsvp({ id, ev, onChange }) {
       toast(t("ed.questionsSaved"));
       onChange?.();
     } catch (e) { toast(e.message, "error"); } finally { setEnreg(false); }
-  };
-
-  const lienWa = (r) => {
-    const tel = (r.telephone || "").replace(/[^0-9]/g, "");
-    return `https://wa.me/${tel}?text=${encodeURIComponent(r.message)}`;
   };
 
   return (
@@ -116,45 +111,6 @@ export function OngletRsvp({ id, ev, onChange }) {
         </Stack>
       </Box>
 
-      {/* Cagnotte */}
-      <CagnotteOrga id={id} ev={ev} onChange={onChange} />
-
-      {/* Relances */}
-      <Box>
-        <Typography variant="h6" gutterBottom>
-          {relances ? t("ed.remindersCount", { n: relances.sans_reponse }) : t("ed.reminders")}
-        </Typography>
-        {!relances && <CircularProgress size={22} />}
-        {relances && relances.invites.length === 0 && (
-          <Alert severity="success">{t("ed.allReplied")}</Alert>
-        )}
-        {relances && relances.invites.length > 0 && (
-          <Table size="small">
-            <TableHead>
-              <TableRow>
-                <TableCell>{t("ed.guest")}</TableCell>
-                <TableCell>{t("ed.phone")}</TableCell>
-                <TableCell align="right">{t("ed.remind")}</TableCell>
-              </TableRow>
-            </TableHead>
-            <TableBody>
-              {relances.invites.map((r) => (
-                <TableRow key={r.id}>
-                  <TableCell>{[r.prenom, r.nom].filter(Boolean).join(" ")}</TableCell>
-                  <TableCell>{r.telephone || <em>—</em>}</TableCell>
-                  <TableCell align="right">
-                    <Button size="small" variant="outlined" startIcon={<WhatsAppIcon />}
-                      color="success" disabled={!r.telephone}
-                      href={lienWa(r)} target="_blank" rel="noopener">
-                      WhatsApp
-                    </Button>
-                  </TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        )}
-      </Box>
     </Stack>
   );
 }

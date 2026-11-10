@@ -35,8 +35,8 @@ import config
 import mailer
 import notif_i18n
 import storage
-from models import (Arrivee, Compte, EntreeJournal, Evenement, InscriptionAttente,
-                    Interaction, Invite, Media)
+from models import (Arrivee, Compte, EntreeJournal, EnvoiMessage, Evenement,
+                    InscriptionAttente, Interaction, Invite, Media, MessageFete)
 
 log = logging.getLogger("purge_rgpd")
 
@@ -225,6 +225,13 @@ def executer(s, aujourd_hui=None, dry_run=False):
                 if not dry_run:
                     _figer_stats(s, ev)
                     s.query(Arrivee).filter(Arrivee.evenement_id == ev.id).delete()
+                    # Les envois de messages (lot 6·d) disent à qui on a écrit
+                    # et par où : ils partent avec les invités. Effacés à la
+                    # main — un `delete()` en masse ne déclenche pas la
+                    # cascade de l'ORM, et SQLite n'applique pas celle de la base.
+                    ids_messages = select(MessageFete.id).where(MessageFete.evenement_id == ev.id)
+                    s.query(EnvoiMessage).filter(EnvoiMessage.message_id.in_(ids_messages)).delete(
+                        synchronize_session=False)
                     s.query(Invite).filter(Invite.evenement_id == ev.id).delete()
                     # Adresses postales des commandes de cartons : la finalité
                     # (expédier ce colis) est éteinte depuis longtemps. On

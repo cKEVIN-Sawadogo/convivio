@@ -22,7 +22,11 @@ const espace = lire("../src/organisateur/EspaceFete.jsx");
 // cagnotte logée dans l'onglet des réponses, le partage et la suppression).
 // Un panneau refait d'après sa maquette prend la place de l'ancien : le
 // remplaçant doit alors faire TOUT ce que faisait l'ancien (son test le dit).
-const REMPLACES = { OngletInvites: "ListeInvites", PlanTable: "PlanDeTable" };
+const REMPLACES = {
+  OngletInvites: ["ListeInvites"], PlanTable: ["PlanDeTable"],
+  // L'ancien onglet « RSVP » : questions + relances (+ la cagnotte, qui a sa section).
+  OngletRsvp: ["MessagesFete", "QuestionsRsvp"],
+};
 const ANCIENS_PANNEAUX = [
   "OngletInfos", "OngletInvites", "InvitationsTab", "OngletPaiement", "OngletStats",
   "OngletRsvp", "PlanTable", "GaleriePanel", "BenedictionsPanel", "CotesPanel",
@@ -41,8 +45,9 @@ function blocDuCas(cle) {
 test("aucun panneau de l'ancienne page ne se perd", () => {
   const ranges = SECTIONS.flatMap((s) => s.panneaux);
   for (const p of ANCIENS_PANNEAUX) {
-    const actuel = REMPLACES[p] || p;
-    assert.ok(ranges.includes(actuel), `${p} n'a plus de section`);
+    for (const actuel of REMPLACES[p] || [p]) {
+      assert.ok(ranges.includes(actuel), `${p} n'a plus de section (${actuel})`);
+    }
   }
 });
 
@@ -210,4 +215,48 @@ test("6·c : le nouveau plan fait tout ce que faisait l'ancien", () => {
     "window.print()", "onDrop", "aria-pressed"]) {
     assert.ok(src.includes(g), `PlanDeTable ne fait plus : ${g}`);
   }
+});
+
+// --- Lot 6·d : messages et relances -------------------------------------
+import * as MS from "../src/organisateur/messages.js";
+
+test("6·d : les champs des messages sont ceux que le serveur sait remplir", () => {
+  // Le navigateur insère les champs, le serveur les remplace
+  // (backend/messages_fete.py). Un champ ajouté d'un seul côté resterait
+  // écrit tel quel dans le message de l'invité.
+  const py = lire("../../backend/messages_fete.py");
+  const serveur = JSON.parse(py.match(/^CHAMPS = (\([^)]*\))/m)[1].replace(/\(/, "[").replace(/,?\s*\)$/, "]").replace(/'/g, '"'));
+  assert.deepEqual(MS.CHAMPS, serveur);
+  const rep = JSON.parse(py.match(/^REPONSES = (\([^)]*\))/m)[1].replace(/\(/, "[").replace(/,?\s*\)$/, "]").replace(/'/g, '"'));
+  assert.deepEqual(MS.REPONSES, rep);
+});
+
+test("6·d : insérer un champ au curseur", () => {
+  assert.deepEqual(MS.inserer("Bonjour , ça va", 8, 8, "prenom"), { texte: "Bonjour {prenom}, ça va", curseur: 16 });
+  assert.deepEqual(MS.inserer("ab", 0, 2, "lien"), { texte: "{lien}", curseur: 6 });
+  assert.equal(MS.inserer("ab", undefined, undefined, "date").texte, "ab{date}");
+});
+
+test("6·d : à envoyer, envoyés, rappel du jour", () => {
+  const ms = [{ id: 1, destinataires: 3, envoyes: 3 }, { id: 2, destinataires: 0, envoyes: 0 },
+    { id: 3, destinataires: 5, envoyes: 2, rappel_le: "2027-04-16" }];
+  const g = MS.regrouper(ms);
+  assert.deepEqual(g.aEnvoyer.map((m) => m.id), [2, 3]);
+  assert.deepEqual(g.envoyes.map((m) => m.id), [1]);
+  assert.equal(MS.rappelArrive(ms[2], "2027-04-16"), true);
+  assert.equal(MS.rappelArrive(ms[2], "2027-04-15"), false);
+  assert.equal(MS.rappelArrive({ ...ms[2], envoyes: 5 }, "2027-04-20"), false);
+  // Sans la date du serveur, on ne devine pas avec l'horloge du navigateur.
+  assert.equal(MS.rappelArrive({ rappel_le: "2020-01-01", destinataires: 5, envoyes: 0 }), false);
+});
+
+test("6·d : la page Messages fait tout ce que faisaient les relances", () => {
+  const src = lire("../src/organisateur/MessagesFete.jsx");
+  for (const g of ["lienWhatsApp(", "lienSms(", "apiMessages.envoi(", "apiMessages.apercu(", "date_limite_reponse"]) {
+    assert.ok(src.includes(g), `MessagesFete ne fait plus : ${g}`);
+  }
+  // La cagnotte ne s'affiche plus deux fois (défaut du lot 6·a).
+  const panneaux = lire("../src/organisateur/panneauxFete.jsx");
+  const q = panneaux.slice(panneaux.indexOf("export function QuestionsRsvp"), panneaux.indexOf("export function CagnotteOrga"));
+  assert.ok(!q.includes("<CagnotteOrga"), "QuestionsRsvp affiche encore la cagnotte");
 });

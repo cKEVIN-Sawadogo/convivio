@@ -37,12 +37,13 @@ import DonsPanel from "../components/DonsPanel";
 import LivraisonPanel from "../components/LivraisonPanel";
 import { formaterDateFete } from "../utils/dateFete";
 import {
-  CagnotteOrga, OngletInfos, OngletPaiement, OngletRsvp, OngletStats,
+  CagnotteOrga, OngletInfos, OngletPaiement, QuestionsRsvp, OngletStats,
   PartageDialog,
 } from "./panneauxFete";
 import TableauDeBord, { CARTE_JOUR } from "./TableauDeBord";
 import ListeInvites from "./ListeInvites";
 import PlanDeTable from "./PlanDeTable";
+import MessagesFete from "./MessagesFete";
 import { SECTIONS, adresse, sectionDe, titreFete } from "./sections";
 
 function Bloc({ titre, children }) {
@@ -214,7 +215,10 @@ export default function EspaceFete() {
       case "plan":
         return <PlanDeTable id={id} ev={ev} />;
       case "messages":
-        return <Bloc><OngletRsvp id={id} ev={ev} onChange={recharger} /></Bloc>;
+        return (<>
+          <MessagesFete id={id} ev={ev} onChange={recharger} />
+          <Bloc><QuestionsRsvp id={id} ev={ev} onChange={recharger} /></Bloc>
+        </>);
       case "cagnotte":
         return (<>
           <Bloc><CagnotteOrga id={id} ev={ev} onChange={recharger} /></Bloc>

@@ -697,3 +697,88 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
     place ;
   - l'impression sur papier réel ;
   - le plan en arabe.
+
+**2026-11-09 — lot 6·d : messages et relances.**
+
+- `organisateur/MessagesFete.jsx`, d'après la maquette « Après l'envoi ·
+  Messages et relances ».
+  - **À gauche, le fil des messages**, en deux temps : à envoyer, puis
+    envoyés. On y trouve les quatre messages d'une fête (les invitations, la
+    relance avant la date limite, la carte d'entrée et l'itinéraire la
+    veille, le merci et les photos) et ceux qu'on ajoute (« + Écrire à des
+    invités »).
+  - **À droite, le message choisi** :
+    - à qui : sans réponse, ceux qui viennent, ceux qui sont venus… et un
+      ou plusieurs groupes ;
+    - le texte, avec des champs à insérer au curseur : prénom, lien de la
+      carte, date limite, date de la fête, lieu ;
+    - un avertissement quand un champ est vide (sinon l'invité lirait une
+      phrase trouée) ;
+    - la date de rappel ;
+    - **ce que reçoit l'invité sur WhatsApp**, rendu par le serveur pour le
+      premier destinataire.
+  - **La date limite des réponses** se règle en tête de page. Elle s'affiche
+    au tableau de bord (« Date limite le … · dans N jours »).
+- **Écart voulu avec la maquette**, à décider par Christian : la maquette
+  PROGRAMME un envoi (« Vendredi 16 avril à 10 h »). Convivio n'envoie rien
+  tout seul, pour trois raisons :
+  - l'envoi automatique par WhatsApp ou SMS demande un fournisseur payant ;
+  - il demande aussi un consentement prouvé des invités (LCAP, CAN-SPAM) ;
+  - la base ne connaît pas l'adresse courriel des invités.
+
+  La date d'un message est donc un **rappel** : ce jour-là, « À faire »
+  affiche « C'est le jour : N à envoyer ». L'envoi se fait un bouton par
+  invité (WhatsApp, SMS, ou « remis autrement » pour qui n'a pas de
+  téléphone) et chaque envoi est noté (« 1 envoyé sur 5 »). La promesse
+  `relances_automatiques` reste « à construire ». La page le dit en clair.
+- **Serveur** :
+  - fonctions pures dans `backend/messages_fete.py` (modèles dans les six
+    langues, rendu, destinataires, rappels du jour) ;
+  - migration `0041_messages_fete`, idempotente : `evenements.date_limite_reponse`,
+    tables `messages_fete` et `envois_message` ;
+  - routes `/api/evenements/<id>/messages[...]` ;
+  - `fuseaux.aujourdhui` donne la date du jour dans le fuseau de la fête.
+  - Envoyer « Les invitations » remplit aussi la colonne « Envoyée par » de
+    la liste des invités.
+  - La purge RGPD efface les envois avec les invités.
+- **Défauts trouvés et corrigés** :
+  1. **La cagnotte s'affichait deux fois** depuis le lot 6·a : l'ancien
+     onglet RSVP l'embarquait, et il était affiché dans « Messages ». Il est
+     devenu `QuestionsRsvp`, qui ne contient plus que les questions ;
+  2. vu à l'écran : **la date limite n'était pas enregistrée** si on la
+     choisissait dans le calendrier du navigateur, car elle ne s'enregistrait
+     qu'à la perte du focus. Elle s'enregistre maintenant dès qu'elle change ;
+  3. vu à l'écran : **la liste disait « C'est le jour » pendant que le
+     tableau de bord se taisait**. Le navigateur comptait les jours en UTC,
+     le serveur avec sa propre horloge. Les deux suivent maintenant la date
+     du serveur, dans le fuseau de la fête ;
+  4. vu à l'écran : l'avertissement « champ vide » restait affiché après
+     avoir fixé la date limite. L'aperçu est maintenant redemandé quand elle
+     change ;
+  5. **le singulier français** : 0 se dit au singulier en français, donc
+     « dans 0 jours » se lisait « demain ». Le jour même a son propre texte.
+- **Vérifié** :
+  - `pytest` 1601, dont `test_messages_fete.py` (7) ; `npm test` 180 ;
+    build ;
+  - migration 0041 appliquée, puis rejouée sans effet ;
+  - 17 mutations, toutes tombent. Deux survivaient au premier passage :
+    - « modèles en double » : la contrainte d'unicité de la base protège
+      aussi. Retirer la contrainte ET le filtre fait tomber le test ; les
+      deux protections se doublent ;
+    - « horloge du navigateur » : le test, trop faible, a été renforcé ;
+  - dans Chrome à 1 440 px et 390 px :
+    - fil des messages ;
+    - aperçu dans le téléphone ;
+    - date limite fixée, puis rendue « samedi 1er mai 2027 » dans le
+      message ;
+    - champ inséré au curseur ;
+    - rappel du jour : « C'est le jour » dans la liste ET au tableau de
+      bord ;
+    - fenêtre d'envoi (lien WhatsApp avec le message personnalisé) ;
+    - SMS noté (« 1 envoyé ») ;
+    - aucune erreur JavaScript, aucun débordement de page.
+- **Pas vérifié** :
+  - un vrai envoi depuis un téléphone ;
+  - les messages dans une fête en arabe (sens de lecture dans l'aperçu) ;
+  - le texte de la page invité qui annoncerait la date limite, prévu au
+    lot 7.

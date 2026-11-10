@@ -15,7 +15,7 @@ export const SECTIONS = [
   { cle: "invites", chemin: "invites", texte: "fete.nav.invites", panneaux: ["ListeInvites", "CotesPanel"] },
   { cle: "carte", chemin: "carte", texte: "fete.nav.carte", panneaux: ["InvitationsTab"] },
   { cle: "plan", chemin: "plan", texte: "fete.nav.plan", panneaux: ["PlanDeTable"] },
-  { cle: "messages", chemin: "messages", texte: "fete.nav.messages", panneaux: ["OngletRsvp"] },
+  { cle: "messages", chemin: "messages", texte: "fete.nav.messages", panneaux: ["MessagesFete", "QuestionsRsvp"] },
   { cle: "cagnotte", chemin: "cagnotte", texte: "fete.nav.cagnotte", panneaux: ["CagnotteOrga", "DonsPanel"] },
   { cle: "souvenirs", chemin: "souvenirs", texte: "fete.nav.souvenirs", panneaux: ["GaleriePanel", "BenedictionsPanel", "LivraisonPanel"] },
   { cle: "jourj", chemin: "jour-j", texte: "fete.nav.jourj", panneaux: ["AccesPorte", "TrousseauPanel", "OngletStats"] },
@@ -36,6 +36,7 @@ export function adresse(id, cle) {
 // ouvre une section. `infos` est calculée ici, à partir de l'événement : la
 // date et le lieu s'impriment sur chaque carte.
 export const A_FAIRE = {
+  message: "messages",
   infos: "reglages",
   cartes: "carte",
   placer: "plan",

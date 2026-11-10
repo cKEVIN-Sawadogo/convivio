@@ -14,7 +14,7 @@ export const SECTIONS = [
   { cle: "tableau", chemin: "", texte: "fete.nav.tableau", panneaux: ["TableauDeBord"] },
   { cle: "invites", chemin: "invites", texte: "fete.nav.invites", panneaux: ["ListeInvites", "CotesPanel"] },
   { cle: "carte", chemin: "carte", texte: "fete.nav.carte", panneaux: ["InvitationsTab"] },
-  { cle: "plan", chemin: "plan", texte: "fete.nav.plan", panneaux: ["PlanTable"] },
+  { cle: "plan", chemin: "plan", texte: "fete.nav.plan", panneaux: ["PlanDeTable"] },
   { cle: "messages", chemin: "messages", texte: "fete.nav.messages", panneaux: ["OngletRsvp"] },
   { cle: "cagnotte", chemin: "cagnotte", texte: "fete.nav.cagnotte", panneaux: ["CagnotteOrga", "DonsPanel"] },
   { cle: "souvenirs", chemin: "souvenirs", texte: "fete.nav.souvenirs", panneaux: ["GaleriePanel", "BenedictionsPanel", "LivraisonPanel"] },

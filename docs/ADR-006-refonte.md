@@ -625,3 +625,75 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
     aucune erreur JavaScript, aucun débordement de page.
 - **Pas vérifié** : un vrai envoi WhatsApp ou SMS depuis un téléphone ; les
   ouvertures comptées en production derrière Caddy ; la page en arabe.
+
+**2026-11-09 — lot 6·c : le plan de table.**
+
+- `organisateur/PlanDeTable.jsx` suit la maquette « Après l'envoi · Plan de
+  table » et remplace `components/PlanTable.jsx` (supprimé).
+  - **À gauche** : les invités confirmés à placer, rangés par groupe ; les
+    invités sans réponse à part, repliés ; ceux qui ont décliné n'y sont pas.
+  - **Au centre** : la salle, avec un onglet par espace (« Grande salle »,
+    « Terrasse »), la table d'honneur en tête et les tables rondes avec leur
+    remplissage. La légende distingue « complète », « places libres » et
+    « trop de monde ».
+  - **À droite, sur la nuit** : la table choisie. On y change son nom, ses
+    places et la case table d'honneur ; on voit ses convives avec leur menu
+    et leurs allergies (mises en avant), chacun avec un bouton pour le
+    retirer, ainsi que les places libres et la suppression de la table.
+- **Deux façons de placer** : glisser un nom sur une table, ou toucher un
+  nom puis une table. La seconde marche au téléphone, au clavier et au
+  lecteur d'écran.
+- « Ajouter des tables » crée des tables en lot (« 6 tables de 4,
+  Terrasse »).
+- « Imprimer le plan » imprime une version dédiée (le menu et les commandes
+  disparaissent à l'impression).
+- **Serveur** :
+  - fonctions pures dans `backend/plan_table.py` ;
+  - migration `0040_tables_espaces`, idempotente : `tables.espace`,
+    `tables.honneur` ;
+  - routes `POST /tables/lot` et `POST /tables/placer-auto`. `GET /tables`
+    envoie maintenant le groupe, la réponse, les places et les réponses aux
+    questions de chaque convive.
+- **Placement automatique par groupe** : il n'assoit que les confirmés. Il
+  ne déplace personne, ne coupe jamais un foyer, ne remplit jamais la table
+  d'honneur et ne dépasse jamais une table. Un invité rejoint d'abord son
+  groupe. Sinon, le groupe ouvre la plus petite table qui le tient en entier
+  (à défaut, la plus libre), dans l'ordre des tables.
+- **Défauts trouvés et corrigés** :
+  1. **Places mal comptées.** L'ancien plan comptait « 1 + accompagnants
+     confirmés » pour tout le monde. Un invité qui avait décliné gardait sa
+     chaise, et un invité sans réponse autorisé à venir à quatre n'en
+     occupait qu'une. Maintenant :
+     - il vient : lui et les accompagnants confirmés ;
+     - pas de réponse : lui et tous les accompagnants autorisés ;
+     - décliné : 0, et la table le signale « ne vient plus : à retirer ».
+
+     Une seule règle, celle du serveur (`plan_table.places`), que le
+     navigateur lit au lieu de la recalculer ;
+  2. vu à l'écran : le placement automatique envoyait chaque groupe à la
+     table la plus libre, donc aux tables de 6 de la terrasse, et laissait
+     vide la grande salle ;
+  3. vu à l'écran : la première table d'un lot s'appelait « Table 2 », parce
+     que la table d'honneur entrait dans la numérotation ;
+  4. le registre des promesses citait comme preuve `PlanTable.jsx`, que ce
+     lot supprime ; la preuve est mise à jour.
+- **Vérifié** :
+  - `pytest` 1594, dont `test_plan_table.py` (8) ; `npm test` 176 ; build ;
+  - migration 0040 appliquée, puis rejouée sans effet ;
+  - 13 mutations, toutes tombent. Deux survivaient au premier passage (table
+    d'honneur remplie, groupe dispersé) : les tests ont été renforcés ;
+  - dans Chrome à 1 440 px et 390 px :
+    - placement automatique : 6 personnes sur les tables 1 et 2 de la
+      grande salle ;
+    - retirer un convive, puis le replacer en touchant son nom puis la
+      table 3 ;
+    - panneau de la table avec les menus ;
+    - onglet Terrasse ;
+    - rendu d'impression ;
+    - aucune erreur JavaScript, aucun débordement de page.
+- **Pas vérifié** :
+  - le glisser-déposer à la vraie souris : le pilote automatique ne simule
+    que les clics, et le chemin « toucher, toucher » a été vérifié à sa
+    place ;
+  - l'impression sur papier réel ;
+  - le plan en arabe.

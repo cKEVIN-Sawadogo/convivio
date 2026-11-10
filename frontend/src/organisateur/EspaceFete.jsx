@@ -35,7 +35,6 @@ import CotesPanel from "../components/CotesPanel";
 import TrousseauPanel from "../components/TrousseauPanel";
 import DonsPanel from "../components/DonsPanel";
 import LivraisonPanel from "../components/LivraisonPanel";
-import PlanTable from "../components/PlanTable";
 import { formaterDateFete } from "../utils/dateFete";
 import {
   CagnotteOrga, OngletInfos, OngletPaiement, OngletRsvp, OngletStats,
@@ -43,6 +42,7 @@ import {
 } from "./panneauxFete";
 import TableauDeBord, { CARTE_JOUR } from "./TableauDeBord";
 import ListeInvites from "./ListeInvites";
+import PlanDeTable from "./PlanDeTable";
 import { SECTIONS, adresse, sectionDe, titreFete } from "./sections";
 
 function Bloc({ titre, children }) {
@@ -117,7 +117,7 @@ function Menu({ id, ev, nbInvites, actuelle }) {
   });
   return (
     <Box component="nav" aria-label={t("fete.menu")}
-      sx={{ bgcolor: JOUR.encre, color: NUIT.texte, boxSizing: "border-box",
+      sx={{ bgcolor: JOUR.encre, color: NUIT.texte, boxSizing: "border-box", displayPrint: "none",
         width: { xs: "100%", md: 260 }, flex: "none",
         position: { md: "sticky" }, top: 0, height: { md: "100vh" }, overflowY: { md: "auto" },
         p: { xs: 2, md: "24px 18px" }, display: "flex", flexDirection: "column", gap: { xs: 1.5, md: 3.25 } }}>
@@ -212,7 +212,7 @@ export default function EspaceFete() {
       case "carte":
         return <Bloc><InvitationsTab id={id} ev={ev} invites={invites} onChange={recharger} onNext={aller("reglages")} /></Bloc>;
       case "plan":
-        return <Bloc><PlanTable id={id} /></Bloc>;
+        return <PlanDeTable id={id} ev={ev} />;
       case "messages":
         return <Bloc><OngletRsvp id={id} ev={ev} onChange={recharger} /></Bloc>;
       case "cagnotte":
@@ -256,7 +256,7 @@ export default function EspaceFete() {
             : (
               <Stack spacing={3} sx={{ maxWidth: 1180, mx: "auto" }}>
                 {s && s.cle !== "tableau" && (
-                  <Typography component="h1" sx={{ fontFamily: POLICE_TITRES, fontWeight: 400,
+                  <Typography component="h1" sx={{ fontFamily: POLICE_TITRES, fontWeight: 400, displayPrint: "none",
                     fontSize: "clamp(34px, 3.6vw, 48px)", lineHeight: 1.05 }}>
                     {t(s.texte)}
                   </Typography>

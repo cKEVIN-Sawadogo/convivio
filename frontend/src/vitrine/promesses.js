@@ -15,7 +15,7 @@ export const PROMESSES = {
   carte_au_nom: { statut: "livree", preuve: "backend/invitations.py" },
   cartes_multilingues: { statut: "livree", preuve: "backend/card_i18n.py" },
   reponses_menus_allergies: { statut: "livree", preuve: "questions_rsvp (app.py)" },
-  plan_de_table: { statut: "livree", preuve: "frontend/src/components/PlanTable.jsx" },
+  plan_de_table: { statut: "livree", preuve: "frontend/src/organisateur/PlanDeTable.jsx, backend/plan_table.py" },
   carton_honneur: { statut: "livree", preuve: "backend/carton_honneur.py" },
   scan_qr_signe: { statut: "livree", preuve: "backend/qr_signing.py" },
   scan_hors_ligne: { statut: "livree", preuve: "frontend/src/pages/Scanner.jsx (file hors ligne)" },

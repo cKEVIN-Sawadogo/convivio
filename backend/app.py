@@ -3209,14 +3209,67 @@ def create_app():
         tables = s.scalars(select(Table).where(Table.evenement_id == evenement_id)
                            .order_by(Table.ordre, Table.cree_le)).all()
         invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        import plan_table
         par_table = {}
         for i in invs:
-            par_table.setdefault(i.table_id, []).append(
-                {"id": i.id, "nom": i.nom, "prenom": i.prenom, "rsvp_nb": i.rsvp_nb})
+            # Lot 6·c : le plan a besoin du groupe (rangement « À placer »), de
+            # la réponse (places réelles, plan_table.places) et des réponses aux
+            # questions (menu et allergies de chaque convive, pour le traiteur).
+            par_table.setdefault(i.table_id, []).append({
+                "id": i.id, "nom": i.nom, "prenom": i.prenom, "rsvp_nb": i.rsvp_nb,
+                "cote": i.cote or "", "rsvp_reponse": i.rsvp_reponse or "",
+                "accompagnants_max": i.accompagnants_max or 0,
+                "places": plan_table.places(i),
+                "extra": json.loads(i.rsvp_extra or "{}"),
+            })
         return jsonify({
-            "tables": [{**t.to_dict(), "invites": par_table.get(t.id, [])} for t in tables],
+            "tables": [{**t.to_dict(), "invites": par_table.get(t.id, []),
+                        "occupation": plan_table.occupation(t.id, invs)} for t in tables],
             "non_places": par_table.get(None, []),
+            "questions": json.loads(g.evenement.questions_rsvp or "[]"),
         })
+
+    @app.post("/api/evenements/<evenement_id>/tables/lot")
+    @sec.tenant_required
+    def creer_tables_lot(evenement_id):
+        # « 24 tables de 10 » d'un geste, numérotées à la suite des existantes.
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            nombre = max(1, min(100, int(data.get("nombre", 1))))
+            capacite = max(1, min(50, int(data.get("capacite", 8))))
+        except (TypeError, ValueError):
+            return jsonify({"erreur": "Nombre ou capacité invalide"}), 400
+        espace = str(data.get("espace") or "").strip()[:40]
+        prefixe = str(data.get("prefixe") or "Table").strip()[:60] or "Table"
+        s = db()
+        # Numérotées à la suite des tables RONDES : la table d'honneur ne
+        # compte pas (défaut vu le 2026-11-09 : la première table d'un lot
+        # s'appelait « Table 2 »). L'ordre, lui, suit toutes les tables.
+        deja = s.scalar(select(func.count()).select_from(Table)
+                        .where(Table.evenement_id == evenement_id)) or 0
+        rondes = s.scalar(select(func.count()).select_from(Table).where(
+            Table.evenement_id == evenement_id, Table.honneur.is_(False))) or 0
+        for k in range(nombre):
+            s.add(Table(evenement_id=evenement_id, nom=f"{prefixe} {rondes + k + 1}",
+                        capacite=capacite, ordre=deja + k, espace=espace))
+        s.commit()
+        return jsonify({"crees": nombre}), 201
+
+    @app.post("/api/evenements/<evenement_id>/tables/placer-auto")
+    @sec.tenant_required
+    def placer_auto(evenement_id):
+        import plan_table
+        s = db()
+        tables = s.scalars(select(Table).where(Table.evenement_id == evenement_id)
+                           .order_by(Table.ordre, Table.cree_le)).all()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        placements, restes = plan_table.placer_auto(tables, invs)
+        par_id = {i.id: i for i in invs}
+        for invite_id, table_id in placements:
+            par_id[invite_id].table_id = table_id
+        s.commit()
+        return jsonify({"places": len(placements), "restes": len(restes),
+                        "personnes_restantes": sum(plan_table.places(i) for i in restes)})
 
     @app.post("/api/evenements/<evenement_id>/tables")
     @sec.tenant_required
@@ -3231,7 +3284,9 @@ def create_app():
             capacite = 8
         s = db()
         t = Table(evenement_id=evenement_id, nom=nom, capacite=capacite,
-                  ordre=int(data.get("ordre", 0) or 0))
+                  ordre=int(data.get("ordre", 0) or 0),
+                  espace=str(data.get("espace") or "").strip()[:40],
+                  honneur=bool(data.get("honneur", False)))
         s.add(t)
         s.commit()
         return jsonify(t.to_dict()), 201
@@ -3259,6 +3314,10 @@ def create_app():
                 t.ordre = int(data["ordre"])
             except (TypeError, ValueError):
                 pass
+        if "espace" in data:
+            t.espace = str(data["espace"] or "").strip()[:40]
+        if "honneur" in data:
+            t.honneur = bool(data["honneur"])
         s.commit()
         return jsonify(t.to_dict())
 

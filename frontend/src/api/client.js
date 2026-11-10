@@ -564,6 +564,13 @@ export function supprimerTable(eventId, tableId) {
 export function affecterTable(eventId, inviteId, tableId) {
   return req("POST", `/api/evenements/${eventId}/invites/${inviteId}/table`, { table_id: tableId });
 }
+// Lot 6·c : « 24 tables de 10 » d'un geste, et le placement par groupe.
+export function creerTablesLot(eventId, p) {
+  return req("POST", `/api/evenements/${eventId}/tables/lot`, p);
+}
+export function placerAuto(eventId) {
+  return req("POST", `/api/evenements/${eventId}/tables/placer-auto`);
+}
 
 // --- Compte (droits RGPD / loi 25) ---
 export async function exporterMesDonnees() {

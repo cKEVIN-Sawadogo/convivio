@@ -434,10 +434,15 @@ class Table(Base):
     nom: Mapped[str] = mapped_column(String(80), nullable=False)
     capacite: Mapped[int] = mapped_column(Integer, default=8)
     ordre: Mapped[int] = mapped_column(Integer, default=0)
+    # Lot 6·c (plan_table.py) : la salle de la table, et la table d'honneur
+    # (dessinée à part, jamais remplie par le placement automatique).
+    espace: Mapped[str] = mapped_column(String(40), default="")
+    honneur: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     def to_dict(self):
-        return {"id": self.id, "nom": self.nom, "capacite": self.capacite, "ordre": self.ordre}
+        return {"id": self.id, "nom": self.nom, "capacite": self.capacite, "ordre": self.ordre,
+                "espace": self.espace or "", "honneur": bool(self.honneur)}
 
 
 class Contribution(Base):

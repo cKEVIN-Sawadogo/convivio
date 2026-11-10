@@ -22,7 +22,7 @@ const espace = lire("../src/organisateur/EspaceFete.jsx");
 // cagnotte logée dans l'onglet des réponses, le partage et la suppression).
 // Un panneau refait d'après sa maquette prend la place de l'ancien : le
 // remplaçant doit alors faire TOUT ce que faisait l'ancien (son test le dit).
-const REMPLACES = { OngletInvites: "ListeInvites" };
+const REMPLACES = { OngletInvites: "ListeInvites", PlanTable: "PlanDeTable" };
 const ANCIENS_PANNEAUX = [
   "OngletInfos", "OngletInvites", "InvitationsTab", "OngletPaiement", "OngletStats",
   "OngletRsvp", "PlanTable", "GaleriePanel", "BenedictionsPanel", "CotesPanel",
@@ -166,4 +166,48 @@ test("6·b : le suivi des envois ne vit plus dans un seul navigateur", () => {
   assert.ok(!/localStorage\.(get|set)Item/.test(eg), "EnvoiGroupe range encore les envois dans localStorage");
   assert.match(eg, /noterEnvoi\(id, inv\.id, "whatsapp"\)/);
   assert.match(lire("../src/components/InvitationsTab.jsx"), /noterEnvoi\(id, inv\.id, "whatsapp"\)/);
+});
+
+// --- Lot 6·c : plan de table ---------------------------------------------
+import * as P from "../src/organisateur/plan.js";
+
+test("6·c : « À placer » range les confirmés par groupe, à part ceux sans réponse", () => {
+  const np = [
+    { id: "a", cote: "Amis", rsvp_reponse: "present", places: 2 },
+    { id: "b", cote: "Famille", rsvp_reponse: "present", places: 4 },
+    { id: "c", cote: "", rsvp_reponse: "present", places: 1 },
+    { id: "d", cote: "Amis", rsvp_reponse: "", places: 3 },
+    { id: "e", cote: "Amis", rsvp_reponse: "absent", places: 0 },
+  ];
+  const r = P.aPlacer(np);
+  assert.deepEqual(r.groupes.map((g) => g.groupe), ["Famille", "Amis", ""]);
+  assert.deepEqual(r.enAttente.map((i) => i.id), ["d"]);
+  assert.equal(r.personnes, 7);
+});
+
+test("6·c : état d'une table, espaces, convive", () => {
+  assert.equal(P.etatTable({ occupation: 11, capacite: 10 }), "deborde");
+  assert.equal(P.etatTable({ occupation: 0, capacite: 10 }), "vide");
+  assert.equal(P.etatTable({ occupation: 9, capacite: 10 }), "complete");
+  assert.equal(P.etatTable({ occupation: 4, capacite: 10 }), "libre");
+  assert.deepEqual(P.espaces([{ espace: "" }, { espace: "Terrasse" }, { espace: "" }]), ["", "Terrasse"]);
+  const q = [{ id: "m", type: "choix" }, { id: "al", type: "texte" }];
+  assert.deepEqual(P.resumeConvive({ extra: { m: "Yassa", al: "arachides" } }, q), { choix: "Yassa", notes: "arachides" });
+});
+
+test("6·c : les places viennent du serveur, une seule règle", () => {
+  // plan.js ne recalcule pas les places : il lit le champ `places` envoyé par
+  // backend/plan_table.py. Une seconde règle côté navigateur finirait par
+  // dire autre chose que le serveur (c'était le défaut de l'ancien plan).
+  const src = lire("../src/organisateur/plan.js");
+  assert.ok(!/accompagnants_max|rsvp_nb/.test(src), "plan.js recalcule les places");
+  assert.match(lire("../../backend/app.py"), /"places": plan_table\.places\(i\)/);
+});
+
+test("6·c : le nouveau plan fait tout ce que faisait l'ancien", () => {
+  const src = lire("../src/organisateur/PlanDeTable.jsx");
+  for (const g of ["creerTablesLot(", "supprimerTable(", "affecterTable(", "modifierTable(", "placerAuto(",
+    "window.print()", "onDrop", "aria-pressed"]) {
+    assert.ok(src.includes(g), `PlanDeTable ne fait plus : ${g}`);
+  }
 });

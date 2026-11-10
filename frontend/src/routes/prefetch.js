@@ -31,9 +31,9 @@ export const importeurs = {
   Compte: () => import("../pages/Compte"),
   Confidentialite: () => import("../pages/Confidentialite"),
   Conditions: () => import("../pages/Conditions"),
-  // L'accueil refait (ADR-006, lot 4) ; l'ancien pages/Landing.jsx reste le
-  // temps de vérifier qu'aucune fonction ne s'est perdue, puis il partira.
-  Landing: () => import("../vitrine/Accueil"),
+  // L'accueil de la refonte (ADR-007, phase 2). L'ancien vitrine/Accueil.jsx
+  // ne sert plus et partira avec le nettoyage de fin de phase.
+  Accueil: () => import("../public/Accueil"),
   // L'invitation de démonstration (lot 4·c) : la vraie page invité, en mémoire.
   Demo: () => import("../vitrine/Demo"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
@@ -79,7 +79,8 @@ const ROUTES = [
   [/^\/evenements\//, "EspaceFete"],
   [/^\/compte/, "Compte"],
   [/^\/console/, "Console"],
-  [/^\/$/, "Dashboard"],
+  [/^\/mes-fetes/, "Dashboard"],
+  [/^\/$/, "Accueil"],
 ];
 
 const _dejaCharges = new Set();

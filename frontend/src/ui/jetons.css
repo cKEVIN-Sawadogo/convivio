@@ -44,6 +44,8 @@
   --sable: #f3ecdf;
   --ivoire-admin: #f4f2ee;
   --blanc: #ffffff;
+  /* Les ombres portées : du noir, toujours en transparence. */
+  --ombre: #000000;
   --gris-doux: #5a4d63;
 
   /* États */

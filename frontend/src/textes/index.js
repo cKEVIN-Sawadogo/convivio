@@ -12,8 +12,9 @@
 import communs from "./communs.js";
 import etats from "./etats.js";
 import connexion from "./connexion.js";
+import accueil from "./accueil.js";
 
-export const MODULES = { communs, etats, connexion };
+export const MODULES = { communs, etats, connexion, accueil };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

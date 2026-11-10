@@ -27,7 +27,7 @@ const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
 const Confidentialite = lazy(importeurs.Confidentialite);
 const Conditions = lazy(importeurs.Conditions);
-const Landing = lazy(importeurs.Landing);
+const Accueil = lazy(importeurs.Accueil);
 const Demo = lazy(importeurs.Demo);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
 const Livraison = lazy(importeurs.Livraison);
@@ -55,11 +55,9 @@ function Protected({ children }) {
   return estConnecte ? children : <Navigate to={`/connexion?suite=${encodeURIComponent(pathname + search)}`} replace />;
 }
 
-// Racine : page d'accueil marketing pour les visiteurs, app pour les connectés.
-function Racine() {
-  const { estConnecte } = useAuth();
-  return estConnecte ? <Layout /> : <Landing />;
-}
+// Refonte (phase 2) : « / » est l'accueil public pour tout le monde ; la
+// navigation propose « Mes fêtes » à qui est connecté. L'ancien tableau de
+// bord vit à /mes-fetes jusqu'à sa remplaçante (phase 3).
 
 function Chargement() {
   return (
@@ -139,10 +137,8 @@ export default function App() {
         <Route path="/evenements/:id/creer/:etape" element={<Protected><Creation /></Protected>} />
         <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
-        {/* Racine : landing pour les visiteurs, tableau de bord pour les connectés */}
-        <Route path="/" element={<Racine />}>
-          <Route index element={<Dashboard />} />
-        </Route>
+        {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
+        <Route path="/" element={<Accueil />} />
         <Route
           element={
             <Protected>
@@ -151,6 +147,7 @@ export default function App() {
           }
         >
           <Route path="/compte" element={<Compte />} />
+          <Route path="/mes-fetes" element={<Dashboard />} />
         </Route>
         {Apercu && <Route path="/_apercu/:quoi" element={<Apercu />} />}
         <Route path="*" element={<Introuvable />} />

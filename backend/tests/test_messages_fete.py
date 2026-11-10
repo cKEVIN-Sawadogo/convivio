@@ -172,3 +172,17 @@ def test_la_purge_efface_les_envois():
     i_envois = src.index("s.query(EnvoiMessage)")
     i_invites = src.index("s.query(Invite).filter(Invite.evenement_id == ev.id).delete()")
     assert i_envois < i_invites
+
+
+def test_rappels_suggeres_et_invites_prevus(client):
+    h = _compte(client)
+    eid = _fete(client, h)
+    client.patch(f"/api/evenements/{eid}", headers=h, json={"date_limite_reponse": "2027-05-01",
+                                                            "invites_prevus": "200"})
+    r = client.get(f"/api/evenements/{eid}/messages", headers=h).get_json()["rappels_suggeres"]
+    assert r == {"relance": "2027-04-16", "veille": "2027-06-11", "merci": "2027-06-13"}
+    assert client.get(f"/api/evenements/{eid}", headers=h).get_json()["invites_prevus"] == 200
+    assert client.patch(f"/api/evenements/{eid}", headers=h, json={"invites_prevus": "beaucoup"}).status_code == 400
+    # Une date passée n'est jamais proposée.
+    ev = N(date_limite_reponse="", date_ceremonie="2000-01-10")
+    assert messages_fete.rappels_suggeres(ev) == {"relance": "", "veille": "", "merci": ""}

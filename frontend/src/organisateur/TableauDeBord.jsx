@@ -21,6 +21,7 @@ import { JOUR, NUIT, ETATS, POLICE_TITRES } from "../identite";
 import { A_FAIRE, adresse, tachesAFaire } from "./sections";
 import { aujourdhui, ilYa } from "./temps";
 import { formaterDateFete } from "../utils/dateFete";
+import { adresseEtape, etapeSuivante } from "./creation/etapes";
 
 export const CARTE_JOUR = {
   bgcolor: JOUR.papier, border: "1px solid rgba(28,20,36,0.1)", borderRadius: "22px",
@@ -182,7 +183,7 @@ export function phraseCompteARebours(jours, t) {
   return t("fete.passee");
 }
 
-export default function TableauDeBord({ id, ev, compte }) {
+export default function TableauDeBord({ id, ev, invites, compte }) {
   const { t, langue } = useT();
   const [d, setD] = useState(null);
   const [erreur, setErreur] = useState("");
@@ -217,6 +218,18 @@ export default function TableauDeBord({ id, ev, compte }) {
       </Stack>
 
       {erreur && <Alert severity="error">{erreur}</Alert>}
+      {/* La création n'est pas finie (aucune invitation partie) : on y
+          ramène, à l'étape où elle s'est arrêtée (lot 6·e). */}
+      {invites && etapeSuivante(ev, invites) && (
+        <Box sx={{ ...CARTE_JOUR, flexDirection: "row", alignItems: "center", justifyContent: "space-between",
+          flexWrap: "wrap", bgcolor: JOUR.fond_2, border: 0 }}>
+          <Typography>{t("crea.reprendreTexte")}</Typography>
+          <Button component={RouterLink} to={adresseEtape(id, etapeSuivante(ev, invites))} variant="contained"
+            sx={{ borderRadius: 999, bgcolor: JOUR.encre, "&:hover": { bgcolor: "#2c2236" } }}>
+            {t("crea.reprendre", { etape: t(`crea.etape.${etapeSuivante(ev, invites)}`) })}
+          </Button>
+        </Box>
+      )}
       {d?.donnees_purgees && <Alert severity="info">{t("fete.purgee")}</Alert>}
 
       <Box component="section" aria-labelledby="t-reponses" sx={CARTE_JOUR}>

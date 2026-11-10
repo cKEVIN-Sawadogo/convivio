@@ -18,7 +18,8 @@ export const importeurs = {
   ForgotPassword: () => import("../pages/ForgotPassword"),
   ResetPassword: () => import("../pages/ResetPassword"),
   Dashboard: () => import("../pages/Dashboard"),
-  EventCreate: () => import("../pages/EventCreate"),
+  // La création en quatre étapes (lot 6·e) remplace pages/EventCreate.jsx.
+  Creation: () => import("../organisateur/creation/Creation"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
   EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),
@@ -72,7 +73,8 @@ const ROUTES = [
   [/^\/scan\//, "ScannerAcces"],
   [/^\/evenements\/[^/]+\/scanner/, "Scanner"],
   [/^\/evenements\/[^/]+\/studio/, "Studio"],
-  [/^\/evenements\/nouveau/, "EventCreate"],
+  [/^\/evenements\/nouveau/, "Creation"],
+  [/^\/evenements\/[^/]+\/creer/, "Creation"],
   [/^\/evenements\//, "EspaceFete"],
   [/^\/compte/, "Compte"],
   [/^\/console/, "Console"],

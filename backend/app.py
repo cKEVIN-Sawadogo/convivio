@@ -481,6 +481,11 @@ def create_app():
             ok, message = pin_porte.valider(data["pin_orga"])
             if not ok:
                 return jsonify({"erreur": message}), 400
+        if "invites_prevus" in data:
+            try:
+                data["invites_prevus"] = max(0, min(100000, int(data["invites_prevus"] or 0)))
+            except (TypeError, ValueError):
+                return jsonify({"erreur": "Nombre d'invités invalide"}), 400
         if "date_limite_reponse" in data:
             import messages_fete
             d = messages_fete.date_valide(data["date_limite_reponse"])
@@ -496,7 +501,8 @@ def create_app():
                      "photo_offset", "photo_zoom", "pin_orga",
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
                      "cagnotte_objectif", "cagnotte_frais_donateur",
-                     "galerie_active", "conservation_etendue", "date_limite_reponse"):
+                     "galerie_active", "conservation_etendue", "date_limite_reponse",
+                     "invites_prevus"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Cagnotte activée par un compte pas encore approuvé (lot 2·b) : la
@@ -3446,6 +3452,7 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/messages")
     @sec.tenant_required
     def lister_messages(evenement_id):
+        import messages_fete
         s = db()
         ev = g.evenement
         vus, invs = _messages_vus(s, ev)
@@ -3455,6 +3462,7 @@ def create_app():
             # Le jour de la fête, pas celui du navigateur : « c'est le jour »
             # se calcule pareil ici et au tableau de bord.
             "aujourdhui": fuseaux.aujourdhui(ev.fuseau).isoformat(),
+            "rappels_suggeres": messages_fete.rappels_suggeres(ev),
             "groupes": sorted({(i.cote or "").strip() for i in invs if (i.cote or "").strip()}),
             "messages": vus,
         })

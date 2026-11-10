@@ -37,9 +37,15 @@
 		# servies par notre propre API. Restent `data:`/`blob:` pour l'aperçu
 		# local d'une photo avant envoi.
 		#
+		# `frame-src 'self'` (lot 6·e, 2026-11-09) : la création d'une fête montre
+		# la vraie page invité (/e/:id) dans un cadre de téléphone. Sans 'self',
+		# l'aperçu serait vide en production alors qu'il marche en local (pas de
+		# CSP en développement). `frame-ancestors 'self'` ne change pas : aucun
+		# site tiers ne peut encadrer Convivio.
+		#
 		# `form-action 'self'` : même une injection réussie ne peut pas
 		# rediriger un formulaire de connexion vers un serveur tiers.
-		Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.{$DOMAIN} https://*.contentsquare.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.contentsquare.net; connect-src 'self' https://nominatim.openstreetmap.org https://analytics.{$DOMAIN} https://*.contentsquare.net; worker-src 'self' blob:; frame-src https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
+		Content-Security-Policy "default-src 'self'; script-src 'self' https://analytics.{$DOMAIN} https://*.contentsquare.net; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://*.contentsquare.net; connect-src 'self' https://nominatim.openstreetmap.org https://analytics.{$DOMAIN} https://*.contentsquare.net; worker-src 'self' blob:; frame-src 'self' https://www.openstreetmap.org; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'; upgrade-insecure-requests"
 
 		# Désactive les fonctionnalités navigateur non utilisées (la caméra reste
 		# autorisée en same-origin pour le scanner du jour J).

@@ -204,7 +204,7 @@ export default function EspaceFete() {
     if (!s) return <Alert severity="warning">{t("fete.sectionInconnue")}</Alert>;
     switch (s.cle) {
       case "tableau":
-        return <TableauDeBord id={id} ev={ev} compte={compte} />;
+        return <TableauDeBord id={id} ev={ev} invites={invites} compte={compte} />;
       case "invites":
         return (<>
           <ListeInvites id={id} ev={ev} invites={invites} onChange={recharger} />

@@ -120,6 +120,9 @@ class Evenement(Base):
     # La date avant laquelle les invités sont priés de répondre (lot 6·d) :
     # elle remplit « {date_limite} » dans les messages et le tableau de bord.
     date_limite_reponse: Mapped[str] = mapped_column(String(10), default="")
+    # Le nombre d'invités annoncé à la création (lot 6·e) : un ordre de
+    # grandeur pour conseiller une formule, jamais un compteur de quota.
+    invites_prevus: Mapped[int] = mapped_column(Integer, default=0)
     lieu_reception: Mapped[str] = mapped_column(String(255), default="")
     theme_id: Mapped[str] = mapped_column(String(50), default="classique")
     police: Mapped[str] = mapped_column(String(20), default="serif")  # serif | sans
@@ -243,6 +246,7 @@ class Evenement(Base):
             "lieu_ceremonie": self.lieu_ceremonie,
             "heure_reception": self.heure_reception,
             "date_limite_reponse": self.date_limite_reponse or "",
+            "invites_prevus": self.invites_prevus or 0,
             "lieu_reception": self.lieu_reception,
             "theme_id": self.theme_id,
             "police": self.police or "serif",

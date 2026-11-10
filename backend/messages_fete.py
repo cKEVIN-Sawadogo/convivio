@@ -178,6 +178,28 @@ def du_jour(messages, aujourdhui=None):
             and m.get("destinataires", 0) > m.get("envoyes", 0)]
 
 
+def rappels_suggeres(ev):
+    """Les dates de rappel proposées à l'étape « L'envoi » (lot 6·e) :
+      - la relance 15 jours avant la date limite (à défaut, 3 semaines avant
+        la fête) ;
+      - la carte d'entrée et l'itinéraire la veille ;
+      - le merci et les photos le lendemain.
+    Une date qui tomberait dans le passé n'est pas proposée (vide) : on ne
+    rappelle pas d'envoyer hier."""
+    def decale(iso, jours):
+        try:
+            return (datetime.date.fromisoformat((iso or "")[:10]) + datetime.timedelta(days=jours)).isoformat()
+        except ValueError:
+            return ""
+    aujourdhui = datetime.date.today().isoformat()
+    proposes = {
+        "relance": decale(ev.date_limite_reponse, -15) if ev.date_limite_reponse else decale(ev.date_ceremonie, -21),
+        "veille": decale(ev.date_ceremonie, -1),
+        "merci": decale(ev.date_ceremonie, 1),
+    }
+    return {k: (v if v and v >= aujourdhui else "") for k, v in proposes.items()}
+
+
 def charger_cible(texte, cle):
     try:
         c = cible_valide(json.loads(texte or ""))

@@ -160,6 +160,11 @@ echo "$CSP" | grep -qE 'img-src[^;]*[^.]https:( |;)' \
   && rouge "la CSP autorise encore img-src https: (trop large)" \
   || vert "img-src resserré"
 
+# L'aperçu de la création (lot 6·e) encadre la page invité du même site ; et
+# personne d'autre ne doit pouvoir encadrer Convivio.
+echo "$CSP" | grep -qE "frame-src 'self'"   && vert "frame-src autorise l'aperçu de la création"   || rouge "frame-src n'autorise pas 'self' : l'aperçu de la création sera vide"
+echo "$CSP" | grep -qE "frame-ancestors 'self'"   && vert "frame-ancestors limité au site"   || rouge "frame-ancestors absent ou trop large"
+
 echo "$ENTETES" | grep -qi '^server:' \
   && jaune "en-tête Server présent (mineur, mais il renseigne un attaquant)" \
   || vert "en-tête Server masqué"

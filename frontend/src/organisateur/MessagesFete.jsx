@@ -87,7 +87,8 @@ function Telephone({ apercu, titre, t }) {
   );
 }
 
-function DialogueEnvoi({ id, message, ouvert, onClose, t }) {
+// Exporté : l'étape « L'envoi » de la création (lot 6·e) l'ouvre aussi.
+export function DialogueEnvoi({ id, message, ouvert, onClose, t }) {
   const [liste, setListe] = useState(null);
   useEffect(() => {
     if (!ouvert) return;

@@ -56,7 +56,12 @@ export default function Register() {
     setCharge(true);
     try {
       await inscription(email, mdp, nom, don);
-      nav("/");
+      // « Garder ma carte » (accueil, lot 4·a) apporte les prénoms, la date et
+      // l'univers essayés : on les emporte vers la création (lot 6·e) au lieu
+      // de les perdre au tableau de bord vide.
+      const essai = new URLSearchParams();
+      for (const k of ["prenoms", "date", "fete"]) if (params.get(k)) essai.set(k, params.get(k));
+      nav(essai.toString() ? `/evenements/nouveau?${essai}` : "/");
     } catch (err) { setErreur(err.message); } finally { setCharge(false); }
   };
 

@@ -260,3 +260,54 @@ test("6·d : la page Messages fait tout ce que faisaient les relances", () => {
   const q = panneaux.slice(panneaux.indexOf("export function QuestionsRsvp"), panneaux.indexOf("export function CagnotteOrga"));
   assert.ok(!q.includes("<CagnotteOrga"), "QuestionsRsvp affiche encore la cagnotte");
 });
+
+// --- Lot 6·e : la création en quatre étapes -------------------------------
+import * as CR from "../src/organisateur/creation/etapes.js";
+
+test("6·e : l'essai de l'accueil pré-remplit la création, sans inventer", () => {
+  assert.equal(CR.dateDepuis("Samedi 14 juin 2027"), "2027-06-14");
+  assert.equal(CR.dateDepuis("Saturday, June 14, 2027"), "2027-06-14");
+  assert.equal(CR.dateDepuis("14 de junio de 2027"), "2027-06-14");
+  assert.equal(CR.dateDepuis("1er mai 2027"), "2027-05-01");
+  assert.equal(CR.dateDepuis("14/06/2027"), "2027-06-14");
+  assert.equal(CR.dateDepuis("31 février 2027"), "");      // impossible : vide, pas un 3 mars
+  assert.equal(CR.dateDepuis("bientôt"), "");
+  assert.deepEqual(CR.prenomsDepuis("Awa & Kofi"), { nom_marie: "Awa", nom_mariee: "Kofi" });
+  assert.deepEqual(CR.prenomsDepuis("Awa et Kofi"), { nom_marie: "Awa", nom_mariee: "Kofi" });
+  const p = CR.preRemplissage(new URLSearchParams("prenoms=Les 40 ans de Kofi&date=2027-06-14&fete=anniversaire"));
+  assert.deepEqual(p, { type: "anniversaire", date_ceremonie: "2027-06-14", titre: "Les 40 ans de Kofi" });
+  assert.equal(CR.preRemplissage(new URLSearchParams("fete=pirate")).type, "mariage");
+});
+
+test("6·e : l'inscription emporte l'essai vers la création", () => {
+  const reg = lire("../src/pages/Register.jsx");
+  assert.match(reg, /for \(const k of \["prenoms", "date", "fete"\]\)/);
+  assert.match(reg, /\/evenements\/nouveau\?\$\{essai\}/);
+});
+
+test("6·e : ce qui bloque l'étape 1, et où reprendre", () => {
+  assert.deepEqual(Object.keys(CR.erreursFete({ type: "mariage", nom_marie: "A", date_ceremonie: "2027-06-14" }, "2026-11-09")), ["nom_mariee"]);
+  assert.deepEqual(Object.keys(CR.erreursFete({ type: "gala", titre: "G", date_ceremonie: "2020-01-01" }, "2026-11-09")), ["date_ceremonie"]);
+  assert.deepEqual(CR.erreursFete({ type: "gala", titre: "G", date_ceremonie: "2027-01-01" }, "2026-11-09"), {});
+  assert.equal(CR.etapeSuivante({}, []), "invites");
+  assert.equal(CR.etapeSuivante({}, [{ envoyee_par: "" }]), "envoi");
+  assert.equal(CR.etapeSuivante({}, [{ envoyee_par: "sms" }]), null);
+  assert.equal(CR.fourchetteDe(120), "50_200");
+  assert.equal(CR.fourchetteDe(0), "");
+  assert.deepEqual(CR.canauxEnvoi([{ telephone: "+1" }, { telephone: "" }, { envoyee_par: "papier" }]),
+    { message: 1, papier: 1, a_completer: 1 });
+});
+
+test("6·e : les prénoms ne sont plus « du marié » et « de la mariée »", () => {
+  const src = lire("../src/organisateur/creation/EtapeFete.jsx");
+  assert.ok(!/create\.(groomFirst|brideFirst)/.test(src));
+  assert.match(src, /crea\.fete\.prenom1/);
+});
+
+test("6·e : l'aperçu encadré est autorisé par la CSP de production", () => {
+  // La directive elle-même, pas le commentaire qui l'explique.
+  const csp = lire("../../Caddyfile").split(/\r?\n/).find((l) => /^\s*Content-Security-Policy "/.test(l));
+  assert.ok(csp, "CSP introuvable dans le Caddyfile");
+  assert.match(csp, /frame-src 'self'/);
+  assert.match(csp, /frame-ancestors 'self'/);
+});

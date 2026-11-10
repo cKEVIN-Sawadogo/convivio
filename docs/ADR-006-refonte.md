@@ -782,3 +782,96 @@ ajoute le rôle collaborateur, le lot 7 la boucle virale.
   - les messages dans une fête en arabe (sens de lecture dans l'aperçu) ;
   - le texte de la page invité qui annoncerait la date limite, prévu au
     lot 7.
+
+**2026-11-09 — lot 6·e : la création en quatre étapes.**
+
+- `organisateur/creation/` (`Creation.jsx`, `EtapeFete.jsx`, `EtapeCarte.jsx`,
+  `EtapeEnvoi.jsx`, `etapes.js`) suit les maquettes « Création · 1 à 4 ».
+  - Routes : `/evenements/nouveau`, puis `/evenements/:id/creer/:etape`
+    (fete, carte, invites, envoi), hors du Layout.
+  - Elle remplace `pages/EventCreate.jsx` (supprimé).
+  - L'en-tête dit « Enregistré ». Le fil des étapes rouvre une étape faite
+    mais ne laisse pas sauter une étape à venir. En bas : Retour, « Étape N
+    sur 4 », Continuer.
+  - **Étape 1, la fête** :
+    - le genre de fête (quatre tuiles et « Et plus ») ;
+    - les prénoms à l'honneur, ou l'intitulé ;
+    - la date, et combien d'invités à peu près ;
+    - la cérémonie et la réception (heure, lieu) ;
+    - un style pour commencer (un modèle du studio, appliqué à la création).
+  - **Étape 2, la carte** : textes, phrase d'invitation, date limite,
+    couleurs, photo, moments et lieux, langue, et le lien vers le studio.
+    Tout s'enregistre au fil de l'eau. À côté, **la vraie page invité de la
+    fête** (/e/:id) dans un cadre de téléphone, rechargée après chaque
+    enregistrement.
+  - **Étape 3, les invités** : la liste du lot 6·b, telle quelle.
+  - **Étape 4, l'envoi** :
+    - comment les invitations partent, compté depuis la liste ;
+    - « M'envoyer un essai » : WhatsApp ouvert avec le message du premier
+      invité ;
+    - les rappels de la suite (relance 15 jours avant la date limite,
+      veille, lendemain), proposés par le serveur
+      (`messages_fete.rappels_suggeres`) ;
+    - la formule, avec les vrais prix et sans en mettre une en avant ;
+    - « Envoyer les invitations », qui ouvre la fenêtre d'envoi du lot 6·d.
+  - Le tableau de bord propose « Reprendre : <étape> » tant qu'aucune
+    invitation n'est partie.
+- **L'essai de l'accueil arrive enfin** : « Garder ma carte » → inscription
+  → création pré-remplie (prénoms, date, univers). Le texte libre
+  (« Samedi 14 juin 2027 », « Awa & Kofi ») est lu en français, anglais,
+  espagnol et portugais. Une date impossible ou illisible reste vide plutôt
+  que fausse. Le reste à faire noté au lot 4·a (« l'inscription ne
+  pré-remplit pas encore les prénoms ») est ainsi réglé.
+- **Serveur** : migration `0042_invites_prevus`, idempotente. Le nombre
+  annoncé sert seulement à dire si la formule gratuite suffit ; il ne
+  compte jamais pour un quota.
+- **Écarts voulus avec les maquettes** :
+  - **les moments** : la maquette en liste cinq (civile, religieuse, dot,
+    vin d'honneur, dîner), avec « qui est convié à quoi » ; une fête n'en
+    connaît encore que deux. Ce sera le lot 6·f (promesses
+    `plusieurs_ceremonies`, `programme_par_invite`) ;
+  - **« Autre fête »** n'est pas un type : on propose les types existants ;
+  - **l'envoi** : pas de courriel ni de poste, pas d'envoi programmé ;
+    l'étape le dit (voir le lot 6·d) ;
+  - **les formules** : pas de trois formules Essentiel, Signature et
+    Prestige ; les offres sont le lot 5 ;
+  - **le code de porte** n'est plus demandé à la création : le serveur en
+    tire un au sort, et il se change dans les réglages.
+- **Défauts trouvés et corrigés** :
+  1. **les prénoms genrés** : l'ancien formulaire demandait « prénom du
+     marié » et « prénom de la mariée », alors que la maquette dit « les
+     prénoms à l'honneur ». Un couple de deux femmes ou de deux hommes doit
+     pouvoir créer sa fête sans traduire le formulaire dans sa tête. Un test
+     l'empêche de revenir ;
+  2. **l'aperçu aurait été vide en production.** La CSP du Caddyfile
+     limitait `frame-src` à OpenStreetMap, alors qu'il n'y a pas de CSP en
+     développement : il aurait « marché » chez moi et pas chez les clients.
+     `frame-src 'self'` est ajouté ; `frame-ancestors 'self'` reste, donc
+     aucun site tiers ne peut encadrer Convivio. `fumee.sh` vérifie les deux ;
+  3. vu à l'écran : le libellé « Heure de la cérémonie » était tronqué.
+- **Défaut de l'outillage** : un `\n` tapé dans un heredoc est devenu un
+  vrai retour à la ligne dans le fichier de test. Le fichier ne se lisait
+  plus, et une mutation « tombait » pour cette mauvaise raison. Vu,
+  corrigé, puis la mutation a été rejouée sur un fichier sain.
+- **Vérifié** :
+  - `pytest` 1602 ; `npm test` 185 ; build ;
+  - migration 0042 appliquée, puis rejouée sans effet ;
+  - 10 mutations, toutes tombent. « CSP sans frame-src 'self' » survivait :
+    le test lisait aussi le commentaire du Caddyfile ; il lit maintenant la
+    directive elle-même ;
+  - dans Chrome, le parcours complet :
+    - arrivée par `?prenoms=Ama & Yaw&date=Samedi 12 juin 2027` ;
+    - champs pré-remplis, création ;
+    - étape 2 enregistrée au fil de l'eau (« Enregistré »), page invité
+      réelle dans le cadre ;
+    - ajout d'un invité ;
+    - étape 4 : 1 par message, rappel coché (22 mai = date limite moins
+      15 jours), essai WhatsApp personnalisé, vrais prix ;
+    - « Reprendre : L'envoi » au tableau de bord ;
+    - téléphone sans débordement, aucune erreur JavaScript.
+- **Pas vérifié** :
+  - l'aperçu encadré derrière le vrai Caddy (la CSP n'existe qu'en
+    production ; `fumee.sh` le vérifiera après déploiement) ;
+  - le paiement Stripe lancé depuis l'étape 4 (c'est le panneau existant,
+    inchangé) ;
+  - la création en arabe.

@@ -14,7 +14,7 @@ const Register = lazy(importeurs.Register);
 const ForgotPassword = lazy(importeurs.ForgotPassword);
 const ResetPassword = lazy(importeurs.ResetPassword);
 const Dashboard = lazy(importeurs.Dashboard);
-const EventCreate = lazy(importeurs.EventCreate);
+const Creation = lazy(importeurs.Creation);
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
@@ -115,6 +115,10 @@ export default function App() {
             propre menu latéral. Les routes fixes (/scanner, /studio, /nouveau)
             l'emportent sur `:section` : React Router classe le statique avant
             le dynamique. */}
+        {/* La création en quatre étapes (lot 6·e) : hors du Layout aussi. */}
+        <Route path="/evenements/nouveau" element={<Protected><Creation /></Protected>} />
+        <Route path="/evenements/:id/creer" element={<Protected><Creation /></Protected>} />
+        <Route path="/evenements/:id/creer/:etape" element={<Protected><Creation /></Protected>} />
         <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* Racine : landing pour les visiteurs, tableau de bord pour les connectés */}
@@ -128,7 +132,6 @@ export default function App() {
             </Protected>
           }
         >
-          <Route path="/evenements/nouveau" element={<EventCreate />} />
           <Route path="/compte" element={<Compte />} />
         </Route>
         <Route path="*" element={<NotFound />} />

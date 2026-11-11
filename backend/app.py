@@ -3120,6 +3120,8 @@ def create_app():
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def rsvp_info(evenement_id, code):
         import cotes
+        import genres
+        import reponse_invite
         s = db()
         ev = s.get(Evenement, evenement_id)
         inv = s.scalar(select(Invite).where(
@@ -3152,9 +3154,20 @@ def create_app():
                 # l'organisateur l'a laissée ouverte (interrupteur N5).
                 "galerie_active": bool(ev.galerie_active)
                 if ev.galerie_active is not None else True,
+                # Refonte, phase 4 : ce que les écrans de l'invité montrent.
+                "nom_marie": ev.nom_marie, "nom_mariee": ev.nom_mariee,
+                "genre": ev.genre or "", "ville": ev.ville or "",
+                "texte_intro": ev.texte_intro or genres.phrase(ev.genre, inv.langue or ev.langue or "fr") or "",
+                "date_limite": ev.date_limite_reponse or "",
+                "langues": evd.get("langues") or [ev.langue or "fr"],
+                "cagnotte_active": bool(ev.cagnotte_active),
+                "couleur_primaire": ev.couleur_primaire or "",
             },
+            "refonte": reponse_invite.infos(s, ev, inv),
             "invite": {
-                "prenom": inv.prenom, "nom": inv.nom,
+                "prenom": inv.prenom, "nom": inv.nom, "langue": inv.langue or "",
+                # Le mot laissé en disant non (repris dans la page Absent).
+                "benediction": inv.benediction or "",
                 # Allocation : nombre d'accompagnants autorisés (plafond du RSVP).
                 "accompagnants_max": inv.accompagnants_max or len(json.loads(inv.accompagnants or "[]")),
                 "rsvp_reponse": inv.rsvp_reponse, "rsvp_nb": inv.rsvp_nb,
@@ -3243,6 +3256,7 @@ def create_app():
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def rsvp_repondre(evenement_id, code):
         from datetime import datetime, timezone
+        import reponse_invite
         data = request.get_json(force=True, silent=True) or {}
         reponse = data.get("reponse")
         if reponse not in ("present", "absent"):
@@ -3268,6 +3282,14 @@ def create_app():
         inv.rsvp_le = datetime.now(timezone.utc)
         inv.statut = "confirme" if reponse == "present" else "decline"
         inv.reponse_par = "invite"
+        # Refonte, phase 4 : moments, prénoms, menus, allergies (avec accord),
+        # souhaits de l'absent. Une règle enfreinte annule TOUTE la réponse :
+        # l'invité ne doit pas croire avoir répondu à moitié.
+        try:
+            reponse_invite.enregistrer(s, ev, inv, data)
+        except reponse_invite.ReponseInvalide as e:
+            s.rollback()
+            return jsonify({"erreur": str(e)}), 400
         s.commit()
         # Notifie l'organisateur (best effort, ne bloque jamais la réponse).
         try:
@@ -3829,6 +3851,14 @@ def create_app():
         r.headers["Cache-Control"] = "public, max-age=3600"
         return r
 
+    @app.get("/api/demo/qr.png")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def demo_qr():
+        import demo
+        r = send_file(_io.BytesIO(demo.qr_png()), mimetype="image/png")
+        r.headers["Cache-Control"] = "public, max-age=3600"
+        return r
+
     @app.get("/api/demo/decompte")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def demo_decompte():
@@ -3939,6 +3969,13 @@ def create_app():
             "nb_contributions": len(contribs),
             "contributions": [c.to_dict(public=public) for c in contribs],
         }
+        if public:
+            # Le montant de chacun reste discret (maquette Invite-cagnotte) :
+            # les autres invités voient qui a offert et son mot, jamais combien.
+            for c in resume["contributions"]:
+                c.pop("montant", None)
+            # Le moyen de paiement découle de la devise (payments.get_provider).
+            resume["moyen"] = "carte" if resume["devise"] in config.DEVISES_STRIPE else "mobile"
         if not public:
             # Le décompte n'est montré qu'aux mariés. Publiquement, on affiche
             # le geste (ce qui a été donné), pas la plomberie bancaire.

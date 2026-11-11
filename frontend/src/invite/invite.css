@@ -1,0 +1,164 @@
+/* L'espace de l'invité (maquettes Invitation, Invite-*). Une colonne de
+   téléphone sur fond de nuit, même sur un grand écran ; toutes les couleurs
+   viennent des jetons (ui/jetons.css). */
+
+.cv-invite { background: radial-gradient(120% 40% at 30% 0%, var(--nuit-ciel-haut), var(--fond) 70%); }
+
+.iv { display: flex; flex-direction: column; gap: 16px; position: relative; }
+.iv-formulaire fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.iv em { font-style: italic; color: var(--or); }
+.iv-centre { text-align: center; }
+.iv-note { text-align: center; margin: -4px 0 0; }
+
+/* Le petit texte en capitales des maquettes (« QUAND », « 1 · LES MOMENTS »). */
+.iv-sur, .iv-petit {
+  font-size: 12px; letter-spacing: var(--espacement-capitales); text-transform: uppercase;
+  color: var(--or); margin: 0; font-weight: 600;
+}
+.iv-petit { color: var(--texte-doux); font-weight: 500; }
+legend.iv-sur { float: left; width: 100%; margin-bottom: 10px; }
+legend.iv-sur + * { clear: left; }
+
+.iv-titre { font-family: var(--police-titres); font-weight: 400; font-size: 40px; line-height: 1.05; margin: 0; }
+.iv-titre em { display: block; }
+.iv-titre--centre { text-align: center; font-size: 36px; }
+.iv-titre--centre em { display: inline; }
+.iv-titre--moyen { font-size: 30px; }
+
+/* ---------- En-tête et retour ---------- */
+.iv-haut, .iv-retour { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: var(--zone-tactile); }
+.iv-retour a { display: inline-flex; align-items: center; gap: 6px; color: var(--texte); text-decoration: none; min-height: var(--zone-tactile); }
+.iv-retour a.cv-petit { color: var(--or); text-decoration: underline; }
+.iv-langue {
+  display: inline-flex; gap: 6px; align-items: center; min-height: var(--zone-tactile); padding: 0 16px;
+  border: 1px solid var(--filet-fort); border-radius: var(--rayon-pilule); background: var(--surface);
+  color: var(--texte-doux); font: inherit; font-size: 14px; cursor: pointer;
+}
+.iv-langue span + span::before { content: "·"; margin-right: 6px; color: var(--texte-doux); }
+.iv-langue [aria-current="true"] { color: var(--texte); font-weight: 600; }
+
+/* ---------- L'invitation ---------- */
+.iv-carte { position: relative; text-align: center; padding-top: 80px; display: flex; flex-direction: column; gap: 10px; }
+.iv-noms { font-family: var(--police-titres); font-weight: 400; font-size: clamp(40px, 13vw, 58px); line-height: 1.05; margin: 0; }
+.iv-noms em { font-size: .7em; }
+.iv-phrase { font-family: var(--police-titres); font-style: italic; font-size: 20px; margin: 0; color: var(--texte); }
+.iv-infos { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.iv-infos > div {
+  display: flex; flex-direction: column; gap: 4px; padding: 14px; min-width: 0;
+  border: 1px solid var(--filet); border-radius: var(--rayon-carte); background: var(--surface);
+}
+.iv-infos .iv-petit { color: var(--or); }
+.iv-infos a { color: var(--texte-doux); min-height: var(--zone-tactile); display: inline-flex; align-items: center; }
+.iv-repondre { display: flex; flex-direction: column; gap: 10px; text-align: center; }
+.iv-repondre p { margin: 0; }
+.iv-autour { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 8px; margin-top: 12px; }
+.iv-autour a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 72px;
+  border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); text-decoration: none; font-size: 14px;
+}
+.iv-autour a svg { color: var(--or); }
+.iv-cree { text-align: center; margin: 0; }
+.iv-cree a { color: var(--or); }
+
+/* ---------- Réponse ---------- */
+.iv-bloc { display: flex; flex-direction: column; gap: 10px; }
+.iv-ligne {
+  display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 64px; padding: 0 16px;
+  border: 1px solid var(--filet); border-radius: var(--rayon-carte); cursor: pointer;
+}
+.iv-ligne input { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--interrupteur-actif); }
+.iv-personne {
+  display: flex; flex-direction: column; gap: 10px; padding: 14px;
+  border: 1px solid var(--filet); border-radius: var(--rayon-carte);
+}
+.iv-personne__nom { margin: 0; font-weight: 600; }
+.iv-choix { padding: 0 16px; border: 1px solid var(--filet); border-radius: var(--rayon-carte); }
+.iv-lien-ligne { justify-content: space-between; }
+
+/* ---------- Absence ---------- */
+.iv-tete-centre { position: relative; text-align: center; display: flex; flex-direction: column; align-items: center; gap: 8px; padding-top: 56px; }
+.iv-tete-centre p { margin: 0; }
+.iv-coche {
+  position: absolute; top: 0; left: calc(50% - 28px); width: 56px; height: 56px; border-radius: 50%;
+  display: grid; place-items: center; color: var(--succes); border: 1px solid var(--succes);
+  background: color-mix(in srgb, var(--succes) 18%, transparent);
+}
+
+/* ---------- Carte d'entrée ---------- */
+.iv-billet {
+  background: var(--fond); color: var(--texte); border-radius: var(--rayon-bloc); padding: 20px 20px 0;
+  display: flex; flex-direction: column; gap: 16px;
+}
+.iv-billet__haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.iv-sur--billet { color: var(--or-fonce); }
+.iv-billet__noms { font-family: var(--police-titres); font-size: 26px; margin: 4px 0 0; }
+.iv-billet__quand { margin: 0; text-align: right; font-size: 14px; }
+.iv-billet__qr { display: flex; justify-content: center; }
+.iv-billet__chiffres {
+  display: flex; margin: 0 -20px; padding: 12px 0 14px; border-top: 1px dashed var(--filet-fort);
+}
+.iv-billet__chiffres > div { flex: 1; display: flex; flex-direction: column-reverse; align-items: center; }
+.iv-billet__chiffres > div + div { border-left: 1px solid var(--filet); }
+.iv-billet__chiffres dd { margin: 0; font-family: var(--police-titres); font-size: 26px; }
+.iv-billet__chiffres dt { font-size: 13px; color: var(--texte-doux); }
+.iv-gestes { display: grid; grid-template-columns: repeat(auto-fit, minmax(96px, 1fr)); gap: 8px; }
+.iv-gestes a {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; min-height: 68px;
+  border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); text-decoration: none; font-size: 14px;
+}
+.iv-gestes a svg { color: var(--or); }
+
+/* ---------- Programme ---------- */
+.iv-frise { list-style: none; margin: 0; padding: 0 0 0 22px; border-left: 1px solid var(--or-fonce); display: flex; flex-direction: column; gap: 22px; }
+.iv-frise li { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.iv-frise li::before {
+  content: ""; position: absolute; left: -28px; top: 4px; width: 11px; height: 11px; border-radius: 50%; background: var(--or);
+}
+.iv-frise li p { margin: 0; }
+.iv-frise li a { color: var(--or); min-height: var(--zone-tactile); display: inline-flex; align-items: center; align-self: flex-start; }
+.iv-frise__heure { color: var(--or); font-size: 13px; }
+.iv-frise__nom { font-family: var(--police-titres); font-weight: 400; font-size: 24px; margin: 0; }
+
+/* ---------- Cagnotte ---------- */
+.iv-cagnotte { border: 1px solid var(--filet); border-radius: var(--rayon-bloc); overflow: hidden; background: var(--surface); }
+.iv-cagnotte__halo {
+  height: 140px;
+  background:
+    radial-gradient(40% 50% at 70% 30%, color-mix(in srgb, var(--or) 55%, transparent), transparent 70%),
+    radial-gradient(50% 60% at 45% 100%, color-mix(in srgb, var(--anniversaire) 65%, transparent), transparent 70%),
+    var(--nuit-ciel-haut);
+}
+.iv-cagnotte__corps { padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.iv-cagnotte__corps p { margin: 0; }
+.iv-paliers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+.iv-paliers button {
+  min-height: 50px; border-radius: var(--rayon-carte); border: 1px solid var(--filet-fort); background: transparent;
+  color: var(--texte); font: inherit; font-size: 15px; cursor: pointer; padding: 0 4px;
+}
+.iv-paliers button[aria-checked="true"] { border-color: var(--or); background: var(--surface-douce); font-weight: 700; }
+.iv-ligne-simple { display: flex; justify-content: space-between; gap: 12px; margin: 0; }
+.iv-moyen {
+  display: flex; flex-direction: column; gap: 2px; margin: 0; padding: 14px 16px;
+  border: 1px solid var(--or); border-radius: var(--rayon-carte);
+}
+.iv-decompte { margin: 0; padding-top: 14px; border-top: 1px solid var(--filet); display: flex; flex-direction: column; gap: 6px; }
+.iv-decompte > div { display: flex; justify-content: space-between; gap: 12px; }
+.iv-decompte dt { color: var(--texte-doux); }
+.iv-decompte dd { margin: 0; }
+.iv-decompte__total dt, .iv-decompte__total dd { color: var(--texte); font-weight: 700; }
+.iv-decompte__total dd { color: var(--or); }
+
+@media (max-width: 380px) {
+  .iv-infos { grid-template-columns: 1fr; }
+  .iv-paliers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* ---------- Bandeau de la démonstration ---------- */
+.iv-demo {
+  display: flex; align-items: center; gap: 14px; padding: 12px 18px; flex-wrap: wrap;
+  background: var(--fond); color: var(--texte); border-bottom: 1px solid var(--filet);
+}
+.iv-demo__logo { display: inline-flex; min-width: var(--zone-tactile); min-height: var(--zone-tactile); align-items: center; }
+.iv-demo__texte { flex: 1 1 220px; min-width: 0; }
+.iv-demo__texte p { margin: 0; }
+.iv-demo__titre { font-family: var(--police-titres); font-size: 18px; color: var(--or-clair); }

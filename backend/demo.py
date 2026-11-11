@@ -189,10 +189,13 @@ def cagnotte_publique(lg):
         "objectif": OBJECTIF_CAGNOTTE,
         "total": TOTAL_CAGNOTTE,
         "nb_contributions": NB_CONTRIBUTIONS,
+        # Comme la vraie vue invité (refonte, phase 4) : qui a offert et son
+        # mot, jamais combien ; et le moyen de paiement qui découle de la devise.
         "contributions": [
-            {"id": f"demo-{i}", "donateur": d, "montant": m, "message": msg}
-            for i, (d, m, msg) in enumerate(c["contributions"])
+            {"id": f"demo-{i}", "donateur": d, "message": msg}
+            for i, (d, _m, msg) in enumerate(c["contributions"])
         ],
+        "moyen": "carte",
     }
 
 
@@ -248,3 +251,16 @@ def carte_png(brute, aujourdhui=None):
     """La carte d'entrée de Camille (recto et verso), en PNG."""
     lg = langue(brute)
     return _carte(lg, date_fete(aujourdhui))
+
+
+def qr_png():
+    """Le QR de la carte d'entrée de démonstration. Il ne porte AUCUNE charge
+    signée : il mène à la page de démonstration, rien d'autre — une capture
+    d'écran de la démo ne doit jamais ouvrir une porte."""
+    import io
+    import qrcode
+    import config
+    img = qrcode.make(f"{config.PUBLIC_BASE_URL}/demo", box_size=12, border=3)
+    buf = io.BytesIO()
+    img.save(buf, format="PNG")
+    return buf.getvalue()

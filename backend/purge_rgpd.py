@@ -232,6 +232,12 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     ids_messages = select(MessageFete.id).where(MessageFete.evenement_id == ev.id)
                     s.query(EnvoiMessage).filter(EnvoiMessage.message_id.in_(ids_messages)).delete(
                         synchronize_session=False)
+                    # Les moments choisis (refonte, phase 4) partent aussi, à la main,
+                    # pour la même raison ; les allergies vivent sur l'invité.
+                    from models import ReponseMoment
+                    ids_invites = select(Invite.id).where(Invite.evenement_id == ev.id)
+                    s.query(ReponseMoment).filter(ReponseMoment.invite_id.in_(ids_invites)).delete(
+                        synchronize_session=False)
                     s.query(Invite).filter(Invite.evenement_id == ev.id).delete()
                     # Adresses postales des commandes de cartons : la finalité
                     # (expédier ce colis) est éteinte depuis longtemps. On

@@ -170,3 +170,19 @@ def test_les_phrases_d_accueil_francaises_portent_leurs_accents():
     phrases += [types_evenement.intro_par_defaut(t) for t in card_i18n.INTRO["fr"]]
     for p in phrases:
         assert not re.search(r"\betes\b|\bconvie\b|\ba\b|bapteme", p), p
+
+
+def test_le_qr_de_demo_ne_porte_aucune_charge_signee(client):
+    """Refonte, phase 4 : la carte d'entrée de la démo montre un QR qui mène
+    à /demo — jamais une charge signée qu'une porte accepterait."""
+    import demo
+    r = client.get("/api/demo/qr.png")
+    assert r.status_code == 200 and r.mimetype == "image/png"
+    src = open(demo.__file__, encoding="utf-8").read()
+    i = src.index("def qr_png")
+    assert "charge_invite" not in src[i:] and "cle_hmac" not in src[i:]
+
+
+def test_la_cagnotte_de_demo_tait_les_montants(client):
+    c = client.get("/api/demo?langue=fr").get_json()["cagnotte"]
+    assert c["contributions"] and all("montant" not in x for x in c["contributions"])

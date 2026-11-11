@@ -26,7 +26,7 @@ export const PROMESSES = {
   cagnotte: { statut: "livree", preuve: "backend/dons.py, app.py /api/cagnotte" },
   partage_whatsapp: { statut: "livree", preuve: "app.py /relances (liens wa.me)" },
   apercu_carte_en_direct: { statut: "livree", preuve: "frontend/src/vitrine/Accueil.jsx (essai)" },
-  invitation_demo: { statut: "livree", preuve: "frontend/src/vitrine/Demo.jsx, backend/demo.py" },
+  invitation_demo: { statut: "livree", preuve: "frontend/src/invite/Demo.jsx, backend/demo.py" },
 
   essai_moteur_reel: { statut: "a_construire", lot: "4·b" },
   modeles_a_vos_prenoms: { statut: "a_construire", lot: "4·d" },

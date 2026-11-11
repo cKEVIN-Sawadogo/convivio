@@ -631,6 +631,9 @@ export function demoPaquet(langue) {
 export function demoDecompte(langue, montant) {
   return reqPublic("GET", `/api/demo/decompte?langue=${encodeURIComponent(langue || "")}&montant=${encodeURIComponent(montant)}`);
 }
+export function demoQrUrl() {
+  return `${BASE}/api/demo/qr.png`;
+}
 export function demoCarteUrl(langue) {
   return `${BASE}/api/demo/carte.png?langue=${encodeURIComponent(langue || "")}`;
 }

@@ -363,6 +363,13 @@ class Invite(Base):
     courriel: Mapped[str] = mapped_column(String(255), default="")
     langue: Mapped[str] = mapped_column(String(5), default="")
     accompagnants: Mapped[str] = mapped_column(Text, default="[]")  # JSON : noms (optionnel)
+    # Refonte, phase 4 (reponse_invite.py). Les allergies sont des
+    # renseignements de santé : gardées SEULEMENT avec l'accord de l'invité,
+    # daté (REFONTE.md §6). « Être là autrement » quand il ne vient pas.
+    allergies: Mapped[str] = mapped_column(String(300), default="")
+    allergies_accord_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    absent_direct: Mapped[bool] = mapped_column(Boolean, default=False)
+    absent_photos: Mapped[bool] = mapped_column(Boolean, default=False)
     # Allocation : nombre d'accompagnants AUTORISÉS par l'organisateur (modèle A).
     # Source unique : la carte l'affiche, le RSVP le plafonne, la porte s'y conforme.
     accompagnants_max: Mapped[int] = mapped_column(Integer, default=0)
@@ -516,9 +523,10 @@ class Contribution(Base):
             "id": self.id,
             "donateur": self.donateur or "Anonyme",
             "message": self.message,
-            # `montant` reste ce que le donateur a donné — c'est le geste, et
-            # c'est ce qu'on montre publiquement. Le décompte détaillé est une
-            # affaire entre les mariés et la plateforme.
+            # `montant` : ce que le donateur a donné. Refonte, phase 4 : il
+            # n'est plus montré publiquement — la maquette promet aux invités
+            # que « le montant de chacun reste discret » ; seuls les hôtes le
+            # voient (to_dict(public=False)).
             "montant": float(self.montant or 0),
             "devise": self.devise,
             "statut": self.statut,
@@ -1171,3 +1179,17 @@ class MomentGroupe(Base):
     moment_id: Mapped[str] = mapped_column(
         ForeignKey("moments.id", ondelete="CASCADE"), nullable=False, index=True)
     groupe: Mapped[str] = mapped_column(String(20), nullable=False)
+
+
+class ReponseMoment(Base):
+    """Les moments choisis par un invité qui vient (reponse_invite.py).
+    Aucune ligne = tous ses moments : la règle suit les moments ajoutés
+    plus tard par les hôtes."""
+    __tablename__ = "reponses_moment"
+    __table_args__ = (UniqueConstraint("invite_id", "moment_id", name="uq_reponse_moment"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    invite_id: Mapped[str] = mapped_column(
+        ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True)
+    moment_id: Mapped[str] = mapped_column(
+        ForeignKey("moments.id", ondelete="CASCADE"), nullable=False)

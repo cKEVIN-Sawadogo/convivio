@@ -21,6 +21,8 @@ export const importeurs = {
   // La création en quatre étapes (lot 6·e) remplace pages/EventCreate.jsx.
   // La création de la refonte (ADR-007 phase 3).
   Creation: () => import("../orga/creation/Creation"),
+  // L'espace de l'invité de la refonte (ADR-007 phase 4).
+  EspaceInvite: () => import("../invite/EspaceInvite"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
   EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),
@@ -45,7 +47,8 @@ export const importeurs = {
   CommentCaMarche: () => import("../public/CommentCaMarche"),
   Tarifs: () => import("../public/Tarifs"),
   // L'invitation de démonstration (lot 4·c) : la vraie page invité, en mémoire.
-  Demo: () => import("../vitrine/Demo"),
+  // La démonstration de la refonte : les vraies pages de l'invité (phase 4).
+  Demo: () => import("../invite/Demo"),
   ScannerAcces: () => import("../pages/ScannerAcces"),
   Livraison: () => import("../pages/Livraison"),
   ATonTour: () => import("../pages/ATonTour"),
@@ -77,6 +80,7 @@ const ROUTES = [
   [/^\/paiement\/retour/, "PaiementRetour"],
   [/^\/rsvp\//, "Rsvp"],
   [/^\/galerie\//, "Galerie"],
+  [/^\/i\//, "EspaceInvite"],
   [/^\/e\//, "EventPublic"],
   [/^\/demo/, "Demo"],
   [/^\/scan\//, "ScannerAcces"],

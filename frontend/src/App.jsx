@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { VersEspaceFete, VersPageInvite } from "./orga/Passerelles";
+import { VersEspaceFete, VersNouvelleInvite } from "./orga/Passerelles";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 // Les écrans d'état sont déjà dans le paquet principal (ErrorBoundary) : la
@@ -18,6 +18,7 @@ const ConnexionLien = lazy(importeurs.ConnexionLien);
 const ForgotPassword = lazy(importeurs.ForgotPassword);
 const ResetPassword = lazy(importeurs.ResetPassword);
 const Creation = lazy(importeurs.Creation);
+const EspaceInvite = lazy(importeurs.EspaceInvite);
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
@@ -103,8 +104,10 @@ export default function App() {
         <Route path="/rsvp/:id/:code" element={<Rsvp />} />
         <Route path="/galerie/:id" element={<Galerie />} />
         <Route path="/demo" element={<Demo />} />
+        <Route path="/demo/:section" element={<Demo />} />
         <Route path="/e/:id" element={<EventPublic />} />
-        <Route path="/e/:id/:code" element={<EventPublic />} />
+        {/* Les liens déjà envoyés (/e/:id/:code) mènent à l'espace de l'invité de la refonte. */}
+        <Route path="/e/:id/:code" element={<VersNouvelleInvite />} />
         <Route path="/conditions" element={<Navigate to="/confidentialite?onglet=conditions" replace />} />
         <Route path="/scan/:id" element={<ScannerAcces />} />
         {/* Le lien de livraison confié au photographe. */}
@@ -156,8 +159,8 @@ export default function App() {
         {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
         <Route path="/f/:id" element={<Protected><VersEspaceFete /></Protected>} />
         <Route path="/f/:id/:section" element={<Protected><VersEspaceFete /></Protected>} />
-        <Route path="/i/:jeton" element={<VersPageInvite />} />
-        <Route path="/i/:jeton/:section" element={<VersPageInvite />} />
+        <Route path="/i/:jeton" element={<EspaceInvite />} />
+        <Route path="/i/:jeton/:section" element={<EspaceInvite />} />
         <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}

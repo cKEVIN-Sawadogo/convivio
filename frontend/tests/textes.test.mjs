@@ -66,7 +66,9 @@ test("valeurs : une valeur vide s'affiche comme son emplacement ; la durée du l
   assert.equal(ouEmplacement("legal.adresse_postale", "ADRESSE POSTALE"), "[ADRESSE POSTALE]");
   assert.equal(valeur("n.existe.pas"), null);
   assert.equal(minutesLienConnexion(), 15);
-  // Rien d'inventé : toutes les feuilles du fichier sont vides tant que Christian ne les remplit pas.
+  // Rien d'inventé : une feuille remplie est soit une valeur reprise de la
+  // politique en vigueur (listée ici, et annoncée dans legal._repris), soit
+  // une valeur que Christian a remplie lui-même.
   const feuilles = [];
   const parcourir = (o, ch) => {
     for (const [k, v] of Object.entries(o)) {
@@ -77,7 +79,10 @@ test("valeurs : une valeur vide s'affiche comme son emplacement ; la durée du l
   };
   parcourir(VALEURS, "");
   assert.ok(feuilles.length >= 25);
-  assert.deepEqual(feuilles.filter(([, v]) => v !== null), []);
+  const REPRISES = ["legal.date_mise_a_jour", "legal.responsable_nom", "legal.responsable_courriel",
+    "legal.hebergement_pays_ou_region", "legal.duree_contacts", "legal.duree_allergies", "legal.duree_album"];
+  assert.deepEqual(feuilles.filter(([k, v]) => v !== null && !REPRISES.includes(k)).map(([k]) => k), []);
+  assert.ok(VALEURS.legal._repris, "les valeurs reprises sont annoncées dans le fichier");
 });
 
 test("la suite d'une connexion ne peut être qu'une adresse interne", async () => {

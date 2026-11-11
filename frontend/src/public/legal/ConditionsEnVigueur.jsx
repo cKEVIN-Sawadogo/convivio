@@ -1,0 +1,161 @@
+// Les conditions EN VIGUEUR, portées mot pour mot depuis pages/Conditions.jsx
+// (refonte, ADR-007 phase 2) : seul l'habillage change.
+import { useT } from "../../i18n";
+
+// Pages légales : rédigées en français et en anglais uniquement (usage Québec/Canada).
+// La version française fait foi ; les autres langues d'interface affichent l'anglais.
+export default function ConditionsEnVigueur() {
+  const { langue } = useT();
+  if (langue === "fr") {
+    return (
+      <div className="leg-texte" data-titre="Conditions générales d'utilisation et de vente" data-maj="8 juin 2026">
+        <h2 className="leg-h2">1. Objet</h2>
+        <p>
+          Les présentes conditions régissent l'utilisation de Convivio, plateforme de gestion
+          d'invitations et de contrôle d'accès aux événements, accessible à l'adresse
+          conviviotech.com, exploitée par Christian Sawadogo, entreprise individuelle établie au
+          Québec (Canada).
+        </p>
+
+        <h2 className="leg-h2">2. Compte</h2>
+        <p>
+          L'utilisateur est responsable de l'exactitude des informations fournies et de la
+          confidentialité de ses identifiants. Il s'engage à un usage licite du service et à
+          disposer du consentement nécessaire pour traiter les données de ses invités. Le service
+          est réservé aux personnes majeures.
+        </p>
+
+        <h2 className="leg-h2">3. Offres et tarifs</h2>
+        <p>
+          Le service propose un plan gratuit (jusqu'à 25 invités, toutes fonctionnalités incluses,
+          sans filigrane) et des formules payantes par événement : Essentiel (39 $ CAD, jusqu'à 150
+          invités) et Prestige (99 $ CAD, invités illimités). Les paiements sont opérés par carte
+          bancaire via Stripe (Visa, Mastercard, American Express, ainsi qu'Apple Pay et Google Pay).
+          Les prix sont libellés en dollars canadiens (CAD) ; selon votre pays, le montant peut vous
+          être présenté dans votre devise locale au moment du paiement. Taxes applicables selon votre
+          juridiction. Les tarifs peuvent évoluer ; le prix applicable est celui affiché au moment de l'achat.
+        </p>
+
+        <h2 className="leg-h2">4. Paiement et accès</h2>
+        <p>
+          Le paiement d'une formule augmente le quota d'invités de l'événement concerné et débloque
+          les fonctionnalités associées. La validation du paiement est confirmée par le prestataire
+          de paiement. Sauf disposition légale impérative, les sommes versées pour un service rendu
+          (génération et diffusion des invitations, accès aux fonctionnalités) ne sont pas
+          remboursables.
+        </p>
+
+        <h2 className="leg-h2">5. Propriété intellectuelle</h2>
+        <p>
+          Le service, sa marque « Convivio » et son code demeurent la propriété de l'éditeur. Les
+          contenus que vous importez (photos, visuels, textes, listes) restent votre propriété ;
+          vous nous accordez une licence limitée, strictement nécessaire à leur hébergement et à
+          leur affichage dans le cadre du service. Vous garantissez détenir les droits sur les
+          visuels que vous importez.
+        </p>
+
+        <h2 className="leg-h2">6. Disponibilité et responsabilité</h2>
+        <p>
+          Le service est fourni « en l'état ». Nous mettons tout en œuvre pour assurer sa
+          disponibilité et la fiabilité du contrôle d'accès, sans toutefois garantir une absence
+          totale d'interruption. Notre responsabilité ne saurait être engagée pour les dommages
+          indirects liés à l'usage du service ; en tout état de cause, elle est limitée au montant
+          payé pour l'événement concerné.
+        </p>
+
+        <h2 className="leg-h2">7. Résiliation</h2>
+        <p>
+          Vous pouvez cesser d'utiliser le service et supprimer votre compte à tout moment depuis
+          l'application. Nous pouvons suspendre ou clôturer un compte en cas d'usage abusif,
+          frauduleux ou illicite.
+        </p>
+
+        <h2 className="leg-h2">8. Droit applicable</h2>
+        <p>
+          Les présentes conditions sont régies par le droit applicable au Québec (Canada). Tout
+          litige relève de la compétence des tribunaux du district judiciaire compétent au Québec.
+        </p>
+
+        <h2 className="leg-h2">9. Contact</h2>
+        <p>
+          Pour toute question relative aux présentes conditions : contact@conviviotech.com.
+        </p>
+      </div>
+    );
+  }
+
+  return (
+    <div className="leg-texte" data-titre="Terms of Use and Sale" data-maj="June 8, 2026">
+      <p className="cv-doux cv-petit"><em>
+        This is an English translation provided for convenience. The French version prevails.
+      </em></p>
+
+      <h2 className="leg-h2">1. Purpose</h2>
+      <p>
+        These terms govern the use of Convivio, a platform for managing invitations and event
+        access control, available at conviviotech.com, operated by Christian Sawadogo, a sole
+        proprietorship established in Québec (Canada).
+      </p>
+
+      <h2 className="leg-h2">2. Account</h2>
+      <p>
+        The user is responsible for the accuracy of the information provided and for the
+        confidentiality of their credentials. The user agrees to lawful use of the service and to
+        having the consent required to process their guests' data. The service is reserved for
+        adults.
+      </p>
+
+      <h2 className="leg-h2">3. Plans and pricing</h2>
+      <p>
+        The service offers a free plan (up to 25 guests, all features included, no watermark) and
+        paid plans per event: Essential (CAD 39, up to 150 guests) and Prestige (CAD 99, unlimited
+        guests). Payments are processed by card via Stripe (Visa, Mastercard, American Express, as
+        well as Apple Pay and Google Pay). Prices are stated in Canadian dollars (CAD); depending on
+        your country, the amount may be shown in your local currency at checkout. Taxes apply
+        according to your jurisdiction. Prices may change; the applicable price is the one displayed
+        at the time of purchase.
+      </p>
+
+      <h2 className="leg-h2">4. Payment and access</h2>
+      <p>
+        Paying for a plan increases the guest quota of the relevant event and unlocks the associated
+        features. Payment validation is confirmed by the payment provider. Except where mandatory
+        law provides otherwise, amounts paid for a service rendered (generation and distribution of
+        invitations, access to features) are non-refundable.
+      </p>
+
+      <h2 className="leg-h2">5. Intellectual property</h2>
+      <p>
+        The service, its "Convivio" trademark and its code remain the property of the publisher. The
+        content you upload (photos, visuals, texts, lists) remains your property; you grant us a
+        limited license, strictly necessary to host and display it within the service. You warrant
+        that you hold the rights to the visuals you upload.
+      </p>
+
+      <h2 className="leg-h2">6. Availability and liability</h2>
+      <p>
+        The service is provided "as is". We make every effort to ensure its availability and the
+        reliability of access control, without however guaranteeing the complete absence of
+        interruption. We cannot be held liable for indirect damages related to the use of the
+        service; in any event, our liability is limited to the amount paid for the relevant event.
+      </p>
+
+      <h2 className="leg-h2">7. Termination</h2>
+      <p>
+        You may stop using the service and delete your account at any time from the application. We
+        may suspend or close an account in the event of abusive, fraudulent or unlawful use.
+      </p>
+
+      <h2 className="leg-h2">8. Governing law</h2>
+      <p>
+        These terms are governed by the law applicable in Québec (Canada). Any dispute falls under
+        the jurisdiction of the competent courts of the relevant judicial district in Québec.
+      </p>
+
+      <h2 className="leg-h2">9. Contact</h2>
+      <p>
+        For any question regarding these terms: contact@conviviotech.com.
+      </p>
+    </div>
+  );
+}

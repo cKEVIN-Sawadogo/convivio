@@ -1,0 +1,26 @@
+/* Pages légales (public/Legal.jsx). */
+
+.leg { padding-top: 32px; }
+.leg-grille { display: grid; grid-template-columns: 220px minmax(0, 1fr); gap: 48px; margin-top: 28px; align-items: start; }
+.leg-sommaire { position: sticky; top: 24px; display: flex; flex-direction: column; gap: 2px; }
+.leg-sommaire .cv-surtitre { margin-bottom: 8px; }
+.cv-page .leg-sommaire a { color: var(--texte-doux); text-decoration: none; font-size: 14px; min-height: var(--zone-tactile); display: flex; align-items: center; }
+.cv-page .leg-sommaire a:hover { color: var(--texte); }
+.leg-corps { min-width: 0; max-width: 780px; display: flex; flex-direction: column; gap: 34px; }
+.leg-corps--seul { margin-top: 28px; }
+.leg-corps section { display: flex; flex-direction: column; gap: 12px; scroll-margin-top: 24px; }
+.leg-tete { display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }
+.leg-h2 { font-family: var(--police-titres); font-weight: 400; font-size: 30px; line-height: 1.1; margin: 0; }
+.leg-h3 { font-size: 16px; font-weight: 500; margin: 8px 0 4px; }
+.leg-liste { margin: 0; padding-inline-start: 20px; display: flex; flex-direction: column; gap: 8px; }
+.leg-tableau td { text-align: start; }
+.leg-texte { display: flex; flex-direction: column; gap: 12px; }
+.leg-texte::before { content: attr(data-maj); color: var(--texte-doux); font-size: 14px; }
+.leg-texte .leg-h2 { font-size: 24px; margin-top: 12px; }
+.leg-en-vigueur { border-top: 1px solid var(--filet); padding-top: 24px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.cv-page .leg-lien-seul { display: inline-flex; align-items: center; min-height: var(--zone-tactile); font-weight: 500; }
+
+@media (max-width: 860px) {
+  .leg-grille { grid-template-columns: minmax(0, 1fr); gap: 24px; }
+  .leg-sommaire { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
+}

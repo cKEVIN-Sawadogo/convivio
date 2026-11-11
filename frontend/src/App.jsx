@@ -25,9 +25,8 @@ const Rsvp = lazy(importeurs.Rsvp);
 const Galerie = lazy(importeurs.Galerie);
 const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
-const Confidentialite = lazy(importeurs.Confidentialite);
-const Conditions = lazy(importeurs.Conditions);
 const Accueil = lazy(importeurs.Accueil);
+const Legal = lazy(importeurs.Legal);
 const Aide = lazy(importeurs.Aide);
 const LeFil = lazy(importeurs.LeFil);
 const CommentCaMarche = lazy(importeurs.CommentCaMarche);
@@ -94,8 +93,7 @@ export default function App() {
         <Route path="/demo" element={<Demo />} />
         <Route path="/e/:id" element={<EventPublic />} />
         <Route path="/e/:id/:code" element={<EventPublic />} />
-        <Route path="/confidentialite" element={<Confidentialite />} />
-        <Route path="/conditions" element={<Conditions />} />
+        <Route path="/conditions" element={<Navigate to="/confidentialite?onglet=conditions" replace />} />
         <Route path="/scan/:id" element={<ScannerAcces />} />
         {/* Le lien de livraison confié au photographe. */}
         <Route path="/livraison/:jeton" element={<Livraison />} />
@@ -143,6 +141,7 @@ export default function App() {
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
         <Route path="/" element={<Accueil />} />
+        <Route path="/confidentialite" element={<Legal />} />
         <Route path="/aide" element={<Aide />} />
         <Route path="/le-fil" element={<LeFil />} />
         <Route path="/comment-ca-marche" element={<CommentCaMarche />} />

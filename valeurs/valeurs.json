@@ -32,16 +32,20 @@
     "verification_artisan_jours": null
   },
   "legal": {
-    "date_mise_a_jour": null,
-    "responsable_nom": null,
-    "responsable_courriel": null,
+    "_repris": "Valeurs DÉJÀ DÉCIDÉES, reprises de la politique de confidentialité en vigueur (pages/Confidentialite.jsx, mise à jour du 8 novembre 2026) : date, responsable, courriel, hébergement et durées. Les changer ici change la page.",
+    "date_mise_a_jour": "8 novembre 2026",
+    "responsable_nom": "Christian Sawadogo",
+    "responsable_courriel": "contact@conviviotech.com",
     "adresse_postale": null,
     "raison_sociale": null,
     "numeros_de_taxes": null,
-    "hebergement_pays_ou_region": null,
+    "hebergement_pays_ou_region": "Canada (DigitalOcean, région de Toronto)",
     "fournisseur_traduction": null,
     "regle_photos_enfants": null,
-    "procedure_contenus_illegaux": null
+    "procedure_contenus_illegaux": null,
+    "duree_contacts": "6 mois",
+    "duree_allergies": "6 mois",
+    "duree_album": "13 mois"
   },
   "artisans": {
     "conditions_et_tarif": null,

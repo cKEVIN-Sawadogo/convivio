@@ -150,6 +150,10 @@ def test_la_purge_efface_les_moments_choisis_avec_les_invites(c):
         assert s.scalar(select(func.count()).select_from(ReponseMoment).where(ReponseMoment.invite_id == inv["id"])) == 0
     finally:
         SessionLocal.remove()
+    # Les fichiers de test partagent une base dans une même exécution : une
+    # fête datée d'hier laissée ici fausserait les comptes de purge des
+    # autres (test_api.py::test_purge_rgpd), selon l'ordre de passage.
+    c.delete(f"/api/evenements/{ev['id']}", headers=h)
 
 
 def test_la_cagnotte_publique_tait_le_montant_de_chacun(c):

@@ -1,0 +1,262 @@
+"""Le fil de la fête (refonte, phase 7·a ; ADR-007).
+
+Ce qui le garde :
+- il n'est JAMAIS public : on y entre par le lien personnel de l'invité
+  (« <fête>-<code> »), et ses photos ne se servent que par ce lien ou par
+  la session des hôtes (REFONTE.md) ;
+- une publication d'invité attend la validation des hôtes, sauf si la fête
+  ne la demande pas (`fil_validation`) ou si les hôtes ont fait confiance
+  à cet invité ;
+- le signalant reste anonyme pour les hôtes ; signaler deux fois ne compte
+  qu'une ;
+- aucun message privé entre invités.
+"""
+import io
+import uuid
+from datetime import datetime, timezone
+
+from sqlalchemy import func, select
+
+from models import Evenement, Invite, Media, ProfilFil, Publication, ReactionFil, SignalementFil
+
+MAX_PHOTOS = 10
+MAX_TEXTE = 2000
+MAX_COMMENTAIRE = 500
+IDENTIFICATIONS = ("oui", "demander", "jamais")
+MOTIFS = ("inapproprie", "moi_sans_accord", "indesirable", "autre")
+
+
+class FilErreur(ValueError):
+    def __init__(self, message, statut=400):
+        super().__init__(message)
+        self.statut = statut
+
+
+def _maintenant():
+    return datetime.now(timezone.utc)
+
+
+def invite_par_jeton(s, jeton):
+    """Le jeton est « <id de la fête>-<code> » (le même que /i/:jeton)."""
+    from urllib.parse import unquote
+    jeton = str(jeton or "")
+    i = jeton.find("-")
+    if i < 1:
+        return None, None
+    eid, code = jeton[:i], unquote(jeton[i + 1:])
+    ev = s.get(Evenement, eid)
+    if not ev or not code:
+        return None, None
+    inv = s.scalar(select(Invite).where(Invite.evenement_id == eid, Invite.code == code))
+    return (ev, inv) if inv else (None, None)
+
+
+def profil(s, ev, inv, creer=True):
+    p = s.scalar(select(ProfilFil).where(ProfilFil.invite_id == inv.id))
+    if not p and creer:
+        p = ProfilFil(evenement_id=ev.id, invite_id=inv.id,
+                      nom_affiche=(f"{inv.prenom} {inv.nom}".strip() or inv.nom)[:80],
+                      langue=inv.langue or "")
+        s.add(p)
+        s.flush()
+    return p
+
+
+def modifier_profil(p, data):
+    if "nom_affiche" in data:
+        nom = str(data["nom_affiche"] or "").strip()[:80]
+        if not nom:
+            raise FilErreur("Votre nom ne peut pas être vide.")
+        p.nom_affiche = nom
+    if "identification" in data:
+        if data["identification"] not in IDENTIFICATIONS:
+            raise FilErreur("Choix d'identification inconnu.")
+        p.identification = data["identification"]
+    if "langue" in data:
+        p.langue = str(data["langue"] or "")[:5]
+
+
+def _noms(s, ev):
+    return {p.invite_id: p.nom_affiche for p in s.scalars(select(ProfilFil).where(ProfilFil.evenement_id == ev.id)).all()}
+
+
+def vue(s, ev, pub, moi_id=None, noms=None, hotes_nom=""):
+    """Une publication telle qu'on la montre (invité ou hôtes)."""
+    noms = noms if noms is not None else _noms(s, ev)
+    reacs = s.scalars(select(ReactionFil).where(ReactionFil.publication_id == pub.id, ReactionFil.retire.is_(False))).all()
+    medias = s.scalars(select(Media).where(Media.publication_id == pub.id).order_by(Media.cree_le)).all()
+    return {
+        "id": pub.id, "type": pub.type, "texte": pub.texte, "etat": pub.etat, "epinglee": bool(pub.epinglee),
+        "auteur": hotes_nom if pub.par_hotes else noms.get(pub.invite_id, ""),
+        "par_hotes": bool(pub.par_hotes), "de_moi": bool(moi_id and pub.invite_id == moi_id),
+        "cree_le": pub.cree_le.isoformat() if pub.cree_le else None,
+        "photos": [{"id": m.id, "largeur": m.largeur or 0, "hauteur": m.hauteur or 0} for m in medias],
+        "aime": sum(1 for r in reacs if r.type == "aime"),
+        "aime_par_moi": any(r.type == "aime" and r.invite_id == moi_id for r in reacs) if moi_id else False,
+        "commentaires": sum(1 for r in reacs if r.type == "commentaire"),
+    }
+
+
+def lister(s, ev, inv, avant=None, limite=20):
+    """Le fil d'un invité : les publications publiées, plus les SIENNES en
+    attente (il voit ce qu'il a envoyé). Épinglées d'abord."""
+    q = select(Publication).where(Publication.evenement_id == ev.id,
+                                  (Publication.etat == "publiee") | ((Publication.etat == "attente") & (Publication.invite_id == inv.id)))
+    if avant:
+        q = q.where(Publication.cree_le < avant)
+    pubs = s.scalars(q.order_by(Publication.epinglee.desc(), Publication.cree_le.desc()).limit(limite)).all()
+    noms = _noms(s, ev)
+    hotes = _nom_hotes(ev)
+    return [vue(s, ev, p, inv.id, noms, hotes) for p in pubs]
+
+
+def _nom_hotes(ev):
+    if ev.nom_marie and ev.nom_mariee:
+        return f"{ev.nom_marie} & {ev.nom_mariee}"
+    return ev.titre or ""
+
+
+def publier(s, ev, inv, texte, fichiers, stockage, ouvrir_image):
+    """Crée une publication (et ses photos). `fichiers` : flux d'images ;
+    `ouvrir_image(flux)` → image PIL sûre (images_sures)."""
+    texte = str(texte or "").strip()[:MAX_TEXTE]
+    fichiers = [f for f in (fichiers or []) if f]
+    if not texte and not fichiers:
+        raise FilErreur("Écrivez un mot ou ajoutez une photo.")
+    if len(fichiers) > MAX_PHOTOS:
+        raise FilErreur(f"Au plus {MAX_PHOTOS} photos à la fois.")
+    if fichiers and ev.galerie_active is False:
+        raise FilErreur("Les photos sont fermées pour cette fête.", 403)
+    p = profil(s, ev, inv)
+    direct = (ev.fil_validation is False) or bool(p.confiance)
+    pub = Publication(evenement_id=ev.id, invite_id=inv.id, type="photos" if fichiers else "message",
+                      texte=texte, etat="publiee" if direct else "attente",
+                      decide_le=_maintenant() if direct else None)
+    s.add(pub)
+    s.flush()
+    for f in fichiers:
+        try:
+            img = ouvrir_image(f).convert("RGB")
+        except Exception:
+            raise FilErreur("Une des images n'a pas pu être lue. Formats acceptés : JPG ou PNG.")
+        img.thumbnail((1600, 1600))
+        buf = io.BytesIO()
+        img.save(buf, format="JPEG", quality=85)
+        nom = f"{uuid.uuid4().hex}.jpg"
+        stockage.save(f"{ev.id}/fil/{nom}", buf.getvalue(), "image/jpeg")
+        s.add(Media(evenement_id=ev.id, nom_fichier=nom, auteur_nom=p.nom_affiche, statut="fil",
+                    largeur=img.width, hauteur=img.height, publication_id=pub.id))
+    return pub
+
+
+def visible_pour(pub, inv):
+    return pub.etat == "publiee" or (pub.etat == "attente" and inv is not None and pub.invite_id == inv.id)
+
+
+def publication(s, ev, pid):
+    pub = s.get(Publication, pid)
+    return pub if pub and pub.evenement_id == ev.id else None
+
+
+def basculer_aime(s, pub, inv):
+    r = s.scalar(select(ReactionFil).where(ReactionFil.publication_id == pub.id, ReactionFil.invite_id == inv.id,
+                                           ReactionFil.type == "aime"))
+    if r:
+        s.delete(r)
+        return False
+    s.add(ReactionFil(publication_id=pub.id, invite_id=inv.id, type="aime"))
+    return True
+
+
+def commenter(s, pub, inv, texte, par_hotes=False):
+    texte = str(texte or "").strip()[:MAX_COMMENTAIRE]
+    if not texte:
+        raise FilErreur("Le commentaire est vide.")
+    r = ReactionFil(publication_id=pub.id, invite_id=None if par_hotes else inv.id, par_hotes=par_hotes,
+                    type="commentaire", texte=texte)
+    s.add(r)
+    return r
+
+
+def commentaires(s, ev, pub):
+    noms = _noms(s, ev)
+    hotes = _nom_hotes(ev)
+    return [{"id": r.id, "auteur": hotes if r.par_hotes else noms.get(r.invite_id, ""), "texte": r.texte,
+             "cree_le": r.cree_le.isoformat() if r.cree_le else None, "invite_id": r.invite_id}
+            for r in s.scalars(select(ReactionFil).where(ReactionFil.publication_id == pub.id, ReactionFil.type == "commentaire",
+                                                         ReactionFil.retire.is_(False)).order_by(ReactionFil.cree_le)).all()]
+
+
+def signaler(s, pub, inv, motif):
+    if motif not in MOTIFS:
+        raise FilErreur("Motif inconnu.")
+    if pub.invite_id == inv.id:
+        raise FilErreur("Vous ne pouvez pas signaler votre propre publication.")
+    deja = s.scalar(select(SignalementFil).where(SignalementFil.publication_id == pub.id, SignalementFil.invite_id == inv.id))
+    if not deja:
+        s.add(SignalementFil(publication_id=pub.id, invite_id=inv.id, motif=motif))
+
+
+def moderation(s, ev):
+    """Ce que les hôtes ont à décider : les publications en attente et
+    celles qui sont signalées (sans dire qui les a signalées)."""
+    noms = _noms(s, ev)
+    hotes = _nom_hotes(ev)
+    attente = s.scalars(select(Publication).where(Publication.evenement_id == ev.id, Publication.etat == "attente")
+                        .order_by(Publication.cree_le)).all()
+    lignes = s.execute(select(SignalementFil.publication_id, func.count(), func.min(SignalementFil.motif))
+                       .join(Publication, Publication.id == SignalementFil.publication_id)
+                       .where(Publication.evenement_id == ev.id, Publication.etat == "publiee", SignalementFil.decision == "")
+                       .group_by(SignalementFil.publication_id)).all()
+    signalees = []
+    for pid, n, motif in lignes:
+        pub = s.get(Publication, pid)
+        signalees.append({**vue(s, ev, pub, None, noms, hotes), "signalements": n, "motif": motif})
+    return {"attente": [vue(s, ev, p, None, noms, hotes) for p in attente], "signalees": signalees,
+            "fil_validation": ev.fil_validation is not False}
+
+
+def decider(s, ev, pub, decision, confiance=False):
+    """publier | retirer | garder (un signalement écarté)."""
+    if decision not in ("publier", "retirer", "garder"):
+        raise FilErreur("Décision inconnue.")
+    maintenant = _maintenant()
+    if decision == "publier":
+        pub.etat = "publiee"
+        if confiance and pub.invite_id:
+            inv = s.get(Invite, pub.invite_id)
+            if inv:
+                profil(s, ev, inv).confiance = True
+    elif decision == "retirer":
+        pub.etat = "retiree"
+    pub.decide_le = maintenant
+    for sig in s.scalars(select(SignalementFil).where(SignalementFil.publication_id == pub.id, SignalementFil.decision == "")).all():
+        sig.decision = "retire" if decision == "retirer" else "garde"
+        sig.decide_le = maintenant
+
+
+def media_visible(s, ev, media_id, inv=None, hotes=False):
+    """Une photo du fil, si celui qui la demande a le droit de la voir."""
+    m = s.get(Media, media_id)
+    if not m or m.evenement_id != ev.id or not m.publication_id or m.statut != "fil":
+        return None
+    pub = s.get(Publication, m.publication_id)
+    if not pub:
+        return None
+    if hotes or visible_pour(pub, inv):
+        return m
+    return None
+
+
+def purger(s, evenement_id):
+    """Avec les invités (purge à 6 mois) : leurs publications, réactions,
+    signalements et profils. Effacés à la main : un delete en masse ne
+    déclenche pas les cascades sous SQLite. Les fichiers des photos du fil
+    (<fête>/fil/) partent au même moment : la purge des invités efface tous
+    les fichiers de la fête sauf la galerie (purge_rgpd._purger_stockage_invites)."""
+    ids = select(Publication.id).where(Publication.evenement_id == evenement_id)
+    s.query(ReactionFil).filter(ReactionFil.publication_id.in_(ids)).delete(synchronize_session=False)
+    s.query(SignalementFil).filter(SignalementFil.publication_id.in_(ids)).delete(synchronize_session=False)
+    s.query(Media).filter(Media.publication_id.in_(ids)).update({Media.publication_id: None}, synchronize_session=False)
+    s.query(Publication).filter(Publication.evenement_id == evenement_id).delete(synchronize_session=False)
+    s.query(ProfilFil).filter(ProfilFil.evenement_id == evenement_id).delete(synchronize_session=False)

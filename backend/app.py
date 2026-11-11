@@ -696,7 +696,8 @@ def create_app():
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
                      "cagnotte_objectif", "cagnotte_frais_donateur",
                      "galerie_active", "conservation_etendue", "date_limite_reponse",
-                     "invites_prevus", "ville", "creation_etape", "langues", "rappels"):
+                     "invites_prevus", "ville", "creation_etape", "langues", "rappels",
+                     "fil_validation"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Cagnotte activée par un compte pas encore approuvé (lot 2·b) : la
@@ -2286,6 +2287,198 @@ def create_app():
         sortie = buf.getvalue()
         return Response(sortie, mimetype="text/csv", headers={
             "Content-Disposition": f'attachment; filename="invites_{evenement_id}.csv"'})
+
+    # ---------------------------------------------------------------
+    # Le fil de la fête (refonte, phase 7·a ; fil.py). Jamais public :
+    # l'invité y entre par son lien personnel, les hôtes par leur session.
+    # ---------------------------------------------------------------
+    def _fil_invite(jeton):
+        import fil as _fil
+        ev, inv = _fil.invite_par_jeton(db(), jeton)
+        return ev, inv
+
+    def _fil_erreur(e):
+        return jsonify({"erreur": str(e)}), getattr(e, "statut", 400)
+
+    @app.get("/api/fil/<jeton>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def fil_lire(jeton):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        p = _fil.profil(s, ev, inv)
+        avant = None
+        if request.args.get("avant"):
+            from datetime import datetime as _dt
+            try:
+                avant = _dt.fromisoformat(request.args["avant"])
+            except ValueError:
+                return jsonify({"erreur": "Date invalide"}), 400
+        pubs = _fil.lister(s, ev, inv, avant=avant)
+        s.commit()
+        return jsonify({"profil": {"nom_affiche": p.nom_affiche, "identification": p.identification, "langue": p.langue},
+                        "publications": pubs, "photos_actives": ev.galerie_active is not False,
+                        "validation": ev.fil_validation is not False and not p.confiance})
+
+    @app.put("/api/fil/<jeton>/profil")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def fil_profil(jeton):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            _fil.modifier_profil(_fil.profil(s, ev, inv), request.get_json(force=True, silent=True) or {})
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify({"ok": True})
+
+    @app.post("/api/fil/<jeton>/publications")
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    def fil_publier(jeton):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            pub = _fil.publier(s, ev, inv, request.form.get("texte"), request.files.getlist("photos"),
+                               storage.get_storage(), lambda f: images_sures.ouvrir(f.stream))
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_fil.vue(s, ev, pub, inv.id)), 201
+
+    @app.delete("/api/fil/<jeton>/publications/<pid>")
+    def fil_supprimer(jeton, pid):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        pub = _fil.publication(s, ev, pid) if inv else None
+        if not pub or pub.invite_id != inv.id:
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        pub.etat = "retiree"
+        s.commit()
+        return jsonify({"ok": True})
+
+    @app.post("/api/fil/<jeton>/publications/<pid>/aime")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def fil_aime(jeton, pid):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        pub = _fil.publication(s, ev, pid) if inv else None
+        if not pub or pub.etat != "publiee":
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        aime = _fil.basculer_aime(s, pub, inv)
+        s.commit()
+        return jsonify({"aime": aime})
+
+    @app.get("/api/fil/<jeton>/publications/<pid>/commentaires")
+    def fil_commentaires(jeton, pid):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        pub = _fil.publication(s, ev, pid) if inv else None
+        if not pub or not _fil.visible_pour(pub, inv):
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        return jsonify(_fil.commentaires(s, ev, pub))
+
+    @app.post("/api/fil/<jeton>/publications/<pid>/commentaires")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def fil_commenter(jeton, pid):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        pub = _fil.publication(s, ev, pid) if inv else None
+        if not pub or pub.etat != "publiee":
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        try:
+            _fil.profil(s, ev, inv)
+            _fil.commenter(s, pub, inv, (request.get_json(force=True, silent=True) or {}).get("texte"))
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_fil.commentaires(s, ev, pub)), 201
+
+    @app.post("/api/fil/<jeton>/publications/<pid>/signaler")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def fil_signaler(jeton, pid):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        pub = _fil.publication(s, ev, pid) if inv else None
+        if not pub or pub.etat != "publiee":
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        try:
+            _fil.signaler(s, pub, inv, (request.get_json(force=True, silent=True) or {}).get("motif"))
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify({"ok": True})
+
+    @app.get("/api/fil/<jeton>/photo/<media_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def fil_photo(jeton, media_id):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        m = _fil.media_visible(s, ev, media_id, inv=inv) if inv else None
+        if not m:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        return _servir_photo_fil(ev.id, m.nom_fichier)
+
+    def _servir_photo_fil(evenement_id, nom):
+        try:
+            donnees = storage.get_storage().read(f"{evenement_id}/fil/{nom}")
+        except Exception:
+            donnees = None
+        if donnees is None:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        r = send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+        # Jamais en cache partagé : la photo n'est pas publique.
+        r.headers["Cache-Control"] = "private, max-age=3600"
+        return r
+
+    @app.get("/api/evenements/<evenement_id>/fil/moderation")
+    @sec.tenant_required
+    def fil_moderation(evenement_id):
+        import fil as _fil
+        return jsonify(_fil.moderation(db(), g.evenement))
+
+    @app.post("/api/evenements/<evenement_id>/fil/publications/<pid>/decision")
+    @sec.tenant_required
+    def fil_decider(evenement_id, pid):
+        import fil as _fil
+        s = db()
+        pub = _fil.publication(s, g.evenement, pid)
+        if not pub:
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            _fil.decider(s, g.evenement, pub, data.get("decision"), bool(data.get("confiance")))
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_fil.moderation(s, g.evenement))
+
+    @app.get("/api/evenements/<evenement_id>/fil/photo/<media_id>")
+    @sec.tenant_required
+    def fil_photo_hotes(evenement_id, media_id):
+        import fil as _fil
+        m = _fil.media_visible(db(), g.evenement, media_id, hotes=True)
+        if not m:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        return _servir_photo_fil(evenement_id, m.nom_fichier)
 
     @app.get("/api/evenements/<evenement_id>/export-traiteur.csv")
     @sec.tenant_required

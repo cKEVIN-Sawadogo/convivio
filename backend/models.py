@@ -167,6 +167,9 @@ class Evenement(Base):
     # Galerie photo live : interrupteur organisateur (N5 / SEC-04 / LEG-02).
     # True par défaut : comportement historique conservé.
     galerie_active: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Refonte, phase 7·a : les hôtes valident les publications du fil avant
+    # qu'elles paraissent (par défaut), ou les laissent paraître tout de suite.
+    fil_validation: Mapped[bool] = mapped_column(Boolean, default=True)
     # Cagnotte (contributions financières des invités)
     cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
@@ -281,6 +284,7 @@ class Evenement(Base):
             "photo_zoom": float(self.photo_zoom or 1),
             "questions_rsvp": _charger_json(self.questions_rsvp, []),
             "galerie_active": bool(self.galerie_active) if self.galerie_active is not None else True,
+            "fil_validation": self.fil_validation is not False,
             "cagnotte_active": bool(self.cagnotte_active),
             "cagnotte_titre": self.cagnotte_titre,
             "cagnotte_message": self.cagnotte_message,
@@ -570,6 +574,9 @@ class Media(Base):
     # dit « des humains présents ont trouvé ça déplacé », ce qui n'appelle ni
     # le même arbitrage ni la même urgence.
     statut: Mapped[str] = mapped_column(String(15), default="publie")
+    # Refonte, phase 7·a : la publication du fil qui porte cette photo. Une
+    # photo du fil a `statut = "fil"` : la galerie publique ne la voit pas.
+    publication_id: Mapped[str] = mapped_column(String(32), nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
     def to_dict(self):
@@ -1193,3 +1200,66 @@ class ReponseMoment(Base):
         ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True)
     moment_id: Mapped[str] = mapped_column(
         ForeignKey("moments.id", ondelete="CASCADE"), nullable=False)
+
+
+class ProfilFil(Base):
+    """Comment un invité paraît dans le fil (fil.py)."""
+    __tablename__ = "profils_fil"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(
+        ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, unique=True)
+    nom_affiche: Mapped[str] = mapped_column(String(80), default="")
+    identification: Mapped[str] = mapped_column(String(10), default="demander")  # oui | demander | jamais
+    langue: Mapped[str] = mapped_column(String(5), default="")
+    confiance: Mapped[bool] = mapped_column(Boolean, default=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Publication(Base):
+    """Un message ou des photos dans le fil (fil.py)."""
+    __tablename__ = "publications"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
+    par_hotes: Mapped[bool] = mapped_column(Boolean, default=False)
+    type: Mapped[str] = mapped_column(String(12), default="message")  # message | photos | annonce
+    texte: Mapped[str] = mapped_column(Text, default="")
+    etat: Mapped[str] = mapped_column(String(10), default="attente")  # attente | publiee | retiree
+    epinglee: Mapped[bool] = mapped_column(Boolean, default=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    decide_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class ReactionFil(Base):
+    """« J'aime » et commentaires d'une publication du fil."""
+    __tablename__ = "reactions_fil"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    publication_id: Mapped[str] = mapped_column(
+        ForeignKey("publications.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
+    par_hotes: Mapped[bool] = mapped_column(Boolean, default=False)
+    type: Mapped[str] = mapped_column(String(12), default="aime")  # aime | commentaire
+    texte: Mapped[str] = mapped_column(Text, default="")
+    retire: Mapped[bool] = mapped_column(Boolean, default=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SignalementFil(Base):
+    """Un signalement d'une publication : anonyme pour les hôtes."""
+    __tablename__ = "signalements_fil"
+    __table_args__ = (UniqueConstraint("publication_id", "invite_id", name="uq_signalement_fil"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    publication_id: Mapped[str] = mapped_column(
+        ForeignKey("publications.id", ondelete="CASCADE"), nullable=False)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
+    motif: Mapped[str] = mapped_column(String(40), default="")
+    decision: Mapped[str] = mapped_column(String(10), default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    decide_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)

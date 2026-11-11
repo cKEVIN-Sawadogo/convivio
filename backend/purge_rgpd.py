@@ -232,6 +232,10 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     ids_messages = select(MessageFete.id).where(MessageFete.evenement_id == ev.id)
                     s.query(EnvoiMessage).filter(EnvoiMessage.message_id.in_(ids_messages)).delete(
                         synchronize_session=False)
+                    # Le fil (refonte, phase 7·a) : publications, réactions,
+                    # signalements, profils — à la main, même raison.
+                    import fil as _fil
+                    _fil.purger(s, ev.id)
                     # Les moments choisis (refonte, phase 4) partent aussi, à la main,
                     # pour la même raison ; les allergies vivent sur l'invité.
                     from models import ReponseMoment

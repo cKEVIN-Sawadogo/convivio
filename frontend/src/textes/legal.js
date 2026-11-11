@@ -79,8 +79,6 @@ export default {
     "leg.tem.scanD": "jusqu'à la synchronisation",
     "leg.tem.umami": "Statistiques de fréquentation (Umami, hébergé chez nous) : sans témoin, anonymes.",
     "leg.tem.aucun": "aucun témoin",
-    "leg.tem.cs": "Analyse du comportement sur le site (Contentsquare). {statut}",
-    "leg.tem.csStatut": "[À CONFIRMER : finalité, consentement et durée]",
   },
   en: {
     "leg.onglets": "Documents",
@@ -159,7 +157,5 @@ export default {
     "leg.tem.scanD": "until synchronised",
     "leg.tem.umami": "Visit statistics (Umami, self-hosted): no cookie, anonymous.",
     "leg.tem.aucun": "no cookie",
-    "leg.tem.cs": "On-site behaviour analysis (Contentsquare). {statut}",
-    "leg.tem.csStatut": "[À CONFIRMER : finalité, consentement et durée]",
   },
 };

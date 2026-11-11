@@ -10,9 +10,8 @@
 //   qui fait foi.
 // - Conditions : les conditions en vigueur, mot pour mot.
 // - Témoins : ce que le site enregistre vraiment dans le navigateur.
-//   Contentsquare est chargé par index.html : la maquette n'en parle pas, et la
-//   politique en vigueur dit « aucun traceur tiers ». On l'écrit, avec
-//   [À CONFIRMER], plutôt que de le taire (signalé à Christian).
+//   Contentsquare a été débranché le 2026-11-11 (décision 18) : la politique
+//   en vigueur dit « aucun traceur tiers », la liste le confirme.
 import "./public.css";
 import "./legal.css";
 import { useState } from "react";
@@ -113,7 +112,6 @@ function Temoins() {
     ["langue", t("leg.tem.langue"), t("leg.tem.langueD")],
     ["scan", t("leg.tem.scan"), t("leg.tem.scanD")],
     ["Umami", t("leg.tem.umami"), t("leg.tem.aucun")],
-    ["Contentsquare", t("leg.tem.cs", { statut: t("leg.tem.csStatut") }), "[DURÉE]"],
   ];
   return (
     <div className="leg-corps leg-corps--seul">

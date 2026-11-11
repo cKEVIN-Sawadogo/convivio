@@ -54,7 +54,7 @@ vérifier sans agir.
 | Backblaze B2 | Sauvegardes hors-site | `backblaze.com` → DPA | ☐ À archiver | Les archives contiennent la base complète : DPA indispensable |
 | Sentry | Suivi d'erreurs | DPA disponible (`sentry.io/legal/dpa`) | ☐ À archiver | `send_default_pii=False` déjà configuré — le préciser au registre |
 | Umami | Analytics | Auto-hébergé | ✅ N/A | Aucune donnée ne sort de l'infrastructure |
-| Contentsquare | Analyse UX (pilote) | DPA Contentsquare | ☐ À archiver | Ajouté au CSP le 2026-07-09 pour les tests UX-01 — vérifier anonymisation et durée du pilote |
+| Contentsquare | Analyse UX (pilote) — **débranché le 2026-11-11** (ADR-007, décision 18) | DPA Contentsquare | ☐ À archiver | Ajouté au CSP le 2026-07-09 pour les tests UX-01 — vérifier anonymisation et durée du pilote |
 
 ## 4. Droits des personnes — état
 

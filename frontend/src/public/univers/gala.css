@@ -1,0 +1,60 @@
+/* Univers Gala & entreprise (Convivio Pro) : la nuit violette, titres sans
+   empattement, accents en lavande (--gala). */
+
+.ug.cv-page { background: var(--gala-nuit); }
+.ug .un-entete { background: var(--gala-nuit); border-bottom: 1px solid var(--filet); }
+.ug-surtitre { color: var(--creme-douce); }
+.ug-h1, .ug-h2 { font-family: var(--police-texte); font-weight: 400; line-height: 1.08; margin: 0; }
+.ug-h1 { font-size: clamp(40px, 5.4vw, 68px); }
+.ug-h2 { font-size: clamp(30px, 3.6vw, 44px); }
+.ug-h1 em, .ug-h2 em { font-family: var(--police-titres); font-style: italic; color: var(--gala); }
+.ug-boutons { display: flex; gap: 12px; flex-wrap: wrap; }
+.cv-page .cv-bouton.ug-bouton { background: var(--gala); color: var(--gala-nuit); border-radius: var(--rayon-champ); }
+.cv-page .cv-bouton.ug-bouton:hover { background: var(--blanc); color: var(--gala-nuit); }
+.ug .cv-bouton--contour { border-radius: var(--rayon-champ); }
+.ug-ouverture { background: radial-gradient(50% 60% at 70% 30%, rgba(216, 210, 230, 0.07), rgba(216, 210, 230, 0) 70%), var(--gala-nuit); }
+
+.ug-tableau { background: var(--nuit-1); border: 1px solid var(--filet); border-radius: var(--rayon-bloc); overflow: hidden; box-shadow: 0 30px 60px rgba(0, 0, 0, 0.35); font-size: 13px; }
+.ug-tableau__tete { display: flex; justify-content: space-between; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--filet); }
+.ug-ouvert { display: inline-flex; align-items: center; gap: 6px; color: var(--succes); font-size: 12px; }
+.ug-ouvert span { width: 7px; height: 7px; border-radius: 50%; background: var(--succes); }
+.ug-tableau__chiffres { display: grid; grid-template-columns: repeat(3, 1fr); border-bottom: 1px solid var(--filet); }
+.ug-tableau__chiffres > div { padding: 16px 18px; display: flex; flex-direction: column; gap: 2px; }
+.ug-tableau__chiffres > div + div { border-left: 1px solid var(--filet); }
+.ug-chiffre { font-size: 28px; }
+.ug-tableau__lignes > div { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; align-items: center; padding: 11px 18px; border-bottom: 1px solid var(--filet); }
+.ug-tableau__lignes > div:last-child { border-bottom: 0; }
+.ug-vip { font-size: 10px; font-weight: 600; color: var(--gala-nuit); background: var(--or); border-radius: 4px; padding: 2px 6px; }
+.ug-table { font-size: 11px; color: var(--succes); }
+
+.ug-bande { border-block: 1px solid var(--filet); padding: 22px max(16px, 4vw); }
+.ug-bande ul { list-style: none; margin: 0 auto; padding: 0; max-width: 1240px; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 12px 28px; font-family: var(--police-titres); font-size: 20px; color: var(--creme-douce); }
+
+.ug-grille { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border: 1px solid var(--filet); border-radius: var(--rayon-bloc); overflow: hidden; }
+.ug-fonction { display: flex; flex-direction: column; gap: 8px; padding: 26px; border-right: 1px solid var(--filet); border-bottom: 1px solid var(--filet); }
+.ug-fonction .cv-icone { color: var(--gala); }
+.ug-fonction__nom { font-weight: 500; font-size: 16px; }
+.ug-bande-sombre { background: var(--nuit-1); }
+.ug-etapes { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr)); gap: 28px; }
+.ug-etapes li { display: flex; flex-direction: column; gap: 8px; }
+.ug-num { width: 26px; height: 26px; border-radius: 6px; background: var(--gala); color: var(--gala-nuit); font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; justify-content: center; }
+
+.ug-liste { border: 1px solid var(--filet); border-radius: var(--rayon-bloc); }
+.ug-liste .pub-tableau th, .ug-liste .pub-tableau td { text-align: start; font-size: 13px; }
+.ug-liste thead th { font-family: var(--police-texte); font-size: 12px; font-weight: 400; color: var(--creme-douce); }
+.ug-liste .pub-tableau td.ug-rep--ok { color: var(--succes); }
+.ug-liste .pub-tableau td.ug-rep--attente { color: var(--attention); }
+.ug-liste .pub-tableau td.ug-rep--non { color: var(--erreur); }
+
+.ug-lune { width: 26px; height: 34px; border-radius: 50% / 46%; background: radial-gradient(circle at 50% 38%, var(--flamme-gala-1), var(--flamme-gala-2) 45%, var(--flamme-gala-3)); box-shadow: 0 0 40px 12px rgba(216, 210, 230, 0.3); }
+.ug-formulaire { background: var(--nuit-1); border: 1px solid var(--filet); border-radius: var(--rayon-bloc); padding: 24px; display: flex; flex-direction: column; gap: 14px; }
+.ug-deux-champs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+
+@media (max-width: 560px) {
+  .ug-deux-champs { grid-template-columns: minmax(0, 1fr); }
+  .ug-tableau__chiffres { grid-template-columns: 1fr; }
+  .ug-tableau__chiffres > div + div { border-left: 0; border-top: 1px solid var(--filet); }
+}
+
+@media (max-width: 900px) { .ug-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .ug-grille { grid-template-columns: minmax(0, 1fr); } }

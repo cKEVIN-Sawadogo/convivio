@@ -172,4 +172,13 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
     - Autres fêtes, Modèles, Confidentialité (avec onglets conditions et
       témoins).
   - **Puis** : les phases 3 à 10 de REFONTE.md §9.
+- **2026-11-11 — Phase 2 terminée.** Pages publiques faites et vues dans Chrome à trois largeurs (aucun débordement, aucune erreur JavaScript) :
+  - les quatre univers, chacun avec SA structure : Mariage (faire-part, papeterie, frise, salle), Anniversaire (cartes posées, corail), Baptême (arche, bleu tendre, sans nuit), Gala (outil, grille, liste, démo) ;
+  - Autres fêtes, Modèles, Confidentialité (avec Conditions et Témoins).
+  - **Modèles et galeries d'univers** : le VRAI catalogue (64 modèles) par `/api/modeles/vitrine`, une route publique en lecture seule, testée. Les styles « wax, kente, floral, avec photo » des maquettes n'existent pas au catalogue : ils ne sont pas inventés. Les filtres portent sur l'univers, la mise en page et la couleur. Créer ces modèles est un travail de création à commander.
+  - **Confidentialité** : la structure de la maquette, avec les valeurs déjà décidées reprises de la politique en vigueur (date, responsable, courriel, hébergement au Canada, 6 et 13 mois), consignées dans `valeurs.json` (`legal._repris`). La politique en vigueur reste lisible mot pour mot, et fait foi tant qu'un juriste n'a pas validé le nouveau texte.
+  - **À trancher par Christian** : Contentsquare est chargé par `index.html` alors que la politique en vigueur dit « aucun traceur tiers ». L'onglet Témoins l'écrit, avec [À CONFIRMER] (finalité, consentement, durée).
+  - La démo Gala et le contact de l'Aide passent par `/api/contact` (piège à robots compris).
+  - Les nouveaux genres de fête (fiançailles, dot, diplôme, prénatale, retraite, réunion, association, hommage, carte blanche) sont passés à la création par `?fete=`. Ils entrent au registre du serveur à la phase 3.
+  - Restent hors phase 2 : l'annuaire des artisans, la fiche et Devenir artisan (phase 9).
 

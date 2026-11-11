@@ -22,7 +22,8 @@
     "frais_cagnotte": null,
     "frais_de_change": null,
     "taxes": null,
-    "quota_espace": null
+    "quota_espace": null,
+    "pro_devis_a_partir_de": null
   },
   "durees": {
     "lien_connexion_minutes": null,

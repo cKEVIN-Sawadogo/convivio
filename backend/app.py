@@ -2254,6 +2254,27 @@ def create_app():
         return Response(buf.getvalue(), mimetype="text/csv", headers={
             "Content-Disposition": f'attachment; filename="traiteur_{evenement_id}.csv"'})
 
+    @app.get("/api/evenements/<evenement_id>/export-accueil.csv")
+    @sec.tenant_required
+    def export_accueil_csv(evenement_id):
+        """La liste de l'accueil (refonte, phase 5, maquette Exports) : ceux qui
+        viennent, leur table et leurs places. Ni contact ni réponse détaillée :
+        l'accueil n'en a pas besoin."""
+        import csv as _csv
+        import plan_table
+        from flask import Response
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id,
+                                              Invite.rsvp_reponse == "present")).all()
+        tables = {t.id: t.nom for t in s.scalars(select(Table).where(Table.evenement_id == evenement_id)).all()}
+        buf = _io.StringIO()
+        w = _csv.writer(buf)
+        w.writerow(["Nom", "Prénom", "Table", "Places"])
+        for i in sorted(invs, key=lambda x: (x.nom or "", x.prenom or "")):
+            w.writerow([i.nom, i.prenom, tables.get(i.table_id, ""), plan_table.places(i)])
+        return Response(buf.getvalue(), mimetype="text/csv", headers={
+            "Content-Disposition": f'attachment; filename="accueil_{evenement_id}.csv"'})
+
     @app.get("/api/evenements/<evenement_id>/rapport.pdf")
     @sec.tenant_required
     def rapport_pdf(evenement_id):

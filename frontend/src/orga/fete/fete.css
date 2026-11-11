@@ -213,3 +213,15 @@
 .fe-tel__noms { font-family: var(--police-titres); font-size: 20px; }
 @media (max-width: 1180px) { .fe-message { grid-template-columns: 1fr; } .fe-tel { max-width: 300px; } }
 @media (max-width: 860px) { .fe-messages { grid-template-columns: 1fr; } }
+
+/* ---------- Réglages, Télécharger ---------- */
+.fe-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
+.fe-colonne { display: flex; flex-direction: column; gap: 24px; min-width: 0; }
+.fe-form--deux { grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); }
+.fe-etat { margin: 0; min-height: 1.2em; }
+.fe-langues { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.fe-langues li { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.fe-pastille { padding: 3px 10px; border-radius: var(--rayon-pilule); background: var(--prune); color: var(--creme); font-size: 13px; }
+.fe-question { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--filet); }
+.fe-sensible { border-color: var(--erreur-bord); }
+.fe-lien { color: var(--lien); }

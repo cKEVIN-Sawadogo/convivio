@@ -147,3 +147,15 @@ def test_les_destinataires_disent_qui_a_un_courriel(c):
     m = c.post(f"/api/evenements/{ev['id']}/messages", headers=h, json={"titre": "X"}).get_json()
     d = c.get(f"/api/evenements/{ev['id']}/messages/{m['id']}/destinataires", headers=h).get_json()
     assert {x["nom"]: x["courriel"] for x in d} == {"Mariam Koné": True, "Tonton Diallo": False}
+
+
+def test_la_liste_de_l_accueil_sans_contact(c):
+    h, ev, a, b = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}/invites/{a['id']}", headers=h, json={"telephone": "+15145550101", "courriel": "m@exemple.ca"})
+    c.post(f"/api/rsvp/{ev['id']}/{a['code']}", json={"reponse": "present", "nb": 1})
+    c.post(f"/api/rsvp/{ev['id']}/{b['code']}", json={"reponse": "absent"})
+    r = c.get(f"/api/evenements/{ev['id']}/export-accueil.csv", headers=h)
+    texte = r.get_data(as_text=True)
+    lignes = texte.strip().splitlines()
+    assert len(lignes) == 2 and "Koné" in lignes[1] and lignes[1].endswith(",2")
+    assert "5145550101" not in texte and "m@exemple.ca" not in texte and "Diallo" not in texte

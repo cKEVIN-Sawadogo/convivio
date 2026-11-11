@@ -281,3 +281,16 @@ def test_profil_cache_illisible_par_les_autres(c):
         SessionLocal.remove()
     assert c.get(f"/api/fil/{jb}/invites/{pid}").status_code == 404
     assert c.get(f"/api/fil/{ja}/invites/{pid}").status_code == 200  # soi-même, oui
+
+
+
+def test_le_mur_ne_montre_que_le_publie(c):
+    h, ev, ja, jb = _fete(c)
+    attente = c.post(f"/api/fil/{ja}/publications", data={"texte": "pas encore", "photos": (_photo(), "a.png")}, content_type="multipart/form-data").get_json()
+    ok = c.post(f"/api/fil/{jb}/publications", data={"texte": "Félicitations !", "photos": (_photo(), "b.png")}, content_type="multipart/form-data").get_json()
+    c.post(f"/api/evenements/{ev['id']}/fil/publications/{ok['id']}/decision", headers=h, json={"decision": "publier"})
+    m = c.get(f"/api/evenements/{ev['id']}/fil/mur", headers=h).get_json()
+    assert [p["id"] for p in m["photos"]] == [ok["photos"][0]["id"]]
+    assert m["dernier_mot"] == {"texte": "Félicitations !", "auteur": "Kwame Mensah"} and m["nb_photos"] == 1
+    assert attente["photos"][0]["id"] not in str(m)
+    assert c.get(f"/api/evenements/{ev['id']}/fil/mur").status_code in (401, 403)

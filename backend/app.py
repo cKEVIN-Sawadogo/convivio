@@ -2598,6 +2598,14 @@ def create_app():
         s.commit()
         return jsonify({"ok": True})
 
+    @app.get("/api/evenements/<evenement_id>/fil/mur")
+    @sec.tenant_required
+    def fil_mur(evenement_id):
+        """Le mur de la salle : derrière la session des hôtes, sur l'ordinateur
+        relié à l'écran. Jamais une adresse publique."""
+        import fil as _fil
+        return jsonify(_fil.mur(db(), g.evenement))
+
     @app.get("/api/evenements/<evenement_id>/fil/photo/<media_id>")
     @sec.tenant_required
     def fil_photo_hotes(evenement_id, media_id):

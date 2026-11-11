@@ -247,6 +247,23 @@ def annoncer(s, ev, texte):
     return pub
 
 
+def mur(s, ev, n_photos=7):
+    """Le mur de la salle (maquette Mur-salle) : les dernières photos
+    PUBLIÉES (jamais une en attente ni retirée) et le dernier mot publié."""
+    pubs = s.scalars(select(Publication).where(Publication.evenement_id == ev.id, Publication.etat == "publiee")
+                     .order_by(Publication.cree_le.desc()).limit(200)).all()
+    photos, dernier = [], None
+    for pub in pubs:
+        if pub.texte and pub.type != "annonce" and dernier is None:
+            dernier = {"texte": pub.texte[:280], "auteur": vue(s, ev, pub)["auteur"]}
+        for m in s.scalars(select(Media).where(Media.publication_id == pub.id).order_by(Media.cree_le)).all():
+            if len(photos) < n_photos:
+                photos.append({"id": m.id, "largeur": m.largeur or 0, "hauteur": m.hauteur or 0})
+    total = s.scalar(select(func.count()).select_from(Media).join(Publication, Publication.id == Media.publication_id)
+                     .where(Publication.evenement_id == ev.id, Publication.etat == "publiee")) or 0
+    return {"photos": photos, "dernier_mot": dernier, "nb_photos": total}
+
+
 def visible_pour(pub, inv):
     return pub.etat == "publiee" or (pub.etat == "attente" and inv is not None and pub.invite_id == inv.id)
 

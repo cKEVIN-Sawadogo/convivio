@@ -125,6 +125,7 @@ export default function FilHotes() {
             <Interrupteur libelle={t("fm.validation")} precision={t("fm.validationAide")} actif={m.fil_validation} onChange={(v) => regle({ fil_validation: v })} />
             <Interrupteur libelle={t("fm.photos")} actif={ev.galerie_active !== false} onChange={(v) => regle({ galerie_active: v })} />
           </Carte>
+          <Bouton variante="contour" href={`/f/${id}/mur`} target="_blank" rel="noopener noreferrer">{t("fm.mur")}</Bouton>
           <Carte titre={t("fm.annonceTitre")}>
             <p className="cv-doux cv-petit">{t("fm.annonceAide")}</p>
             <form onSubmit={annoncer} className="fe-form">

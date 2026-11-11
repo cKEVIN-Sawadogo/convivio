@@ -1,0 +1,19 @@
+/* Le mur de la salle (1920 × 1080, vu de loin). Couleurs : jetons seulement. */
+.mur {
+  min-height: 100vh; display: grid; grid-template-columns: minmax(0, 1fr) 30vw; gap: 3vw; padding: 3vw;
+  background: radial-gradient(80% 40% at 50% 0%, var(--nuit-ciel-haut), var(--fond) 70%); color: var(--texte);
+}
+.mur-photos { display: grid; gap: 1vw; grid-template-columns: repeat(4, 1fr); grid-auto-rows: 15vw; }
+.mur-photos img, .mur-photos > span { width: 100%; height: 100%; object-fit: cover; border-radius: 1vw; background: var(--nuit-carte); display: block; }
+.mur-photos img:first-child { grid-column: span 2; grid-row: span 2; }
+.mur-vide { grid-column: 1 / -1; align-self: center; text-align: center; font-size: 2vw; color: var(--texte-doux); }
+.mur-cote { display: flex; flex-direction: column; gap: 1.6vw; }
+.mur-cote p { margin: 0; }
+.mur-sur { color: var(--or); letter-spacing: var(--espacement-capitales); text-transform: uppercase; font-size: 1vw; }
+.mur-noms { margin: 0; font-family: var(--police-titres); font-weight: 400; font-size: 5vw; line-height: 1; }
+.mur-noms em { color: var(--or); font-style: normal; }
+.mur-date { font-size: 1.3vw; color: var(--texte-doux); }
+.mur-partager { padding: 1.6vw; border: 1px solid var(--filet-fort); border-radius: 1.2vw; background: var(--surface); text-align: center; display: flex; flex-direction: column; gap: .6vw; font-size: 1.1vw; }
+.mur-partager__titre { font-size: 1.5vw; font-weight: 600; }
+.mur-mot { margin-top: auto; padding: 1.4vw; border-radius: 1.2vw; background: var(--surface); font-size: 1.4vw; }
+.mur-compte { color: var(--texte-doux); font-size: 1vw; }

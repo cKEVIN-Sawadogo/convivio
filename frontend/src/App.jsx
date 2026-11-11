@@ -22,6 +22,7 @@ const EspaceInvite = lazy(importeurs.EspaceInvite);
 const FeteRefonte = lazy(importeurs.FeteRefonte);
 const Rejoindre = lazy(importeurs.Rejoindre);
 const ScanOrganisateur = lazy(importeurs.ScanOrganisateur);
+const MurSalle = lazy(importeurs.MurSalle);
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
@@ -162,6 +163,7 @@ export default function App() {
         <Route path="/evenements/:id/creer/:etape" element={<VersCreation />} />
         {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
         <Route path="/f/:id/scan" element={<Protected><ScanOrganisateur /></Protected>} />
+        <Route path="/f/:id/mur" element={<Protected><MurSalle /></Protected>} />
         <Route path="/f/:id" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />

@@ -119,6 +119,10 @@
   --bapteme-papier: #eef4fb;
   --bapteme-encre: #1d3a5c;
   --bapteme-bleu: #4d7fb3;
+  --bapteme-ciel: #f4f7fb;
+  --bapteme-voile: #e6eef8;
+  --bapteme-rose: #fbe9ec;
+  --bapteme-jaune: #f8e7b9;
   --papier-gris: #f4f1ea;
   --gala-papier: #f2f0f5;
   --portfolio-1: #3a2a4d;
@@ -212,6 +216,12 @@
  * @contraste --anniversaire-nuit sur --anniversaire 4.5
  * @contraste --anniversaire sur --anniversaire-nuit 4.5
  * @contraste --blanc sur --anniversaire-texte 4.5
+ * @contraste --bapteme-fonce sur --bapteme-ciel 4.5
+ * @contraste --bapteme-fonce sur --bapteme-voile 4.5
+ * @contraste --bapteme-encre sur --bapteme-rose 4.5
+ * @contraste --anniversaire-texte sur --bapteme-rose 4.5
+ * @contraste --gris-doux sur --bapteme-ciel 4.5
+ * @contraste --blanc sur --bapteme-fonce 4.5
  * @contraste --gris-doux sur --hommage-fond 4.5
  * @contraste --creme sur --avatar-1 4.5
  * @contraste --creme sur --avatar-2 4.5

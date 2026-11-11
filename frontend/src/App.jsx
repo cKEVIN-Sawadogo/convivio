@@ -26,6 +26,7 @@ const Galerie = lazy(importeurs.Galerie);
 const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
 const Accueil = lazy(importeurs.Accueil);
+const UniversBapteme = lazy(importeurs.UniversBapteme);
 const UniversAnniversaire = lazy(importeurs.UniversAnniversaire);
 const UniversMariage = lazy(importeurs.UniversMariage);
 const Modeles = lazy(importeurs.Modeles);
@@ -145,6 +146,7 @@ export default function App() {
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
         <Route path="/" element={<Accueil />} />
+        <Route path="/fetes/bapteme" element={<UniversBapteme />} />
         <Route path="/fetes/anniversaire" element={<UniversAnniversaire />} />
         <Route path="/fetes/mariage" element={<UniversMariage />} />
         <Route path="/modeles" element={<Modeles />} />

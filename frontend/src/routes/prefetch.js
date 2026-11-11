@@ -32,7 +32,8 @@ export const importeurs = {
   Rsvp: () => import("../pages/Rsvp"),
   Galerie: () => import("../pages/Galerie"),
   EventPublic: () => import("../pages/EventPublic"),
-  Compte: () => import("../pages/Compte"),
+  // Le compte de la refonte (ADR-007 phase 5).
+  Compte: () => import("../orga/Compte"),
   // L'accueil de la refonte (ADR-007, phase 2). L'ancien vitrine/Accueil.jsx
   // ne sert plus et partira avec le nettoyage de fin de phase.
   Accueil: () => import("../public/Accueil"),

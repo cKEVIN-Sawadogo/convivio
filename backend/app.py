@@ -470,14 +470,65 @@ def create_app():
             return jsonify({"erreur": f"Abonnement impossible : {e}"}), 502
         return jsonify({"url_paiement": init["url"]})
 
+    @app.patch("/api/compte")
+    @sec.auth_required
+    def modifier_compte():
+        """Prénom, nom, langue de l'interface (refonte, phase 5, maquette Compte)."""
+        data = request.get_json(force=True, silent=True) or {}
+        if "prenom" in data:
+            g.compte.prenom = str(data["prenom"] or "").strip()[:120]
+        if "nom" in data:
+            g.compte.nom = str(data["nom"] or "").strip()[:120]
+        if "langue" in data:
+            langue = str(data["langue"] or "").strip().lower()[:5]
+            if langue and langue not in ("fr", "en", "es", "pt", "ar", "zh"):
+                return jsonify({"erreur": "Langue inconnue"}), 400
+            g.compte.langue = langue
+        db().commit()
+        return jsonify(g.compte.to_dict())
+
+    # La suppression du compte se confirme par un lien envoyé au courriel du
+    # compte (refonte, phase 5). Depuis la connexion par lien (phase 1), un
+    # compte n'a souvent AUCUN mot de passe connu : l'ancienne confirmation
+    # par mot de passe le laissait sans moyen de partir. Le lien prouve
+    # l'accès à la boîte ; la session prouve qu'on est bien connecté.
+    _SEL_SUPPRESSION = "suppression-compte"
+
+    @app.post("/api/compte/suppression")
+    @sec.auth_required
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def demander_suppression_compte():
+        from itsdangerous import URLSafeTimedSerializer
+        jeton = URLSafeTimedSerializer(config.SECRET_KEY, salt=_SEL_SUPPRESSION).dumps(g.compte.id)
+        lien = f"{config.PUBLIC_BASE_URL}/compte?supprimer={jeton}"
+        sujet = "Convivio : confirmer la suppression de votre compte"
+        paragraphes = ["Vous avez demandé la suppression de votre compte Convivio et de toutes vos fêtes.",
+                       "Si c'est bien vous, ouvrez ce lien dans les 30 minutes, depuis la session où vous êtes connecté. Sinon, ignorez ce courriel : rien ne sera supprimé."]
+        html = mailer.gabarit_html(sujet, paragraphes, bouton=("Confirmer la suppression", lien))
+        try:
+            mailer.get_mailer().envoyer(g.compte.email, sujet, (chr(10) * 2).join(paragraphes + [lien]), html=html)
+        except Exception:
+            app.logger.exception("Echec envoi du lien de suppression")
+            return jsonify({"erreur": "Le courriel n'a pas pu partir. Réessayez."}), 502
+        return jsonify({"ok": True})
+
     @app.delete("/api/compte")
     @sec.auth_required
     def supprimer_compte():
-        """Supprime définitivement le compte et toutes ses données (droit à l'effacement)."""
+        """Supprime définitivement le compte et toutes ses données (droit à l'effacement).
+        Confirmation : le mot de passe, OU le jeton du lien envoyé par courriel."""
         data = request.get_json(force=True, silent=True) or {}
         mdp = data.get("mot_de_passe") or ""
-        if not sec.verifier_mot_de_passe(mdp, g.compte.mot_de_passe_hash):
-            return jsonify({"erreur": "Mot de passe incorrect"}), 403
+        jeton = str(data.get("jeton") or "")
+        confirme = bool(mdp) and sec.verifier_mot_de_passe(mdp, g.compte.mot_de_passe_hash)
+        if not confirme and jeton:
+            from itsdangerous import BadSignature, URLSafeTimedSerializer
+            try:
+                confirme = URLSafeTimedSerializer(config.SECRET_KEY, salt=_SEL_SUPPRESSION).loads(jeton, max_age=30 * 60) == g.compte.id
+            except BadSignature:
+                confirme = False
+        if not confirme:
+            return jsonify({"erreur": "Confirmation invalide ou expirée"}), 403
         s = db()
         evs = s.scalars(select(Evenement).where(Evenement.compte_id == g.compte.id)).all()
         # Nettoie les fichiers stockés (invitations, photos, galerie) de chaque événement.

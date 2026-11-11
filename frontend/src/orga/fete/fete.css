@@ -225,3 +225,10 @@
 .fe-question { display: flex; flex-direction: column; gap: 10px; padding: 12px 0; border-bottom: 1px solid var(--filet); }
 .fe-sensible { border-color: var(--erreur-bord); }
 .fe-lien { color: var(--lien); }
+
+/* ---------- Accueil du jour J, Plus ---------- */
+.fe-cle { flex-wrap: wrap; }
+.fe-code { flex-basis: 100%; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 12px 0; text-align: center; }
+.fe-ajout { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
+.fe-ajout .cv-champ { flex: 1 1 240px; }
+.fe-plus { display: flex; flex-direction: column; }

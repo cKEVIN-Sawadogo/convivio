@@ -346,6 +346,21 @@ export async function telechargerFichier(chemin, nom) {
   URL.revokeObjectURL(url);
 }
 
+// Une image protégée (le QR d'une clé d'accueil) : chargée avec le jeton,
+// rendue en adresse locale ; l'appelant la libère (URL.revokeObjectURL).
+export async function imageAuthentifiee(chemin) {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}${chemin}`, { headers });
+  if (!res.ok) throw new Error("Image indisponible");
+  return URL.createObjectURL(await res.blob());
+}
+export const apiCompte = {
+  modifier: (champs) => req("PATCH", "/api/compte", champs),
+  demanderSuppression: () => req("POST", "/api/compte/suppression"),
+  supprimer: (confirmation) => req("DELETE", "/api/compte", confirmation),
+};
+
 // --- Export CSV (téléchargement authentifié) ---
 export async function exporterInvitesCsv(eventId) {
   const headers = {};

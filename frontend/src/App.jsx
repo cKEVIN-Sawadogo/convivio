@@ -178,15 +178,8 @@ export default function App() {
         <Route path="/le-fil" element={<LeFil />} />
         <Route path="/comment-ca-marche" element={<CommentCaMarche />} />
         <Route path="/tarifs" element={<Tarifs />} />
-        <Route
-          element={
-            <Protected>
-              <Layout />
-            </Protected>
-          }
-        >
-          <Route path="/compte" element={<Compte />} />
-        </Route>
+        {/* Le compte de la refonte a sa propre mise en page (EspaceCompte). */}
+        <Route path="/compte" element={<Protected><Compte /></Protected>} />
         {Apercu && <Route path="/_apercu/:quoi" element={<Apercu />} />}
         <Route path="*" element={<Introuvable />} />
       </Routes>

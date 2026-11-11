@@ -159,3 +159,29 @@ def test_la_liste_de_l_accueil_sans_contact(c):
     lignes = texte.strip().splitlines()
     assert len(lignes) == 2 and "Koné" in lignes[1] and lignes[1].endswith(",2")
     assert "5145550101" not in texte and "m@exemple.ca" not in texte and "Diallo" not in texte
+
+
+def test_le_compte_se_modifie_et_se_supprime_par_lien(c, monkeypatch):
+    import mailer
+    partis = []
+
+    class Faux:
+        def envoyer(self, a, sujet, corps, html=None):
+            partis.append(corps)
+
+    monkeypatch.setattr(mailer, "get_mailer", lambda: Faux())
+    r = c.post("/api/auth/inscription", json={"email": "suivi-partir@exemple.ca", "mot_de_passe": "motdepasse123"})
+    h = {"Authorization": f"Bearer {r.get_json()['jeton']}"}
+    assert c.patch("/api/compte", headers=h, json={"prenom": "Awa", "langue": "en"}).get_json()["prenom"] == "Awa"
+    assert c.patch("/api/compte", headers=h, json={"langue": "klingon"}).status_code == 400
+    # Sans confirmation, ou avec un jeton bidon : refusé.
+    assert c.delete("/api/compte", headers=h, json={}).status_code == 403
+    assert c.delete("/api/compte", headers=h, json={"jeton": "faux"}).status_code == 403
+    assert c.post("/api/compte/suppression", headers=h).status_code == 200
+    jeton = partis[-1].split("supprimer=")[1].split()[0]
+    # Le jeton d'un autre compte ne vaut rien ici.
+    r2 = c.post("/api/auth/inscription", json={"email": "suivi-autre@exemple.ca", "mot_de_passe": "motdepasse123"})
+    h2 = {"Authorization": f"Bearer {r2.get_json()['jeton']}"}
+    assert c.delete("/api/compte", headers=h2, json={"jeton": jeton}).status_code == 403
+    assert c.delete("/api/compte", headers=h, json={"jeton": jeton}).status_code == 200
+    assert c.get("/api/compte", headers=h).status_code in (401, 404)

@@ -16,7 +16,7 @@ import "./modeles.css";
 import { useEffect, useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { useAuth } from "../auth/AuthContext";
-import { API_BASE } from "../api/client";
+import { Vignette, useCatalogue } from "./catalogue";
 import { Bouton, Case, Champ, Groupe, PagePublique, chemins } from "../ui";
 
 const UNIVERS = ["mariage", "anniversaire", "bapteme", "gala", "autres"];
@@ -38,25 +38,10 @@ export function filtrer(modeles, { univers, structure, habillage }) {
   });
 }
 
-function Vignette({ m, noms, t, surtitre }) {
-  const serif = /garamond|cormorant|playfair|serif/i.test(m.police);
-  const [a, b] = noms;
-  return (
-    <span role="img" aria-label={t("mo.modele", { nom: `${m.structure_nom}, ${m.habillage_nom}` })}
-      className={`mo-vignette mo-vignette--${m.structure}${m.cadre ? " mo-vignette--cadre" : ""}`}
-      style={{ "--m-fond": m.fond, "--m-encre": m.encre, "--m-filet": m.filet, fontFamily: serif ? "var(--police-titres)" : "var(--police-texte)" }}>
-      {surtitre && <span className="mo-vignette__petit">{surtitre}</span>}
-      <span className="mo-vignette__noms">{a}{b && <> <em>&amp;</em> {b}</>}</span>
-      <span className="mo-vignette__trait" />
-      <span className="mo-vignette__petit">12 · 06 · 2027</span>
-    </span>
-  );
-}
-
 export default function Modeles() {
   const { t } = useT();
   const { estConnecte } = useAuth();
-  const [modeles, setModeles] = useState(null);
+  const modeles = useCatalogue();
   const [saisie, setSaisie] = useState("Awa & Kofi");
   const [prenoms, setPrenoms] = useState("Awa & Kofi");
   const [univers, setUnivers] = useState(["mariage"]);
@@ -65,10 +50,6 @@ export default function Modeles() {
   const [tri, setTri] = useState("conseil");
   const [nb, setNb] = useState(PAGE);
 
-  useEffect(() => {
-    fetch(`${API_BASE}/api/modeles/vitrine`).then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then((d) => setModeles(d.modeles || [])).catch(() => setModeles(false));
-  }, []);
   useEffect(() => setNb(PAGE), [univers, structure, habillage, tri]);
 
   const noms = useMemo(() => prenoms.split(/\s*(?:&|\+| et | and )\s*/i).map((x) => x.trim()).filter(Boolean).slice(0, 2), [prenoms]);
@@ -141,7 +122,7 @@ export default function Modeles() {
               {liste.slice(0, nb).map((m) => (
                 <a key={m.id} href={`${chemins.creer()}?modele=${encodeURIComponent(m.id)}&prenoms=${encodeURIComponent(prenoms)}`}
                   className="mo-carte" aria-label={t("mo.choisir", { nom: `${m.structure_nom}, ${m.habillage_nom}` })}>
-                  <Vignette m={m} noms={noms.length ? noms : ["Awa", "Kofi"]} t={t}
+                  <Vignette m={m} noms={noms.length ? noms : ["Awa", "Kofi"]} libelle={t("mo.modele", { nom: `${m.structure_nom}, ${m.habillage_nom}` })}
                     surtitre={univers.length === 1 && univers[0] === "mariage" ? t("mo.nousMarions") : ""} />
                   <span className="mo-carte__legende"><span>{m.habillage_nom}</span><span className="cv-doux cv-petit">{m.structure_nom}</span></span>
                 </a>

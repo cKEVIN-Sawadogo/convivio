@@ -1,0 +1,88 @@
+/* Pages d'univers : briques communes (un-*) et page Mariage (um-*).
+   Les autres univers ont leur propre fichier de styles. */
+
+.un-entete { padding: 0 max(16px, 4vw); border-bottom: 1px solid var(--filet); background: var(--fond); }
+.un-section { padding: clamp(56px, 7vw, 100px) max(16px, 4vw); }
+.un-contenu { max-width: 1240px; margin: 0 auto; display: flex; flex-direction: column; gap: 36px; }
+.un-contenu--etroit { max-width: 960px; }
+.un-centre { align-items: center; text-align: center; }
+.un-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: clamp(32px, 6vw, 80px); align-items: center; }
+.un-colonne { display: flex; flex-direction: column; gap: 16px; }
+.un-h2 { font-size: clamp(32px, 4.2vw, 52px); line-height: 1.06; }
+.un-boutons { display: flex; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.un-tete-ligne { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; flex-wrap: wrap; }
+.cv-page .un-lien-seul { display: inline-flex; align-items: center; min-height: var(--zone-tactile); font-weight: 500; font-size: 14px; }
+.un-legende { font-family: var(--police-titres); font-size: 22px; }
+
+.un-galerie { display: flex; gap: 22px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x mandatory; }
+.cv-page .un-galerie__item { flex: 0 0 200px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--texte); scroll-snap-align: start; }
+.un-galerie__nom { font-size: 13px; color: var(--texte-doux); }
+
+.un-carnet { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); }
+.un-carnet li { border-bottom: 1px solid var(--filet); }
+.cv-page .un-carnet a {
+  display: grid; grid-template-columns: 140px minmax(0, 1fr) auto; gap: 16px; align-items: baseline;
+  padding: 18px 4px; text-decoration: none; color: var(--texte); min-height: var(--zone-tactile);
+}
+.un-carnet__metier { font-size: 11px; letter-spacing: var(--espacement-capitales); text-transform: uppercase; color: var(--accent-texte); }
+.un-carnet__nom { font-family: var(--police-titres); font-size: 24px; }
+.un-carnet__ville { font-size: 13px; color: var(--texte-doux); }
+
+/* ================= Mariage ================= */
+.um-ouverture { padding: 28px max(16px, 4vw) 48px; }
+.um-cadre {
+  max-width: 1240px; margin: 0 auto; border: 1px solid var(--papier-filet); outline: 1px solid var(--papier-filet); outline-offset: 6px;
+  padding: clamp(48px, 7vw, 96px) max(20px, 6vw); display: flex; flex-direction: column; align-items: center; gap: 20px; text-align: center;
+}
+.um-monogramme {
+  width: 64px; height: 64px; border-radius: 50%; border: 1px solid var(--or-fonce); color: var(--or-fonce);
+  display: inline-flex; align-items: center; justify-content: center; font-family: var(--police-titres); font-size: 22px;
+}
+.um-monogramme span { font-style: italic; font-size: 14px; margin: 0 2px; }
+.um-h1 { font-size: clamp(44px, 6.4vw, 84px); line-height: 1; max-width: 12ch; }
+.cv-page a.cv-bouton.um-bouton-or { background: var(--or-fonce); color: var(--ivoire); }
+.cv-page a.cv-bouton.um-bouton-or:hover { background: var(--or-fonce-survol); color: var(--ivoire); }
+.um-note { font-family: var(--police-titres); font-style: italic; color: var(--texte-doux); font-size: 17px; }
+
+.um-suite { width: 100%; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 32px; align-items: end; }
+.um-suite figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 16px; }
+.um-suite figcaption { display: flex; flex-direction: column; gap: 4px; }
+.um-petit { font-family: var(--police-texte); font-size: 10px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--or-fonce); }
+.um-petit--encre { color: var(--prune); }
+.um-std { width: 210px; aspect-ratio: 7 / 5; background: var(--nuit-2); color: var(--creme); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; transform: rotate(-4deg); box-shadow: 0 20px 40px rgba(28, 20, 36, 0.25); }
+.um-std .um-petit { color: var(--or); }
+.um-std__date { font-family: var(--police-titres); font-size: 30px; }
+.um-std__noms { font-family: var(--police-titres); font-style: italic; }
+.um-fp { width: 250px; aspect-ratio: 5 / 6.4; background: var(--papier); color: var(--prune); border: 10px solid var(--papier-bord); outline: 1px solid var(--papier-filet); outline-offset: -20px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; box-shadow: 0 30px 60px rgba(28, 20, 36, 0.14); }
+.um-fp__nom { font-family: var(--police-titres); font-size: 40px; line-height: 1; }
+.um-fp__et { font-family: var(--police-titres); font-style: italic; color: var(--or-fonce); }
+.um-trait { width: 50px; height: 1px; background: var(--trait-or); margin: 8px 0; }
+.um-menu { width: 190px; aspect-ratio: 3 / 5; background: var(--papier-bord); border: 1px solid var(--papier-filet); transform: rotate(4deg); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 18px; text-align: center; box-shadow: 0 20px 40px rgba(28, 20, 36, 0.12); }
+.um-menu__plats { font-family: var(--police-titres); font-size: 15px; line-height: 1.4; }
+
+.um-programme { background: var(--nuit-2); color: var(--creme); }
+.um-programme .un-h2 em, .um-fin .un-h2 em { color: var(--or); }
+.um-frise { list-style: none; margin: 0; padding: 0 0 0 28px; border-left: 1px solid rgba(233, 199, 123, 0.4); display: flex; flex-direction: column; gap: 30px; }
+.um-frise li { position: relative; display: flex; flex-direction: column; gap: 2px; }
+.um-frise__point { position: absolute; left: -34px; top: 6px; width: 11px; height: 11px; border-radius: 50%; background: var(--or); box-shadow: 0 0 10px var(--or); }
+.um-frise__heure { font-size: 11px; letter-spacing: 0.2em; color: var(--or); }
+.um-frise__nom { font-family: var(--police-titres); font-size: 28px; line-height: 1.1; }
+
+.um-salle { background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 24px; display: flex; flex-direction: column; gap: 20px; }
+.um-salle__honneur { align-self: center; padding: 8px 40px; border: 1px solid var(--or-fonce); border-radius: var(--rayon-pilule); font-size: 11px; letter-spacing: 0.18em; text-transform: uppercase; color: var(--or-fonce); }
+.um-salle__tables { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; justify-items: center; }
+.um-salle__tables span { width: 60px; height: 60px; border-radius: 50%; border: 1px solid var(--filet-fort); display: flex; align-items: center; justify-content: center; font-family: var(--police-titres); font-size: 18px; }
+.um-salle__tables .um-actif { background: var(--prune); color: var(--or); border-color: var(--or); box-shadow: 0 0 0 4px rgba(233, 199, 123, 0.25); }
+.um-salle__pied { display: flex; justify-content: space-between; gap: 12px; font-size: 13px; border-top: 1px solid var(--filet); padding-top: 14px; flex-wrap: wrap; }
+.um-or { color: var(--or-fonce); }
+.um-losanges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
+.um-losanges li { display: flex; gap: 10px; }
+.um-losanges span { color: var(--trait-or); }
+.um-modeles { background: var(--sable); }
+.um-fin { background: var(--nuit-2); color: var(--creme); position: relative; overflow: hidden; padding-top: 140px; }
+.um-fin__titre { font-size: clamp(36px, 5vw, 60px); }
+
+@media (max-width: 640px) {
+  .cv-page .un-carnet a { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+  .um-salle__tables span { width: 48px; height: 48px; }
+}

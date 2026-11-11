@@ -3595,6 +3595,17 @@ def create_app():
     # ---------------------------------------------------------------
     # Relances : invités sans réponse + lien personnel pour les relancer
     # ---------------------------------------------------------------
+    @app.post("/api/evenements/<evenement_id>/relances/courriel")
+    @sec.tenant_required
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def relancer_par_courriel(evenement_id):
+        """Relance par courriel des invités choisis (refonte, phase 5).
+        Le seul canal que Convivio envoie lui-même (décision 5)."""
+        import envoi_courriel
+        data = request.get_json(force=True, silent=True) or {}
+        ids = [x for x in (data.get("ids") or []) if isinstance(x, str)][:envoi_courriel.MAX_RELANCE]
+        return jsonify(envoi_courriel.relancer(db(), g.evenement, ids))
+
     @app.get("/api/evenements/<evenement_id>/relances")
     @sec.tenant_required
     def relances(evenement_id):
@@ -3609,7 +3620,8 @@ def create_app():
         titre = types_evenement.titre_evenement(evd)
         sortie = []
         for i in invs:
-            lien = f"{base}/e/{evenement_id}/{i.code}"
+            import envoi_courriel
+            lien = envoi_courriel.lien_invite(g.evenement, i)
             prenom = i.prenom or i.nom
             message = suivi_invites.message_relance(g.evenement.langue, prenom, titre, lien)
             sortie.append({

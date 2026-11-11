@@ -77,3 +77,28 @@ def test_l_apercu_de_l_organisateur_ne_compte_pas_une_ouverture(c):
     c.get(f"/api/rsvp/{ev['id']}/{a['code']}")
     lst = c.get(f"/api/evenements/{ev['id']}/invites", headers=h).get_json()
     assert next(i for i in lst if i["id"] == a["id"])["ouverte_nb"] == 1
+
+
+def test_relance_par_courriel_seulement_les_sans_reponse_avec_courriel(c, monkeypatch):
+    import mailer
+    partis = []
+
+    class Faux:
+        def envoyer(self, a, sujet, corps, html=None):
+            partis.append((a, sujet, corps))
+
+    monkeypatch.setattr(mailer, "get_mailer", lambda: Faux())
+    h, ev, a, b = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}/invites/{a['id']}", headers=h, json={"courriel": "mariam@exemple.ca"})
+    d = c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Okafor", "courriel": "daniel@exemple.ca"}).get_json()
+    c.post(f"/api/rsvp/{ev['id']}/{d['code']}", json={"reponse": "present"})
+    r = c.post(f"/api/evenements/{ev['id']}/relances/courriel", headers=h, json={"ids": [a["id"], b["id"], d["id"]]}).get_json()
+    # Mariam : relancée. Tonton : pas de courriel. Daniel : a déjà répondu.
+    assert r == {"envoyes": 1, "echecs": 0, "ignores": 2}
+    # (La réponse de Daniel a aussi averti l'organisateur : on ne garde que les relances.)
+    relances = [p for p in partis if "réponse est attendue" in p[1]]
+    assert [p[0] for p in relances] == ["mariam@exemple.ca"]
+    assert f"/i/{ev['id']}-{a['code']}" in relances[0][2] and "attendent votre réponse" in relances[0][2]
+    autre = c.post("/api/auth/inscription", json={"email": "intrus2@exemple.ca", "mot_de_passe": "motdepasse123"}).get_json()["jeton"]
+    assert c.post(f"/api/evenements/{ev['id']}/relances/courriel", headers={"Authorization": f"Bearer {autre}"},
+                  json={"ids": [a["id"]]}).status_code in (403, 404)

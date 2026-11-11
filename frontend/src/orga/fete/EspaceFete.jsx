@@ -15,12 +15,13 @@ import { Chargement, Erreur500, Introuvable } from "../../etats/Etats";
 import { titreFete } from "../../organisateur/sections";
 import { dateLongue } from "../dates";
 import TableauDeBord from "./TableauDeBord";
+import Invites from "./Invites";
 
 const Ctx = createContext(null);
 export const useFete = () => useContext(Ctx);
 
 // Les écrans refaits, par section. Les autres : passerelle vers le lot 6.
-const ECRANS = { "": TableauDeBord };
+const ECRANS = { "": TableauDeBord, invites: Invites };
 const ANCIENNES = { invites: "invites", "plan-de-table": "plan", messages: "messages", souvenirs: "souvenirs",
   accueil: "jour-j", reglages: "reglages", telecharger: "reglages", plus: "" };
 const ACTIF = { "": "tableau", invites: "invites", "plan-de-table": "plan", messages: "messages", fil: "fil",

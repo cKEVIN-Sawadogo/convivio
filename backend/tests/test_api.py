@@ -938,7 +938,7 @@ def test_relances(client):
     d = client.get(f"/api/evenements/{ev['id']}/relances", headers=_auth(j)).get_json()
     assert d["sans_reponse"] == 1
     assert d["invites"][0]["code"] == "R1"
-    assert f"/e/{ev['id']}/R1" in d["invites"][0]["lien_rsvp"]
+    assert f"/i/{ev['id']}-R1" in d["invites"][0]["lien_rsvp"]
 
 
 def test_plan_de_table(client):

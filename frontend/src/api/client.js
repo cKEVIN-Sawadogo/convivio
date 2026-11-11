@@ -92,6 +92,7 @@ export const api = {
   lireMoments: (id) => req("GET", `/api/evenements/${id}/moments`),
   remplacerMoments: (id, moments) => req("PUT", `/api/evenements/${id}/moments`, { moments }),
   envoyerCourriels: (id) => req("POST", `/api/evenements/${id}/envoi/courriels`),
+  relancerParCourriel: (id, ids) => req("POST", `/api/evenements/${id}/relances/courriel`, { ids }),
   // Événements
   listerEvenements: () => req("GET", "/api/evenements"),
   creerEvenement: (p) => req("POST", "/api/evenements", p),

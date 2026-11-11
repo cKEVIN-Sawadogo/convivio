@@ -16,6 +16,7 @@ Décision à prendre par Christian (promesse « relances_automatiques »).
 Fonctions pures, testées ; app.py ne fait que les appeler.
 """
 
+from urllib.parse import quote
 import datetime
 import json
 
@@ -143,7 +144,8 @@ def rendre(texte, ev, inv, base_url):
     lg = getattr(ev, "langue", "fr")
     valeurs = {
         "prenom": (inv.prenom or inv.nom or "").strip(),
-        "lien": f"{base_url}/e/{ev.id}/{inv.code}",
+        # Le lien de la refonte (/i/<jeton>) ; les anciens /e/ redirigent.
+        "lien": f"{base_url}/i/{ev.id}-{quote(inv.code, safe='')}",
         "date_limite": carte_dates.phrase(ev.date_limite_reponse, lg) if ev.date_limite_reponse else "",
         "date": carte_dates.phrase(ev.date_ceremonie, lg) if ev.date_ceremonie else "",
         "lieu": ev.lieu_reception or ev.lieu_ceremonie or "",

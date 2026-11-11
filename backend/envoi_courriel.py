@@ -34,15 +34,23 @@ TEXTES = {
            "pied": "This link is personal and reserved for you. You are receiving this email because {titre} invited you."},
 }
 
+# La relance (refonte, phase 5) : même lien, un mot plus court.
+RELANCE = {
+    "fr": {"sujet": "{titre} : votre réponse est attendue", "corps": "{titre} attendent votre réponse. Elle se donne en deux touches depuis votre carte."},
+    "en": {"sujet": "{titre}: your reply is awaited", "corps": "{titre} are waiting for your reply. It only takes two taps from your card."},
+}
+
 
 def lien_invite(ev, inv):
     from urllib.parse import quote
     return f"{config.PUBLIC_BASE_URL}/i/{ev.id}-{quote(inv.code, safe='')}"
 
 
-def message(ev, inv):
+def message(ev, inv, relance=False):
     langue = (inv.langue or ev.langue or "fr")[:2]
-    t = TEXTES.get(langue, TEXTES["en"])
+    t = dict(TEXTES.get(langue, TEXTES["en"]))
+    if relance:
+        t.update(RELANCE.get(langue, RELANCE["en"]))
     titre = titre_affiche(ev) or "Convivio"
     prenom = (inv.prenom or inv.nom or "").strip()
     lien = lien_invite(ev, inv)
@@ -75,3 +83,25 @@ def envoyer_lot(s, ev):
         envoyes += 1
     s.commit()
     return {"envoyes": envoyes, "echecs": echecs, "restants": max(0, len(attente) - envoyes - echecs)}
+
+
+MAX_RELANCE = LOT
+
+
+def relancer(s, ev, ids):
+    """Relance par courriel les invités choisis (au plus MAX_RELANCE par
+    appel) : seulement ceux qui n'ont pas répondu et ont un courriel ; les
+    autres sont comptés à part, jamais écrits en silence."""
+    voulus = set(ids or [])
+    invs = [i for i in s.scalars(select(Invite).where(Invite.evenement_id == ev.id)).all() if i.id in voulus]
+    ok = [i for i in invs if (i.courriel or "").strip() and i.rsvp_reponse not in ("present", "absent")]
+    envoyes, echecs = 0, 0
+    m = mailer.get_mailer()
+    for inv in ok[:MAX_RELANCE]:
+        sujet, corps, html = message(ev, inv, relance=True)
+        try:
+            m.envoyer(inv.courriel, sujet, corps, html=html)
+            envoyes += 1
+        except Exception:
+            echecs += 1
+    return {"envoyes": envoyes, "echecs": echecs, "ignores": len(invs) - len(ok)}

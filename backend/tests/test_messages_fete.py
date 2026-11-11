@@ -88,7 +88,7 @@ def test_chaque_invite_recoit_son_prenom_et_son_lien(client):
     assert rel["champs_vides"] == []
     d = client.get(f"/api/evenements/{eid}/messages/{rel['id']}/destinataires", headers=h).get_json()
     kwame = next(x for x in d if x["nom"].startswith("Kwame"))
-    assert "Bonjour Kwame" in kwame["texte"] and f"/e/{eid}/C1" in kwame["texte"]
+    assert "Bonjour Kwame" in kwame["texte"] and f"/i/{eid}-C1" in kwame["texte"]
     assert "1er mai 2027" in kwame["texte"] and "{" not in kwame["texte"]
     assert client.patch(f"/api/evenements/{eid}", headers=h,
                         json={"date_limite_reponse": "01/05/2027"}).status_code == 400

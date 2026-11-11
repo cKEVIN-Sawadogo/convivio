@@ -205,3 +205,7 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - « Voir la carte comme un invité » ouvre la vraie page du premier invité en aperçu (`?apercu=1`) : rien n'y est écrit, la visite ne compte pas comme une ouverture, la langue de l'organisateur ne change pas, et un bandeau le dit.
   - Les sections pas encore refaites passent par les écrans du lot 6 ; le fil et les artisans affichent « bientôt » (phases 7 et 9).
   - Mutations : 7/7 tombent. **Non vérifié** : le bandeau d'aperçu et le non-enregistrement côté navigateur n'ont pas de test automatique (vus dans Chrome seulement).
+- **2026-11-11 — Phase 5·b (Invités et réponses).** `/f/:id/invites` refait sur la logique pure du lot 6·b (filtres, recherche sans accents, état de la carte, places) : filtres à compteurs, sélection, relance, changement de groupe, noter une réponse, modifier ou retirer un invité ; sur téléphone, le tableau devient des cartes. Vu dans Chrome à trois largeurs sans erreur.
+  - **Relancer** : le courriel part tout seul (`POST /relances/courriel`, seulement les invités sans réponse qui ont un courriel, au plus un lot par appel ; les autres sont comptés à part) ; WhatsApp et SMS s'ouvrent message écrit (décision 5).
+  - Les liens d'invité des relances et des messages sont au format de la refonte (`/i/<jeton>`).
+  - Mutations : 5/5 tombent. **Non vérifié** : le geste « glisser une ligne » de la maquette mobile n'est pas fait (les mêmes actions sont dans la ligne) ; les feuilles du bas n'ont pas de test automatique.

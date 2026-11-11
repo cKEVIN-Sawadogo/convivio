@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { creerCle, imageAuthentifiee, listerCles, reprendreCle } from "../../api/client";
-import { Bouton, Carte, Champ, QR } from "../../ui";
+import { Bouton, Carte, Champ, QR, chemins } from "../../ui";
 import { Chargement } from "../../etats/Etats";
 import { ilYa } from "../../organisateur/temps";
 import { useFete } from "./EspaceFete";
@@ -51,7 +51,7 @@ export default function Accueil() {
         <h1 className="cv-titre cv-titre--1 fe-h1">{t("ac.titre")}</h1>
         <p className="cv-doux fe-resume">{t("ac.sous")}</p>
       </div>
-      <Bouton variante="contour" icone="qr" href={`/evenements/${id}/scanner`}>{t("ac.scanner")}</Bouton></div>
+      <Bouton variante="contour" icone="qr" vers={chemins.fete(id, "scan")}>{t("ac.scanner")}</Bouton></div>
       {erreur && <p role="alert" className="fe-note">{t("ac.erreur")}</p>}
       <Carte titre={t("ac.cles")}>
         {!cles.length && <p className="cv-doux">{t("ac.vide")}</p>}

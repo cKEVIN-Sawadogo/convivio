@@ -2047,8 +2047,16 @@ def create_app():
         ev = _ev_via_scanner(evenement_id)
         if not ev:
             return jsonify({"erreur": "Accès scanner invalide"}), 403
-        invs = db().scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
-        return jsonify([{"code": i.code} for i in invs])
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        # Refonte, phase 6 : l'accueil accueille par le NOM, même hors ligne, et
+        # cherche un invité dont le QR ne passe pas. Il reçoit donc le nom, la
+        # table et les places — rien d'autre : ni contact, ni réponse
+        # détaillée, ni allergie (données de santé).
+        tables = {t.id: t.nom for t in s.scalars(select(Table).where(Table.evenement_id == evenement_id)).all()}
+        return jsonify([{"code": i.code, "prenom": i.prenom or "", "nom": i.nom or "",
+                         "table": tables.get(i.table_id), "rsvp_nb": i.rsvp_nb or 0,
+                         "rsvp_reponse": i.rsvp_reponse or ""} for i in invs])
 
     @app.post("/api/scan/<evenement_id>/verifier")
     @limiter.limit(config.RATE_LIMIT_SCAN)

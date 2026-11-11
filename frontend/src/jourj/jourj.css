@@ -1,0 +1,65 @@
+/* Le jour J : l'accueil (registre A). Une colonne de téléphone, de grands
+   contrastes, des gestes larges. Couleurs : jetons seulement. */
+.jj { min-height: 100vh; background: var(--fond); color: var(--texte); }
+.jj--ciel { background: radial-gradient(120% 40% at 30% 0%, var(--nuit-ciel-haut), var(--fond) 70%); }
+.jj-colonne { max-width: 480px; margin: 0 auto; padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 16px; }
+.jj-colonne p { margin: 0; }
+.jj-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.jj-sur { font-size: 12px; letter-spacing: var(--espacement-capitales); text-transform: uppercase; color: var(--or); font-weight: 600; }
+.jj-sur--logo { display: flex; align-items: center; gap: 10px; }
+.jj-fete { font-weight: 600; }
+.jj-titre { font-family: var(--police-titres); font-weight: 400; font-size: 38px; line-height: 1.08; margin: 0; }
+.jj-titre em { display: block; font-style: italic; color: var(--or); }
+.jj-pastille { flex: none; padding: 6px 12px; border-radius: var(--rayon-pilule); border: 1px solid var(--succes); color: var(--succes); font-size: 13px; }
+.jj-pastille--hors { border-color: var(--or); color: var(--or); }
+.jj-compteur p b { font-size: 30px; font-variant-numeric: lining-nums; }
+.jj-barre { height: 6px; border-radius: var(--rayon-pilule); background: var(--filet); overflow: hidden; margin-top: 8px; }
+.jj-barre span { display: block; height: 100%; background: var(--or); transition: width .3s; }
+.jj-barre--vert span { background: var(--succes); }
+.jj-camera { position: relative; border-radius: var(--rayon-bloc); overflow: hidden; background: var(--nuit-carte); min-height: 340px; }
+.jj-lecteur { width: 100%; }
+.jj-lecteur video { width: 100% !important; display: block; }
+.jj-cadre { position: absolute; inset: 22% 16%; border: 3px solid var(--or); border-radius: 18px; pointer-events: none; }
+.jj-cadre__aide { position: absolute; left: 0; right: 0; bottom: 16px; text-align: center; font-size: 14px; }
+.jj-bas { display: flex; flex-direction: column; gap: 10px; }
+.jj-avant { padding: 16px; border-radius: var(--rayon-carte); background: var(--surface); display: flex; flex-direction: column; gap: 8px; }
+.jj-avant h2 { margin: 0; font-size: 16px; }
+.jj-avant ul { margin: 0; padding-left: 18px; display: flex; flex-direction: column; gap: 6px; }
+.jj-ligne { display: flex; justify-content: space-between; gap: 12px; }
+.jj-pret { color: var(--succes); }
+.jj-liste { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.jj-liste button {
+  width: 100%; min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 10px; text-align: start;
+  background: none; border: 0; border-bottom: 1px solid var(--filet); color: var(--texte); font: inherit; cursor: pointer; padding: 0 4px;
+}
+
+/* Les résultats : plein écran, une couleur par état, le geste suivant en bas. */
+.jj-resultat {
+  position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 14px; padding: 28px 22px; text-align: center; color: var(--texte); background: var(--fond);
+}
+.jj-resultat--ok { background: radial-gradient(80% 50% at 50% 30%, color-mix(in srgb, var(--succes) 35%, var(--fond)), var(--fond)); }
+.jj-resultat--deja { background: radial-gradient(80% 50% at 50% 30%, color-mix(in srgb, var(--attention) 40%, var(--fond)), var(--fond)); }
+.jj-resultat--refus { background: radial-gradient(80% 50% at 50% 30%, color-mix(in srgb, var(--erreur) 45%, var(--fond)), var(--fond)); }
+.jj-resultat__rond { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; border: 3px solid currentColor; }
+.jj-resultat--ok .jj-resultat__rond, .jj-resultat--ok .jj-resultat__etat { color: var(--succes); }
+.jj-resultat--deja .jj-resultat__rond, .jj-resultat--deja .jj-resultat__etat { color: var(--attention); }
+.jj-resultat--refus .jj-resultat__rond, .jj-resultat--refus .jj-resultat__etat { color: var(--erreur-message); }
+.jj-resultat p { margin: 0; max-width: 420px; }
+.jj-resultat__etat { font-size: 18px; font-weight: 600; }
+.jj-resultat__nom { font-family: var(--police-titres); font-size: 40px; line-height: 1.1; }
+.jj-note { padding: 12px 14px; border-radius: var(--rayon-carte); background: var(--surface); font-size: 14px; }
+.jj-chiffres { display: flex; gap: 10px; margin: 0; width: 100%; max-width: 420px; }
+.jj-chiffres div { flex: 1; display: flex; flex-direction: column-reverse; align-items: center; padding: 12px; border: 1px solid var(--filet-fort); border-radius: var(--rayon-carte); }
+.jj-chiffres dd { margin: 0; font-family: var(--police-titres); font-size: 32px; font-variant-numeric: lining-nums; }
+.jj-chiffres dt { font-size: 13px; color: var(--texte-doux); }
+.jj-resultat__gestes { display: flex; gap: 10px; width: 100%; max-width: 420px; margin-top: 18px; }
+.jj-resultat__gestes > * { flex: 1; }
+.jj-bouton--ok { background: var(--succes-bouton); color: var(--blanc); }
+.jj-bouton--deja { background: var(--attention); color: var(--fond); }
+.jj-nombres { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+.jj-nombres button {
+  min-width: 64px; min-height: 64px; border-radius: var(--rayon-carte); border: 1px solid var(--filet-fort); background: var(--surface);
+  color: var(--texte); font: inherit; font-size: 24px; cursor: pointer;
+}
+.jj-nombres .jj-nombre--max { background: var(--succes-bouton); color: var(--blanc); border-color: transparent; }

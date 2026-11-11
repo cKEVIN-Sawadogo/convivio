@@ -20,6 +20,8 @@ const ResetPassword = lazy(importeurs.ResetPassword);
 const Creation = lazy(importeurs.Creation);
 const EspaceInvite = lazy(importeurs.EspaceInvite);
 const FeteRefonte = lazy(importeurs.FeteRefonte);
+const Rejoindre = lazy(importeurs.Rejoindre);
+const ScanOrganisateur = lazy(importeurs.ScanOrganisateur);
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
@@ -116,7 +118,8 @@ export default function App() {
         {/* « À ton tour » : le cadeau d'un couple à un proche. */}
         <Route path="/a-ton-tour/:jeton" element={<ATonTour />} />
         {/* Le trousseau : l'agent arrive ici en scannant le QR tendu. */}
-        <Route path="/cle/:id" element={<ClePorte />} />
+        {/* Les codes déjà montrés mènent toujours à /cle/:id ; l'écran est celui de la refonte (phase 6). */}
+        <Route path="/cle/:id" element={<Rejoindre />} />
         <Route
           path="/evenements/:id/scanner"
           element={
@@ -158,6 +161,7 @@ export default function App() {
         <Route path="/evenements/:id/creer" element={<VersCreation />} />
         <Route path="/evenements/:id/creer/:etape" element={<VersCreation />} />
         {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
+        <Route path="/f/:id/scan" element={<Protected><ScanOrganisateur /></Protected>} />
         <Route path="/f/:id" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />

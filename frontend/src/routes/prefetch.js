@@ -25,6 +25,9 @@ export const importeurs = {
   EspaceInvite: () => import("../invite/EspaceInvite"),
   // L'espace de la fête de la refonte (ADR-007 phase 5).
   FeteRefonte: () => import("../orga/fete/EspaceFete"),
+  // Le jour J de la refonte (ADR-007 phase 6).
+  Rejoindre: () => import("../jourj/Rejoindre"),
+  ScanOrganisateur: () => import("../jourj/ScanOrganisateur"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
   EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),
@@ -84,7 +87,9 @@ const ROUTES = [
   [/^\/rsvp\//, "Rsvp"],
   [/^\/galerie\//, "Galerie"],
   [/^\/i\//, "EspaceInvite"],
+  [/^\/f\/[^/]+\/scan/, "ScanOrganisateur"],
   [/^\/f\//, "FeteRefonte"],
+  [/^\/cle\//, "Rejoindre"],
   [/^\/e\//, "EventPublic"],
   [/^\/demo/, "Demo"],
   [/^\/scan\//, "ScannerAcces"],

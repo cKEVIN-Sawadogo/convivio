@@ -1695,6 +1695,21 @@ def test_trousseau_cle_se_lie_a_un_appareil(client):
     assert r.status_code == 403
 
 
+def test_la_liste_de_la_porte_donne_le_nom_et_la_table_mais_aucun_contact(client):
+    """Refonte, phase 6 : l'accueil accueille par le nom, même hors ligne."""
+    j = _inscrire(client, "porte-noms@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={"date_ceremonie": _dans_j(0)}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
+                json={"nom": "Koné", "prenom": "Mariam", "code": "PN1", "telephone": "+15145550101",
+                      "courriel": "mariam@exemple.ca"})
+    cle = _cle_tendue(client, j, ev["id"])
+    token = client.post(f"/api/cle/{ev['id']}/reclamer",
+                        json={"invitation": cle["invitation"], "empreinte": "tel-pn"}).get_json()["token"]
+    d = client.get(f"/api/scan/{ev['id']}/codes", headers={"X-Scanner-Token": token}).get_json()
+    assert d[0]["code"] == "PN1" and d[0]["prenom"] == "Mariam" and d[0]["nom"] == "Koné"
+    assert set(d[0]) == {"code", "prenom", "nom", "table", "rsvp_nb", "rsvp_reponse"}
+
+
 def test_trousseau_reprise_immediate_et_silencieuse(client):
     """Reprendre UNE clé n'oblige personne à changer de code."""
     j = _inscrire(client, "trousseau-reprise@test.com")

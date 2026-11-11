@@ -36,5 +36,12 @@ export const apiFil = {
   invites: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/invites`),
   invite: (jeton, pid) => appel("GET", `/api/fil/${enc(jeton)}/invites/${enc(pid)}`),
   quitter: (jeton) => appel("POST", `/api/fil/${enc(jeton)}/quitter`),
+  souvenirs: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/souvenirs`),
+  deposer: (jeton, photos) => {
+    const f = new FormData();
+    for (const p of photos || []) f.append("photos", p);
+    return appel("POST", `/api/fil/${enc(jeton)}/souvenirs`, f);
+  },
+  souvenirPhoto: (jeton, mid) => `${API_BASE}/api/fil/${enc(jeton)}/souvenirs/photo/${enc(mid)}`,
   photo: (jeton, mid) => `${API_BASE}/api/fil/${enc(jeton)}/photo/${enc(mid)}`,
 };

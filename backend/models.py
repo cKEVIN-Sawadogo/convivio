@@ -577,6 +577,8 @@ class Media(Base):
     # Refonte, phase 7·a : la publication du fil qui porte cette photo. Une
     # photo du fil a `statut = "fil"` : la galerie publique ne la voit pas.
     publication_id: Mapped[str] = mapped_column(String(32), nullable=True)
+    # Phase 8 : l'invité qui a déposé la photo par son lien (souvenirs.py).
+    invite_id: Mapped[str] = mapped_column(String(32), nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now, index=True)
 
     def to_dict(self):

@@ -18,6 +18,7 @@ import invite from "./invite.js";
 import suivi from "./suivi.js";
 import jourj from "./jourj.js";
 import fil from "./fil.js";
+import souvenirs from "./souvenirs.js";
 import orga from "./orga.js";
 import univers from "./univers.js";
 import modeles from "./modeles.js";
@@ -28,7 +29,7 @@ import lefil from "./lefil.js";
 import comment from "./comment.js";
 import tarifs from "./tarifs.js";
 
-export const MODULES = { fil, jourj, suivi, invite, creation, orga, univers, modeles, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
+export const MODULES = { souvenirs, fil, jourj, suivi, invite, creation, orga, univers, modeles, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

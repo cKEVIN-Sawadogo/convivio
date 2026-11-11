@@ -2606,6 +2606,106 @@ def create_app():
         import fil as _fil
         return jsonify(_fil.mur(db(), g.evenement))
 
+    # Les souvenirs (refonte, phase 8 ; souvenirs.py). Jamais publics.
+    def _servir_souvenir(chemin):
+        try:
+            donnees = storage.get_storage().read(chemin)
+        except Exception:
+            donnees = None
+        if donnees is None:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        r = send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+        r.headers["Cache-Control"] = "private, max-age=3600"
+        return r
+
+    @app.get("/api/fil/<jeton>/souvenirs")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def souvenirs_invite(jeton):
+        import souvenirs as _souv
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Souvenirs introuvables"}), 404
+        return jsonify(_souv.lister(db(), ev, inv=inv))
+
+    @app.post("/api/fil/<jeton>/souvenirs")
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    def souvenirs_deposer(jeton):
+        import fil as _fil
+        import souvenirs as _souv
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Souvenirs introuvables"}), 404
+        try:
+            p = _fil.profil(s, ev, inv)
+            ms = _souv.deposer(s, ev, inv, p.nom_affiche, request.files.getlist("photos"), storage.get_storage(),
+                               lambda f: images_sures.ouvrir(f.stream))
+        except _souv.SouvenirErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify({"deposees": len(ms), "attente": any(m.statut == "attente" for m in ms)}), 201
+
+    @app.get("/api/fil/<jeton>/souvenirs/photo/<media_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def souvenir_photo(jeton, media_id):
+        import souvenirs as _souv
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        m, chemin = _souv.media_visible(s, ev, media_id, inv=inv) if inv else (None, None)
+        if not m:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        return _servir_souvenir(chemin)
+
+    @app.get("/api/evenements/<evenement_id>/souvenirs")
+    @sec.tenant_required
+    def souvenirs_hotes(evenement_id):
+        import souvenirs as _souv
+        return jsonify(_souv.lister(db(), g.evenement, hotes=True))
+
+    @app.get("/api/evenements/<evenement_id>/souvenirs/photo/<media_id>")
+    @sec.tenant_required
+    def souvenir_photo_hotes(evenement_id, media_id):
+        import souvenirs as _souv
+        m, chemin = _souv.media_visible(db(), g.evenement, media_id, hotes=True)
+        if not m:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        return _servir_souvenir(chemin)
+
+    @app.post("/api/evenements/<evenement_id>/souvenirs/<media_id>/decision")
+    @sec.tenant_required
+    def souvenir_decider(evenement_id, media_id):
+        import souvenirs as _souv
+        s = db()
+        try:
+            _souv.decider(s, g.evenement, media_id, (request.get_json(force=True, silent=True) or {}).get("decision"))
+        except _souv.SouvenirErreur as e:
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_souv.lister(s, g.evenement, hotes=True))
+
+    @app.get("/api/evenements/<evenement_id>/souvenirs.zip")
+    @sec.tenant_required
+    def souvenirs_zip(evenement_id):
+        """« Tout télécharger » : les photos publiées, en un fichier."""
+        import zipfile
+        import souvenirs as _souv
+        s = db()
+        d = _souv.lister(s, g.evenement, hotes=True)
+        buf = _io.BytesIO()
+        with zipfile.ZipFile(buf, "w", zipfile.ZIP_STORED) as z:
+            for k, p in enumerate(x for x in d["photos"] if x["statut"] in ("publie", "fil")):
+                m, chemin = _souv.media_visible(s, g.evenement, p["id"], hotes=True)
+                try:
+                    donnees = storage.get_storage().read(chemin) if m else None
+                except Exception:
+                    donnees = None
+                if donnees:
+                    z.writestr(f"souvenir-{k + 1:04d}.jpg", donnees)
+        buf.seek(0)
+        return send_file(buf, mimetype="application/zip", as_attachment=True,
+                         download_name=f"souvenirs_{evenement_id}.zip")
+
     @app.get("/api/evenements/<evenement_id>/fil/photo/<media_id>")
     @sec.tenant_required
     def fil_photo_hotes(evenement_id, media_id):

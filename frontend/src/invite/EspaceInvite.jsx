@@ -24,12 +24,13 @@ import Cagnotte from "./Cagnotte";
 import { FilInvite, Publier } from "../fil/Fil";
 import Salons from "../fil/Salons";
 import { Moi, QuiVient } from "../fil/Profil";
+import Souvenirs from "../fil/Souvenirs";
 
 const Ctx = createContext(null);
 export const useInvite = () => useContext(Ctx);
 
 const SECTIONS = { "": Invitation, reponse: Reponse, absent: Absent, entree: CarteEntree, programme: Programme, cagnotte: Cagnotte,
-  fil: FilInvite, publier: Publier, salons: Salons, invites: QuiVient, moi: Moi };
+  fil: FilInvite, publier: Publier, salons: Salons, invites: QuiVient, moi: Moi, souvenirs: Souvenirs };
 // Les onglets dont l'écran existe (refonte, phase 7, par étapes). La démo et
 // l'aperçu de l'organisateur n'ont pas de fil : il n'y a rien à y montrer.
 const ONGLETS_FAITS = ["carte", "fil", "discussion", "invites", "moi"];

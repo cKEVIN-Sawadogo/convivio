@@ -98,6 +98,8 @@ export const api = {
   filDecider: (id, pid, decision, confiance = false) => req("POST", `/api/evenements/${id}/fil/publications/${pid}/decision`, { decision, confiance }),
   filAnnoncer: (id, texte) => req("POST", `/api/evenements/${id}/fil/annonces`, { texte }),
   filMur: (id) => req("GET", `/api/evenements/${id}/fil/mur`),
+  souvenirs: (id) => req("GET", `/api/evenements/${id}/souvenirs`),
+  souvenirDecider: (id, mid, decision) => req("POST", `/api/evenements/${id}/souvenirs/${mid}/decision`, { decision }),
   salons: (id) => req("GET", `/api/evenements/${id}/salons`),
   salon: (id, cle) => req("GET", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`),
   salonEcrire: (id, cle, texte) => req("POST", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`, { texte }),

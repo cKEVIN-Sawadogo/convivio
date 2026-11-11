@@ -1,0 +1,65 @@
+// L'ESPACE DE LA FÊTE (refonte, phase 5) : /f/:id[/:section].
+//
+// La barre latérale de la maquette (ui/MisesEnPage.jsx, SECTIONS_ORGA) et,
+// au centre, l'écran de la section. La fête est chargée une fois et partagée
+// (useFete). Les sections que la phase 5 n'a pas encore refaites passent
+// par les écrans du lot 6 (/evenements/:id/...) : aucun geste ne se perd en
+// route ; le fil et les artisans arrivent aux phases 7 et 9.
+import "./fete.css";
+import { createContext, useCallback, useContext, useEffect, useState } from "react";
+import { Navigate, useParams } from "react-router-dom";
+import { useT } from "../../i18n";
+import { api } from "../../api/client";
+import { EspaceOrganisateur, jetonInvite } from "../../ui";
+import { Chargement, Erreur500, Introuvable } from "../../etats/Etats";
+import { titreFete } from "../../organisateur/sections";
+import { dateLongue } from "../dates";
+import TableauDeBord from "./TableauDeBord";
+
+const Ctx = createContext(null);
+export const useFete = () => useContext(Ctx);
+
+// Les écrans refaits, par section. Les autres : passerelle vers le lot 6.
+const ECRANS = { "": TableauDeBord };
+const ANCIENNES = { invites: "invites", "plan-de-table": "plan", messages: "messages", souvenirs: "souvenirs",
+  accueil: "jour-j", reglages: "reglages", telecharger: "reglages", plus: "" };
+const ACTIF = { "": "tableau", invites: "invites", "plan-de-table": "plan", messages: "messages", fil: "fil",
+  artisans: "artisans", souvenirs: "souvenirs", accueil: "accueil", reglages: "reglages", telecharger: "reglages", plus: "plus" };
+
+export function sousTitreFete(ev, langue) {
+  const d = dateLongue(ev.date_ceremonie, langue, { weekday: "short", day: "numeric", month: "long", year: "numeric" });
+  return [d ? d.charAt(0).toUpperCase() + d.slice(1) : "", ev.ville].filter(Boolean).join(" · ");
+}
+
+export default function EspaceFete() {
+  const { id, section = "" } = useParams();
+  const { t, langue } = useT();
+  const [ev, setEv] = useState(null);
+  const [resume, setResume] = useState(null);
+  const [erreur, setErreur] = useState(null);
+
+  const recharger = useCallback(() => Promise.all([api.voirEvenement(id), api.tableauDeBord(id)])
+    .then(([e, r]) => { setEv(e); setResume(r); }), [id]);
+  useEffect(() => { recharger().catch((x) => setErreur(x?.statut === 404 || x?.statut === 403 ? 404 : 500)); }, [recharger]);
+
+  if (erreur === 404) return <Introuvable />;
+  if (erreur) return <Erreur500 onReessayer={() => window.location.reload()} />;
+  if (!(section in ACTIF)) return <Introuvable />;
+  const Ecran = ECRANS[section];
+  if (!Ecran && section in ANCIENNES) {
+    const vieux = ANCIENNES[section];
+    return <Navigate to={vieux ? `/evenements/${id}/${vieux}` : `/evenements/${id}`} replace />;
+  }
+
+  const fete = ev && {
+    id, titre: titreFete(ev), sousTitre: sousTitreFete(ev, langue),
+    jetonApercu: resume?.apercu_code ? `${jetonInvite(id, resume.apercu_code)}?apercu=1` : null,
+  };
+  return (
+    <Ctx.Provider value={{ id, ev, resume, recharger }}>
+      <EspaceOrganisateur fete={fete} actif={ACTIF[section]} compteurs={{ invites: resume?.reponses?.total || 0 }}>
+        {!ev ? <Chargement quoi="" blocs={3} /> : Ecran ? <Ecran /> : <p className="fe-bientot">{t("fe.bientot")}</p>}
+      </EspaceOrganisateur>
+    </Ctx.Provider>
+  );
+}

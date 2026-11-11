@@ -47,6 +47,7 @@ export function creerSourceDemo(paquet, { decompte, qrUrl }) {
 
   return {
     demo: true,
+    apercu: false,
     info,
     repondre: async (_id, _code, corps) => {
       if (corps.allergies && !corps.allergies_accord) {

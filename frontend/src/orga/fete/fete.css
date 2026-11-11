@@ -1,0 +1,42 @@
+/* L'espace de la fête (refonte, phase 5). Couleurs : jetons seulement. */
+.fe { display: flex; flex-direction: column; gap: 24px; max-width: 1120px; }
+.fe-tete { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.fe-tete p { margin: 0 0 4px; }
+.fe-h1 { margin: 0; }
+.fe-h1 em { font-style: italic; color: var(--accent-texte); }
+.fe-note { margin: 0; padding: 14px 18px; border-radius: var(--rayon-carte); background: var(--surface-douce); }
+.fe-bientot { margin: 0; }
+
+.fe-comptes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 18px 0; }
+.fe-compte { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fe-compte__n { font-family: var(--police-titres); font-size: clamp(36px, 5vw, 52px); line-height: 1; }
+
+.fe-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr)); gap: 24px; align-items: start; }
+.fe-taches li { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 14px 0; }
+.fe-taches li > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.fe-taches a, .fe-lien { color: var(--lien); min-height: var(--zone-tactile); display: inline-flex; align-items: center; flex: none; }
+.fe-tache__titre { font-size: 16px; }
+.fe-direct li { display: flex; gap: 12px; padding: 10px 0; align-items: flex-start; }
+.fe .fe-direct > li { justify-content: flex-start; align-items: flex-start; }
+.fe-direct__texte { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; flex: 1; text-align: start; }
+.fe-mot { font-style: italic; color: var(--texte-doux); overflow-wrap: anywhere; }
+
+.fe-traiteur {
+  display: flex; align-items: center; gap: 24px 40px; flex-wrap: wrap; padding: 28px;
+  border-radius: var(--rayon-bloc); background: var(--prune); color: var(--texte);
+}
+.fe-traiteur p { margin: 4px 0 0; }
+.fe-traiteur__titre { font-family: var(--police-titres); font-weight: 400; font-size: 28px; margin: 0; }
+.fe-traiteur__chiffres { display: flex; gap: 28px; flex-wrap: wrap; margin: 0; flex: 1; }
+.fe-traiteur__chiffres > div { display: flex; flex-direction: column-reverse; }
+.fe-traiteur__chiffres dt { font-size: 13px; color: var(--texte-doux); }
+.fe-traiteur__chiffres dd { margin: 0; font-family: var(--police-titres); font-size: 34px; }
+.fe-traiteur__allergies dt, .fe-traiteur__allergies dd { color: var(--or); }
+
+@media (max-width: 640px) {
+  .fe-comptes { grid-template-columns: 1fr; }
+  .fe-traiteur { padding: 20px; }
+}
+
+/* Les chiffres « alignés » : la police de titre dessine sinon des chiffres bas de casse. */
+.fe-h1, .fe-compte__n, .fe-traiteur__chiffres dd { font-variant-numeric: lining-nums; }

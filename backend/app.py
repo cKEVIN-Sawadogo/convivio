@@ -2194,8 +2194,12 @@ def create_app():
         import messages_fete
         jour = fuseaux.aujourdhui(g.evenement.fuseau)
         du_jour = messages_fete.du_jour(_messages_vus(s, g.evenement)[0], jour)
-        return jsonify(tableau_bord.resume(g.evenement, invs, nb_tables, cles, aujourdhui=jour,
-                                           messages_du_jour=du_jour))
+        resume = tableau_bord.resume(g.evenement, invs, nb_tables, cles, aujourdhui=jour,
+                                     messages_du_jour=du_jour)
+        # « Voir la carte comme un invité » : le premier invité de la liste.
+        premier = min(invs, key=lambda i: (i.nom or "", i.prenom or ""), default=None)
+        resume["apercu_code"] = premier.code if premier else None
+        return jsonify(resume)
 
     @app.get("/api/evenements/<evenement_id>/export-invites.csv")
     @sec.tenant_required
@@ -2223,6 +2227,32 @@ def create_app():
         sortie = buf.getvalue()
         return Response(sortie, mimetype="text/csv", headers={
             "Content-Disposition": f'attachment; filename="invites_{evenement_id}.csv"'})
+
+    @app.get("/api/evenements/<evenement_id>/export-traiteur.csv")
+    @sec.tenant_required
+    def export_traiteur_csv(evenement_id):
+        """La liste du traiteur (refonte, phase 5) : une ligne par PERSONNE
+        qui vient, son menu, et les allergies du foyer — seulement celles
+        données avec l'accord de l'invité (reponse_invite.py)."""
+        import csv as _csv
+        from flask import Response
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id,
+                                              Invite.rsvp_reponse == "present")).all()
+        buf = _io.StringIO()
+        w = _csv.writer(buf)
+        w.writerow(["Foyer", "Personne", "Menu", "Allergies ou régime (avec accord)", "Table"])
+        tables = {t.id: t.nom for t in s.scalars(select(Table).where(Table.evenement_id == evenement_id)).all()}
+        for i in sorted(invs, key=lambda x: (x.nom or "", x.prenom or "")):
+            extra = json.loads(i.rsvp_extra or "{}")
+            menus = extra.get("_menus") if isinstance(extra.get("_menus"), list) else []
+            noms = [f"{i.prenom} {i.nom}".strip()] + json.loads(i.accompagnants or "[]")
+            for k in range(1 + (i.rsvp_nb or 0)):
+                w.writerow([f"{i.prenom} {i.nom}".strip(), noms[k] if k < len(noms) else f"+{k}",
+                            menus[k] if k < len(menus) else "", (i.allergies or "") if k == 0 else "",
+                            tables.get(i.table_id, "")])
+        return Response(buf.getvalue(), mimetype="text/csv", headers={
+            "Content-Disposition": f'attachment; filename="traiteur_{evenement_id}.csv"'})
 
     @app.get("/api/evenements/<evenement_id>/rapport.pdf")
     @sec.tenant_required
@@ -3134,7 +3164,9 @@ def create_app():
         # n'est appelé que par la page une fois chargée : l'aperçu qu'un réseau
         # social fabrique en lisant le HTML ne passe pas ici.
         import suivi_invites
-        if suivi_invites.noter_ouverture(inv):
+        # `?apercu=1` : l'organisateur regarde la carte « comme un invité » ;
+        # ce n'est pas une ouverture de l'invité (refonte, phase 5).
+        if not request.args.get("apercu") and suivi_invites.noter_ouverture(inv):
             s.commit()
         # Pass vivant (E8) : la même URL, un contenu qui change de phase.
         import pass_vivant

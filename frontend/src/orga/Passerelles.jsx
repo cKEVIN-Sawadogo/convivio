@@ -9,11 +9,6 @@ import { Navigate, useParams } from "react-router-dom";
 import { chemins, jetonInvite } from "../ui/chemins";
 import { Introuvable } from "../etats/Etats";
 
-export function VersEspaceFete() {
-  const { id, section } = useParams();
-  return <Navigate to={section ? `/evenements/${id}/${section}` : `/evenements/${id}`} replace />;
-}
-
 // Les liens d'invitation déjà envoyés (/e/:id/:code, lot 6 et avant) mènent
 // à l'espace de l'invité de la refonte (phase 4) : un lien envoyé ne meurt pas.
 export function VersNouvelleInvite() {

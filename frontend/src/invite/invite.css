@@ -162,3 +162,7 @@ legend.iv-sur + * { clear: left; }
 .iv-demo__texte { flex: 1 1 220px; min-width: 0; }
 .iv-demo__texte p { margin: 0; }
 .iv-demo__titre { font-family: var(--police-titres); font-size: 18px; color: var(--or-clair); }
+
+/* L'aperçu de l'organisateur : dit, en tête, que rien n'est enregistré. */
+.iv-apercu { margin: 0; padding: 10px 14px; border: 1px solid var(--or); border-radius: var(--rayon-carte); font-size: 14px; }
+.iv-billet__chiffres dd, .iv-titre, .iv-noms { font-variant-numeric: lining-nums; }

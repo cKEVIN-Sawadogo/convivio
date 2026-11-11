@@ -22,7 +22,8 @@ const enc = encodeURIComponent;
 
 export const SOURCE_API = {
   demo: false,
-  info: (id, code) => appel("GET", `/api/rsvp/${enc(id)}/${enc(code)}`),
+  apercu: false,
+  info: (id, code, { apercu } = {}) => appel("GET", `/api/rsvp/${enc(id)}/${enc(code)}${apercu ? "?apercu=1" : ""}`),
   repondre: (id, code, corps) => appel("POST", `/api/rsvp/${enc(id)}/${enc(code)}`, corps),
   benir: (id, code, texte) => appel("POST", `/api/rsvp/${enc(id)}/${enc(code)}/benediction`, { texte }),
   qrUrl: (id, code) => `${API_BASE}/api/rsvp/${enc(id)}/${enc(code)}/qr.png`,

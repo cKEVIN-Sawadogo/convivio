@@ -331,6 +331,20 @@ export function listerTypes() {
   return req("GET", "/api/types");
 }
 
+// Un fichier de l'espace de la fête (CSV, PDF), téléchargé avec le jeton :
+// un simple lien ne porterait pas l'en-tête d'authentification.
+export async function telechargerFichier(chemin, nom) {
+  const headers = {};
+  if (_token) headers["Authorization"] = `Bearer ${_token}`;
+  const res = await fetch(`${BASE}${chemin}`, { headers });
+  if (!res.ok) throw new Error("Téléchargement impossible");
+  const url = URL.createObjectURL(await res.blob());
+  const a = document.createElement("a");
+  a.href = url; a.download = nom;
+  document.body.appendChild(a); a.click(); a.remove();
+  URL.revokeObjectURL(url);
+}
+
 // --- Export CSV (téléchargement authentifié) ---
 export async function exporterInvitesCsv(eventId) {
   const headers = {};

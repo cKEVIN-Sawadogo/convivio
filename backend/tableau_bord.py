@@ -83,11 +83,24 @@ def _traiteur(questions, presents):
     le dit (« réponses »), pour que le traiteur ne prenne pas 142 réponses
     pour 142 assiettes.
     """
+    import reponse_invite
+    menu = reponse_invite.question_menu([q for q in questions if isinstance(q, dict)])
     resultat = []
     for q in questions:
         if not isinstance(q, dict) or not q.get("id") or not (q.get("label") or "").strip():
             continue
         reponses = [(_json(i.rsvp_extra, {}).get(q["id"]) or "").strip() for i in presents]
+        # Refonte, phase 4 : la question « menu » se répond PAR PERSONNE
+        # (reponse_invite.py, `_menus`). Pour elle on compte donc des
+        # assiettes ; une réponse d'avant la refonte compte pour une.
+        if menu is not None and q.get("id") == menu.get("id"):
+            reponses = []
+            for i in presents:
+                menus = _json(i.rsvp_extra, {}).get("_menus")
+                if isinstance(menus, list) and any(menus):
+                    reponses += [str(m).strip() for m in menus]
+                else:
+                    reponses.append((_json(i.rsvp_extra, {}).get(q["id"]) or "").strip())
         if q.get("type") == "choix":
             options = [o for o in (q.get("options") or []) if isinstance(o, str) and o.strip()]
             comptes = [{"option": o, "n": sum(1 for r in reponses if r == o)} for o in options]
@@ -157,5 +170,8 @@ def resume(ev, invites, nb_tables=0, cles_porte_actives=0, aujourdhui=None, mess
         "a_faire": a_faire,
         "en_direct": en_direct,
         "traiteur": _traiteur(_json(ev.questions_rsvp, []), presents),
+        # Les allergies déclarées AVEC accord (seules gardées) : le traiteur
+        # doit savoir combien de foyers en signalent.
+        "allergies": sum(1 for i in presents if (getattr(i, "allergies", "") or "").strip()),
         "donnees_purgees": bool(ev.purge_invites_le),
     }

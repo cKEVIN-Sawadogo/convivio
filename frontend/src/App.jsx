@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { VersEspaceFete, VersNouvelleInvite } from "./orga/Passerelles";
+import { VersNouvelleInvite } from "./orga/Passerelles";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 // Les écrans d'état sont déjà dans le paquet principal (ErrorBoundary) : la
@@ -19,6 +19,7 @@ const ForgotPassword = lazy(importeurs.ForgotPassword);
 const ResetPassword = lazy(importeurs.ResetPassword);
 const Creation = lazy(importeurs.Creation);
 const EspaceInvite = lazy(importeurs.EspaceInvite);
+const FeteRefonte = lazy(importeurs.FeteRefonte);
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
@@ -157,8 +158,8 @@ export default function App() {
         <Route path="/evenements/:id/creer" element={<VersCreation />} />
         <Route path="/evenements/:id/creer/:etape" element={<VersCreation />} />
         {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
-        <Route path="/f/:id" element={<Protected><VersEspaceFete /></Protected>} />
-        <Route path="/f/:id/:section" element={<Protected><VersEspaceFete /></Protected>} />
+        <Route path="/f/:id" element={<Protected><FeteRefonte /></Protected>} />
+        <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />
         <Route path="/i/:jeton/:section" element={<EspaceInvite />} />
         <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />

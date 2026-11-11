@@ -10,7 +10,7 @@
 // les langues de la carte.
 import "./invite.css";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
-import { useParams } from "react-router-dom";
+import { useParams, useSearchParams } from "react-router-dom";
 import { useT } from "../i18n";
 import { EspaceInvite as Mise, chemins, lireJeton } from "../ui";
 import { Chargement, Introuvable } from "../etats/Etats";
@@ -28,7 +28,7 @@ export const useInvite = () => useContext(Ctx);
 const SECTIONS = { "": Invitation, reponse: Reponse, absent: Absent, entree: CarteEntree, programme: Programme, cagnotte: Cagnotte };
 
 export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
-  const { setLangue, langue } = useT();
+  const { t, setLangue, langue } = useT();
   const j = demo ? { evenementId: demo.id, code: demo.code } : lireJeton(jeton);
   const [donnees, setDonnees] = useState(null);
   const [erreur, setErreur] = useState(false);
@@ -39,7 +39,9 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
     recharger().then((d) => {
       // La langue : celle de l'invité, sinon la première de la carte.
       const voulue = d.invite?.langue || (d.evenement?.langues || [])[0];
-      if (voulue && voulue !== langue && !sessionStorage.getItem("convivio.langue-choisie")) setLangue(voulue);
+      // En aperçu, l'organisateur garde SA langue : changer celle de tout le
+      // site sous ses pieds le suivrait jusque dans son espace.
+      if (voulue && voulue !== langue && !source.apercu && !sessionStorage.getItem("convivio.langue-choisie")) setLangue(voulue);
     }).catch(() => setErreur(true));
   }, [jeton]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -47,18 +49,33 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
   const Ecran = SECTIONS[section];
   if (!Ecran) return <Introuvable />;
   // Les adresses entre écrans : /i/<jeton>/<section>, ou /demo/<section> pour la démonstration.
-  const vers = (sec = "") => (demo ? `/demo${sec ? `/${sec}` : ""}` : chemins.invite(jeton, sec));
+  const vers = (sec = "") => (demo ? `/demo${sec ? `/${sec}` : ""}` : `${chemins.invite(jeton, sec)}${source.apercu ? "?apercu=1" : ""}`);
   const valeur = { ...j, jeton: demo ? "demo" : jeton, source, donnees, recharger, demo: Boolean(demo), vers };
   return (
     <Ctx.Provider value={valeur}>
       <Mise jeton={valeur.jeton} actif="carte" onglets={false} langue={langue}>
+        {source.apercu && <p className="iv-apercu" role="status">{t("tb.apercu")}</p>}
         {donnees ? <Ecran /> : <Chargement quoi="" blocs={2} />}
       </Mise>
     </Ctx.Provider>
   );
 }
 
+// « Voir la carte comme un invité » (?apercu=1) : l'organisateur lit la
+// vraie page, mais rien de ce qu'il y fait n'est écrit, et son passage ne
+// compte pas comme une ouverture de l'invité (backend, rsvp_info).
+export const SOURCE_APERCU = {
+  ...SOURCE_API,
+  apercu: true,
+  info: (id, code) => SOURCE_API.info(id, code, { apercu: true }),
+  repondre: async () => ({ ok: true }),
+  benir: async () => ({ ok: true }),
+  contribuer: async () => ({ demo: true }),
+};
+
 export default function EspaceInvite() {
   const { jeton, section } = useParams();
-  return <EspaceInviteAvec jeton={jeton} section={section || ""} source={SOURCE_API} />;
+  const [q] = useSearchParams();
+  const apercu = q.get("apercu") === "1";
+  return <EspaceInviteAvec jeton={jeton} section={section || ""} source={apercu ? SOURCE_APERCU : SOURCE_API} />;
 }

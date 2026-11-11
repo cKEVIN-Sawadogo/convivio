@@ -580,6 +580,7 @@ export const apiMessages = {
   envoi: (id, mid, invite_id, canal) =>
     req("POST", `/api/evenements/${id}/messages/${mid}/envoi`, { invite_id, canal }).catch(() => null),
   apercu: (id, texte, cible) => req("POST", `/api/evenements/${id}/messages/apercu`, { texte, cible }),
+  courriels: (id, mid) => req("POST", `/api/evenements/${id}/messages/${mid}/courriels`),
 };
 
 // --- Relances (invités sans réponse) ---

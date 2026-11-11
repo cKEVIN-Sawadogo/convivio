@@ -3784,6 +3784,8 @@ def create_app():
         return jsonify([{
             "invite_id": i.id, "nom": " ".join(p for p in (i.prenom, i.nom) if p),
             "telephone": i.telephone or "",
+            # Refonte, phase 5 : la page compte ce que le courriel peut joindre.
+            "courriel": bool((i.courriel or "").strip()),
             "texte": messages_fete.rendre(m.texte, g.evenement, i, base),
             "envoye_par": envoyes[i.id].canal if i.id in envoyes else "",
         } for i in messages_fete.destinataires(invs, messages_fete.charger_cible(m.cible, m.cle))])
@@ -3815,6 +3817,49 @@ def create_app():
             suivi_invites.noter_envoi(inv, canal)
         s.commit()
         return jsonify({"ok": True})
+
+    @app.post("/api/evenements/<evenement_id>/messages/<message_id>/courriels")
+    @sec.tenant_required
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def courriels_message(evenement_id, message_id):
+        """Envoie CE message par courriel (refonte, phase 5 ; décision 5) aux
+        destinataires qui ont un courriel et ne l'ont pas encore reçu, par
+        lots de envoi_courriel.LOT. Chaque envoi réussi est noté comme un
+        geste WhatsApp ou SMS ; un échec ne l'est pas et sera retenté."""
+        import envoi_courriel
+        import mailer
+        import messages_fete
+        import suivi_invites
+        from datetime import datetime, timezone
+        from html import escape as _html_echap
+        from models import EnvoiMessage
+        s = db()
+        m = _message_ou_404(s, evenement_id, message_id)
+        if not m:
+            return jsonify({"erreur": "Message introuvable"}), 404
+        if not (m.texte or "").strip():
+            return jsonify({"erreur": "Le message est vide"}), 400
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
+        deja = _envoyes(s, g.evenement).get(m.id, {})
+        attente = [i for i in messages_fete.destinataires(invs, messages_fete.charger_cible(m.cible, m.cle))
+                   if (i.courriel or "").strip() and i.id not in deja]
+        envoyes, echecs = 0, 0
+        mail = mailer.get_mailer()
+        titre = m.titre or "Convivio"
+        for inv in attente[:envoi_courriel.LOT]:
+            texte = messages_fete.rendre(m.texte, g.evenement, inv, config.PUBLIC_BASE_URL)
+            html = mailer.gabarit_html(_html_echap(titre), mailer.paragraphes_surs(texte))
+            try:
+                mail.envoyer(inv.courriel, titre, texte, html=html)
+            except Exception:
+                echecs += 1
+                continue
+            s.add(EnvoiMessage(message_id=m.id, invite_id=inv.id, canal="courriel", le=datetime.now(timezone.utc)))
+            if m.cle == "invitation":
+                suivi_invites.noter_envoi(inv, "courriel")
+            envoyes += 1
+        s.commit()
+        return jsonify({"envoyes": envoyes, "echecs": echecs, "restants": max(0, len(attente) - envoyes - echecs)})
 
     @app.post("/api/evenements/<evenement_id>/messages/apercu")
     @sec.tenant_required

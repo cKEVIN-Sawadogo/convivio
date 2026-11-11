@@ -58,7 +58,9 @@ def message(ev, inv, relance=False):
     paragraphes = [t["bonjour"].format(prenom=prenom), t["corps"].format(titre=titre)]
     pied = t["pied"].format(titre=titre)
     corps = "\n\n".join(paragraphes + [lien, pied])
-    html = mailer.gabarit_html(sujet, paragraphes, bouton=(t["bouton"], lien), pied=pied)
+    # Le prénom et le titre viennent de l'organisateur : échappés.
+    from html import escape
+    html = mailer.gabarit_html(escape(sujet), [escape(p) for p in paragraphes], bouton=(t["bouton"], lien), pied=escape(pied))
     return sujet, corps, html
 
 

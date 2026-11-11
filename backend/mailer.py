@@ -87,6 +87,25 @@ class BrevoMailer(Mailer):
             raise RuntimeError(f"Brevo a refusé l'envoi ({r.status_code}) : {r.text[:300]}")
 
 
+def paragraphes_surs(texte):
+    """Un texte libre (message de l'organisateur, prénom d'un invité) en
+    paragraphes HTML SÛRS : échappé, puis seules les adresses web
+    redeviennent des liens. `gabarit_html` insère ses paragraphes tels
+    quels ; tout texte qui ne vient pas de nous passe par ici (2026-11-11 :
+    un prénom ou un message contenant du HTML partait tel quel)."""
+    import html as _html
+    import re as _re
+    sortie = []
+    fin = chr(10)  # le saut de ligne, sans echappement dans la source
+    for p in str(texte or "").replace(chr(13), "").split(fin + fin):
+        if not p.strip():
+            continue
+        e = _html.escape(p.strip()).replace(fin, "<br>")
+        e = _re.sub(r"(https?://[^\s<]+)", r'<a href="\1" style="color:#7a5410">\1</a>', e)
+        sortie.append(e)
+    return sortie
+
+
 def gabarit_html(titre, paragraphes, bouton=None, pied=None):
     """Construit un e-mail HTML simple, sobre et responsive, aux couleurs Convivio.
 

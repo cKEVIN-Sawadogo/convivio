@@ -173,3 +173,43 @@
   .fe-impression ol { margin: 0; padding-left: 18px; font-size: 12px; }
 }
 .fe-rond[aria-pressed="true"] .fe-rond__n { color: var(--or); }
+
+/* ---------- Messages ---------- */
+.fe-messages { display: grid; grid-template-columns: minmax(240px, 300px) minmax(0, 1fr); gap: 24px; align-items: start; }
+.fe-messages__liste ul { list-style: none; margin: 8px 0 20px; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.fe-messages__liste .fe-sur:first-child { margin-top: 0; }
+.fe-msg {
+  width: 100%; display: flex; flex-direction: column; gap: 4px; padding: 14px 16px; text-align: start; cursor: pointer;
+  border: 1px solid var(--filet); border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte); font: inherit;
+}
+.fe-msg[aria-pressed="true"] { border: 2px solid var(--or-fonce); padding: 13px 15px; }
+.fe-msg--fini .fe-msg { background: var(--surface-douce); border-color: transparent; }
+.fe-msg__haut { display: flex; justify-content: space-between; gap: 8px; }
+.fe-message { display: grid; grid-template-columns: minmax(0, 1fr) 270px; gap: 28px; }
+.fe-message__corps { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.fe-message__titre { margin: 0; font-family: var(--police-titres); font-weight: 400; font-size: 30px; }
+.fe-message__texte { min-height: 150px; resize: vertical; }
+.fe-bloc { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.fe-legende-champ { font-weight: 600; font-size: 15px; padding: 0; margin-bottom: 4px; }
+.fe-inserer { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: -6px; }
+.fe-inserer button {
+  min-height: var(--zone-tactile); padding: 0 12px; border: 0; border-radius: var(--rayon-champ); background: var(--surface-douce);
+  color: var(--texte); font: inherit; font-size: 13px; cursor: pointer;
+}
+.fe-alerte { margin: 0; color: var(--erreur-texte); }
+.fe-envoi { display: flex; flex-direction: column; gap: 10px; padding-top: 14px; border-top: 1px solid var(--filet); }
+.fe-envoi p { margin: 0; }
+.fe-tel { margin: 0; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+.fe-tel__ecran {
+  width: 100%; min-height: 380px; padding: 18px 12px; border: 10px solid var(--prune); border-radius: 34px;
+  background: var(--surface-douce);
+}
+.fe-tel__bulle { padding: 12px; border-radius: 12px; background: var(--surface); display: flex; flex-direction: column; gap: 10px; }
+.fe-tel__bulle p { margin: 0; font-size: 13px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fe-tel__carte {
+  display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 14px; border-radius: 10px;
+  background: var(--prune); color: var(--texte);
+}
+.fe-tel__noms { font-family: var(--police-titres); font-size: 20px; }
+@media (max-width: 1180px) { .fe-message { grid-template-columns: 1fr; } .fe-tel { max-width: 300px; } }
+@media (max-width: 860px) { .fe-messages { grid-template-columns: 1fr; } }

@@ -112,3 +112,38 @@ def test_le_plan_de_table_se_lit_personne_par_personne(c):
     m = next(i for i in d["non_places"] if i["id"] == a["id"])
     assert m["accompagnants"] == ["Ibrahim"] and m["menus"] == ["Yassa", "Poisson"] and m["allergies"] == "arachides"
     assert m["places"] == 2
+
+
+def test_un_message_part_par_courriel_une_fois_et_echappe(c, monkeypatch):
+    import mailer
+    partis = []
+
+    class Faux:
+        def envoyer(self, a, sujet, corps, html=None):
+            partis.append((a, sujet, corps, html))
+
+    monkeypatch.setattr(mailer, "get_mailer", lambda: Faux())
+    h, ev, a, b = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}/invites/{a['id']}", headers=h, json={"courriel": "mariam@exemple.ca", "prenom": "<b>Mariam</b>"})
+    m = c.post(f"/api/evenements/{ev['id']}/messages", headers=h, json={"titre": "Infos pratiques"}).get_json()
+    vide = c.post(f"/api/evenements/{ev['id']}/messages/{m['id']}/courriels", headers=h)
+    assert vide.status_code == 400  # un message vide ne part pas
+    c.patch(f"/api/evenements/{ev['id']}/messages/{m['id']}", headers=h, json={"texte": "Bonjour {prenom},\n\nVotre carte : {lien}"})
+    r = c.post(f"/api/evenements/{ev['id']}/messages/{m['id']}/courriels", headers=h).get_json()
+    assert r == {"envoyes": 1, "echecs": 0, "restants": 0}  # Tonton n'a pas de courriel
+    a_, sujet, corps, html = partis[0]
+    assert a_ == "mariam@exemple.ca" and sujet == "Infos pratiques"
+    assert "<b>Mariam</b>" not in html and "&lt;b&gt;Mariam&lt;/b&gt;" in html
+    assert f'href="http' in html and f"/i/{ev['id']}-" in html
+    # Une seconde fois : déjà reçu, rien ne repart.
+    assert c.post(f"/api/evenements/{ev['id']}/messages/{m['id']}/courriels", headers=h).get_json()["envoyes"] == 0
+    vus = c.get(f"/api/evenements/{ev['id']}/messages", headers=h).get_json()["messages"]
+    assert next(x for x in vus if x["id"] == m["id"])["envoyes"] == 1
+
+
+def test_les_destinataires_disent_qui_a_un_courriel(c):
+    h, ev, a, _ = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}/invites/{a['id']}", headers=h, json={"courriel": "mariam@exemple.ca"})
+    m = c.post(f"/api/evenements/{ev['id']}/messages", headers=h, json={"titre": "X"}).get_json()
+    d = c.get(f"/api/evenements/{ev['id']}/messages/{m['id']}/destinataires", headers=h).get_json()
+    assert {x["nom"]: x["courriel"] for x in d} == {"Mariam Koné": True, "Tonton Diallo": False}

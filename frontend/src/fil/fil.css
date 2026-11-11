@@ -37,3 +37,26 @@
 .fl-vignette button { position: absolute; top: 4px; right: 4px; width: var(--zone-tactile); height: var(--zone-tactile); display: grid; place-items: center; border: 0; border-radius: 50%; background: var(--fond); color: var(--texte); cursor: pointer; }
 .fl-ajout { aspect-ratio: 1; display: grid; place-items: center; border: 1px dashed var(--or); border-radius: 12px; color: var(--or); cursor: pointer; }
 .fl-ajout input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+
+/* ---------- Les salons ---------- */
+.sl-liste { list-style: none; margin: 0; padding: 0; }
+.sl-liste a { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 6px 0; border-bottom: 1px solid var(--filet); color: var(--texte); text-decoration: none; }
+.sl-ligne { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.sl-ligne .cv-petit { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sl-pastille { width: 46px; height: 46px; border-radius: 12px; display: grid; place-items: center; flex: none; background: var(--surface); color: var(--texte); font-weight: 700; }
+.sl-pastille--annonces { background: var(--or-bouton); color: var(--encre-sur-or); }
+.sl-prive { margin: 0; padding: 14px; border-radius: var(--rayon-carte); background: var(--surface); color: var(--texte-doux); }
+.sl-conv { display: flex; flex-direction: column; gap: 12px; }
+.sl-messages { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; min-height: 240px; }
+.sl-msg { display: flex; align-items: flex-end; gap: 8px; }
+.sl-msg--moi { justify-content: flex-end; }
+.sl-bulle { max-width: 78%; padding: 10px 12px; border-radius: 14px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; }
+.sl-msg--moi .sl-bulle { background: color-mix(in srgb, var(--or) 22%, var(--surface)); }
+.sl-auteur { color: var(--or); font-size: 13px; font-weight: 600; }
+.sl-texte { white-space: pre-wrap; overflow-wrap: anywhere; }
+.sl-heure { font-size: 12px; color: var(--texte-doux); align-self: flex-end; }
+.sl-retirer { width: var(--zone-tactile); height: var(--zone-tactile); display: grid; place-items: center; border: 0; background: none; color: var(--texte-doux); cursor: pointer; }
+.sl-ecrire { display: flex; gap: 8px; align-items: flex-end; position: sticky; bottom: 76px; padding: 8px 0; background: var(--fond); }
+.sl-conv--clair .sl-ecrire { position: static; background: none; }
+.sl-ecrire .cv-champ { flex: 1; }
+.sl-envoyer { width: 50px; height: 50px; min-height: 50px; padding: 0; border-radius: 50%; flex: none; }

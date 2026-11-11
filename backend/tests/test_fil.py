@@ -159,3 +159,56 @@ def test_les_dates_du_fil_portent_leur_fuseau(c):
     c.post(f"/api/fil/{ja}/publications", data={"texte": "x"})
     quand = c.get(f"/api/fil/{ja}").get_json()["publications"][0]["cree_le"]
     assert quand.endswith("+00:00")
+
+
+
+def _assis(c, h, ev):
+    """Deux tables : Mariam à la table 1, Kwame à la table 2."""
+    c.post(f"/api/evenements/{ev['id']}/tables/lot", headers=h, json={"nombre": 2, "capacite": 8})
+    d = c.get(f"/api/evenements/{ev['id']}/tables", headers=h).get_json()
+    t1, t2 = d["tables"][0]["id"], d["tables"][1]["id"]
+    invs = {i["prenom"]: i["id"] for i in c.get(f"/api/evenements/{ev['id']}/invites", headers=h).get_json()}
+    c.post(f"/api/evenements/{ev['id']}/invites/{invs['Mariam']}/table", headers=h, json={"table_id": t1})
+    c.post(f"/api/evenements/{ev['id']}/invites/{invs['Kwame']}/table", headers=h, json={"table_id": t2})
+    return t1, t2
+
+
+def test_chaque_invite_voit_sa_table_et_pas_celle_des_autres(c):
+    h, ev, ja, jb = _fete(c)
+    t1, t2 = _assis(c, h, ev)
+    assert [x["cle"] for x in c.get(f"/api/fil/{ja}/salons").get_json()] == ["annonces", "tous", f"table:{t1}"]
+    assert c.post(f"/api/fil/{ja}/salons/table:{t1}", json={"texte": "On se retrouve au bar ?"}).status_code == 201
+    # Kwame n'est pas à la table 1 : ni lire, ni écrire.
+    assert c.get(f"/api/fil/{jb}/salons/table:{t1}").status_code == 404
+    assert c.post(f"/api/fil/{jb}/salons/table:{t1}", json={"texte": "intrus"}).status_code == 404
+    # Les hôtes voient toutes les tables.
+    cles = [x["cle"] for x in c.get(f"/api/evenements/{ev['id']}/salons", headers=h).get_json()]
+    assert f"table:{t1}" in cles and f"table:{t2}" in cles
+
+
+def test_les_annonces_sont_reservees_aux_hotes(c):
+    h, ev, ja, _ = _fete(c)
+    assert c.post(f"/api/fil/{ja}/salons/annonces", json={"texte": "moi aussi"}).status_code == 403
+    assert c.post(f"/api/evenements/{ev['id']}/salons/annonces", headers=h, json={"texte": "Le dîner est servi"}).status_code == 201
+    m = c.get(f"/api/fil/{ja}/salons/annonces").get_json()
+    assert m[0]["texte"] == "Le dîner est servi" and m[0]["par_hotes"] and m[0]["auteur"] == "Awa & Kofi"
+
+
+def test_tous_les_invites_et_le_retrait_par_les_hotes(c):
+    h, ev, ja, jb = _fete(c)
+    c.post(f"/api/fil/{ja}/salons/tous", json={"texte": "Quelqu'un a un chargeur ?"})
+    m = c.get(f"/api/fil/{jb}/salons/tous").get_json()
+    assert m[0]["auteur"] == "Mariam Koné" and m[0]["de_moi"] is False
+    assert c.get(f"/api/fil/{ja}/salons/tous").get_json()[0]["de_moi"] is True
+    assert c.post(f"/api/fil/{ja}/salons/tous", json={"texte": "  "}).status_code == 400
+    c.delete(f"/api/evenements/{ev['id']}/salons/messages/{m[0]['id']}", headers=h)
+    assert c.get(f"/api/fil/{jb}/salons/tous").get_json() == []
+    assert c.get(f"/api/fil/{ja}/salons/table:inconnue").status_code == 404
+
+
+def test_les_salons_des_hotes_demandent_la_session_des_hotes(c):
+    h, ev, _, _ = _fete(c)
+    autre = c.post("/api/auth/inscription", json={"email": "salons-intrus@exemple.ca", "mot_de_passe": "motdepasse123"}).get_json()["jeton"]
+    for hh in ({}, {"Authorization": f"Bearer {autre}"}):
+        assert c.get(f"/api/evenements/{ev['id']}/salons", headers=hh).status_code in (401, 403, 404)
+        assert c.post(f"/api/evenements/{ev['id']}/salons/annonces", headers=hh, json={"texte": "x"}).status_code in (401, 403, 404)

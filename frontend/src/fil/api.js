@@ -30,5 +30,8 @@ export const apiFil = {
   commentaires: (jeton, pid) => appel("GET", `/api/fil/${enc(jeton)}/publications/${enc(pid)}/commentaires`),
   commenter: (jeton, pid, texte) => appel("POST", `/api/fil/${enc(jeton)}/publications/${enc(pid)}/commentaires`, { texte }),
   signaler: (jeton, pid, motif) => appel("POST", `/api/fil/${enc(jeton)}/publications/${enc(pid)}/signaler`, { motif }),
+  salons: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/salons`),
+  salon: (jeton, cle) => appel("GET", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`),
+  ecrire: (jeton, cle, texte) => appel("POST", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`, { texte }),
   photo: (jeton, mid) => `${API_BASE}/api/fil/${enc(jeton)}/photo/${enc(mid)}`,
 };

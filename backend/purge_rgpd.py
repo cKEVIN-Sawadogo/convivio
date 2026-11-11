@@ -236,6 +236,8 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     # signalements, profils — à la main, même raison.
                     import fil as _fil
                     _fil.purger(s, ev.id)
+                    import salons as _salons
+                    _salons.purger(s, ev.id)
                     # Les moments choisis (refonte, phase 4) partent aussi, à la main,
                     # pour la même raison ; les allergies vivent sur l'invité.
                     from models import ReponseMoment

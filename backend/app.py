@@ -2484,6 +2484,86 @@ def create_app():
         s.commit()
         return jsonify(_fil.vue(s, g.evenement, pub)), 201
 
+    # Les salons (refonte, phase 7·b ; salons.py).
+    @app.get("/api/fil/<jeton>/salons")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def salons_invite(jeton):
+        import salons as _salons
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        return jsonify(_salons.salons_de(db(), ev, inv))
+
+    @app.get("/api/fil/<jeton>/salons/<cle>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def salon_lire(jeton, cle):
+        import salons as _salons
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            return jsonify(_salons.messages(db(), ev, cle, inv=inv))
+        except _salons.SalonErreur as e:
+            return _fil_erreur(e)
+
+    @app.post("/api/fil/<jeton>/salons/<cle>")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def salon_ecrire(jeton, cle):
+        import fil as _fil
+        import salons as _salons
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            _fil.profil(s, ev, inv)
+            _salons.ecrire(s, ev, cle, (request.get_json(force=True, silent=True) or {}).get("texte"), inv=inv)
+        except _salons.SalonErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_salons.messages(s, ev, cle, inv=inv)), 201
+
+    @app.get("/api/evenements/<evenement_id>/salons")
+    @sec.tenant_required
+    def salons_hotes(evenement_id):
+        import salons as _salons
+        return jsonify(_salons.salons_de(db(), g.evenement, hotes=True))
+
+    @app.get("/api/evenements/<evenement_id>/salons/<cle>")
+    @sec.tenant_required
+    def salon_lire_hotes(evenement_id, cle):
+        import salons as _salons
+        try:
+            return jsonify(_salons.messages(db(), g.evenement, cle, hotes=True))
+        except _salons.SalonErreur as e:
+            return _fil_erreur(e)
+
+    @app.post("/api/evenements/<evenement_id>/salons/<cle>")
+    @sec.tenant_required
+    def salon_ecrire_hotes(evenement_id, cle):
+        import salons as _salons
+        s = db()
+        try:
+            _salons.ecrire(s, g.evenement, cle, (request.get_json(force=True, silent=True) or {}).get("texte"), hotes=True)
+        except _salons.SalonErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_salons.messages(s, g.evenement, cle, hotes=True)), 201
+
+    @app.delete("/api/evenements/<evenement_id>/salons/messages/<mid>")
+    @sec.tenant_required
+    def salon_retirer(evenement_id, mid):
+        import salons as _salons
+        s = db()
+        try:
+            _salons.retirer(s, g.evenement, mid)
+        except _salons.SalonErreur as e:
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify({"ok": True})
+
     @app.get("/api/evenements/<evenement_id>/fil/photo/<media_id>")
     @sec.tenant_required
     def fil_photo_hotes(evenement_id, media_id):

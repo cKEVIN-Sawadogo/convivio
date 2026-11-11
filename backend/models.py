@@ -1263,3 +1263,18 @@ class SignalementFil(Base):
     decision: Mapped[str] = mapped_column(String(10), default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     decide_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MessageSalon(Base):
+    """Un message dans un salon de la fête (salons.py). Pas de message privé."""
+    __tablename__ = "messages_salon"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False)
+    salon: Mapped[str] = mapped_column(String(48), nullable=False)  # annonces | tous | table:<id>
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
+    par_hotes: Mapped[bool] = mapped_column(Boolean, default=False)
+    texte: Mapped[str] = mapped_column(Text, default="")
+    retire: Mapped[bool] = mapped_column(Boolean, default=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

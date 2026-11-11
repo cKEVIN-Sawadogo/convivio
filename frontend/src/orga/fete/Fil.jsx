@@ -12,6 +12,7 @@ import { Avatar, Bouton, Carte, Champ, Interrupteur, chemins } from "../../ui";
 import { Chargement } from "../../etats/Etats";
 import { ilYa } from "../../organisateur/temps";
 import { useFete } from "./EspaceFete";
+import { Conversation, nomSalon } from "../../fil/Salons";
 
 
 function PhotoHotes({ id, mid }) {
@@ -50,6 +51,28 @@ function Pub({ id, p, decider, signalee }) {
         )}
       </div>
     </article>
+  );
+}
+
+function SalonsHotes({ id }) {
+  const { t } = useT();
+  const [salons, setSalons] = useState(null);
+  const [cle, setCle] = useState(null);
+  useEffect(() => { api.salons(id).then(setSalons).catch(() => setSalons([])); }, [id]);
+  const lire = useCallback(() => api.salon(id, cle), [id, cle]);
+  const ecrire = useCallback((texte) => api.salonEcrire(id, cle, texte), [id, cle]);
+  const retirer = useCallback((mid) => api.salonRetirer(id, mid), [id]);
+  if (!salons) return <Chargement quoi="" blocs={2} />;
+  const salon = salons.find((x) => x.cle === cle);
+  return (
+    <div className="fe-salons">
+      <div className="fe-filtres" role="group" aria-label={t("fm.salons")}>
+        {salons.map((x) => <button key={x.cle} type="button" aria-pressed={x.cle === cle} onClick={() => setCle(x.cle)}>{nomSalon(x, t)}</button>)}
+      </div>
+      {salon ? (
+        <div className="cv-carte" data-ambiance="nuit"><Conversation key={cle} salon={salon} lire={lire} ecrire={ecrire} retirer={retirer} clair /></div>
+      ) : <p className="cv-doux">{t("fm.choisirSalon")}</p>}
+    </div>
   );
 }
 
@@ -92,8 +115,9 @@ export default function FilHotes() {
           <div className="fe-filtres" role="group" aria-label={t("fm.titre")}>
             <button type="button" aria-pressed={onglet === "attente"} onClick={() => setOnglet("attente")}>{t("fm.aValider", { n: m.attente.length })}</button>
             <button type="button" aria-pressed={onglet === "signalees"} onClick={() => setOnglet("signalees")}>{t("fm.signales", { n: m.signalees.length })}</button>
+            <button type="button" aria-pressed={onglet === "salons"} onClick={() => setOnglet("salons")}>{t("fm.salons")}</button>
           </div>
-          {liste.length ? liste.map((p) => <Pub key={p.id} id={id} p={p} decider={decider} signalee={onglet === "signalees"} />)
+          {onglet === "salons" ? <SalonsHotes id={id} /> : liste.length ? liste.map((p) => <Pub key={p.id} id={id} p={p} decider={decider} signalee={onglet === "signalees"} />)
             : <p className="cv-doux">{onglet === "attente" ? t("fm.rienAValider") : t("fm.rienSignale")}</p>}
         </div>
         <div className="fe-colonne">

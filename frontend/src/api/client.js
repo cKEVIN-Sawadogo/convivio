@@ -97,6 +97,10 @@ export const api = {
   filModeration: (id) => req("GET", `/api/evenements/${id}/fil/moderation`),
   filDecider: (id, pid, decision, confiance = false) => req("POST", `/api/evenements/${id}/fil/publications/${pid}/decision`, { decision, confiance }),
   filAnnoncer: (id, texte) => req("POST", `/api/evenements/${id}/fil/annonces`, { texte }),
+  salons: (id) => req("GET", `/api/evenements/${id}/salons`),
+  salon: (id, cle) => req("GET", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`),
+  salonEcrire: (id, cle, texte) => req("POST", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`, { texte }),
+  salonRetirer: (id, mid) => req("DELETE", `/api/evenements/${id}/salons/messages/${mid}`),
   // Événements
   listerEvenements: () => req("GET", "/api/evenements"),
   creerEvenement: (p) => req("POST", "/api/evenements", p),

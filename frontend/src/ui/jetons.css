@@ -209,6 +209,9 @@
  * @contraste --erreur-bord sur --blanc 3
  * @contraste --erreur sur --nuit-0 4.5
  * @contraste --hommage-encre sur --hommage-fond 4.5
+ * @contraste --anniversaire-nuit sur --anniversaire 4.5
+ * @contraste --anniversaire sur --anniversaire-nuit 4.5
+ * @contraste --blanc sur --anniversaire-texte 4.5
  * @contraste --gris-doux sur --hommage-fond 4.5
  * @contraste --creme sur --avatar-1 4.5
  * @contraste --creme sur --avatar-2 4.5

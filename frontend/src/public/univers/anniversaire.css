@@ -1,0 +1,54 @@
+/* Univers Anniversaire : le corail. Sur l'ivoire, le texte d'accent est
+   --anniversaire-texte (5,6 : 1) ; le corail clair ne sert qu'en décor ou
+   sur fond sombre. */
+
+.ua .cv-titre em { color: var(--anniversaire-texte); }
+.ua-surtitre { color: var(--anniversaire-texte); }
+.ua-h1 { font-size: clamp(44px, 6vw, 80px); line-height: 1.02; }
+.ua-boutons { display: flex; gap: 12px; flex-wrap: wrap; }
+.cv-page a.cv-bouton.ua-bouton { background: var(--anniversaire-texte); color: var(--blanc); }
+.cv-page a.cv-bouton.ua-bouton:hover { background: var(--prune); color: var(--blanc); }
+.ua-ouverture { padding-top: clamp(40px, 6vw, 80px); }
+
+.ua-cartes { position: relative; min-height: 380px; }
+.ua-carte {
+  position: absolute; width: 230px; aspect-ratio: 5 / 6.6; padding: 22px; box-shadow: 0 30px 60px rgba(42, 22, 32, 0.25);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; text-align: center;
+}
+.ua-carte--sombre { left: 8%; top: 0; transform: rotate(-6deg); background: var(--anniversaire-nuit); color: var(--creme); }
+.ua-carte--claire { left: 36%; top: 60px; transform: rotate(4deg); background: var(--anniversaire-papier); color: var(--prune); border: 8px solid var(--blanc); }
+.ua-petit { font-size: 10px; letter-spacing: 0.22em; text-transform: uppercase; color: var(--anniversaire-texte); }
+.ua-carte--sombre .ua-petit { color: var(--anniversaire); }
+.ua-petit--clair { color: var(--creme-douce); }
+.ua-carte--sombre .ua-petit--clair { color: var(--creme-douce); }
+.ua-petit--encre { color: var(--gris-doux); }
+.ua-chiffre { font-family: var(--police-titres); font-size: 96px; line-height: 0.9; color: var(--anniversaire); }
+.ua-script { font-family: var(--police-titres); font-style: italic; font-size: 22px; }
+.ua-script--corail { color: var(--anniversaire-texte); }
+.ua-nom { font-family: var(--police-titres); font-size: 40px; line-height: 1; }
+
+.ua-modeles { background: var(--sable); }
+.ua-h2-etroit { max-width: 14ch; }
+.ua-quatre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 24px; }
+.ua-fonction { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--filet-fort); padding-top: 18px; }
+.ua-fonction .pub-h3 { font-size: 24px; }
+
+.ua-artisans { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 14px; }
+.cv-page .ua-artisan {
+  display: flex; flex-direction: column; gap: 6px; padding: 18px; border: 1px solid var(--filet); border-radius: var(--rayon-bloc);
+  text-decoration: none; color: var(--texte); background: var(--surface);
+}
+.cv-page .ua-artisan:hover { border-color: var(--anniversaire-texte); color: var(--texte); }
+.ua-artisan__nom { font-family: var(--police-titres); font-size: 22px; }
+
+.ua-fin { background: var(--anniversaire-nuit); color: var(--creme); position: relative; overflow: hidden; padding-top: 140px; }
+.ua .ua-fin .cv-titre em { color: var(--anniversaire); }
+.cv-page a.cv-bouton.ua-bouton-corail { background: var(--anniversaire); color: var(--anniversaire-nuit); }
+.cv-page a.cv-bouton.ua-bouton-corail:hover { background: var(--anniversaire-papier); color: var(--anniversaire-nuit); }
+
+@media (max-width: 640px) {
+  .ua-cartes { min-height: 320px; }
+  .ua-carte { width: 180px; }
+  .ua-carte--claire { left: auto; right: 0; }
+  .ua-chiffre { font-size: 72px; }
+}

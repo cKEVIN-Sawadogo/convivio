@@ -16,12 +16,13 @@ import { titreFete } from "../../organisateur/sections";
 import { dateLongue } from "../dates";
 import TableauDeBord from "./TableauDeBord";
 import Invites from "./Invites";
+import PlanDeTable from "./PlanDeTable";
 
 const Ctx = createContext(null);
 export const useFete = () => useContext(Ctx);
 
 // Les écrans refaits, par section. Les autres : passerelle vers le lot 6.
-const ECRANS = { "": TableauDeBord, invites: Invites };
+const ECRANS = { "": TableauDeBord, invites: Invites, "plan-de-table": PlanDeTable };
 const ANCIENNES = { invites: "invites", "plan-de-table": "plan", messages: "messages", souvenirs: "souvenirs",
   accueil: "jour-j", reglages: "reglages", telecharger: "reglages", plus: "" };
 const ACTIF = { "": "tableau", invites: "invites", "plan-de-table": "plan", messages: "messages", fil: "fil",

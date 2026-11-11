@@ -3458,6 +3458,12 @@ def create_app():
                 "accompagnants_max": i.accompagnants_max or 0,
                 "places": plan_table.places(i),
                 "extra": json.loads(i.rsvp_extra or "{}"),
+                # Refonte, phase 5 : la table se lit personne par personne
+                # (prénoms des accompagnants, menu de chacun, allergies du
+                # foyer — gardées avec accord, reponse_invite.py).
+                "accompagnants": json.loads(i.accompagnants or "[]"),
+                "menus": (json.loads(i.rsvp_extra or "{}").get("_menus") or []),
+                "allergies": i.allergies or "",
             })
         return jsonify({
             "tables": [{**t.to_dict(), "invites": par_table.get(t.id, []),

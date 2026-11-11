@@ -102,3 +102,13 @@ def test_relance_par_courriel_seulement_les_sans_reponse_avec_courriel(c, monkey
     autre = c.post("/api/auth/inscription", json={"email": "intrus2@exemple.ca", "mot_de_passe": "motdepasse123"}).get_json()["jeton"]
     assert c.post(f"/api/evenements/{ev['id']}/relances/courriel", headers={"Authorization": f"Bearer {autre}"},
                   json={"ids": [a["id"]]}).status_code in (403, 404)
+
+
+def test_le_plan_de_table_se_lit_personne_par_personne(c):
+    h, ev, a, _ = _fete(c)
+    c.post(f"/api/rsvp/{ev['id']}/{a['code']}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
+                                                      "menus": ["Yassa", "Poisson"], "allergies": "arachides", "allergies_accord": True})
+    d = c.get(f"/api/evenements/{ev['id']}/tables", headers=h).get_json()
+    m = next(i for i in d["non_places"] if i["id"] == a["id"])
+    assert m["accompagnants"] == ["Ibrahim"] and m["menus"] == ["Yassa", "Poisson"] and m["allergies"] == "arachides"
+    assert m["places"] == 2

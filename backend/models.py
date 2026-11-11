@@ -128,6 +128,16 @@ class Evenement(Base):
     # Le nombre d'invités annoncé à la création (lot 6·e) : un ordre de
     # grandeur pour conseiller une formule, jamais un compteur de quota.
     invites_prevus: Mapped[int] = mapped_column(Integer, default=0)
+    # Refonte, phase 3 (ADR-007) : le genre de fête (fiançailles, dot,
+    # hommage… voir genres.py ; vide = le type suffit), la ville, et la
+    # dernière étape franchie de la création (« Reprendre » dans Mes fêtes).
+    genre: Mapped[str] = mapped_column(String(20), default="")
+    ville: Mapped[str] = mapped_column(String(120), default="")
+    creation_etape: Mapped[str] = mapped_column(String(12), default="")
+    # Les langues de la carte (« fr,en ») et les rappels automatiques choisis
+    # à l'envoi (« relance,veille,lendemain »), séparés par des virgules.
+    langues: Mapped[str] = mapped_column(String(40), default="")
+    rappels: Mapped[str] = mapped_column(String(60), default="")
     lieu_reception: Mapped[str] = mapped_column(String(255), default="")
     theme_id: Mapped[str] = mapped_column(String(50), default="classique")
     police: Mapped[str] = mapped_column(String(20), default="serif")  # serif | sans
@@ -252,6 +262,11 @@ class Evenement(Base):
             "heure_reception": self.heure_reception,
             "date_limite_reponse": self.date_limite_reponse or "",
             "invites_prevus": self.invites_prevus or 0,
+            "genre": self.genre or "",
+            "ville": self.ville or "",
+            "creation_etape": self.creation_etape or "",
+            "langues": [l for l in (self.langues or "").split(",") if l] or [self.langue or "fr"],
+            "rappels": [r for r in (self.rappels or "").split(",") if r],
             "lieu_reception": self.lieu_reception,
             "theme_id": self.theme_id,
             "police": self.police or "serif",
@@ -343,6 +358,10 @@ class Invite(Base):
     nom: Mapped[str] = mapped_column(String(120), nullable=False)
     prenom: Mapped[str] = mapped_column(String(120), default="")
     cote: Mapped[str] = mapped_column(String(20), default="")
+    # Refonte, phase 3 : le courriel (relances automatiques par courriel,
+    # décision 5) et la langue de l'invité (vide = celle de la fête).
+    courriel: Mapped[str] = mapped_column(String(255), default="")
+    langue: Mapped[str] = mapped_column(String(5), default="")
     accompagnants: Mapped[str] = mapped_column(Text, default="[]")  # JSON : noms (optionnel)
     # Allocation : nombre d'accompagnants AUTORISÉS par l'organisateur (modèle A).
     # Source unique : la carte l'affiche, le RSVP le plafonne, la porte s'y conforme.
@@ -394,6 +413,8 @@ class Invite(Base):
             # Allocation effective : valeur explicite, sinon longueur de la liste de noms.
             "accompagnants_max": self.accompagnants_max or len(json.loads(self.accompagnants or "[]")),
             "telephone": self.telephone,
+            "courriel": self.courriel or "",
+            "langue": self.langue or "",
             "statut": self.statut,
             "rsvp_reponse": self.rsvp_reponse,
             "rsvp_nb": self.rsvp_nb,
@@ -1120,3 +1141,33 @@ class LienConnexion(Base):
     utilise_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     annule_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     ip: Mapped[str] = mapped_column(String(64), default="")
+
+
+class Moment(Base):
+    """Un moment de la journée (cérémonie civile, vin d'honneur…) ; moments.py."""
+    __tablename__ = "moments"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(
+        ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    nom: Mapped[str] = mapped_column(String(80), nullable=False)
+    date: Mapped[str] = mapped_column(String(10), default="")
+    heure: Mapped[str] = mapped_column(String(5), default="")
+    lieu: Mapped[str] = mapped_column(String(255), default="")
+    ordre: Mapped[int] = mapped_column(Integer, default=0)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    def to_dict(self):
+        return {"id": self.id, "nom": self.nom, "date": self.date or "", "heure": self.heure or "",
+                "lieu": self.lieu or "", "ordre": self.ordre}
+
+
+class MomentGroupe(Base):
+    """« Qui est convié à quoi » : le groupe d'invités (Invite.cote) ouvert à ce moment."""
+    __tablename__ = "moments_groupes"
+    __table_args__ = (UniqueConstraint("moment_id", "groupe", name="uq_moment_groupe"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    moment_id: Mapped[str] = mapped_column(
+        ForeignKey("moments.id", ondelete="CASCADE"), nullable=False, index=True)
+    groupe: Mapped[str] = mapped_column(String(20), nullable=False)

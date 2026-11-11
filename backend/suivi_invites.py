@@ -73,11 +73,17 @@ def noter_reponse(inv, reponse, nb=0, maintenant=None):
 
 
 # Ce qu'on accepte de modifier sur un invité, et comment on le nettoie.
+import re as _re
+_COURRIEL = _re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
+
 CHAMPS_MODIFIABLES = {
     "nom": lambda v: str(v or "").strip()[:120],
     "prenom": lambda v: str(v or "").strip()[:120],
     "cote": lambda v: str(v or "").strip()[:20],
     "telephone": lambda v: str(v or "").strip()[:40],
+    # Refonte, phase 3 : le courriel (relances par courriel) et la langue.
+    "courriel": lambda v: str(v or "").strip().lower()[:255],
+    "langue": lambda v: str(v or "").strip().lower()[:5],
 }
 
 
@@ -88,6 +94,8 @@ def modifier(inv, data):
             setattr(inv, champ, nettoyer(data[champ]))
     if not (inv.nom or "").strip():
         return "Le nom est obligatoire"
+    if inv.courriel and not _COURRIEL.fullmatch(inv.courriel):
+        return "Adresse courriel invalide"
     if "accompagnants_max" in data:
         try:
             alloc = max(0, min(20, int(data["accompagnants_max"] or 0)))

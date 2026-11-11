@@ -508,7 +508,10 @@ def create_app():
     @sec.auth_required
     def creer_evenement():
         data = request.get_json(force=True, silent=True) or {}
-        type_ev = data.get("type", "mariage")
+        # Refonte (phase 3) : un genre de fête (fiançailles, hommage…) repose
+        # sur un type de base et apporte sa phrase d'invitation (genres.py).
+        import genres as _genres
+        type_ev, genre_ev = _genres.resoudre(data.get("type", "mariage"), data.get("genre"))
         dsg = types_evenement.design(type_ev)
         ev = Evenement(
             compte_id=g.compte.id,
@@ -524,6 +527,9 @@ def create_app():
             lieu_reception=data.get("lieu_reception", ""),
             theme_id=data.get("theme_id") or dsg["theme"],
             langue=(data.get("langue") or "fr"),
+            genre=genre_ev,
+            ville=(data.get("ville") or "").strip()[:120],
+            texte_intro=(data.get("texte_intro") or _genres.phrase(genre_ev, (data.get("langue") or "fr")[:2])),
             # Le navigateur connaît le fuseau de l'organisateur : on le prend
             # plutôt que de le deviner. Refusé s'il n'est pas un nom IANA
             # valide — mieux vaut vide qu'approximatif (fuseaux.py).
@@ -552,6 +558,46 @@ def create_app():
     def voir_evenement(evenement_id):
         return jsonify(g.evenement.to_dict(avec_secrets=True))
 
+    # --- Refonte, phase 3 : moments, qui est convié à quoi, Mes fêtes ---
+    @app.get("/api/evenements/<evenement_id>/moments")
+    @sec.tenant_required
+    def lister_moments(evenement_id):
+        import moments as _moments
+        return jsonify({"moments": _moments.lister(db(), evenement_id)})
+
+    @app.put("/api/evenements/<evenement_id>/moments")
+    @sec.tenant_required
+    def remplacer_moments(evenement_id):
+        import moments as _moments
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            liste = _moments.normaliser(data.get("moments"))
+        except _moments.MomentInvalide as e:
+            return jsonify({"erreur": str(e), "champ": "moments"}), 400
+        return jsonify({"moments": _moments.remplacer(db(), g.evenement, liste)})
+
+    @app.post("/api/evenements/<evenement_id>/envoi/courriels")
+    @sec.tenant_required
+    @limiter.limit("30 per minute")
+    def envoyer_courriels(evenement_id):
+        """Un lot d'invitations par courriel (envoi_courriel.py). La page
+        enchaîne les appels tant qu'il en reste. Le quota de la formule
+        s'applique : on n'envoie pas plus d'invitations que la formule n'en
+        couvre."""
+        import envoi_courriel
+        s = db()
+        nb = s.scalar(select(func.count()).select_from(Invite).where(Invite.evenement_id == evenement_id)) or 0
+        if not g.compte.abonnement_actif and nb > (g.evenement.quota_invites or 0):
+            return jsonify({"erreur": "Votre liste dépasse le nombre d'invités de votre formule.",
+                            "code": "quota", "invites": nb, "quota": g.evenement.quota_invites}), 402
+        return jsonify(envoi_courriel.envoyer_lot(s, g.evenement))
+
+    @app.get("/api/mes-fetes")
+    @sec.auth_required
+    def mes_fetes_route():
+        import mes_fetes as _mes_fetes
+        return jsonify(_mes_fetes.pour_compte(db(), g.compte))
+
     @app.patch("/api/evenements/<evenement_id>")
     @sec.tenant_required
     def modifier_evenement(evenement_id):
@@ -566,6 +612,19 @@ def create_app():
             ok, message = pin_porte.valider(data["pin_orga"])
             if not ok:
                 return jsonify({"erreur": message}), 400
+        if "creation_etape" in data and data["creation_etape"] not in ("fete", "carte", "invites", "envoi", ""):
+            return jsonify({"erreur": "Étape inconnue"}), 400
+        if "ville" in data:
+            data["ville"] = str(data["ville"] or "").strip()[:120]
+        # Les langues de la carte et les rappels : des listes fermées.
+        if "langues" in data:
+            langues = [l for l in (data["langues"] or []) if l in ("fr", "en", "es", "pt", "ar", "zh")]
+            if not langues:
+                return jsonify({"erreur": "Choisissez au moins une langue", "champ": "langues"}), 400
+            data["langues"] = ",".join(dict.fromkeys(langues))
+            data["langue"] = langues[0]
+        if "rappels" in data:
+            data["rappels"] = ",".join(r for r in dict.fromkeys(data["rappels"] or []) if r in ("relance", "veille", "lendemain"))
         if "invites_prevus" in data:
             try:
                 data["invites_prevus"] = max(0, min(100000, int(data["invites_prevus"] or 0)))
@@ -587,7 +646,7 @@ def create_app():
                      "cagnotte_active", "cagnotte_titre", "cagnotte_message",
                      "cagnotte_objectif", "cagnotte_frais_donateur",
                      "galerie_active", "conservation_etendue", "date_limite_reponse",
-                     "invites_prevus"):
+                     "invites_prevus", "ville", "creation_etape", "langues", "rappels"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # Cagnotte activée par un compte pas encore approuvé (lot 2·b) : la
@@ -662,6 +721,8 @@ def create_app():
             prenom=data.get("prenom", ""),
             cote=data.get("cote", ""),
             telephone=data.get("telephone", ""),
+            courriel=str(data.get("courriel") or "").strip().lower()[:255],
+            langue=str(data.get("langue") or "").strip().lower()[:5],
             accompagnants=json.dumps(data.get("accompagnants", []), ensure_ascii=False),
             accompagnants_max=acc_max,
         )

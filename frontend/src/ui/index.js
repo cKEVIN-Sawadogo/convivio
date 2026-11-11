@@ -5,3 +5,4 @@ export * from "./composants";
 export { initiales, couleurAvatar } from "./outils";
 export * from "./MisesEnPage";
 export { chemins, jetonInvite, lireJeton } from "./chemins";
+export { EspaceCompte } from "./EspaceCompte";

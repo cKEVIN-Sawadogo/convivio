@@ -18,7 +18,6 @@ export const importeurs = {
   ConnexionLien: () => import("../public/ConnexionLien"),
   ForgotPassword: () => import("../pages/ForgotPassword"),
   ResetPassword: () => import("../pages/ResetPassword"),
-  Dashboard: () => import("../pages/Dashboard"),
   // La création en quatre étapes (lot 6·e) remplace pages/EventCreate.jsx.
   Creation: () => import("../organisateur/creation/Creation"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
@@ -32,6 +31,7 @@ export const importeurs = {
   // L'accueil de la refonte (ADR-007, phase 2). L'ancien vitrine/Accueil.jsx
   // ne sert plus et partira avec le nettoyage de fin de phase.
   Accueil: () => import("../public/Accueil"),
+  MesFetes: () => import("../orga/MesFetes"),
   UniversGala: () => import("../public/univers/Gala"),
   UniversBapteme: () => import("../public/univers/Bapteme"),
   UniversAnniversaire: () => import("../public/univers/Anniversaire"),
@@ -86,8 +86,8 @@ const ROUTES = [
   [/^\/evenements\//, "EspaceFete"],
   [/^\/compte/, "Compte"],
   [/^\/console/, "Console"],
-  [/^\/mes-fetes/, "Dashboard"],
   [/^\/$/, "Accueil"],
+  [/^\/mes-fetes/, "MesFetes"],
   [/^\/fetes\/gala/, "UniversGala"],
   [/^\/fetes\/bapteme/, "UniversBapteme"],
   [/^\/fetes\/anniversaire/, "UniversAnniversaire"],

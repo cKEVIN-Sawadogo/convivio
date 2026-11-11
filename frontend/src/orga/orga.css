@@ -1,0 +1,40 @@
+/* L'espace organisateur hors barre latérale : Mes fêtes (mf-*). */
+
+.mf-tete { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.mf-h1 { font-size: clamp(36px, 4.4vw, 56px); }
+.mf-section { display: flex; flex-direction: column; gap: 14px; }
+.mf-petit { font-size: 11px; letter-spacing: var(--espacement-capitales); text-transform: uppercase; color: var(--texte-doux); }
+.mf-or { color: var(--or); }
+
+.mf-prochaine {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 24px; align-items: center;
+  border-radius: var(--rayon-carte); padding: clamp(22px, 3vw, 32px);
+  background: radial-gradient(60% 120% at 80% 0%, rgba(122, 74, 156, 0.4), rgba(122, 74, 156, 0) 70%), var(--prune); color: var(--creme);
+}
+.mf-prochaine__gauche, .mf-prochaine__droite { display: flex; flex-direction: column; gap: 10px; }
+.mf-prochaine__droite { align-items: flex-start; }
+.mf-prochaine__titre { font-family: var(--police-titres); font-weight: 400; font-size: clamp(36px, 4vw, 52px); line-height: 1; margin: 0; }
+.mf-prochaine__titre em { color: var(--or); }
+.mf-ligne { width: 100%; display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
+.mf-barre { width: 100%; display: flex; gap: 3px; height: 8px; border-radius: var(--rayon-pilule); overflow: hidden; background: rgba(255, 255, 255, 0.08); }
+.mf-barre__oui { background: var(--or); }
+.mf-barre__att { background: var(--gala-fonce); }
+.mf-barre__non { background: var(--reponse-non); }
+.mf-pastilles { display: flex; gap: 8px; flex-wrap: wrap; }
+.mf-pastilles span { font-size: 13px; background: rgba(255, 255, 255, 0.08); border-radius: var(--rayon-pilule); padding: 6px 12px; }
+
+.cv-page .mf-brouillon, .cv-page .mf-aide {
+  display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 20px 24px; text-decoration: none; color: var(--texte);
+  background: var(--surface); border-radius: var(--rayon-carte);
+}
+.cv-page .mf-brouillon { border: 1px dashed var(--or-fonce); }
+.cv-page .mf-aide { border: 1px solid var(--filet); }
+.mf-brouillon__texte, .mf-aide > span { display: flex; flex-direction: column; gap: 4px; }
+.mf-brouillon__titre { font-family: var(--police-titres); font-size: 28px; line-height: 1.1; }
+.mf-reprendre { color: var(--or-fonce); font-weight: 500; white-space: nowrap; }
+
+.mf-passees { display: grid; gap: 16px; }
+.cv-page .mf-passee { display: flex; flex-direction: column; text-decoration: none; color: var(--texte); background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-carte); overflow: hidden; }
+.mf-passee__photo { border-radius: 0; }
+.mf-passee__texte { padding: 18px 20px; display: flex; flex-direction: column; gap: 4px; }
+.mf-vide { background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 40px; display: flex; flex-direction: column; gap: 14px; align-items: flex-start; }

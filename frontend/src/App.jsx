@@ -16,7 +16,6 @@ const Connexion = lazy(importeurs.Connexion);
 const ConnexionLien = lazy(importeurs.ConnexionLien);
 const ForgotPassword = lazy(importeurs.ForgotPassword);
 const ResetPassword = lazy(importeurs.ResetPassword);
-const Dashboard = lazy(importeurs.Dashboard);
 const Creation = lazy(importeurs.Creation);
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
@@ -26,6 +25,7 @@ const Galerie = lazy(importeurs.Galerie);
 const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
 const Accueil = lazy(importeurs.Accueil);
+const MesFetes = lazy(importeurs.MesFetes);
 const UniversGala = lazy(importeurs.UniversGala);
 const UniversBapteme = lazy(importeurs.UniversBapteme);
 const UniversAnniversaire = lazy(importeurs.UniversAnniversaire);
@@ -64,9 +64,8 @@ function Protected({ children }) {
   return estConnecte ? children : <Navigate to={`/connexion?suite=${encodeURIComponent(pathname + search)}`} replace />;
 }
 
-// Refonte (phase 2) : « / » est l'accueil public pour tout le monde ; la
-// navigation propose « Mes fêtes » à qui est connecté. L'ancien tableau de
-// bord vit à /mes-fetes jusqu'à sa remplaçante (phase 3).
+// Refonte : « / » est l'accueil public pour tout le monde ; la navigation
+// propose « Mes fêtes » (/mes-fetes, phase 3) à qui est connecté.
 
 function Chargement() {
   return (
@@ -147,6 +146,7 @@ export default function App() {
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
         <Route path="/" element={<Accueil />} />
+        <Route path="/mes-fetes" element={<Protected><MesFetes /></Protected>} />
         <Route path="/fetes/gala" element={<UniversGala />} />
         <Route path="/fetes/bapteme" element={<UniversBapteme />} />
         <Route path="/fetes/anniversaire" element={<UniversAnniversaire />} />
@@ -166,7 +166,6 @@ export default function App() {
           }
         >
           <Route path="/compte" element={<Compte />} />
-          <Route path="/mes-fetes" element={<Dashboard />} />
         </Route>
         {Apercu && <Route path="/_apercu/:quoi" element={<Apercu />} />}
         <Route path="*" element={<Introuvable />} />

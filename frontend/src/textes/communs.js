@@ -69,6 +69,8 @@ export default {
     "etat.chargement": "Chargement…",
     "etat.horsLigne": "Vous êtes hors ligne. Ce que vous faites sera envoyé dès le retour du réseau.",
     "lien.evitement": "Aller au contenu",
+    "compte.menu": "Menu du compte de {nom}",
+    "compte.deconnexion": "Se déconnecter",
   },
   en: {
     "nav.principale": "Main navigation",
@@ -138,5 +140,7 @@ export default {
     "etat.chargement": "Loading…",
     "etat.horsLigne": "You are offline. What you do will be sent as soon as the network is back.",
     "lien.evitement": "Skip to content",
+    "compte.menu": "{nom}'s account menu",
+    "compte.deconnexion": "Sign out",
   },
 };

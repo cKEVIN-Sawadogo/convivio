@@ -173,8 +173,20 @@ def _assis(c, h, ev):
     return t1, t2
 
 
+def test_avant_le_jour_j_pas_de_salon_de_table_ni_a_votre_table(c):
+    """« La Place » : la table ne se dévoile qu'au jour J, salons compris."""
+    h, ev, ja, jb = _fete(c)  # la fête est dans 30 jours
+    t1, _ = _assis(c, h, ev)
+    c.post(f"/api/evenements/{ev['id']}/invites/{c.get(f'/api/evenements/{ev['id']}/invites', headers=h).get_json()[1]['id']}/table", headers=h, json={"table_id": t1})
+    assert [x["cle"] for x in c.get(f"/api/fil/{ja}/salons").get_json()] == ["annonces", "tous"]
+    assert c.get(f"/api/fil/{ja}/salons/table:{t1}").status_code == 404
+    c.put(f"/api/fil/{jb}/profil", json={"dans_liste": True})
+    assert all(x["ma_table"] is False for x in c.get(f"/api/fil/{ja}/invites").get_json())
+
+
 def test_chaque_invite_voit_sa_table_et_pas_celle_des_autres(c):
     h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"date_ceremonie": date.today().isoformat()})  # le jour J
     t1, t2 = _assis(c, h, ev)
     assert [x["cle"] for x in c.get(f"/api/fil/{ja}/salons").get_json()] == ["annonces", "tous", f"table:{t1}"]
     assert c.post(f"/api/fil/{ja}/salons/table:{t1}", json={"texte": "On se retrouve au bar ?"}).status_code == 201
@@ -184,6 +196,9 @@ def test_chaque_invite_voit_sa_table_et_pas_celle_des_autres(c):
     # Les hôtes voient toutes les tables.
     cles = [x["cle"] for x in c.get(f"/api/evenements/{ev['id']}/salons", headers=h).get_json()]
     assert f"table:{t1}" in cles and f"table:{t2}" in cles
+    # Une fête datée d'aujourd'hui fausserait les comptes de la purge des
+    # autres fichiers de test (base partagée dans une exécution) : on l'efface.
+    c.delete(f"/api/evenements/{ev['id']}", headers=h)
 
 
 def test_les_annonces_sont_reservees_aux_hotes(c):
@@ -212,3 +227,57 @@ def test_les_salons_des_hotes_demandent_la_session_des_hotes(c):
     for hh in ({}, {"Authorization": f"Bearer {autre}"}):
         assert c.get(f"/api/evenements/{ev['id']}/salons", headers=hh).status_code in (401, 403, 404)
         assert c.post(f"/api/evenements/{ev['id']}/salons/annonces", headers=hh, json={"texte": "x"}).status_code in (401, 403, 404)
+
+
+
+def test_qui_vient_seulement_ceux_qui_l_ont_accepte(c):
+    h, ev, ja, jb = _fete(c)
+    assert c.get(f"/api/fil/{jb}/invites").get_json() == []  # non par défaut
+    c.put(f"/api/fil/{ja}/profil", json={"dans_liste": True, "lien_hotes": "Cousine d'Awa", "ville": "Montréal"})
+    l = c.get(f"/api/fil/{jb}/invites").get_json()
+    assert [x["nom"] for x in l] == ["Mariam Koné"] and l[0]["lien_hotes"] == "Cousine d'Awa"
+    assert set(l[0]) == {"id", "nom", "lien_hotes", "ville", "ma_table", "moi"}  # ni contact ni table
+    p = c.get(f"/api/fil/{jb}/invites/{l[0]['id']}").get_json()
+    assert p["nom"] == "Mariam Koné" and p["publications"] == 0
+    # Celui qui ne s'y est pas mis n'a pas de profil visible.
+    c.get(f"/api/fil/{jb}")
+    autres = c.get(f"/api/fil/{ja}/invites").get_json()
+    assert all(x["nom"] != "Kwame Mensah" for x in autres)
+
+
+def test_quitter_le_fil_efface_ce_que_j_y_ai_mis_et_seulement_cela(c):
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    mien = c.post(f"/api/fil/{ja}/publications", data={"texte": "", "photos": (_photo(), "p.png")}, content_type="multipart/form-data").get_json()
+    sien = c.post(f"/api/fil/{jb}/publications", data={"texte": "de Kwame"}).get_json()
+    c.post(f"/api/fil/{ja}/publications/{sien['id']}/commentaires", json={"texte": "Bravo"})
+    c.post(f"/api/fil/{ja}/salons/tous", json={"texte": "Coucou"})
+    r = c.post(f"/api/fil/{ja}/quitter").get_json()
+    assert r["publications_effacees"] == 1
+    pubs = c.get(f"/api/fil/{jb}").get_json()["publications"]
+    assert [p["id"] for p in pubs] == [sien["id"]] and pubs[0]["commentaires"] == 0
+    assert c.get(f"/api/fil/{jb}/photo/{mien['photos'][0]['id']}").status_code == 404
+    assert c.get(f"/api/fil/{jb}/salons/tous").get_json() == []
+    # La photo elle-même est effacée, pas seulement cachée.
+    from db import SessionLocal
+    from models import Media
+    db_ = SessionLocal()
+    try:
+        assert db_.get(Media, mien["photos"][0]["id"]) is None
+    finally:
+        SessionLocal.remove()
+
+
+def test_profil_cache_illisible_par_les_autres(c):
+    """Un invité qui n'a pas accepté « Qui vient » n'a pas de profil lisible."""
+    from db import SessionLocal
+    from models import ProfilFil
+    _, ev, ja, jb = _fete(c)
+    c.get(f"/api/fil/{ja}")
+    s = SessionLocal()
+    try:
+        pid = s.query(ProfilFil).filter(ProfilFil.evenement_id == ev["id"]).first().id
+    finally:
+        SessionLocal.remove()
+    assert c.get(f"/api/fil/{jb}/invites/{pid}").status_code == 404
+    assert c.get(f"/api/fil/{ja}/invites/{pid}").status_code == 200  # soi-même, oui

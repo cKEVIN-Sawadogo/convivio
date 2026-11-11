@@ -15,6 +15,7 @@ import { ilYa } from "../organisateur/temps";
 import { useInvite } from "../invite/EspaceInvite";
 import { Retour } from "../invite/commun";
 import { apiFil } from "./api";
+import { Bienvenue } from "./Profil";
 import "./fil.css";
 
 const MOTIFS = ["inapproprie", "moi_sans_accord", "indesirable", "autre"];
@@ -145,6 +146,8 @@ export function FilInvite() {
   if (erreur) return <p className="iv-centre">{t("fl.introuvable")}</p>;
   if (!d) return <Chargement quoi="" blocs={3} />;
   const ev = donnees.evenement;
+  // Première visite : l'invité dit comment il paraît avant d'entrer.
+  if (!d.profil.accueilli) return <div className="iv fl"><Bienvenue profil={d.profil} onFini={charger} /></div>;
   return (
     <div className="iv fl">
       <div className="fl-haut">

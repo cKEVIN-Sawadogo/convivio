@@ -30,6 +30,11 @@ def _iso(moment):
     return moment.isoformat()
 
 
+def _place_devoilee(ev):
+    import pass_vivant
+    return pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
+
+
 def salons_de(s, ev, inv=None, hotes=False):
     """Les salons visibles : annonces, tous, et la table de l'invité (ou
     toutes les tables pour les hôtes)."""
@@ -38,7 +43,10 @@ def salons_de(s, ev, inv=None, hotes=False):
     if hotes:
         for t in s.scalars(select(Table).where(Table.evenement_id == ev.id).order_by(Table.ordre, Table.cree_le)).all():
             l.append({"cle": f"table:{t.id}", "type": "table", "nom": t.nom, "ecrire": True})
-    elif inv is not None and inv.table_id:
+    # La table de l'invité n'est dévoilée qu'au jour J (« La Place »,
+    # pass_vivant.py) : avant, son salon de table n'existe pas pour lui —
+    # sinon le salon dirait la table plus tôt que sa carte.
+    elif inv is not None and inv.table_id and _place_devoilee(ev):
         t = s.get(Table, inv.table_id)
         if t:
             l.append({"cle": f"table:{t.id}", "type": "table", "nom": t.nom, "ecrire": True})

@@ -2318,7 +2318,7 @@ def create_app():
                 return jsonify({"erreur": "Date invalide"}), 400
         pubs = _fil.lister(s, ev, inv, avant=avant)
         s.commit()
-        return jsonify({"profil": {"nom_affiche": p.nom_affiche, "identification": p.identification, "langue": p.langue},
+        return jsonify({"profil": _fil.vue_profil(p),
                         "publications": pubs, "photos_actives": ev.galerie_active is not False,
                         "validation": ev.fil_validation is not False and not p.confiance})
 
@@ -2483,6 +2483,40 @@ def create_app():
             return _fil_erreur(e)
         s.commit()
         return jsonify(_fil.vue(s, g.evenement, pub)), 201
+
+    # « Qui vient », un profil, « quitter le fil » (refonte, phase 7·c).
+    @app.get("/api/fil/<jeton>/invites")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def fil_qui_vient(jeton):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        return jsonify(_fil.qui_vient(s, ev, inv))
+
+    @app.get("/api/fil/<jeton>/invites/<profil_id>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def fil_profil_invite(jeton, profil_id):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        d = _fil.profil_public(s, ev, inv, profil_id) if inv else None
+        if not d:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        return jsonify(d)
+
+    @app.post("/api/fil/<jeton>/quitter")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def fil_quitter(jeton):
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        n = _fil.quitter(s, ev, inv, storage.get_storage())
+        s.commit()
+        return jsonify({"ok": True, "publications_effacees": n})
 
     # Les salons (refonte, phase 7·b ; salons.py).
     @app.get("/api/fil/<jeton>/salons")

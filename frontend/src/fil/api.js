@@ -33,5 +33,8 @@ export const apiFil = {
   salons: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/salons`),
   salon: (jeton, cle) => appel("GET", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`),
   ecrire: (jeton, cle, texte) => appel("POST", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`, { texte }),
+  invites: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/invites`),
+  invite: (jeton, pid) => appel("GET", `/api/fil/${enc(jeton)}/invites/${enc(pid)}`),
+  quitter: (jeton) => appel("POST", `/api/fil/${enc(jeton)}/quitter`),
   photo: (jeton, mid) => `${API_BASE}/api/fil/${enc(jeton)}/photo/${enc(mid)}`,
 };

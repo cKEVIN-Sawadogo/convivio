@@ -1215,6 +1215,11 @@ class ProfilFil(Base):
     identification: Mapped[str] = mapped_column(String(10), default="demander")  # oui | demander | jamais
     langue: Mapped[str] = mapped_column(String(5), default="")
     confiance: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Phase 7·c : « Qui vient » seulement s'il l'a accepté (non par défaut).
+    dans_liste: Mapped[bool] = mapped_column(Boolean, default=False)
+    lien_hotes: Mapped[str] = mapped_column(String(80), default="")
+    ville: Mapped[str] = mapped_column(String(80), default="")
+    accueilli: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

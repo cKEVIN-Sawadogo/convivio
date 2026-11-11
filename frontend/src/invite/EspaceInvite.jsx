@@ -23,16 +23,17 @@ import Programme from "./Programme";
 import Cagnotte from "./Cagnotte";
 import { FilInvite, Publier } from "../fil/Fil";
 import Salons from "../fil/Salons";
+import { Moi, QuiVient } from "../fil/Profil";
 
 const Ctx = createContext(null);
 export const useInvite = () => useContext(Ctx);
 
 const SECTIONS = { "": Invitation, reponse: Reponse, absent: Absent, entree: CarteEntree, programme: Programme, cagnotte: Cagnotte,
-  fil: FilInvite, publier: Publier, salons: Salons };
+  fil: FilInvite, publier: Publier, salons: Salons, invites: QuiVient, moi: Moi };
 // Les onglets dont l'écran existe (refonte, phase 7, par étapes). La démo et
 // l'aperçu de l'organisateur n'ont pas de fil : il n'y a rien à y montrer.
-const ONGLETS_FAITS = ["carte", "fil", "discussion"];
-const ACTIF = { fil: "fil", publier: "fil", salons: "discussion" };
+const ONGLETS_FAITS = ["carte", "fil", "discussion", "invites", "moi"];
+const ACTIF = { fil: "fil", publier: "fil", salons: "discussion", invites: "invites", moi: "moi" };
 
 export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
   const { t, setLangue, langue } = useT();

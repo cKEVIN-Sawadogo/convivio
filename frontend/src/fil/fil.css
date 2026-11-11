@@ -60,3 +60,21 @@
 .sl-conv--clair .sl-ecrire { position: static; background: none; }
 .sl-ecrire .cv-champ { flex: 1; }
 .sl-envoyer { width: 50px; height: 50px; min-height: 50px; padding: 0; border-radius: 50%; flex: none; }
+
+/* ---------- Bienvenue, Qui vient, Moi ---------- */
+.fl-bienvenue { display: flex; flex-direction: column; gap: 12px; }
+.fl-bienvenue p { margin: 0; }
+.fl-filtres { margin-top: -4px; }
+.fl-profil { display: flex; flex-direction: column; align-items: center; gap: 10px; text-align: center; }
+.fl-profil p { margin: 0; }
+.fl-profil .iv-sur { align-self: flex-start; margin-top: 12px; }
+.fl-etiquette { padding: 4px 12px; border-radius: var(--rayon-pilule); background: var(--surface); font-size: 13px; }
+.fl-grille { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; width: 100%; }
+.fl-grille img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; background: var(--nuit-carte); }
+.fl-moi { display: flex; align-items: center; gap: 14px; }
+.fl-moi p { margin: 0; }
+.fl-chiffre { margin: 0; padding: 12px; border-radius: var(--rayon-carte); background: var(--surface); text-align: center; }
+.fl-chiffre b { font-size: 24px; font-variant-numeric: lining-nums; }
+.fl-quitter { display: flex; flex-direction: column; gap: 8px; padding-top: 12px; border-top: 1px solid var(--filet); }
+.fl-quitter p { margin: 0; }
+.fl-quitter .cv-bouton--lien { color: var(--erreur-message); }

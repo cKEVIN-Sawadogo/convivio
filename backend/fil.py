@@ -85,6 +85,78 @@ def modifier_profil(p, data):
         p.identification = data["identification"]
     if "langue" in data:
         p.langue = str(data["langue"] or "")[:5]
+    if "dans_liste" in data:
+        p.dans_liste = bool(data["dans_liste"])
+    if "lien_hotes" in data:
+        p.lien_hotes = str(data["lien_hotes"] or "").strip()[:80]
+    if "ville" in data:
+        p.ville = str(data["ville"] or "").strip()[:80]
+    if "accueilli" in data:
+        p.accueilli = bool(data["accueilli"])
+
+
+def vue_profil(p):
+    return {"nom_affiche": p.nom_affiche, "identification": p.identification, "langue": p.langue,
+            "dans_liste": bool(p.dans_liste), "lien_hotes": p.lien_hotes or "", "ville": p.ville or "",
+            "accueilli": bool(p.accueilli)}
+
+
+def qui_vient(s, ev, inv):
+    """« Qui vient » : ceux qui l'ont accepté (dans_liste) et ne se sont pas
+    désistés. Ni contact, ni réponse détaillée, ni table (la table ne se
+    dévoile qu'au jour J, pass_vivant.py) ; seulement « à votre table »."""
+    # « À votre table » dirait la table avant le jour J : seulement après.
+    import pass_vivant
+    devoilee = pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
+    profils = s.scalars(select(ProfilFil).where(ProfilFil.evenement_id == ev.id, ProfilFil.dans_liste.is_(True))).all()
+    invs = {i.id: i for i in s.scalars(select(Invite).where(Invite.id.in_([p.invite_id for p in profils]))).all()} if profils else {}
+    sortie = []
+    for p in profils:
+        i = invs.get(p.invite_id)
+        if not i or i.rsvp_reponse == "absent":
+            continue
+        sortie.append({"id": p.id, "nom": p.nom_affiche, "lien_hotes": p.lien_hotes or "", "ville": p.ville or "",
+                       "ma_table": bool(devoilee and inv.table_id and i.table_id == inv.table_id), "moi": i.id == inv.id})
+    return sorted(sortie, key=lambda x: x["nom"].lower())
+
+
+def _devoilee(ev):
+    import pass_vivant
+    return pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
+
+
+def profil_public(s, ev, inv, profil_id):
+    p = s.get(ProfilFil, profil_id)
+    if not p or p.evenement_id != ev.id or (not p.dans_liste and p.invite_id != inv.id):
+        return None
+    i = s.get(Invite, p.invite_id)
+    pubs = s.scalars(select(Publication).where(Publication.evenement_id == ev.id, Publication.invite_id == p.invite_id,
+                                               Publication.etat == "publiee").order_by(Publication.cree_le.desc())).all()
+    photos = [m.id for pub in pubs for m in s.scalars(select(Media).where(Media.publication_id == pub.id)).all()]
+    return {"id": p.id, "nom": p.nom_affiche, "lien_hotes": p.lien_hotes or "", "ville": p.ville or "",
+            "ma_table": bool(_devoilee(ev) and inv.table_id and i and i.table_id == inv.table_id), "publications": len(pubs), "photos": photos}
+
+
+def quitter(s, ev, inv, stockage):
+    """« Quitter le fil et effacer mes publications » : ses publications et
+    leurs photos (fichiers compris), ses commentaires et « j'aime », ses
+    messages de salon, son profil. Ce que les AUTRES ont publié reste."""
+    from models import MessageSalon
+    pubs = s.scalars(select(Publication).where(Publication.evenement_id == ev.id, Publication.invite_id == inv.id)).all()
+    for pub in pubs:
+        for m in s.scalars(select(Media).where(Media.publication_id == pub.id)).all():
+            try:
+                stockage.delete_prefix(f"{ev.id}/fil/{m.nom_fichier}")
+            except Exception:
+                pass
+            s.delete(m)
+        s.query(ReactionFil).filter(ReactionFil.publication_id == pub.id).delete(synchronize_session=False)
+        s.query(SignalementFil).filter(SignalementFil.publication_id == pub.id).delete(synchronize_session=False)
+        s.delete(pub)
+    s.query(ReactionFil).filter(ReactionFil.invite_id == inv.id).delete(synchronize_session=False)
+    s.query(MessageSalon).filter(MessageSalon.evenement_id == ev.id, MessageSalon.invite_id == inv.id).delete(synchronize_session=False)
+    s.query(ProfilFil).filter(ProfilFil.invite_id == inv.id).delete(synchronize_session=False)
+    return len(pubs)
 
 
 def _noms(s, ev):

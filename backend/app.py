@@ -858,6 +858,15 @@ def create_app():
         reponse.headers["Cache-Control"] = "public, max-age=86400"
         return reponse
 
+    @app.get("/api/modeles/vitrine")
+    def modeles_vitrine():
+        """PUBLIC : la galerie de la page Modèles (refonte). Lecture seule, sans
+        donnée personnelle ; le catalogue ne change qu'au déploiement."""
+        import modeles as _modeles
+        r = jsonify({"modeles": _modeles.vitrine()})
+        r.headers["Cache-Control"] = "public, max-age=3600"
+        return r
+
     @app.get("/api/studio/modeles")
     @sec.auth_required
     def studio_modeles():

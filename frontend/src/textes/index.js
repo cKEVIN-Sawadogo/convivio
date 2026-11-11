@@ -13,6 +13,7 @@ import communs from "./communs.js";
 import etats from "./etats.js";
 import connexion from "./connexion.js";
 import accueil from "./accueil.js";
+import modeles from "./modeles.js";
 import autres from "./autres.js";
 import legal from "./legal.js";
 import aide from "./aide.js";
@@ -20,7 +21,7 @@ import lefil from "./lefil.js";
 import comment from "./comment.js";
 import tarifs from "./tarifs.js";
 
-export const MODULES = { autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
+export const MODULES = { modeles, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

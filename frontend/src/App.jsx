@@ -26,6 +26,7 @@ const Galerie = lazy(importeurs.Galerie);
 const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
 const Accueil = lazy(importeurs.Accueil);
+const Modeles = lazy(importeurs.Modeles);
 const AutresFetes = lazy(importeurs.AutresFetes);
 const Legal = lazy(importeurs.Legal);
 const Aide = lazy(importeurs.Aide);
@@ -142,6 +143,7 @@ export default function App() {
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
         <Route path="/" element={<Accueil />} />
+        <Route path="/modeles" element={<Modeles />} />
         <Route path="/fetes/autres" element={<AutresFetes />} />
         <Route path="/confidentialite" element={<Legal />} />
         <Route path="/aide" element={<Aide />} />

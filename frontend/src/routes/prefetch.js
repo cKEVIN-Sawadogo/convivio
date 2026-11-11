@@ -32,6 +32,7 @@ export const importeurs = {
   // L'accueil de la refonte (ADR-007, phase 2). L'ancien vitrine/Accueil.jsx
   // ne sert plus et partira avec le nettoyage de fin de phase.
   Accueil: () => import("../public/Accueil"),
+  Modeles: () => import("../public/Modeles"),
   AutresFetes: () => import("../public/AutresFetes"),
   Legal: () => import("../public/Legal"),
   Aide: () => import("../public/Aide"),
@@ -83,6 +84,7 @@ const ROUTES = [
   [/^\/console/, "Console"],
   [/^\/mes-fetes/, "Dashboard"],
   [/^\/$/, "Accueil"],
+  [/^\/modeles/, "Modeles"],
   [/^\/fetes\/autres/, "AutresFetes"],
   [/^\/confidentialite/, "Legal"],
   [/^\/aide/, "Aide"],

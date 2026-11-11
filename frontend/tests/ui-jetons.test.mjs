@@ -92,7 +92,7 @@ test("aucune couleur en dur dans la nouvelle couche visible ailleurs que dans je
 test("chaque variable utilisée par les composants est déclarée", () => {
   const declarees = new Set([...JETONS_CSS.matchAll(/(--[a-z0-9-]+)\s*:/g)].map((m) => m[1]));
   // Variables locales posées par les composants eux-mêmes.
-  for (const locale of ["--taille", "--avatar-fond", "--colonne", "--l1", "--l2", "--l3", "--halo", "--duree"]) declarees.add(locale);
+  for (const locale of ["--taille", "--avatar-fond", "--colonne", "--l1", "--l2", "--l3", "--halo", "--duree", "--m-fond", "--m-encre", "--m-filet"]) declarees.add(locale);
   const inconnues = new Set();
   for (const f of fichiersRefonte()) {
     // Un nom qui finit par « - » est complété à l'exécution (`--avatar-${n}`,

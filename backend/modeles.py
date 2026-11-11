@@ -572,6 +572,32 @@ def catalogue(type_evenement=None, format_mm=None):
     return sortie
 
 
+def vitrine():
+    """La galerie publique des modèles (page Modèles de la refonte, ADR-007).
+
+    Le catalogue réel, et seulement ce qu'un visiteur a besoin de voir pour
+    choisir : les noms, les univers pour lesquels l'habillage est pensé et ses
+    couleurs (fond, encre, filet). Rien d'interne (paliers, compositions).
+    Les cartes de la galerie sont dessinées par le navigateur avec ces
+    couleurs et les prénoms du visiteur ; l'aperçu exact vient à la création.
+    """
+    structs, habs = structures(), habillages()
+    sortie = []
+    for m in catalogue():
+        h = habs[m["habillage"]]
+        roles = h.get("roles", {})
+        sortie.append({
+            "id": m["id"],
+            "structure": m["structure"], "structure_nom": structs[m["structure"]]["nom"],
+            "habillage": m["habillage"], "habillage_nom": h["nom"],
+            "types": list(h.get("types") or []),
+            "fond": roles.get("fond"), "encre": roles.get("encre"), "filet": roles.get("filet"),
+            "police": roles.get("nom_propre") or "",
+            "cadre": bool(roles.get("cadre")),
+        })
+    return sortie
+
+
 def rejets():
     """Les combinaisons refusées, AVEC leur raison.
 

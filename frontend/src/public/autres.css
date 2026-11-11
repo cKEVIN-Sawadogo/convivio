@@ -1,0 +1,46 @@
+/* Autres fêtes (public/AutresFetes.jsx). */
+
+.af-ouverture { position: relative; overflow: hidden; padding: clamp(56px, 8vw, 96px) max(16px, 4vw) 48px; text-align: center; }
+.af-ouverture .pub-h1 em, .af-blanc .pub-h2 em { color: var(--or); }
+.af-section { padding: 24px max(16px, 4vw) 64px; }
+.af-liste { list-style: none; margin: 0 auto; padding: 0; max-width: 1100px; border-top: 1px solid var(--filet); }
+.af-liste li { border-bottom: 1px solid var(--filet); }
+.cv-page .af-ligne {
+  display: grid; grid-template-columns: 40px minmax(0, 280px) minmax(0, 1fr) auto; gap: 18px; align-items: center;
+  padding: 22px 8px; text-decoration: none; color: var(--creme); min-height: 72px;
+}
+.cv-page .af-ligne:hover { color: var(--creme); background: rgba(255, 255, 255, 0.03); }
+.af-puce {
+  width: 14px; height: 19px; border-radius: 50% / 46%; justify-self: center;
+  background: radial-gradient(circle at 50% 38%, var(--l1), var(--l2) 45%, var(--l3));
+  box-shadow: 0 0 16px 4px color-mix(in srgb, var(--l2) 40%, transparent);
+}
+.af-nom { font-family: var(--police-titres); font-size: 30px; line-height: 1.05; }
+.af-desc { color: var(--creme-douce); font-size: 15px; }
+.af-commencer { color: var(--or); font-size: 15px; }
+
+/* L'hommage : un ton à part, sobre, sur un fond clair et gris. */
+.af-hommage {
+  max-width: 1220px; margin: 0 auto; border-radius: 26px; padding: clamp(28px, 5vw, 56px);
+  background: var(--hommage-fond); color: var(--hommage-encre);
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 380px), 1fr)); gap: 40px; align-items: center;
+}
+.af-hommage .pub-h2 { color: var(--hommage-encre); }
+.af-hommage__texte { display: flex; flex-direction: column; gap: 16px; align-items: flex-start; }
+.cv-page .af-sobre { background: var(--hommage-encre); }
+.af-faire-part {
+  justify-self: center; width: 290px; max-width: 100%; aspect-ratio: 3 / 4; background: var(--hommage-papier); color: var(--hommage-encre);
+  border: 1px solid rgba(28, 20, 36, 0.08); box-shadow: 0 30px 60px rgba(0, 0, 0, 0.12);
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 24px; text-align: center;
+}
+.af-faire-part__memoire { font-size: 11px; letter-spacing: 0.24em; text-transform: uppercase; color: var(--gris-doux); }
+.af-faire-part__nom { font-family: var(--police-titres); font-size: 34px; line-height: 1.05; }
+.af-faire-part__trait { width: 40px; height: 1px; background: var(--filet-fort); }
+.af-blanc { padding-top: 40px; padding-bottom: 96px; }
+
+@media (max-width: 760px) {
+  .cv-page .af-ligne { grid-template-columns: 28px minmax(0, 1fr); gap: 6px 14px; padding: 18px 4px; }
+  .af-desc { grid-column: 2; }
+  .af-commencer { grid-column: 2; }
+  .af-nom { font-size: 26px; }
+}

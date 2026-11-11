@@ -90,6 +90,11 @@
   --trait-bapteme: #1b2433;
   /* La cinquième lanterne de l'accueil (rose), sans univers propre. */
   --flamme-rose-1: #fff0f3; --flamme-rose-2: #e58a9d; --flamme-rose-3: #a6485c;
+  --flamme-vert-1: #e6fff2; --flamme-vert-2: #6fd3a0; --flamme-vert-3: #2f8a5e;
+  /* L'hommage (Autres fêtes) : un ton à part, gris et sobre. */
+  --hommage-fond: #e9e5df;
+  --hommage-papier: #f6f4f0;
+  --hommage-encre: #2a2630;
 
   /* Décor des pages publiques (maquettes Main, Univers-*) : papiers des
      cartes d'exemple, fonds de nuit teintés par univers, rivière. Ce ne
@@ -203,6 +208,8 @@
  * @contraste --bapteme-fonce sur --ivoire 4.5
  * @contraste --erreur-bord sur --blanc 3
  * @contraste --erreur sur --nuit-0 4.5
+ * @contraste --hommage-encre sur --hommage-fond 4.5
+ * @contraste --gris-doux sur --hommage-fond 4.5
  * @contraste --creme sur --avatar-1 4.5
  * @contraste --creme sur --avatar-2 4.5
  * @contraste --creme sur --avatar-3 4.5

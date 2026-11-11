@@ -21,11 +21,17 @@ import Absent from "./Absent";
 import CarteEntree from "./CarteEntree";
 import Programme from "./Programme";
 import Cagnotte from "./Cagnotte";
+import { FilInvite, Publier } from "../fil/Fil";
 
 const Ctx = createContext(null);
 export const useInvite = () => useContext(Ctx);
 
-const SECTIONS = { "": Invitation, reponse: Reponse, absent: Absent, entree: CarteEntree, programme: Programme, cagnotte: Cagnotte };
+const SECTIONS = { "": Invitation, reponse: Reponse, absent: Absent, entree: CarteEntree, programme: Programme, cagnotte: Cagnotte,
+  fil: FilInvite, publier: Publier };
+// Les onglets dont l'écran existe (refonte, phase 7, par étapes). La démo et
+// l'aperçu de l'organisateur n'ont pas de fil : il n'y a rien à y montrer.
+const ONGLETS_FAITS = ["carte", "fil"];
+const ACTIF = { fil: "fil", publier: "fil" };
 
 export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
   const { t, setLangue, langue } = useT();
@@ -53,7 +59,7 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
   const valeur = { ...j, jeton: demo ? "demo" : jeton, source, donnees, recharger, demo: Boolean(demo), vers };
   return (
     <Ctx.Provider value={valeur}>
-      <Mise jeton={valeur.jeton} actif="carte" onglets={false} langue={langue}>
+      <Mise jeton={valeur.jeton} actif={ACTIF[section] || "carte"} onglets={!demo && !source.apercu} sections={ONGLETS_FAITS} langue={langue}>
         {source.apercu && <p className="iv-apercu" role="status">{t("tb.apercu")}</p>}
         {donnees ? <Ecran /> : <Chargement quoi="" blocs={2} />}
       </Mise>

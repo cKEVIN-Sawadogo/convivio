@@ -232,3 +232,15 @@
 .fe-ajout { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-top: 12px; }
 .fe-ajout .cv-champ { flex: 1 1 240px; }
 .fe-plus { display: flex; flex-direction: column; }
+
+/* ---------- Le fil (hôtes) ---------- */
+.fe-colonnes--fil { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
+@media (max-width: 980px) { .fe-colonnes--fil { grid-template-columns: 1fr; } }
+.fe-fil__pub { display: flex; flex-direction: column; gap: 10px; }
+.fe-fil__pub--signalee { border-color: var(--erreur-bord); }
+.fe-fil__tete { display: flex; align-items: center; gap: 10px; }
+.fe-fil__texte { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
+.fe-fil__photos { display: flex; gap: 8px; flex-wrap: wrap; }
+.fe-fil__photo { width: 150px; height: 112px; object-fit: cover; border-radius: 10px; background: var(--surface-douce); display: block; }
+.fe-vert, .cv-page a.fe-vert { background: var(--succes-bouton); color: var(--blanc); }
+.fe-fil__pub .cv-bouton { white-space: normal; height: auto; text-align: center; }

@@ -22,12 +22,13 @@ import Reglages from "./Reglages";
 import Telecharger from "./Telecharger";
 import Accueil from "./Accueil";
 import Plus from "./Plus";
+import FilHotes from "./Fil";
 
 const Ctx = createContext(null);
 export const useFete = () => useContext(Ctx);
 
 // Les écrans refaits, par section. Les autres : passerelle vers le lot 6.
-const ECRANS = { "": TableauDeBord, invites: Invites, "plan-de-table": PlanDeTable, messages: Messages, reglages: Reglages, telecharger: Telecharger, accueil: Accueil, plus: Plus };
+const ECRANS = { "": TableauDeBord, invites: Invites, "plan-de-table": PlanDeTable, messages: Messages, reglages: Reglages, telecharger: Telecharger, accueil: Accueil, plus: Plus, fil: FilHotes };
 // Souvenirs (galerie, mots des absents, livraisons) : écrans du lot 6 jusqu'à la phase 8.
 const ANCIENNES = { souvenirs: "souvenirs" };
 const ACTIF = { "": "tableau", invites: "invites", "plan-de-table": "plan", messages: "messages", fil: "fil",

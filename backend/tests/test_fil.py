@@ -136,3 +136,26 @@ def test_publication_vide_refusee_et_suppression_par_l_auteur_seulement(c):
     assert c.delete(f"/api/fil/{jb}/publications/{pid}").status_code == 404
     assert c.delete(f"/api/fil/{ja}/publications/{pid}").status_code == 200
     assert c.get(f"/api/fil/{ja}").get_json()["publications"] == []
+
+
+def test_l_annonce_des_hotes_est_publiee_et_epinglee_en_tete(c):
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    c.post(f"/api/fil/{ja}/publications", data={"texte": "Avant"})
+    a1 = c.post(f"/api/evenements/{ev['id']}/fil/annonces", headers=h, json={"texte": "Le dîner est servi à 20 h"}).get_json()
+    c.post(f"/api/fil/{ja}/publications", data={"texte": "Après"})
+    pubs = c.get(f"/api/fil/{jb}").get_json()["publications"]
+    assert pubs[0]["id"] == a1["id"] and pubs[0]["epinglee"] and pubs[0]["auteur"] == "Awa & Kofi"
+    a2 = c.post(f"/api/evenements/{ev['id']}/fil/annonces", headers=h, json={"texte": "La piste est ouverte"}).get_json()
+    pubs = c.get(f"/api/fil/{jb}").get_json()["publications"]
+    assert [p["id"] for p in pubs if p["epinglee"]] == [a2["id"]]
+    assert c.post(f"/api/evenements/{ev['id']}/fil/annonces", headers=h, json={"texte": " "}).status_code == 400
+    assert c.post(f"/api/evenements/{ev['id']}/fil/annonces", json={"texte": "x"}).status_code in (401, 403)
+
+
+def test_les_dates_du_fil_portent_leur_fuseau(c):
+    """Sans fuseau, le navigateur lit l'heure comme locale : « dans 5 heures »."""
+    _, ev, ja, _ = _fete(c)
+    c.post(f"/api/fil/{ja}/publications", data={"texte": "x"})
+    quand = c.get(f"/api/fil/{ja}").get_json()["publications"][0]["cree_le"]
+    assert quand.endswith("+00:00")

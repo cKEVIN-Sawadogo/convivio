@@ -166,3 +166,9 @@ legend.iv-sur + * { clear: left; }
 /* L'aperçu de l'organisateur : dit, en tête, que rien n'est enregistré. */
 .iv-apercu { margin: 0; padding: 10px 14px; border: 1px solid var(--or); border-radius: var(--rayon-carte); font-size: 14px; }
 .iv-billet__chiffres dd, .iv-titre, .iv-noms { font-variant-numeric: lining-nums; }
+.iv-vers-fil {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--or-fonce); border-radius: var(--rayon-carte);
+  background: var(--surface); color: var(--texte); text-decoration: none;
+}
+.iv-vers-fil > span { flex: 1; display: flex; flex-direction: column; }
+.iv-vers-fil svg { color: var(--or); }

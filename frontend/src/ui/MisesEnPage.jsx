@@ -228,9 +228,11 @@ const ONGLETS_INVITE = [
  * de 480 px à l'ordinateur. `onglets=false` pour les écrans qui ne montrent
  * pas la barre (la réponse, la cagnotte…).
  */
-export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, filActif = true, children, langue }) {
+export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, filActif = true, sections, children, langue, suffixe = "" }) {
   const { t } = useT();
-  const items = filActif ? ONGLETS_INVITE : ONGLETS_INVITE.filter((o) => o.cle === "carte");
+  // `sections` : les onglets dont l'écran existe déjà (refonte, phase 7, par étapes).
+  const items = (filActif ? ONGLETS_INVITE : ONGLETS_INVITE.filter((o) => o.cle === "carte"))
+    .filter((o) => !sections || sections.includes(o.cle));
   return (
     <div className="cv-page cv-invite" data-ambiance="nuit" lang={langue}>
       <Evitement />
@@ -239,7 +241,7 @@ export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, 
         {onglets && items.length > 1 && (
           <nav aria-label={t("invite.menu")} className="cv-onglets-bas cv-onglets-bas--nuit">
             {items.map((o) => (
-              <Link key={o.cle} to={chemins.invite(jeton, o.section)} aria-current={actif === o.cle ? "page" : undefined}>
+              <Link key={o.cle} to={`${chemins.invite(jeton, o.section)}${suffixe}`} aria-current={actif === o.cle ? "page" : undefined}>
                 <Icone nom={o.icone} taille={22} />{t(o.libelle)}
                 {o.compteur && notifications > 0 && (
                   <span className="cv-onglets-bas__pastille" aria-label={t("invite.notifications", { n: notifications })}>{notifications}</span>

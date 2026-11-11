@@ -31,7 +31,7 @@ function useQrGarde(src, jeton) {
 
 export default function CarteEntree() {
   const { t, langue } = useT();
-  const { evenementId, code, jeton, source, donnees, vers } = useInvite();
+  const { evenementId, code, jeton, source, donnees, vers, demo } = useInvite();
   const { evenement: ev, invite: inv, refonte: r = {} } = donnees;
   const qr = useQrGarde(inv.rsvp_reponse === "present" ? source.qrUrl(evenementId, code) : "", jeton);
 
@@ -85,6 +85,13 @@ export default function CarteEntree() {
       {!inv.table && inv.table_scellee && <p className="iv-note cv-doux cv-petit">{t("ce.tableBientot")}</p>}
       <p className="iv-note cv-doux">{t("ce.presenter")}</p>
 
+      {!demo && !source.apercu && (
+        <Link to={vers("fil")} className="iv-vers-fil">
+          <Icone nom="photo" taille={22} />
+          <span><b>{t("ce.fil")}</b><span className="cv-doux cv-petit">{t("ce.filAide")}</span></span>
+          <Icone nom="suivant" taille={20} />
+        </Link>
+      )}
       <div className="iv-gestes">
         {cal && <a href={cal} download="convivio.ics"><Icone nom="agenda" taille={20} />{t("ce.calendrier")}</a>}
         {lieu && <a href={itineraire(lieu)} target="_blank" rel="noopener noreferrer"><Icone nom="lieu" taille={20} />{t("ce.itineraire")}</a>}

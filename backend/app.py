@@ -2471,6 +2471,19 @@ def create_app():
         s.commit()
         return jsonify(_fil.moderation(s, g.evenement))
 
+    @app.post("/api/evenements/<evenement_id>/fil/annonces")
+    @sec.tenant_required
+    def fil_annoncer(evenement_id):
+        import fil as _fil
+        s = db()
+        try:
+            pub = _fil.annoncer(s, g.evenement, (request.get_json(force=True, silent=True) or {}).get("texte"))
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_fil.vue(s, g.evenement, pub)), 201
+
     @app.get("/api/evenements/<evenement_id>/fil/photo/<media_id>")
     @sec.tenant_required
     def fil_photo_hotes(evenement_id, media_id):

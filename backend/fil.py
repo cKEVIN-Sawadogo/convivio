@@ -36,6 +36,17 @@ def _maintenant():
     return datetime.now(timezone.utc)
 
 
+def _iso(moment):
+    """En ISO avec le fuseau : SQLite rend des dates sans fuseau, que le
+    navigateur lirait comme de l'heure LOCALE (« dans 5 heures », vu le
+    2026-11-11). Nos dates sont toutes enregistrées en UTC."""
+    if not moment:
+        return None
+    if moment.tzinfo is None:
+        moment = moment.replace(tzinfo=timezone.utc)
+    return moment.isoformat()
+
+
 def invite_par_jeton(s, jeton):
     """Le jeton est « <id de la fête>-<code> » (le même que /i/:jeton)."""
     from urllib.parse import unquote
@@ -89,7 +100,7 @@ def vue(s, ev, pub, moi_id=None, noms=None, hotes_nom=""):
         "id": pub.id, "type": pub.type, "texte": pub.texte, "etat": pub.etat, "epinglee": bool(pub.epinglee),
         "auteur": hotes_nom if pub.par_hotes else noms.get(pub.invite_id, ""),
         "par_hotes": bool(pub.par_hotes), "de_moi": bool(moi_id and pub.invite_id == moi_id),
-        "cree_le": pub.cree_le.isoformat() if pub.cree_le else None,
+        "cree_le": _iso(pub.cree_le),
         "photos": [{"id": m.id, "largeur": m.largeur or 0, "hauteur": m.hauteur or 0} for m in medias],
         "aime": sum(1 for r in reacs if r.type == "aime"),
         "aime_par_moi": any(r.type == "aime" and r.invite_id == moi_id for r in reacs) if moi_id else False,
@@ -149,6 +160,21 @@ def publier(s, ev, inv, texte, fichiers, stockage, ouvrir_image):
     return pub
 
 
+def annoncer(s, ev, texte):
+    """Une annonce des hôtes : publiée et épinglée d'emblée (« Le dîner est
+    servi à 20 h »). Une seule épinglée à la fois : la nouvelle remplace."""
+    texte = str(texte or "").strip()[:MAX_TEXTE]
+    if not texte:
+        raise FilErreur("L'annonce est vide.")
+    for ancienne in s.scalars(select(Publication).where(Publication.evenement_id == ev.id, Publication.epinglee.is_(True))).all():
+        ancienne.epinglee = False
+    pub = Publication(evenement_id=ev.id, par_hotes=True, type="annonce", texte=texte, etat="publiee",
+                      epinglee=True, decide_le=_maintenant())
+    s.add(pub)
+    s.flush()
+    return pub
+
+
 def visible_pour(pub, inv):
     return pub.etat == "publiee" or (pub.etat == "attente" and inv is not None and pub.invite_id == inv.id)
 
@@ -182,7 +208,7 @@ def commentaires(s, ev, pub):
     noms = _noms(s, ev)
     hotes = _nom_hotes(ev)
     return [{"id": r.id, "auteur": hotes if r.par_hotes else noms.get(r.invite_id, ""), "texte": r.texte,
-             "cree_le": r.cree_le.isoformat() if r.cree_le else None, "invite_id": r.invite_id}
+             "cree_le": _iso(r.cree_le), "invite_id": r.invite_id}
             for r in s.scalars(select(ReactionFil).where(ReactionFil.publication_id == pub.id, ReactionFil.type == "commentaire",
                                                          ReactionFil.retire.is_(False)).order_by(ReactionFil.cree_le)).all()]
 

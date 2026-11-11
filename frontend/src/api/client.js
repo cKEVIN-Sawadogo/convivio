@@ -93,6 +93,10 @@ export const api = {
   remplacerMoments: (id, moments) => req("PUT", `/api/evenements/${id}/moments`, { moments }),
   envoyerCourriels: (id) => req("POST", `/api/evenements/${id}/envoi/courriels`),
   relancerParCourriel: (id, ids) => req("POST", `/api/evenements/${id}/relances/courriel`, { ids }),
+  // Le fil, côté hôtes (refonte, phase 7·a).
+  filModeration: (id) => req("GET", `/api/evenements/${id}/fil/moderation`),
+  filDecider: (id, pid, decision, confiance = false) => req("POST", `/api/evenements/${id}/fil/publications/${pid}/decision`, { decision, confiance }),
+  filAnnoncer: (id, texte) => req("POST", `/api/evenements/${id}/fil/annonces`, { texte }),
   // Événements
   listerEvenements: () => req("GET", "/api/evenements"),
   creerEvenement: (p) => req("POST", "/api/evenements", p),

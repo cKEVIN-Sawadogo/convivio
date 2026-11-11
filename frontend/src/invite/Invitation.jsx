@@ -10,7 +10,7 @@ import { ChoixLangue, dateCourteInvite, heureLisible, hotes, itineraire, jourMoi
 
 export default function Invitation() {
   const { t, langue } = useT();
-  const { donnees, vers } = useInvite();
+  const { donnees, vers, demo, source } = useInvite();
   const { evenement: ev, invite: inv, refonte: r = {} } = donnees;
   const premier = (r.moments || [])[0];
   const lieu = premier?.lieu || ev.lieu_ceremonie || "";
@@ -58,6 +58,7 @@ export default function Invitation() {
         )}
       </div>
       <nav aria-label={t("iv.autour")} className="iv-autour">
+        {!demo && !source.apercu && <Link to={vers("fil")}><Icone nom="photo" taille={22} />{t("iv.fil")}</Link>}
         <Link to={vers("programme")}><Icone nom="agenda" taille={22} />{t("iv.programme")}</Link>
         {ev.galerie_active && <a href={`/galerie/${encodeURIComponent(donnees.evenementId || "")}`}><Icone nom="appareil" taille={22} />{t("iv.souvenirs")}</a>}
         {ev.cagnotte_active && <Link to={vers("cagnotte")}><Icone nom="cadeau" taille={22} />{t("iv.cagnotte")}</Link>}

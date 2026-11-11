@@ -586,10 +586,9 @@ def create_app():
         couvre."""
         import envoi_courriel
         s = db()
-        nb = s.scalar(select(func.count()).select_from(Invite).where(Invite.evenement_id == evenement_id)) or 0
-        if not g.compte.abonnement_actif and nb > (g.evenement.quota_invites or 0):
+        if not _liste_couverte(s, g.evenement):
             return jsonify({"erreur": "Votre liste dépasse le nombre d'invités de votre formule.",
-                            "code": "quota", "invites": nb, "quota": g.evenement.quota_invites}), 402
+                            "code": "quota", "quota": g.evenement.quota_invites}), 402
         return jsonify(envoi_courriel.envoyer_lot(s, g.evenement))
 
     @app.get("/api/mes-fetes")
@@ -706,9 +705,11 @@ def create_app():
         s = db()
         nb = s.scalar(select(func.count()).select_from(Invite)
                       .where(Invite.evenement_id == evenement_id)) or 0
-        # L'abonnement Agence débloque les invités illimités sur tous les événements.
-        if not g.compte.abonnement_actif and nb >= g.evenement.quota_invites:
-            return jsonify({"erreur": "Quota d'invites atteint pour ce plan"}), 402
+        # Décision 15 (refonte) : la liste se construit librement, le quota de
+        # la formule ne limite que l'envoi (voir _liste_couverte). Seul le
+        # plafond technique LISTE_MAX arrête l'ajout.
+        if nb >= config.LISTE_MAX:
+            return jsonify({"erreur": "La liste a atteint sa taille maximale.", "code": "liste_max"}), 402
         code = (data.get("code") or "").strip() or _code_auto(s, evenement_id)
         try:
             acc_max = max(0, int(data.get("accompagnants_max", 0) or 0))
@@ -802,6 +803,14 @@ def create_app():
         s.commit()
         return jsonify(inv.to_dict())
 
+    def _liste_couverte(s, ev):
+        """La formule couvre-t-elle toute la liste ? (décision 15 : c'est à
+        l'envoi que le quota compte, pas à la construction de la liste)."""
+        if g.compte.abonnement_actif:
+            return True
+        nb = s.scalar(select(func.count()).select_from(Invite).where(Invite.evenement_id == ev.id)) or 0
+        return nb <= (ev.quota_invites or 0)
+
     @app.post("/api/evenements/<evenement_id>/invites/<invite_id>/envoi")
     @sec.tenant_required
     def noter_envoi(evenement_id, invite_id):
@@ -811,6 +820,8 @@ def create_app():
         inv = _invite_de(s, evenement_id, invite_id)
         if not inv:
             return jsonify({"erreur": "Invité introuvable"}), 404
+        if not _liste_couverte(s, g.evenement):
+            return jsonify({"erreur": "Votre liste dépasse le nombre d'invités de votre formule.", "code": "quota"}), 402
         try:
             suivi_invites.noter_envoi(inv, data.get("canal"))
         except ValueError:
@@ -1219,7 +1230,8 @@ def create_app():
         quota = float("inf") if g.compte.abonnement_actif else g.evenement.quota_invites
         ajoutes, ignores_quota = 0, 0
         for inv in liste:
-            if deja + ajoutes >= quota:
+            # Décision 15 : l'import n'est borné que par le plafond technique.
+            if deja + ajoutes >= config.LISTE_MAX:
                 ignores_quota += 1
                 continue
             if not (inv.get("nom") or inv.get("prenom")):

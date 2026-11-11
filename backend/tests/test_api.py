@@ -163,16 +163,22 @@ def test_double_scan(client):
 
 
 def test_quota_plan_gratuit(client):
+    """Décision 15 (refonte, ADR-007) : « créez gratuitement, payez à l'envoi ».
+    La liste se construit au-delà du quota ; c'est l'ENVOI qui est refusé tant
+    que la formule ne couvre pas toute la liste. (Avant la refonte, le 26e
+    invité était refusé à l'ajout.)"""
     j = _inscrire(client, "quota@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    # quota gratuit = 25 ; on en ajoute 25 puis le 26e doit echouer
-    for i in range(25):
-        r = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                        json={"nom": f"N{i}", "code": f"K{i}"})
-        assert r.status_code == 201
-    r = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                    json={"nom": "trop", "code": "KTROP"})
-    assert r.status_code == 402
+    ev = client.post("/api/evenements", json={"titre": "Q", "date_ceremonie": "2027-01-01"}, headers=_auth(j)).get_json()
+    ids = []
+    for i in range(26):
+        r = client.post(f"/api/evenements/{ev['id']}/invites", json={"nom": f"N{i}"}, headers=_auth(j))
+        assert r.status_code == 201, i
+        ids.append(r.get_json()["id"])
+    r = client.post(f"/api/evenements/{ev['id']}/invites/{ids[0]}/envoi", json={"canal": "whatsapp"}, headers=_auth(j))
+    assert r.status_code == 402 and r.get_json()["code"] == "quota"
+    client.delete(f"/api/evenements/{ev['id']}/invites/{ids[-1]}", headers=_auth(j))
+    r = client.post(f"/api/evenements/{ev['id']}/invites/{ids[0]}/envoi", json={"canal": "whatsapp"}, headers=_auth(j))
+    assert r.status_code == 200
 
 
 def test_paiement_debloque_evenement(client):

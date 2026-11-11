@@ -94,7 +94,10 @@ def modifier(inv, data):
             setattr(inv, champ, nettoyer(data[champ]))
     if not (inv.nom or "").strip():
         return "Le nom est obligatoire"
-    if inv.courriel and not _COURRIEL.fullmatch(inv.courriel):
+    # getattr : la fonction sert aussi à des objets légers (tests, imports)
+    # qui n'ont pas de courriel (2026-11-11, régression vue au banc complet).
+    courriel = getattr(inv, "courriel", None)
+    if courriel and not _COURRIEL.fullmatch(courriel):
         return "Adresse courriel invalide"
     if "accompagnants_max" in data:
         try:

@@ -1,0 +1,8 @@
+{
+  "_lisez_moi": "Les cinq couleurs de carte de la maquette Creation-2 : des VALEURS envoyées au serveur (couleur_primaire, couleur_secondaire de la fête), pas des couleurs d'interface. Elles vivent en JSON pour rester hors de la règle « jetons seulement » de la couche visible.",
+  "or_nuit": ["#C9A24B", "#1C1424"],
+  "ivoire_or": ["#B08D57", "#FBF7F0"],
+  "emeraude": ["#C9A24B", "#1F3A2E"],
+  "terracotta": ["#C2703D", "#FDF6EE"],
+  "bleu_nuit": ["#D8D2E6", "#1D2A44"]
+}

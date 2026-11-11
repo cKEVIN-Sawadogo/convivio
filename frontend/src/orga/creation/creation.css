@@ -1,0 +1,158 @@
+/* La création (orga/creation/*). Jetons seulement ; les couleurs de carte
+   viennent de palettes.json par --m-fond / --m-filet. */
+
+.cr .cv-compte__contenu { max-width: 1100px; padding-bottom: 140px; }
+.cr-etapes { background: var(--surface); border-bottom: 1px solid var(--filet); overflow-x: auto; }
+.cr-etapes ol { list-style: none; margin: 0 auto; padding: 0 max(16px, 3vw); max-width: 1100px; display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); }
+.cr-etape button {
+  width: 100%; display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 0 4px;
+  background: none; border: 0; border-bottom: 3px solid transparent; font: 400 15px var(--police-texte); color: var(--texte-doux); cursor: pointer; text-align: start;
+}
+.cr-etape button:disabled { cursor: default; }
+.cr-etape--actif button { color: var(--texte); font-weight: 500; border-bottom-color: var(--or-fonce); }
+.cr-etape--fait button { color: var(--texte); }
+.cr-etape__num { width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--filet-fort); display: inline-flex; align-items: center; justify-content: center; font-size: 13px; flex: none; }
+.cr-etape--actif .cr-etape__num { background: var(--prune); color: var(--ivoire); border-color: var(--prune); }
+.cr-etape--fait .cr-etape__num { background: var(--or-fonce); color: var(--blanc); border-color: var(--or-fonce); }
+
+.cr-tete { display: flex; flex-direction: column; gap: 6px; }
+.cr-tete--ligne { flex-direction: row; justify-content: space-between; align-items: flex-end; flex-wrap: wrap; gap: 16px; }
+.cr-h1 { font-size: clamp(36px, 4.4vw, 56px); }
+.cr-h1 em { color: var(--or-fonce); }
+.cr-bloc { background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.cr-section { display: flex; flex-direction: column; gap: 14px; }
+.cr-section__tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+.cv-page .cr-lien { font-size: 14px; font-weight: 500; min-height: var(--zone-tactile); display: inline-flex; align-items: center; }
+.cr-grille-3 { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
+.cr-champ-court { max-width: 340px; }
+
+.cr-tuiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); }
+.cr-tuile {
+  display: flex; gap: 12px; align-items: flex-start; padding: 18px; cursor: pointer; min-height: var(--zone-tactile);
+  background: var(--surface); border: 1px solid var(--filet-fort); border-radius: var(--rayon-bloc);
+}
+.cr-tuile input { width: 18px; height: 18px; margin: 3px 0 0; accent-color: var(--or-fonce); flex: none; }
+.cr-tuile--actif { border: 2px solid var(--or-fonce); padding: 17px; }
+.cr-tuile__texte { display: flex; flex-direction: column; gap: 2px; }
+.cr-tuile__nom { font-weight: 500; font-size: 17px; }
+
+.cr-puces { display: flex; flex-wrap: wrap; gap: 10px; }
+.cr-puce {
+  display: inline-flex; align-items: center; gap: 10px; min-height: var(--zone-tactile); padding: 8px 18px; font-size: 15px; cursor: pointer;
+  background: var(--surface); border: 1px solid var(--filet-fort); border-radius: var(--rayon-pilule); font-family: inherit; color: var(--texte);
+}
+.cr-puce input { width: 18px; height: 18px; margin: 0; accent-color: var(--or-fonce); }
+.cr-puce--ajout { border-style: dashed; border-color: var(--or-fonce); color: var(--or-fonce); }
+.cr-puce--saisie input { border: 0; background: transparent; font: inherit; color: var(--texte); min-width: 160px; width: auto; height: auto; }
+.cr-puce--saisie input:focus { outline: none; }
+.cr-puce--saisie button { border: 0; background: var(--prune); color: var(--ivoire); border-radius: var(--rayon-pilule); padding: 6px 12px; cursor: pointer; font: inherit; min-height: 32px; }
+
+.cr-styles { display: grid; gap: 14px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 170px), 1fr)); }
+.cr-style { display: flex; flex-direction: column; gap: 8px; padding: 10px; cursor: pointer; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-bloc); font: inherit; color: var(--texte); text-align: start; }
+.cr-style[aria-pressed="true"] { border: 2px solid var(--or-fonce); padding: 9px; }
+.cr-style .mo-vignette__noms { font-size: 22px; }
+.cr-style__nom { font-size: 14px; }
+
+/* Pied collant */
+.cr-pied { position: fixed; left: 0; right: 0; bottom: 0; z-index: 25; background: var(--surface); border-top: 1px solid var(--filet); box-shadow: 0 -8px 24px rgba(28, 20, 36, 0.06); }
+.cr-pied__contenu { max-width: 1100px; margin: 0 auto; padding: 14px max(16px, 3vw); display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; }
+.cr-pied__aide { flex: 1; text-align: end; }
+.cr-pied__suivant { min-height: 52px; padding: 14px 28px; font-size: 16px; }
+
+/* Étape 2 */
+.c2 { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 32px; align-items: start; }
+.c2-reglages { display: flex; flex-direction: column; gap: 16px; }
+.c2-teintes { display: flex; gap: 12px; flex-wrap: wrap; }
+.c2-teinte { position: relative; cursor: pointer; }
+.c2-teinte input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.c2-teinte span { display: block; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, var(--m-fond) 50%, var(--m-filet) 50%); border: 1px solid var(--filet-fort); }
+.c2-teinte input:checked + span { outline: 2px solid var(--or-fonce); outline-offset: 3px; }
+.c2-teinte input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 3px; }
+.c2-photo { display: flex; gap: 14px; align-items: center; padding: 16px; border: 1px dashed var(--filet-fort); border-radius: var(--rayon-bloc); cursor: pointer; min-height: var(--zone-tactile); }
+.c2-photo > span { display: flex; flex-direction: column; }
+.c2-photo__titre { font-weight: 500; }
+.c2-photo:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
+.c2-moments { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.c2-moments li { display: flex; flex-direction: column; gap: 6px; }
+.c2-moments__nom { font-weight: 500; font-size: 14px; }
+.c2-moments__champs { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
+.c2-apercu { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
+.c2-apercu__tete { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.c2-format { display: inline-flex; background: var(--sable); border-radius: var(--rayon-pilule); padding: 4px; }
+.c2-format button { border: 0; background: transparent; border-radius: var(--rayon-pilule); padding: 8px 16px; min-height: var(--zone-tactile); font: inherit; cursor: pointer; color: var(--texte); }
+.c2-format button[aria-pressed="true"] { background: var(--prune); color: var(--ivoire); }
+.c2-tel { width: 300px; max-width: 100%; border-radius: 38px; padding: 10px; background: var(--prune); box-shadow: 0 30px 60px rgba(28, 20, 36, 0.2); }
+.c2-tel__ecran {
+  position: relative; border-radius: 28px; min-height: 540px; padding: 70px 22px 26px; text-align: center; color: var(--creme);
+  background: var(--nuit-ciel), var(--nuit-0); display: flex; flex-direction: column; align-items: center; gap: 12px;
+}
+.c2-tel__lanterne { position: absolute; top: 26px; width: 18px; height: 24px; border-radius: 50% / 46%; background: radial-gradient(circle at 50% 38%, var(--flamme-or-1), var(--flamme-or-2) 45%, var(--flamme-or-3)); box-shadow: 0 0 30px 8px rgba(233, 199, 123, 0.35); }
+.c2-tel__petit { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--or); }
+.c2-tel__noms { font-family: var(--police-titres); font-size: 40px; line-height: 1; overflow-wrap: anywhere; }
+.c2-tel__noms em { color: var(--m-filet, var(--or)); }
+.c2-tel__phrase { font-size: 13px; color: var(--creme-douce); }
+.c2-tel__infos { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
+.c2-tel__infos > span { display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 10px; font-size: 13px; }
+.c2-tel__oui { width: 100%; padding: 12px; border-radius: var(--rayon-pilule); background: var(--or-bouton); color: var(--encre-sur-or); font-weight: 500; font-size: 14px; }
+.c2-tel__non { width: 100%; padding: 12px; border-radius: var(--rayon-pilule); border: 1px solid var(--filet-fort); font-size: 14px; }
+.c2-papier { width: 320px; max-width: 100%; aspect-ratio: 5 / 7; background: var(--m-fond); color: var(--m-filet); border: 10px solid var(--papier-bord); box-shadow: 0 30px 60px rgba(28, 20, 36, 0.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 26px; text-align: center; }
+.c2-papier .c2-tel__petit { color: var(--m-filet); }
+.c2-papier .c2-tel__noms em { color: var(--m-filet); }
+.c2-papier__trait { width: 50px; height: 1px; background: var(--m-filet); }
+.c2-papier__lieu { font-family: var(--police-titres); font-style: italic; }
+
+/* Étape 3 */
+.c3-actions { display: flex; gap: 10px; flex-wrap: wrap; }
+.c3-ajout__boutons { display: flex; gap: 12px; align-items: center; }
+.c3-recherche { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.c3-recherche__champ { min-width: 240px; }
+.c3-grille td { text-align: center; }
+.c3-case { display: inline-flex; align-items: center; justify-content: center; min-width: var(--zone-tactile); min-height: var(--zone-tactile); cursor: pointer; }
+.c3-grille input { width: 22px; height: 22px; accent-color: var(--or-fonce); }
+.c3-liste td, .c3-liste th { text-align: start; }
+
+/* Étape 4 */
+.c4 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 28px; align-items: start; }
+.c4-gauche { display: flex; flex-direction: column; gap: 18px; }
+.c4-canaux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 12px; }
+.c4-canaux > div { display: flex; flex-direction: column; gap: 2px; background: var(--ivoire); border-radius: var(--rayon-bloc); padding: 16px; }
+.c4-chiffre { font-family: var(--police-titres); font-size: 36px; line-height: 1; }
+.c4-recap { position: sticky; top: 90px; background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.c4-formules { gap: 8px; }
+.c4-formule { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--filet-fort); border-radius: var(--rayon-bloc); cursor: pointer; min-height: var(--zone-tactile); }
+.c4-formule--actif { border: 2px solid var(--or-fonce); padding: 11px 13px; }
+.c4-formule__nom { display: inline-flex; align-items: center; gap: 10px; font-weight: 500; }
+.c4-formule__nom input { width: 18px; height: 18px; accent-color: var(--or-fonce); margin: 0; }
+.c4-total { display: grid; grid-template-columns: 1fr auto; gap: 8px 12px; margin: 0; font-size: 14px; }
+.c4-total dt:last-of-type, .c4-total dd:last-of-type { font-weight: 500; border-top: 1px solid var(--filet); padding-top: 8px; }
+.c4-total dd { margin: 0; text-align: end; }
+
+/* Paiement */
+.pa { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 380px); gap: 32px; align-items: start; }
+.pa-form { display: flex; flex-direction: column; gap: 18px; }
+.pa-autres { display: grid; gap: 10px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); }
+.pa-recap { background: var(--surface); border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 22px; display: flex; flex-direction: column; gap: 14px; }
+.pa-carte { align-self: center; width: 150px; aspect-ratio: 5 / 7; background: var(--prune); color: var(--or); display: flex; flex-direction: column; align-items: center; justify-content: center; font-family: var(--police-titres); font-size: 26px; line-height: 1.05; border-radius: 4px; box-shadow: 0 20px 40px rgba(28, 20, 36, 0.2); text-align: center; padding: 12px; }
+.pa-carte__et { font-style: italic; font-size: 18px; }
+.pa-titre { font-size: 26px; }
+.pa-points { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--texte-doux); }
+
+/* Confirmation */
+.ok { max-width: 640px; margin: 0 auto; display: flex; flex-direction: column; align-items: center; gap: 18px; text-align: center; }
+.ok-lanterne { width: 40px; height: 54px; border-radius: 50% / 46%; background: radial-gradient(circle at 50% 38%, var(--flamme-or-1), var(--flamme-or-2) 45%, var(--flamme-or-3)); box-shadow: 0 0 60px 20px rgba(233, 199, 123, 0.35); animation: cv-flotte 7s ease-in-out infinite; }
+.ok-liste { width: 100%; list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); text-align: start; }
+.ok-liste li { display: flex; justify-content: space-between; gap: 12px; padding: 14px 4px; border-bottom: 1px solid var(--filet); }
+.ok-liste li > span:last-child { display: inline-flex; align-items: center; gap: 6px; text-align: end; }
+.ok-liste .cv-icone { color: var(--succes-bouton); }
+.ok-boutons { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; }
+
+@media (max-width: 900px) {
+  .c2, .c4, .pa { grid-template-columns: minmax(0, 1fr); }
+  .c2-apercu, .c4-recap { position: static; }
+  .cr-pied__aide { display: none; }
+}
+
+/* Une légende de fieldset se pose sur la bordure : dans un bloc carte, on la
+   ramène dedans (vu le 2026-11-11 à l'étape 4, « Quand » flottait au-dessus). */
+.cr-bloc > legend { float: left; width: 100%; padding: 0; margin: 0 0 4px; font-size: 16px; font-weight: 500; }
+.cr-bloc > legend + * { clear: both; }

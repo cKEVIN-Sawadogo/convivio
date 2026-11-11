@@ -182,3 +182,12 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - Les nouveaux genres de fête (fiançailles, dot, diplôme, prénatale, retraite, réunion, association, hommage, carte blanche) sont passés à la création par `?fete=`. Ils entrent au registre du serveur à la phase 3.
   - Restent hors phase 2 : l'annuaire des artisans, la fiche et Devenir artisan (phase 9).
 
+- **2026-11-11 — Phase 3 terminée (Créer une fête).** Parcours `/creer/fete` puis `/creer/:id/:etape` (fête, carte, invités, envoi, paiement, confirmation), vu dans Chrome à trois largeurs, de bout en bout : préremplissage depuis l'essai de l'accueil, validation, courriels réellement partis (expéditeur console), fête passée « en cours ».
+  - **Décision 14** : tous les textes de la refonte vivent dans `src/textes/*.js`, FR et EN obligatoires (test de parité) ; les autres langues retombent sur l'anglais puis le français.
+  - **Décision 15** : la liste se construit librement (plafond technique `LISTE_MAX` = 5000) ; le quota de la formule ne limite que l'ENVOI (`_liste_couverte`, routes d'envoi). `test_quota_plan_gratuit` réécrit en conséquence.
+  - **Décision 6 révisée** : paiement par carte via la redirection Stripe Checkout existante (pas d'Elements) ; portefeuilles et Interac affichés « bientôt ».
+  - **Décision 5 appliquée** : seul le courriel part automatiquement, par lots (quota respecté) ; WhatsApp et SMS se font d'un geste par invité. « Programmer l'envoi » est désactivé (« bientôt ») : la production n'a ni tâche planifiée ni ouvrier.
+  - Les anciennes adresses de création redirigent vers `/creer/...` ; `/f/:id` et `/i/:jeton` passent par des passerelles provisoires (`orga/Passerelles.jsx`) jusqu'aux phases 4 et 5.
+  - Mutations : 23/23 tombent (F1 a survécu d'abord : test renforcé — un brouillon avec un invité reste un brouillon).
+  - Régressions vues au banc complet et corrigées : `suivi_invites.modifier` lisait `inv.courriel` sur des objets qui n'en ont pas ; le banc des composants n'exposait ni `import.meta.env` ni le stockage du navigateur.
+  - **Non vérifié** : un vrai paiement Stripe et son retour, un vrai fournisseur de courriel, le choix dans les contacts du téléphone, l'import d'un fichier réel.

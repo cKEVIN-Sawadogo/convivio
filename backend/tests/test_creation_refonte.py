@@ -127,6 +127,8 @@ def test_mes_fetes_range_brouillons_en_cours_et_passees(c):
     h = _compte(c, "mesfetes@exemple.ca")
     brouillon = _fete(c, h, nom_marie="Moussa", nom_mariee="Inès")
     c.patch(f"/api/evenements/{brouillon['id']}", headers=h, json={"creation_etape": "carte", "ville": "Montréal"})
+    # Un brouillon peut avoir des invités : tant qu'aucune carte n'est partie, il reste un brouillon.
+    c.post(f"/api/evenements/{brouillon['id']}/invites", headers=h, json={"nom": "Fofana"})
     en_cours = _fete(c, h)
     i1 = c.post(f"/api/evenements/{en_cours['id']}/invites", headers=h, json={"nom": "Koné", "prenom": "Mariam"}).get_json()
     c.post(f"/api/evenements/{en_cours['id']}/invites", headers=h, json={"nom": "Diallo"})

@@ -465,3 +465,9 @@ PROXY_RELAIS = int(os.environ.get("PROXY_RELAIS", "1"))
 # récent, pas à suivre quelqu'un pendant des années. La durée est écrite dans
 # la politique de confidentialité ; elles bougent ensemble.
 JOURNAL_JOURS = int(os.environ.get("JOURNAL_JOURS", "90"))
+
+# Refonte, décision 15 (ADR-007) : la liste d'invités se CONSTRUIT librement
+# (« créez gratuitement, payez à l'envoi ») ; le quota de la formule ne
+# limite que ce qui PART. Ce plafond n'est pas commercial : il empêche qu'un
+# brouillon serve à stocker des fichiers entiers de contacts.
+LISTE_MAX = int(os.environ.get("LISTE_MAX", "5000"))

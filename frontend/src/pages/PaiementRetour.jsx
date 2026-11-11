@@ -23,7 +23,15 @@ export default function PaiementRetour() {
     if (!ref || annule) return;
     try {
       const r = await api.statutPaiement(ref);
-      if (r.statut === "reussi") setEtat("confirmed");
+      if (r.statut === "reussi") {
+        // Refonte (phase 3) : un paiement lancé depuis la création revient à
+        // la confirmation de SA fête (orga/creation/Paiement.jsx).
+        try {
+          const retour = JSON.parse(sessionStorage.getItem("convivio.paiement") || "null");
+          if (retour && retour.ref === ref && retour.suite) { sessionStorage.removeItem("convivio.paiement"); nav(retour.suite, { replace: true }); return; }
+        } catch { /* sans retour noté : l'écran habituel */ }
+        setEtat("confirmed");
+      }
       else if (r.statut === "echoue") setEtat("failed");
       else setEtat("checking"); // en_attente / inconnu : on continue de sonder
     } catch {

@@ -1,5 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
-import { Routes, Route, Navigate, useLocation } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
+import { VersEspaceFete, VersPageInvite } from "./orga/Passerelles";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 // Les écrans d'état sont déjà dans le paquet principal (ErrorBoundary) : la
@@ -50,6 +51,12 @@ const Console = lazy(importeursALaDemande.Console);
 
 // L'ancienne adresse d'inscription garde ses paramètres (l'essai de
 // l'accueil : prénoms, date, fête) et ouvre l'onglet « Créer un compte ».
+function VersCreation() {
+  const { id, etape } = useParams();
+  const { search } = useLocation();
+  return <Navigate to={id ? `/creer/${id}/${etape || "fete"}${search}` : `/creer/fete${search}`} replace />;
+}
+
 function VersInscription() {
   const { search } = useLocation();
   const p = new URLSearchParams(search);
@@ -139,9 +146,18 @@ export default function App() {
             l'emportent sur `:section` : React Router classe le statique avant
             le dynamique. */}
         {/* La création en quatre étapes (lot 6·e) : hors du Layout aussi. */}
-        <Route path="/evenements/nouveau" element={<Protected><Creation /></Protected>} />
-        <Route path="/evenements/:id/creer" element={<Protected><Creation /></Protected>} />
-        <Route path="/evenements/:id/creer/:etape" element={<Protected><Creation /></Protected>} />
+        {/* La création de la refonte (phase 3). Les anciennes adresses du lot
+            6·e y mènent, en gardant l'essai de l'accueil (?prenoms=…). */}
+        <Route path="/creer/fete" element={<Protected><Creation /></Protected>} />
+        <Route path="/creer/:id/:etape" element={<Protected><Creation /></Protected>} />
+        <Route path="/evenements/nouveau" element={<VersCreation />} />
+        <Route path="/evenements/:id/creer" element={<VersCreation />} />
+        <Route path="/evenements/:id/creer/:etape" element={<VersCreation />} />
+        {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
+        <Route path="/f/:id" element={<Protected><VersEspaceFete /></Protected>} />
+        <Route path="/f/:id/:section" element={<Protected><VersEspaceFete /></Protected>} />
+        <Route path="/i/:jeton" element={<VersPageInvite />} />
+        <Route path="/i/:jeton/:section" element={<VersPageInvite />} />
         <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />
         <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}

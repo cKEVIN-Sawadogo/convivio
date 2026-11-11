@@ -1,0 +1,71 @@
+// LA CRÉATION DE LA REFONTE (ADR-007 phase 3) : la logique pure des étapes.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import {
+  actionEnvoi, canal, compterCanaux, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, formuleConseillee, momentsProposes, typeEtGenre, PALETTES,
+} from "../src/orga/creation/logique.js";
+
+const f = (x = {}) => ({ univers: "mariage", autre: "", noms: "Awa & Kofi", date: "2027-06-12", ville: "Montréal", combien: "200_500",
+  moments: [{ cle: "civile", nom: "Cérémonie civile", coche: true }], ...x });
+
+test("étape 1 : prénoms, date future, au moins un moment", () => {
+  assert.deepEqual(erreursEtape1(f(), "2026-11-11"), {});
+  assert.equal(erreursEtape1(f({ noms: "  " }), "2026-11-11").noms, "c1.err.prenoms");
+  assert.equal(erreursEtape1(f({ univers: "anniversaire", noms: "" }), "").noms, "c1.err.intitule");
+  assert.equal(erreursEtape1(f({ date: "" }), "").date, "c1.err.date");
+  assert.equal(erreursEtape1(f({ date: "2025-01-01" }), "2026-11-11").date, "c1.err.passee");
+  assert.equal(erreursEtape1(f({ date: "2025-01-01" }), "").date, undefined, "une fête existante peut garder sa date");
+  assert.equal(erreursEtape1(f({ moments: [{ cle: "x", coche: false }] }), "").moments, "c1.err.moments");
+});
+
+test("genre de fête : un univers, ou une autre fête sur l'anniversaire avec son genre", () => {
+  assert.deepEqual(typeEtGenre("bapteme", ""), { type: "bapteme", genre: "" });
+  assert.deepEqual(typeEtGenre("autre", "hommage"), { type: "anniversaire", genre: "hommage" });
+  assert.deepEqual(typeEtGenre("autre", "n-importe"), { type: "anniversaire", genre: "autre" });
+  assert.equal(deuxNoms("autre", "fiancailles"), true);
+  assert.equal(deuxNoms("autre", "retraite"), false);
+});
+
+test("corps de création : deux prénoms ou un intitulé, et la fourchette en nombre", () => {
+  const c = corpsFete(f(), "fr", "America/Toronto");
+  assert.equal(c.nom_marie, "Awa"); assert.equal(c.nom_mariee, "Kofi"); assert.equal(c.titre, "");
+  assert.equal(c.invites_prevus, 500); assert.equal(c.ville, "Montréal"); assert.equal(c.fuseau, "America/Toronto");
+  const a = corpsFete(f({ univers: "anniversaire", noms: " Les 50 ans de Paul " }), "fr", "");
+  assert.equal(a.titre, "Les 50 ans de Paul"); assert.equal(a.nom_marie, "");
+});
+
+test("depuis l'adresse : essai de l'accueil, galerie des modèles, Autres fêtes", () => {
+  const p = (s) => depuisAdresse(new URLSearchParams(s));
+  assert.deepEqual([p("fete=dot").univers, p("fete=dot").autre], ["autre", "dot"]);
+  assert.equal(p("fete=licorne").univers, "mariage");
+  assert.equal(p("prenoms=Ama%20%26%20Yaw").noms, "Ama & Yaw");
+  assert.equal(p("modele=ample.affiche").modele, "ample.affiche");
+});
+
+test("moments proposés selon le genre", () => {
+  assert.equal(momentsProposes("mariage").length, 5);
+  assert.equal(momentsProposes("mariage").find(([c]) => c === "coutumiere")[1], false);
+  assert.deepEqual(momentsProposes("inconnu"), momentsProposes("autre"));
+});
+
+test("canal d'envoi : courriel avant WhatsApp, rien sans contact", () => {
+  assert.equal(canal({ courriel: "a@b.c", telephone: "+1" }), "courriel");
+  assert.equal(canal({ courriel: " ", telephone: "+1" }), "whatsapp");
+  assert.equal(canal({}), "");
+  assert.deepEqual(compterCanaux([{ courriel: "a@b.c" }, { telephone: "1" }, {}]), { courriel: 1, whatsapp: 1, aucun: 1 });
+});
+
+test("formule : la plus petite qui couvre la liste ; envoyer si la fête est déjà couverte", () => {
+  const quotas = { essentiel: 150, signature: null, prestige: 100000 };
+  assert.equal(formuleConseillee(30, quotas), "essentiel");
+  assert.equal(formuleConseillee(300, quotas), "prestige", "Signature sans quota décidé n'est jamais conseillée");
+  assert.equal(formuleConseillee(10, { essentiel: null, signature: null, prestige: null }), null);
+  assert.equal(actionEnvoi({ quota_invites: 25 }, 25, "essentiel"), "envoyer");
+  assert.equal(actionEnvoi({ quota_invites: 25 }, 26, "essentiel"), "payer");
+  assert.equal(actionEnvoi({ quota_invites: 25 }, 26, ""), "aucune");
+});
+
+test("les cinq couleurs de carte de la maquette, en hexadécimal", () => {
+  assert.deepEqual(Object.keys(PALETTES), ["or_nuit", "ivoire_or", "emeraude", "terracotta", "bleu_nuit"]);
+  for (const [p, s] of Object.values(PALETTES)) { assert.match(p, /^#[0-9A-F]{6}$/i); assert.match(s, /^#[0-9A-F]{6}$/i); }
+});

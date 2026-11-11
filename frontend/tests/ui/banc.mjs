@@ -14,7 +14,7 @@ const require = createRequire(import.meta.url);
 export async function charger() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "http://localhost/", pretendToBeVisual: true });
   const g = globalThis;
-  for (const cle of ["window", "document", "navigator", "HTMLElement", "Node", "KeyboardEvent", "MouseEvent", "Event", "getComputedStyle"]) {
+  for (const cle of ["window", "document", "navigator", "localStorage", "sessionStorage", "HTMLElement", "Node", "KeyboardEvent", "MouseEvent", "Event", "getComputedStyle"]) {
     Object.defineProperty(g, cle, { value: cle === "window" ? dom.window : dom.window[cle], configurable: true, writable: true });
   }
   g.IS_REACT_ACT_ENVIRONMENT = true;
@@ -22,7 +22,8 @@ export async function charger() {
   await esbuild.build({
     entryPoints: [path.join(ICI, "entree.jsx")], bundle: true, platform: "node", format: "cjs",
     outfile: sortie, jsx: "automatic", logLevel: "error",
-    define: { "process.env.NODE_ENV": '"development"' },
+    // import.meta.env : l'espace compte importe le client d'API (Vite) ; vide ici.
+    define: { "process.env.NODE_ENV": '"development"', "import.meta.env": "{}" },
     loader: { ".js": "jsx", ".css": "empty" },
   });
   delete require.cache[sortie];

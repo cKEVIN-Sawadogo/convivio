@@ -3,14 +3,19 @@
 // Trois formules à égalité : même carte, même bouton, aucune mise en avant
 // (règle de Christian et REFONTE.md §6). Prix et nombres d'invités viennent
 // de la grille du serveur (public/formules.js ; décision 21 : Signature y est
-// entrée) ; les options pas encore décidées (valeurs/valeurs.json) restent
-// entre crochets, comme dans la maquette.
+// entrée).
+// 2026-11-12, avant le premier déploiement : le tableau ne montre plus que ce
+// qui EXISTE et se vend aujourd'hui. Les lignes de la maquette encore
+// indécises ou pas construites (direct vidéo, espace photos, mur de salle,
+// album imprimé, cartes postées) affichaient « [À DÉCIDER] » ou « [PRIX] » :
+// une page de prix publique ne montre pas ses trous. Elles reviendront avec
+// leur fonction et leur prix (valeurs/valeurs.json). Ce que le tableau
+// distingue entre formules, le serveur l'applique (droits.py).
 import "./public.css";
 import { useT } from "../i18n";
 import { useAuth } from "../auth/AuthContext";
 import { Bouton, Icone, PagePublique, chemins } from "../ui";
 import { FORMULES, useFormules } from "./formules";
-import { ouEmplacement } from "../valeurs";
 
 const POINTS = { essentiel: 3, signature: 4, prestige: 4 };
 
@@ -18,11 +23,9 @@ export default function Tarifs() {
   const { t, langue } = useT();
   const { estConnecte } = useAuth();
   const { prix, quotas } = useFormules(langue);
-  const nombre = (f) => (quotas[f] == null ? "[NOMBRE]" : quotas[f].toLocaleString(langue));
-  const aDecider = (chemin) => ouEmplacement(chemin, "À DÉCIDER");
+  const nombre = (f) => (quotas[f] == null ? "…" : quotas[f].toLocaleString(langue));
   const inclus = t("tar.inclus");
   const non = t("tar.non");
-  const prixAlbum = ouEmplacement("album_imprime.prix", "PRIX");
   // Une ligne : libellé, puis la valeur des trois formules.
   const lignes = [
     ["invites", t("tar.jusqua", { n: nombre("essentiel") }), t("tar.jusqua", { n: nombre("signature") }), t("tar.sansLimite")],
@@ -34,11 +37,6 @@ export default function Tarifs() {
     ["plan", non, inclus, inclus],
     ["mur", non, inclus, inclus],
     ["fil", inclus, inclus, inclus],
-    ["direct", ...FORMULES.map((f) => aDecider(`prix.formules.${f}.direct`))],
-    ["espace", ...FORMULES.map(() => ouEmplacement("prix.quota_espace", "QUOTA"))],
-    ["salle", ...FORMULES.map((f) => aDecider(`prix.formules.${f}.mur_de_salle`))],
-    ["album", prixAlbum, prixAlbum, prixAlbum],
-    ["cartes", t("tar.laCarte", { prix: "[PRIX]" }), t("tar.laCarte", { prix: "[PRIX]" }), inclus],
     ["accompagnement", non, non, inclus],
   ];
   return (

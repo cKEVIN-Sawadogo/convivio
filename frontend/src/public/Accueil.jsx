@@ -256,7 +256,7 @@ function Artisans() {
               <div className="acc-artisan__texte">
                 <span className="acc-artisan__metier">{t(`acc.art.${a.n}.metier`)}</span>
                 <span className="acc-artisan__nom">{a.nom}</span>
-                <span className="cv-doux acc-ordi">{t(`acc.art.${a.n}.langues`, { prix: "[PRIX]" })}</span>
+                <span className="cv-doux acc-ordi">{/* Sans prix : des fiches d'exemple n'annoncent pas de tarif (« dès [PRIX] » retiré le 2026-11-12). */}{t(`acc.art.${a.n}.langues`)}</span>
                 <span className="acc-artisan__verifie"><Icone nom="bouclier" taille={16} />{t("acc.art.verifie")}</span>
               </div>
             </article>

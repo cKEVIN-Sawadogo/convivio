@@ -303,3 +303,12 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
     - le `.env` de production (une variable `PRIX_*` l'emporterait sur la grille, voir RUNBOOK_OPS §5) ;
     - le régime de taxes (TPS/TVQ), à confirmer avec le comptable avant d'ajouter une ligne Taxes.
   - **Reste à aligner** : la page Tarifs promet des différences entre formules (scan, plan de table, mur, langues) que le serveur n'applique pas encore. Aujourd'hui Essentiel a tout.
+- **2026-11-12 — Les pages publiques ne montrent plus leurs trous (avant le premier déploiement).**
+  - **Tarifs** : le tableau ne garde que ce qui existe et se vend. Retirés jusqu'à ce que la fonction et son prix existent : direct vidéo, espace photos, mur de salle, album imprimé, cartes postées. Prestige ne promet plus « Impression des cartes livrée » (`CARTON_ACTIF` éteint), mais « Toutes les langues sur la carte ». Le fil ne promet plus de sondages (pas construits).
+  - **Aide** : sans numéro WhatsApp, pas de bouton ; sans délai de vérification décidé, la réponse sur les artisans n'en promet aucun.
+  - **Gala** : la phrase « sur devis à partir de [NOMBRE] » se tait tant que le seuil n'est pas décidé.
+  - **Accueil** : les fiches d'artisans d'exemple n'annoncent plus « dès [PRIX] ».
+  - **Confidentialité** : la page montre la politique EN VIGUEUR. Le brouillon de la maquette (pastille « brouillon », « [RÈGLE À VALIDER PAR LE JURISTE] ») ne s'ouvre qu'avec `?brouillon=1`, pour la relecture du juriste.
+  - **Garde-fou** : `tests/vitrine-sans-trous.test.mjs` interdit, dans `src/public` (hors `Legal.jsx`), tout emplacement entre crochets écrit en dur et tout `ouEmplacement()`. Mutations : 2/2 tombent.
+  - **Vu dans Chrome** : aucun emplacement sur 12 pages publiques (accueil, tarifs, comment ça marche, aide, artisans, confidentialité, conditions, les quatre univers, le fil), aucune erreur.
+  - **Restent, assumés** : les fiches d'artisans d'exemple de l'accueil, annoncées comme telles (« Fiches d'exemple »), avec leur badge « Artisan vérifié » de la maquette ; et « Un accompagnement personnel » de Prestige, promesse que Christian tient lui-même (rien dans le produit ne la déclenche).

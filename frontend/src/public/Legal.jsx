@@ -140,7 +140,13 @@ export default function Legal() {
             onChange={(o) => setParams(o === "confidentialite" ? {} : { onglet: o }, { replace: true })}
             onglets={ONGLETS.map((o) => ({ cle: o, libelle: t(`leg.${o}`) }))} />
           <div id="leg-panneau" role="tabpanel" aria-labelledby={`onglet-${onglet}`}>
-            {onglet === "confidentialite" && <Confidentialite />}
+            {/* La politique EN VIGUEUR est la page (2026-11-12, avant le premier
+                déploiement) : le brouillon de la maquette, marqué « brouillon »
+                et plein de « [RÈGLE À VALIDER PAR LE JURISTE] », ne se montre
+                qu'avec ?brouillon=1, pour la relecture du juriste. */}
+            {onglet === "confidentialite" && (params.get("brouillon") === "1" ? <Confidentialite /> : (
+              <div className="leg-corps leg-corps--seul"><PolitiqueEnVigueur /></div>
+            ))}
             {onglet === "conditions" && (
               <div className="leg-corps leg-corps--seul">
                 <h1 className="cv-titre pub-h1">{t("leg.cond.titre")}</h1>

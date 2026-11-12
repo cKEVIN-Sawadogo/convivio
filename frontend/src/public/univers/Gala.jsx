@@ -11,7 +11,7 @@ import { useState } from "react";
 import { useT } from "../../i18n";
 import { envoyerContact } from "../../api/client";
 import { Bouton, Champ, Icone, PagePublique, chemins } from "../../ui";
-import { ouEmplacement } from "../../valeurs";
+import { valeur } from "../../valeurs";
 import { GalerieUnivers, NavUnivers } from "./commun";
 
 function Demo() {
@@ -153,7 +153,9 @@ export default function Gala() {
             <span className="ug-lune" aria-hidden="true" />
             <h2 id="t-demo-ug" className="ug-h2">{t("ug.demo.titre")} <em>{t("ug.demo.titreEm")}</em></h2>
             <p className="cv-doux">{t("ug.demo.texte")}</p>
-            <p className="cv-doux cv-petit">{t("ug.demo.devis", { n: ouEmplacement("prix.pro_devis_a_partir_de", "NOMBRE") })}</p>
+            {/* Sans seuil décidé (valeurs.json), la phrase se tait plutôt que
+                d'afficher « [NOMBRE] » (2026-11-12). */}
+            {valeur("prix.pro_devis_a_partir_de") != null && <p className="cv-doux cv-petit">{t("ug.demo.devis", { n: valeur("prix.pro_devis_a_partir_de") })}</p>}
           </div>
           <Demo />
         </div>

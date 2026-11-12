@@ -19,8 +19,10 @@ export function prixFormule(cle, grille, devise, langue) {
 }
 
 /** Les prix des trois formules dans la devise du visiteur. */
+// Pendant le chargement : « … », jamais « [PRIX] » (qui ne sert qu'à dire
+// « pas de prix dans la grille », et rend la formule non achetable).
 export function usePrixFormules(langue) {
-  const [prix, setPrix] = useState({ essentiel: "[PRIX]", signature: "[PRIX]", prestige: "[PRIX]" });
+  const [prix, setPrix] = useState({ essentiel: "…", signature: "…", prestige: "…" });
   useEffect(() => {
     let vivant = true;
     grilleTarifaire().then((g) => {
@@ -41,7 +43,7 @@ export function quotaFormule(cle, grille) {
 
 /** Prix ET quotas des trois formules, dans la devise du visiteur. */
 export function useFormules(langue) {
-  const [etat, setEtat] = useState({ prix: { essentiel: "[PRIX]", signature: "[PRIX]", prestige: "[PRIX]" }, quotas: {} });
+  const [etat, setEtat] = useState({ prix: { essentiel: "…", signature: "…", prestige: "…" }, quotas: {} });
   useEffect(() => {
     let vivant = true;
     grilleTarifaire().then((g) => {

@@ -10,8 +10,10 @@
 //   (rien n'est enregistré, voir backend/contact.py).
 // Écart assumé : la maquette envoie les thèmes vers les écrans de
 // l'organisateur ; une page d'aide répond sur place, donc les thèmes filtrent.
-// Le numéro WhatsApp n'est pas décidé : valeurs.support.whatsapp, et
-// « [NUMÉRO] » tant qu'il est vide.
+// Le numéro WhatsApp n'est pas décidé : valeurs.support.whatsapp. Tant qu'il
+// est vide, le bouton n'apparaît pas (il affichait « [NUMÉRO] » ; retiré avant
+// le premier déploiement, 2026-11-12) ; de même, sans délai de vérification
+// décidé, la réponse sur les artisans n'en promet aucun.
 import "./public.css";
 import "./aide.css";
 import { useMemo, useRef, useState } from "react";
@@ -89,7 +91,7 @@ export default function Aide() {
   const refFaq = useRef(null);
   const whatsapp = valeur("support.whatsapp");
   const jours = valeur("durees.verification_artisan_jours");
-  const delaiArtisan = jours == null ? "[DÉLAI]" : t("aide.jours", { n: jours });
+  const delaiArtisan = jours == null ? null : t("aide.jours", { n: jours });
 
   const liste = useMemo(() => {
     const base = QUESTIONS[public_].filter(([, th]) => !theme || th === theme);
@@ -146,7 +148,7 @@ export default function Aide() {
               {liste.map(([cle], i) => (
                 <details key={`${public_}-${cle}`} open={i === 0 && !q}>
                   <summary>{t(`aide.q.${cle}`)}</summary>
-                  <div>{t(`aide.r.${cle}`, { delai: delaiArtisan })}</div>
+                  <div>{t(cle === "artisanInscrire" && !delaiArtisan ? "aide.r.artisanInscrireSansDelai" : `aide.r.${cle}`, { delai: delaiArtisan })}</div>
                 </details>
               ))}
             </div>
@@ -164,9 +166,7 @@ export default function Aide() {
           </div>
           <div className="aide-contact__actions">
             {!ecrire && <Bouton variante="prune" onClick={() => setEcrire(true)}>{t("aide.contact.ecrire")}</Bouton>}
-            {whatsapp
-              ? <Bouton href={`https://wa.me/${String(whatsapp).replace(/\D/g, "")}`} variante="contour" icone="whatsapp" target="_blank" rel="noopener noreferrer">{t("aide.contact.whatsapp")}</Bouton>
-              : <span className="cv-doux">{t("aide.contact.whatsappNumero", { numero: "[NUMÉRO]" })}</span>}
+            {whatsapp && <Bouton href={`https://wa.me/${String(whatsapp).replace(/\D/g, "")}`} variante="contour" icone="whatsapp" target="_blank" rel="noopener noreferrer">{t("aide.contact.whatsapp")}</Bouton>}
           </div>
           {ecrire && <Contact code={code} />}
         </div>

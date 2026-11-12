@@ -246,3 +246,22 @@ def test_repondre_et_converser_entre_eux_seulement(c):
     assert c.post(f"/api/demandes/{did}/messages", headers=intrus, json={"texte": "coucou"}).status_code == 404
     c.post(f"/api/demandes/{did}/clore", headers=hh)
     assert c.post(f"/api/demandes/{did}/messages", headers=ha, json={"texte": "?"}).status_code == 409
+
+
+def test_les_gestes_de_l_administration_sont_au_journal_de_l_artisan(c):
+    """Défaut corrigé le 2026-11-12 (phase 10·c) : la lecture d'une pièce et
+    la décision notaient l'ADMIN comme compte concerné ; le support ne les
+    voyait pas dans le journal de l'artisan."""
+    from db import get_session
+    from models import EntreeJournal, PieceArtisan
+    h, adm = _compte(c), _compte(c, admin=True)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    s = get_session()
+    p = s.query(PieceArtisan).filter_by(artisan_id=a["id"]).one()
+    c.get(f"/api/admin/artisans/{a['id']}/pieces/{p.id}", headers=adm)
+    c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "verifier"})
+    cid, aid = c.get("/api/compte", headers=h).get_json()["id"], c.get("/api/compte", headers=adm).get_json()["id"]
+    for action in ("artisan_piece_lue", "artisan_verifie"):
+        l = s.query(EntreeJournal).filter_by(action=action, compte_id=cid).one()
+        assert l.acteur_id == aid

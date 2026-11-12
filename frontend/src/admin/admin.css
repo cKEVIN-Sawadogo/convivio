@@ -1,4 +1,18 @@
 /* Le back-office (refonte, phase 10). */
 .adm-presentation { margin: 0; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .adm-piece { flex-wrap: wrap; }
+.bo-photos { display: flex; flex-wrap: wrap; gap: 10px; }
+.bo-photo { width: 200px; max-width: 100%; aspect-ratio: 1; border-radius: var(--rayon-carte); object-fit: cover; }
+.bo-photo--masquee {
+  display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;
+  padding: 12px; text-align: center; border-radius: var(--rayon-carte); background: var(--surface-douce); border: 1px dashed var(--filet);
+}
+.bo-historique li { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.bo-recherche { max-width: 640px; margin-bottom: 18px; }
+.bo-resultats { margin-bottom: 18px; max-width: 640px; }
+.bo-defile { overflow-x: auto; }
+.bo-ref { overflow-wrap: anywhere; font-size: 13px; }
+.bo-outils { display: flex; flex-wrap: wrap; align-items: end; gap: 12px 24px; margin-bottom: 18px; }
+.bo-outils .bo-recherche { flex: 1 1 260px; margin: 0; }
+.bo-nowrap { white-space: nowrap; }
 .adm-piece > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

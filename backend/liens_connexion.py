@@ -79,3 +79,48 @@ def consommer(s, jeton: str, maintenant: datetime = None):
     if r.rowcount != 1:
         return None, "utilise"
     return s.get(Compte, lien.compte_id), None
+
+
+
+def envoyer(s, compte: Compte, langue: str = "fr", suite: str = "", ip: str = "") -> bool:
+    """Crée un lien et l'envoie par courriel. Renvoie False si l'envoi a
+    échoué (le lien existe quand même ; un nouveau l'annulera).
+
+    Sorti de /api/auth/lien le 2026-11-12 pour que le support (phase 10·c)
+    renvoie EXACTEMENT le même courriel, avec les mêmes garde-fous. Ne
+    vérifie pas le statut du compte : c'est à l'appelant de refuser un compte
+    suspendu ou banni.
+    """
+    from urllib.parse import quote
+    import config
+    import mailer
+    jeton = creer(s, compte, ip=ip)
+    # Seule une adresse INTERNE peut servir de suite : sinon le lien
+    # deviendrait une redirection ouverte vers n'importe quel site.
+    if not (suite.startswith("/") and not suite.startswith("//") and "\\" not in suite):
+        suite = ""
+    lien = f"{config.PUBLIC_BASE_URL}/connexion/lien?jeton={jeton}" + (f"&suite={quote(suite)}" if suite else "")
+    minutes = valeurs.lien_connexion_minutes()
+    en = (compte.langue or langue or "fr").startswith("en")
+    salut = f" {compte.prenom}" if compte.prenom else ""
+    if en:
+        sujet = "Your Convivio sign-in link"
+        paragraphes = [f"Hello{salut},", "Here is your link to sign in to Convivio. No password needed."]
+        bouton = ("Sign in to Convivio", lien)
+        pied = (f"This link is valid for {minutes} minutes and works only once. "
+                "If you did not ask for it, ignore this email: nobody can sign in without it.")
+    else:
+        sujet = "Votre lien de connexion Convivio"
+        paragraphes = [f"Bonjour{salut},",
+                       "Voici votre lien pour vous connecter à Convivio. Pas de mot de passe à retenir."]
+        bouton = ("Me connecter à Convivio", lien)
+        pied = (f"Ce lien est valable {minutes} minutes et ne sert qu'une fois. "
+                "Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel : "
+                "personne ne peut se connecter sans lui.")
+    corps = "\n\n".join(paragraphes + [lien, pied])
+    try:
+        mailer.get_mailer().envoyer(compte.email, sujet, corps,
+                                    html=mailer.gabarit_html(sujet, paragraphes, bouton=bouton, pied=pied))
+        return True
+    except Exception:
+        return False

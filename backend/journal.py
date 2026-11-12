@@ -53,12 +53,23 @@ ACTIONS = {
     "artisan_refuse": "Artisan refusé",
     "artisan_piece_lue": "Artisan : pièce consultée",
     "artisan_pieces_supprimees": "Artisan : pièces supprimées à sa demande",
+    "signalement_aide_demandee": "Signalement confié à l'équipe",
+    "signalement_photo_vue": "Signalement : photo affichée par l'équipe",
+    "signalement_retire": "Signalement : publication retirée",
+    "signalement_garde": "Signalement : publication gardée",
+    "signalement_suspendu": "Signalement : auteur suspendu du fil",
+    "support_lien_renvoye": "Support : lien de connexion renvoyé",
+    "support_deconnexion": "Support : appareils déconnectés",
     "inconnue": "Action inconnue",
 }
 
 # Actions qui demandent l'attention de l'administrateur (mises en avant).
 SENSIBLES = {"connexion_echec", "connexion_refusee", "compte_suspendu", "compte_banni",
-             "cagnotte_demandee", "versements_bloques"}
+             "cagnotte_demandee", "versements_bloques",
+             # Phase 10 : l'équipe a lu une donnée privée (pièce d'identité,
+             # photo signalée) ou retiré quelqu'un du fil. Ces gestes doivent
+             # sortir au premier coup d'œil dans le journal des actions.
+             "artisan_piece_lue", "signalement_photo_vue", "signalement_suspendu"}
 
 
 def resumer_appareil(ua):

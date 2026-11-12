@@ -1222,6 +1222,8 @@ class ProfilFil(Base):
     lien_hotes: Mapped[str] = mapped_column(String(80), default="")
     ville: Mapped[str] = mapped_column(String(80), default="")
     accueilli: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Phase 10·b : suspendu du fil par l'équipe (il lit, il ne publie plus).
+    suspendu: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
@@ -1240,6 +1242,9 @@ class Publication(Base):
     epinglee: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     decide_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Phase 10·b : les hôtes ont confié ce signalement à l'équipe (escalade.py).
+    aide_demandee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    aide_decidee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class ReactionFil(Base):

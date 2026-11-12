@@ -211,6 +211,8 @@ def publier(s, ev, inv, texte, fichiers, stockage, ouvrir_image):
     if fichiers and ev.galerie_active is False:
         raise FilErreur("Les photos sont fermées pour cette fête.", 403)
     p = profil(s, ev, inv)
+    if p.suspendu:
+        raise FilErreur("L'équipe Convivio a suspendu vos publications dans ce fil.", 403)
     direct = (ev.fil_validation is False) or bool(p.confiance)
     pub = Publication(evenement_id=ev.id, invite_id=inv.id, type="photos" if fichiers else "message",
                       texte=texte, etat="publiee" if direct else "attente",
@@ -284,6 +286,10 @@ def basculer_aime(s, pub, inv):
 
 
 def commenter(s, pub, inv, texte, par_hotes=False):
+    if not par_hotes:
+        p = s.scalar(select(ProfilFil).where(ProfilFil.invite_id == inv.id))
+        if p and p.suspendu:
+            raise FilErreur("L'équipe Convivio a suspendu vos publications dans ce fil.", 403)
     texte = str(texte or "").strip()[:MAX_COMMENTAIRE]
     if not texte:
         raise FilErreur("Le commentaire est vide.")
@@ -326,7 +332,8 @@ def moderation(s, ev):
     signalees = []
     for pid, n, motif in lignes:
         pub = s.get(Publication, pid)
-        signalees.append({**vue(s, ev, pub, None, noms, hotes), "signalements": n, "motif": motif})
+        signalees.append({**vue(s, ev, pub, None, noms, hotes), "signalements": n, "motif": motif,
+                          "aide_demandee": bool(pub.aide_demandee_le and not pub.aide_decidee_le)})
     return {"attente": [vue(s, ev, p, None, noms, hotes) for p in attente], "signalees": signalees,
             "fil_validation": ev.fil_validation is not False}
 

@@ -294,3 +294,82 @@ def test_le_mur_ne_montre_que_le_publie(c):
     assert m["dernier_mot"] == {"texte": "Félicitations !", "auteur": "Kwame Mensah"} and m["nb_photos"] == 1
     assert attente["photos"][0]["id"] not in str(m)
     assert c.get(f"/api/evenements/{ev['id']}/fil/mur").status_code in (401, 403)
+
+
+
+def _admin(c):
+    from db import get_session
+    from models import Compte
+    r = c.post("/api/auth/inscription", json={"email": "equipe-fil@exemple.ca", "mot_de_passe": "motdepasse123"})
+    if r.status_code != 201 and r.status_code != 200:
+        r = c.post("/api/auth/connexion", json={"email": "equipe-fil@exemple.ca", "mot_de_passe": "motdepasse123"})
+    s = get_session()
+    s.query(Compte).filter_by(email="equipe-fil@exemple.ca").one().role = "admin"
+    s.commit()
+    return {"Authorization": f"Bearer {r.get_json()['jeton']}"}
+
+
+def _signalee(c):
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    pub = c.post(f"/api/fil/{ja}/publications", data={"texte": "hum", "photos": (_photo(), "p.png")}, content_type="multipart/form-data").get_json()
+    c.post(f"/api/fil/{jb}/publications/{pub['id']}/signaler", json={"motif": "moi_sans_accord"})
+    return h, ev, ja, jb, pub
+
+
+def test_les_hotes_confient_un_signalement_a_l_equipe(c):
+    h, ev, ja, jb, pub = _signalee(c)
+    adm = _admin(c)
+    assert c.get("/api/admin/signalements", headers=adm).get_json() == [] or all(x["id"] != pub["id"] for x in c.get("/api/admin/signalements", headers=adm).get_json())
+    m = c.post(f"/api/evenements/{ev['id']}/fil/publications/{pub['id']}/aide", headers=h).get_json()
+    assert m["signalees"][0]["aide_demandee"] is True
+    ouverts = c.get("/api/admin/signalements", headers=adm).get_json()
+    assert pub["id"] in [x["id"] for x in ouverts]
+    d = c.get(f"/api/admin/signalements/{pub['id']}", headers=adm).get_json()
+    assert d["auteur"] == "Mariam Koné" and d["motifs"] == ["moi_sans_accord"]
+    assert "Kwame" not in str(d)  # le signalant reste anonyme, même pour l'équipe
+    # Une publication non signalée ne se confie pas.
+    autre = c.post(f"/api/fil/{ja}/publications", data={"texte": "rien"}).get_json()
+    assert c.post(f"/api/evenements/{ev['id']}/fil/publications/{autre['id']}/aide", headers=h).status_code == 400
+
+
+def test_la_photo_nette_est_journalisee_et_reservee_a_l_equipe(c):
+    from db import get_session
+    from models import EntreeJournal
+    h, ev, ja, jb, pub = _signalee(c)
+    adm = _admin(c)
+    c.post(f"/api/evenements/{ev['id']}/fil/publications/{pub['id']}/aide", headers=h)
+    mid = pub["photos"][0]["id"]
+    for hh in ({}, h):
+        assert c.get(f"/api/admin/signalements/{pub['id']}/photo/{mid}", headers=hh).status_code in (401, 403, 404)
+    # La photo d'une AUTRE publication (non confiée) ne passe pas par celle-ci.
+    autre = c.post(f"/api/fil/{jb}/publications", data={"texte": "x", "photos": (_photo(), "q.png")}, content_type="multipart/form-data").get_json()
+    assert c.get(f"/api/admin/signalements/{pub['id']}/photo/{autre['photos'][0]['id']}", headers=adm).status_code == 404
+    r = c.get(f"/api/admin/signalements/{pub['id']}/photo/{mid}", headers=adm)
+    assert r.status_code == 200 and r.headers["Cache-Control"] == "no-store"
+    assert get_session().query(EntreeJournal).filter_by(action="signalement_photo_vue").count() >= 1
+
+
+def test_retirer_et_suspendre_l_auteur(c):
+    h, ev, ja, jb, pub = _signalee(c)
+    adm = _admin(c)
+    c.post(f"/api/evenements/{ev['id']}/fil/publications/{pub['id']}/aide", headers=h)
+    d = c.post(f"/api/admin/signalements/{pub['id']}/decision", headers=adm, json={"decision": "suspendre"}).get_json()
+    assert d["etat"] == "retiree" and d["auteur_suspendu"] is True and d["aide_decidee_le"]
+    assert c.get(f"/api/fil/{jb}").get_json()["publications"] == []
+    assert c.post(f"/api/fil/{ja}/publications", data={"texte": "encore"}).status_code == 403
+    # Commenter une publication encore visible : refusé aussi (et pas masqué par un 404).
+    visible = c.post(f"/api/fil/{jb}/publications", data={"texte": "bonjour"}).get_json()
+    assert c.post(f"/api/fil/{ja}/publications/{visible['id']}/commentaires", json={"texte": "x"}).status_code == 403
+    assert c.post(f"/api/fil/{jb}/publications/{visible['id']}/commentaires", json={"texte": "x"}).status_code == 201
+    assert pub["id"] in [x["id"] for x in c.get("/api/admin/signalements?etat=traites", headers=adm).get_json()]
+    assert pub["id"] not in [x["id"] for x in c.get("/api/admin/signalements", headers=adm).get_json()]
+
+
+def test_garder_laisse_visible(c):
+    h, ev, ja, jb, pub = _signalee(c)
+    adm = _admin(c)
+    c.post(f"/api/evenements/{ev['id']}/fil/publications/{pub['id']}/aide", headers=h)
+    c.post(f"/api/admin/signalements/{pub['id']}/decision", headers=adm, json={"decision": "garder"})
+    assert [p["id"] for p in c.get(f"/api/fil/{jb}").get_json()["publications"]] == [pub["id"]]
+    assert c.post(f"/api/fil/{ja}/publications", data={"texte": "ok"}).status_code == 201

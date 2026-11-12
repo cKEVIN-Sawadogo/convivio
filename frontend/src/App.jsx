@@ -25,6 +25,9 @@ const ScanOrganisateur = lazy(importeurs.ScanOrganisateur);
 const MurSalle = lazy(importeurs.MurSalle);
 const EspaceArtisanPage = lazy(importeurs.EspaceArtisan);
 const AdminArtisans = lazy(importeurs.AdminRefonte);
+const AdminSignalements = lazy(importeurs.AdminSignalements);
+const AdminSupport = lazy(importeurs.AdminSupport);
+const AdminJournal = lazy(importeurs.AdminJournal);
 const AdminBientot = lazy(() => importeurs.AdminRefonte().then((m) => ({ default: m.AdminBientot })));
 const Devenir = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Devenir })));
 const Annuaire = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Annuaire })));
@@ -174,6 +177,9 @@ export default function App() {
         <Route path="/artisan" element={<Protected><EspaceArtisanPage /></Protected>} />
         <Route path="/artisan/:section" element={<Protected><EspaceArtisanPage /></Protected>} />
         <Route path="/admin/artisans" element={<Protected><AdminArtisans /></Protected>} />
+        <Route path="/admin/signalements" element={<Protected><AdminSignalements /></Protected>} />
+        <Route path="/admin/support" element={<Protected><AdminSupport /></Protected>} />
+        <Route path="/admin/journal" element={<Protected><AdminJournal /></Protected>} />
         <Route path="/admin/console" element={<Navigate to="/console" replace />} />
         <Route path="/admin/:section" element={<Protected><AdminBientot /></Protected>} />
         <Route path="/f/:id" element={<Protected><FeteRefonte /></Protected>} />

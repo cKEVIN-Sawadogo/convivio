@@ -112,6 +112,14 @@ export const api = {
   // Le back-office (refonte, phase 10).
   adminArtisans: (etat) => req("GET", `/api/admin/artisans?etat=${encodeURIComponent(etat)}`),
   adminArtisan: (id) => req("GET", `/api/admin/artisans/${id}`),
+  adminSupport: (q) => req("GET", `/api/admin/support?q=${encodeURIComponent(q)}`),
+  adminSupportFiche: (id) => req("GET", `/api/admin/support/comptes/${id}`),
+  adminSupportLien: (id) => req("POST", `/api/admin/support/comptes/${id}/lien`),
+  adminSupportDeconnexion: (id) => req("POST", `/api/admin/support/comptes/${id}/deconnexion`),
+  adminSignalements: (etat) => req("GET", `/api/admin/signalements?etat=${encodeURIComponent(etat)}`),
+  adminSignalement: (id) => req("GET", `/api/admin/signalements/${id}`),
+  adminSignalementDecider: (id, decision) => req("POST", `/api/admin/signalements/${id}/decision`, { decision }),
+  filDemanderAide: (id, pid) => req("POST", `/api/evenements/${id}/fil/publications/${pid}/aide`),
   adminArtisanDecider: (id, decision, motif) => req("POST", `/api/admin/artisans/${id}/decision`, { decision, motif }),
   relancerParCourriel: (id, ids) => req("POST", `/api/evenements/${id}/relances/courriel`, { ids }),
   // Le fil, côté hôtes (refonte, phase 7·a).

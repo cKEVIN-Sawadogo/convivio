@@ -313,7 +313,6 @@ def create_app():
         """
         import re
         import secrets as _secrets
-        from urllib.parse import quote
         import liens_connexion
         import valeurs
         data = request.get_json(force=True, silent=True) or {}
@@ -334,36 +333,9 @@ def create_app():
             s.commit()
             journal.noter(s, "inscription", compte, details={"par": "lien"})
         if compte and (compte.statut or "actif") == "actif":
-            jeton = liens_connexion.creer(s, compte, ip=request.remote_addr or "")
-            suite = data.get("suite") or ""
-            # Seule une adresse INTERNE peut servir de suite : sinon le lien
-            # deviendrait une redirection ouverte vers n'importe quel site.
-            if not (suite.startswith("/") and not suite.startswith("//") and "\\" not in suite):
-                suite = ""
-            lien = f"{config.PUBLIC_BASE_URL}/connexion/lien?jeton={jeton}" + (f"&suite={quote(suite)}" if suite else "")
-            minutes = valeurs.lien_connexion_minutes()
-            en = (compte.langue or langue).startswith("en")
-            salut = f" {compte.prenom}" if compte.prenom else ""
-            if en:
-                sujet = "Your Convivio sign-in link"
-                paragraphes = [f"Hello{salut},", "Here is your link to sign in to Convivio. No password needed."]
-                bouton = ("Sign in to Convivio", lien)
-                pied = (f"This link is valid for {minutes} minutes and works only once. "
-                        "If you did not ask for it, ignore this email: nobody can sign in without it.")
-            else:
-                sujet = "Votre lien de connexion Convivio"
-                paragraphes = [f"Bonjour{salut},",
-                               "Voici votre lien pour vous connecter à Convivio. Pas de mot de passe à retenir."]
-                bouton = ("Me connecter à Convivio", lien)
-                pied = (f"Ce lien est valable {minutes} minutes et ne sert qu'une fois. "
-                        "Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel : "
-                        "personne ne peut se connecter sans lui.")
-            corps = "\n\n".join(paragraphes + [lien, pied])
-            try:
-                mailer.get_mailer().envoyer(compte.email, sujet, corps,
-                                            html=mailer.gabarit_html(sujet, paragraphes, bouton=bouton, pied=pied))
-            except Exception:
-                app.logger.exception("Echec envoi du lien de connexion")
+            if not liens_connexion.envoyer(s, compte, langue=langue, suite=data.get("suite") or "",
+                                           ip=request.remote_addr or ""):
+                app.logger.error("Echec envoi du lien de connexion")
             journal.noter(s, "lien_connexion_envoye", compte)
         elif compte:
             # Compte suspendu ou banni : aucun lien, et la même réponse.
@@ -2847,6 +2819,131 @@ def create_app():
         s.commit()
         return jsonify(_d.vue(s, d, cote))
 
+    # Le support (refonte, phase 10·c ; support.py).
+    @app.get("/api/admin/support")
+    @sec.admin_required
+    def admin_support_chercher():
+        import support as _sup
+        return jsonify(_sup.chercher(db(), request.args.get("q", "")))
+
+    @app.get("/api/admin/support/comptes/<compte_id>")
+    @sec.admin_required
+    def admin_support_fiche(compte_id):
+        import support as _sup
+        d = _sup.fiche(db(), compte_id)
+        if not d:
+            return jsonify({"erreur": "Compte introuvable"}), 404
+        return jsonify(d)
+
+    @app.post("/api/admin/support/comptes/<compte_id>/lien")
+    @sec.admin_required
+    def admin_support_lien(compte_id):
+        import support as _sup
+        s = db()
+        c = s.get(Compte, compte_id)
+        if not c:
+            return jsonify({"erreur": "Compte introuvable"}), 404
+        try:
+            envoye = _sup.renvoyer_lien(s, c)
+        except _sup.SupportRefuse as e:
+            return jsonify({"erreur": str(e)}), 409
+        journal.noter(s, "support_lien_renvoye", c, acteur=g.compte, details={"envoye": envoye})
+        if not envoye:
+            return jsonify({"erreur": "Le courriel n'est pas parti. Réessayez plus tard."}), 502
+        return jsonify(_sup.fiche(s, compte_id))
+
+    @app.post("/api/admin/support/comptes/<compte_id>/deconnexion")
+    @sec.admin_required
+    def admin_support_deconnexion(compte_id):
+        import support as _sup
+        s = db()
+        c = s.get(Compte, compte_id)
+        if not c:
+            return jsonify({"erreur": "Compte introuvable"}), 404
+        _sup.deconnecter(s, c)
+        journal.noter(s, "support_deconnexion", c, acteur=g.compte, commit=False)
+        s.commit()
+        return jsonify(_sup.fiche(s, compte_id))
+
+    def _proprio(s, evenement_id):
+        ev = s.get(Evenement, evenement_id)
+        return s.get(Compte, ev.compte_id) if ev else None
+
+    # Les signalements confiés à l'équipe (refonte, phase 10·b ; escalade.py).
+    @app.post("/api/evenements/<evenement_id>/fil/publications/<pid>/aide")
+    @sec.tenant_required
+    def fil_demander_aide(evenement_id, pid):
+        import escalade as _esc
+        import fil as _fil
+        s = db()
+        pub = _fil.publication(s, g.evenement, pid)
+        if not pub:
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        try:
+            _esc.demander_aide(s, g.evenement, pub)
+        except _esc.EscaladeErreur as e:
+            return jsonify({"erreur": str(e)}), e.statut
+        journal.noter(s, "signalement_aide_demandee", g.compte, details={"publication_id": pub.id}, commit=False)
+        s.commit()
+        return jsonify(_fil.moderation(s, g.evenement))
+
+    @app.get("/api/admin/signalements")
+    @sec.admin_required
+    def admin_signalements():
+        import escalade as _esc
+        return jsonify(_esc.lister(db(), ouverts=request.args.get("etat", "ouverts") != "traites"))
+
+    @app.get("/api/admin/signalements/<pid>")
+    @sec.admin_required
+    def admin_signalement(pid):
+        import escalade as _esc
+        d = _esc.detail(db(), pid)
+        if not d:
+            return jsonify({"erreur": "Signalement introuvable"}), 404
+        return jsonify(d)
+
+    @app.get("/api/admin/signalements/<pid>/photo/<media_id>")
+    @sec.admin_required
+    def admin_signalement_photo(pid, media_id):
+        """La photo NETTE : seulement à la demande, journalisée, sans cache.
+        L'écran la montre d'abord floutée."""
+        import escalade as _esc
+        s = db()
+        m = _esc.photo(s, pid, media_id)
+        if not m:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        try:
+            donnees = storage.get_storage().read(f"{m.evenement_id}/fil/{m.nom_fichier}")
+        except Exception:
+            donnees = None
+        if not donnees:
+            return jsonify({"erreur": "Photo introuvable"}), 404
+        # Le compte CONCERNÉ (les hôtes) et l'admin comme acteur, comme la
+        # console : sinon le journal d'un compte, au support, ne montrerait
+        # pas ce que l'équipe a fait chez lui (corrigé le 2026-11-12, 10·c).
+        journal.noter(s, "signalement_photo_vue", _proprio(s, m.evenement_id), acteur=g.compte,
+                      details={"publication_id": pid, "media_id": media_id})
+        r = send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
+    @app.post("/api/admin/signalements/<pid>/decision")
+    @sec.admin_required
+    def admin_signalement_decider(pid):
+        import escalade as _esc
+        s = db()
+        decision = (request.get_json(force=True, silent=True) or {}).get("decision")
+        try:
+            pub = _esc.decider(s, pid, decision)
+        except _esc.EscaladeErreur as e:
+            s.rollback()
+            return jsonify({"erreur": str(e)}), e.statut
+        action = {"retirer": "signalement_retire", "garder": "signalement_garde", "suspendre": "signalement_suspendu"}[decision]
+        journal.noter(s, action, _proprio(s, pub.evenement_id), acteur=g.compte,
+                      details={"publication_id": pub.id, "evenement_id": pub.evenement_id}, commit=False)
+        s.commit()
+        return jsonify(_esc.detail(s, pid))
+
     @app.get("/api/admin/artisans")
     @sec.admin_required
     def admin_artisans():
@@ -2879,7 +2976,10 @@ def create_app():
         donnees, type_mime = _a.fichier_admin(s, a, piece_id, storage.get_storage()) if a else (None, None)
         if not donnees:
             return jsonify({"erreur": "Pièce introuvable"}), 404
-        journal.noter(s, "artisan_piece_lue", g.compte, details={"artisan_id": a.id, "piece_id": piece_id})
+        # L'artisan concerné, l'admin comme acteur (corrigé le 2026-11-12, 10·c :
+        # l'admin était noté comme compte concerné).
+        journal.noter(s, "artisan_piece_lue", s.get(Compte, a.compte_id), acteur=g.compte,
+                      details={"artisan_id": a.id, "piece_id": piece_id})
         r = send_file(_io.BytesIO(donnees), mimetype=type_mime)
         r.headers["Cache-Control"] = "no-store"
         return r
@@ -2900,7 +3000,8 @@ def create_app():
             s.rollback()
             return _artisan_erreur(e)
         action = {"verifie": "artisan_verifie", "precisions": "artisan_precisions", "refuse": "artisan_refuse"}[a.etat]
-        journal.noter(s, action, g.compte, details={"artisan_id": a.id, "motif": a.motif}, commit=False)
+        journal.noter(s, action, s.get(Compte, a.compte_id), acteur=g.compte,
+                      details={"artisan_id": a.id, "motif": a.motif}, commit=False)
         s.commit()
         # La page de l'artisan promet un courriel « dans tous les cas » : il
         # part ici, sans bloquer la décision si l'envoi échoue.

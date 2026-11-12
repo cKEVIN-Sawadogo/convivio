@@ -34,6 +34,7 @@ function Pub({ id, p, decider, signalee }) {
         <span><b>{p.auteur}</b><span className="cv-doux cv-petit"> · {ilYa(p.cree_le, langue)}</span></span>
       </header>
       {signalee && <p className="cv-petit fe-alerte">{t("fm.signalements", { n: p.signalements, motif: t(`fl.sig.${p.motif}`) })}</p>}
+      {signalee && p.aide_demandee && <p className="fe-note">{t("fm.aideDemandee")}</p>}
       {p.texte && <p className="fe-fil__texte">{p.texte}</p>}
       {p.photos.length > 0 && <div className="fe-fil__photos">{p.photos.map((x) => <PhotoHotes key={x.id} id={id} mid={x.id} />)}</div>}
       <div className="fe-boutons">
@@ -41,6 +42,8 @@ function Pub({ id, p, decider, signalee }) {
           <>
             <Bouton variante="prune" onClick={() => decider(p.id, "retirer")}>{t("fm.masquer")}</Bouton>
             <Bouton variante="contour" onClick={() => decider(p.id, "garder")}>{t("fm.garder")}</Bouton>
+            {/* Phase 10·b : quand les hôtes n'arrivent pas à trancher. */}
+            {!p.aide_demandee && <Bouton variante="contour" onClick={() => decider(p.id, "aide")}>{t("fm.aide")}</Bouton>}
           </>
         ) : (
           <>
@@ -86,7 +89,7 @@ export default function FilHotes() {
   const charger = useCallback(() => api.filModeration(id).then(setM).catch(() => setEtat(t("fm.erreur"))), [id, t]);
   useEffect(() => { charger(); }, [charger]);
   async function decider(pid, decision, confiance = false) {
-    try { setM(await api.filDecider(id, pid, decision, confiance)); } catch { setEtat(t("fm.erreur")); }
+    try { setM(await (decision === "aide" ? api.filDemanderAide(id, pid) : api.filDecider(id, pid, decision, confiance))); } catch { setEtat(t("fm.erreur")); }
   }
   async function annoncer(e) {
     e.preventDefault();

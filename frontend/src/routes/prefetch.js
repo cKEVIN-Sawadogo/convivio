@@ -34,6 +34,9 @@ export const importeurs = {
   EspaceArtisan: () => import("../artisan/Espace"),
   // Le back-office de la refonte (ADR-007 phase 10).
   AdminRefonte: () => import("../admin/Artisans"),
+  AdminSignalements: () => import("../admin/Signalements"),
+  AdminSupport: () => import("../admin/Support"),
+  AdminJournal: () => import("../admin/Journal"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
   EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),

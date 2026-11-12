@@ -145,6 +145,9 @@ def lister_journal(s, action="", q="", avant="", limite=50):
     if action:
         if action == "sensibles":
             req = req.where(EntreeJournal.action.in_(sorted(journal.SENSIBLES)))
+        elif action == "equipe":
+            # Phase 10·d : ce que l'équipe a fait (une ligne avec un acteur).
+            req = req.where(EntreeJournal.acteur_id != "")
         else:
             req = req.where(EntreeJournal.action == action)
     if q:
@@ -156,8 +159,14 @@ def lister_journal(s, action="", q="", avant="", limite=50):
         except ValueError:
             pass
     lignes = s.scalars(req.limit(limite)).all()
+    # Qui, dans l'équipe, a fait le geste : l'adresse de l'acteur, lue en une
+    # requête. Un acteur supprimé depuis garde son identifiant, sans adresse.
+    from models import Compte
+    ids = {l.acteur_id for l in lignes if l.acteur_id}
+    acteurs = dict(s.execute(select(Compte.id, Compte.email).where(Compte.id.in_(ids))).all()) if ids else {}
     return [dict(l.to_dict(), libelle=journal.ACTIONS.get(l.action, l.action),
-                 sensible=l.action in journal.SENSIBLES) for l in lignes]
+                 sensible=l.action in journal.SENSIBLES, acteur_email=acteurs.get(l.acteur_id, ""))
+            for l in lignes]
 
 
 def _compte_pour_console(c, nb_evenements, derniere_connexion):

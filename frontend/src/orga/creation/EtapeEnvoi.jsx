@@ -15,7 +15,7 @@ import { useT } from "../../i18n";
 import { api } from "../../api/client";
 import { Bouton, Case, Groupe, Interrupteur, chemins, jetonInvite } from "../../ui";
 import { FORMULES, useFormules } from "../../public/formules";
-import { actionEnvoi, compterCanaux, formuleConseillee } from "./logique";
+import { actionEnvoi, compterCanaux, formuleConseillee, formuleSuffit } from "./logique";
 import { PiedEtape } from "./Creation";
 
 const RAPPELS = ["relance", "veille", "lendemain"];
@@ -32,9 +32,11 @@ export default function EtapeEnvoi({ ev, params, onEnregistrer, onRetour }) {
 
   const nb = invites?.length || 0;
   const canaux = compterCanaux(invites || []);
-  const conseillee = formuleConseillee(nb, quotas);
-  const choisie = formule || conseillee || "";
-  const achetable = (f) => prix[f] !== "[PRIX]" && quotas[f] != null;
+  // Décision 21 : la carte peut exiger une formule (langues, plusieurs jours).
+  const requis = ev.droits?.requis || "essentiel";
+  const conseillee = formuleConseillee(nb, quotas, requis);
+  const choisie = (formule && formuleSuffit(formule, requis) ? formule : "") || conseillee || "";
+  const achetable = (f) => prix[f] !== "[PRIX]" && quotas[f] != null && formuleSuffit(f, requis);
   const action = actionEnvoi(ev, nb, achetable(choisie) ? choisie : "");
   const basculer = (r) => {
     const liste = rappels.includes(r) ? rappels.filter((x) => x !== r) : [...rappels, r];

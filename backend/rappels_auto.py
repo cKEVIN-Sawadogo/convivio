@@ -39,7 +39,7 @@ from sqlalchemy import select
 import config
 import mailer
 from mes_fetes import titre_affiche
-from models import Arrivee, Evenement, Invite, RappelEnvoye
+from models import Arrivee, Compte, Evenement, Invite, RappelEnvoye
 
 log = logging.getLogger(__name__)
 
@@ -69,6 +69,25 @@ TEXTES = {
         "en": {"sujet": "{titre}: thank you for being there",
                "corps": "Thank you for being there. If you took photos of the celebration, add them: they will join the memories.",
                "bouton": "Add my photos", "section": "souvenirs"},
+    },
+    # Décision 21 (droits.py) : une formule sans scan n'a pas de « carte à
+    # montrer à l'accueil », une formule sans mur de souvenirs n'invite pas à
+    # déposer des photos là où il n'y a rien pour les recevoir.
+    "veille_sans_scan": {
+        "fr": {"sujet": "{titre} : c'est demain",
+               "corps": "C'est demain ! L'heure, le lieu et l'itinéraire vous attendent dans votre invitation.",
+               "bouton": "Mon invitation", "section": ""},
+        "en": {"sujet": "{titre}: it's tomorrow",
+               "corps": "It's tomorrow! The time, the place and directions are waiting in your invitation.",
+               "bouton": "My invitation", "section": ""},
+    },
+    "lendemain_sans_souvenirs": {
+        "fr": {"sujet": "{titre} : merci d'avoir été là",
+               "corps": "Merci d'avoir été là. Votre présence a compté.",
+               "bouton": "Revoir l'invitation", "section": ""},
+        "en": {"sujet": "{titre}: thank you for being there",
+               "corps": "Thank you for being there. Your presence meant a lot.",
+               "bouton": "See the invitation again", "section": ""},
     },
 }
 BONJOUR = {"fr": "Bonjour {prenom},", "en": "Hello {prenom},"}
@@ -114,10 +133,20 @@ def destinataires(s, ev, type_):
     return [i for i in invs if i.id in entres] if entres else [i for i in invs if i.rsvp_reponse == "present"]
 
 
-def message(ev, inv, type_):
+def variante(ev, type_, compte=None):
+    """Le texte à envoyer selon ce que la formule comprend (droits.py)."""
+    import droits
+    if type_ == "veille" and not droits.permis(ev, "scan", compte):
+        return "veille_sans_scan"
+    if type_ == "lendemain" and not droits.permis(ev, "souvenirs", compte):
+        return "lendemain_sans_souvenirs"
+    return type_
+
+
+def message(ev, inv, type_, compte=None):
     langue = (inv.langue or ev.langue or "fr")[:2]
     langue = langue if langue in ("fr", "en") else "en"
-    t = TEXTES[type_][langue]
+    t = TEXTES[variante(ev, type_, compte)][langue]
     titre = titre_affiche(ev) or "Convivio"
     lien = f"{config.PUBLIC_BASE_URL}/i/{ev.id}-{quote(inv.code, safe='')}" + (f"/{t['section']}" if t["section"] else "")
     sujet = t["sujet"].format(titre=titre)
@@ -147,7 +176,7 @@ def executer(s, aujourd_hui=None, dry_run=False):
                 if dry_run:
                     bilan[type_]["envoyes"] += 1
                     continue
-                sujet, corps, html = message(ev, inv, type_)
+                sujet, corps, html = message(ev, inv, type_, s.get(Compte, ev.compte_id))
                 try:
                     m.envoyer(inv.courriel, sujet, corps, html=html)
                 except Exception:

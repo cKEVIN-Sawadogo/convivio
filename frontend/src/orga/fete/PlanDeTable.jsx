@@ -17,6 +17,7 @@ import { Chargement } from "../../etats/Etats";
 import { aPlacer, espaces, etatTable, nomInvite, totaux } from "../../organisateur/plan";
 import { convives, numero } from "./plan";
 import { useFete } from "./EspaceFete";
+import { permis } from "./Verrou";
 
 function FeuilleTables({ id, ouverte, onFermer, onChange }) {
   const { t } = useT();
@@ -41,7 +42,11 @@ function FeuilleTables({ id, ouverte, onFermer, onChange }) {
 
 export default function PlanDeTable() {
   const { t } = useT();
-  const { id, recharger: rechargerFete } = useFete();
+  const { id, ev, recharger: rechargerFete } = useFete();
+  // Décision 21 : hors formule, le plan préparé pendant l'essai se LIT et
+  // s'imprime ; il ne se modifie plus (le serveur refuse, 402). Sans table,
+  // il n'y a rien à lire : le verrou au-dessus suffit.
+  const fige = !permis(ev, "plan_de_table");
   const [d, setD] = useState(null);
   const [espace, setEspace] = useState(null);
   const [tableId, setTableId] = useState(null);
@@ -63,6 +68,7 @@ export default function PlanDeTable() {
 
   if (erreur) return <p role="alert">{t("gi.erreur")}</p>;
   if (!d) return <Chargement quoi="" blocs={3} />;
+  if (fige && !d.tables.length) return null;
 
   const ap = aPlacer(d.non_places);
   const tot = totaux(d.tables, d.non_places);
@@ -102,7 +108,7 @@ export default function PlanDeTable() {
     return (
       <button type="button" className={`fe-rond fe-rond--${etat}`} aria-pressed={tableId === x.id} aria-label={libelle}
         onClick={() => toucherTable(x)} onDragOver={(e) => e.preventDefault()}
-        onDrop={(e) => { e.preventDefault(); const iid = e.dataTransfer.getData("text/plain"); if (iid) placer(iid, x.id); }}>
+        onDrop={(e) => { e.preventDefault(); const iid = e.dataTransfer.getData("text/plain"); if (iid && !fige) placer(iid, x.id); }}>
         {x.honneur ? <span className="fe-rond__honneur">{t("pt.honneur", { c: x.capacite })}</span> : <span className="fe-rond__n">{numero(x, rang)}</span>}
         {!x.honneur && <span className="fe-rond__o">{x.occupation}/{x.capacite}</span>}
       </button>
@@ -117,8 +123,8 @@ export default function PlanDeTable() {
           <p className="cv-doux cv-petit fe-resume">{t("pt.resume", { p: tot.places, a: tot.attendus, t: tot.tables })} · {t("pt.aide")}</p>
         </div>
         <div className="fe-boutons">
-          <Bouton variante="contour" onClick={() => setAjout(true)} icone="ajouter">{t("pt.ajouter")}</Bouton>
-          {d.tables.length > 0 && <Bouton variante="contour" onClick={auto}>{t("pt.auto")}</Bouton>}
+          {!fige && <Bouton variante="contour" onClick={() => setAjout(true)} icone="ajouter">{t("pt.ajouter")}</Bouton>}
+          {!fige && d.tables.length > 0 && <Bouton variante="contour" onClick={auto}>{t("pt.auto")}</Bouton>}
           {d.tables.length > 0 && <Bouton variante="prune" onClick={() => window.print()}>{t("pt.imprimer")}</Bouton>}
         </div>
       </div>
@@ -135,7 +141,7 @@ export default function PlanDeTable() {
                 <ul>
                   {g.invites.map((i) => (
                     <li key={i.id}>
-                      <button type="button" draggable aria-pressed={choisi?.id === i.id} className="fe-puce"
+                      <button type="button" draggable={!fige} disabled={fige} aria-pressed={choisi?.id === i.id} className="fe-puce"
                         onDragStart={(e) => e.dataTransfer.setData("text/plain", i.id)}
                         onClick={() => setChoisi(choisi?.id === i.id ? null : i)}>{nomInvite(i)} · {i.places}</button>
                     </li>
@@ -172,13 +178,13 @@ export default function PlanDeTable() {
                   <span className="fe-or cv-petit">{t("pt.sur", { o: table.occupation, c: table.capacite })}</span>
                 </div>
                 {table.occupation > table.capacite && <p className="cv-petit fe-or">{t("pt.deborde")}</p>}
-                <Champ label={t("pt.nomTable")} value={nomTable} maxLength={80} onChange={(e) => setNomTable(e.target.value)} onBlur={renommer} />
+                {!fige && <Champ label={t("pt.nomTable")} value={nomTable} maxLength={80} onChange={(e) => setNomTable(e.target.value)} onBlur={renommer} />}
                 <ul className="fe-convives">
                   {table.invites.flatMap((i) => convives(i, d.questions)).map((c) => (
                     <li key={c.cle}>
                       <span>{c.nom}</span>
                       <span className={c.allergies ? "fe-or cv-petit" : "cv-doux cv-petit"}>{[c.menu, c.allergies].filter(Boolean).join(" · ")}</span>
-                      {c.cle.endsWith("-0") && (
+                      {!fige && c.cle.endsWith("-0") && (
                         <button type="button" className="fe-retirer" aria-label={t("pt.retirer", { nom: nomInvite(c.invite) })} onClick={() => placer(c.invite.id, null)}>
                           <Icone nom="fermer" taille={16} />
                         </button>
@@ -190,7 +196,7 @@ export default function PlanDeTable() {
                   ))}
                 </ul>
                 <p className="cv-doux cv-petit">{t("pt.jourJ", { nom: table.nom })}</p>
-                <Bouton variante="danger" taille="petit" onClick={supprimer}>{t("pt.supprimerTable")}</Bouton>
+                {!fige && <Bouton variante="danger" taille="petit" onClick={supprimer}>{t("pt.supprimerTable")}</Bouton>}
               </>
             ) : <p id="pt-table" className="cv-doux">{t("pt.choisirTable")}</p>}
           </section>

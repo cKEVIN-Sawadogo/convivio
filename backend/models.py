@@ -16,7 +16,7 @@ import uuid
 from datetime import datetime, timezone
 
 from sqlalchemy import (
-    String, Integer, Text, DateTime, ForeignKey, UniqueConstraint, Numeric, Index, Boolean,
+    select, String, Integer, Text, DateTime, ForeignKey, UniqueConstraint, Numeric, Index, Boolean,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -226,6 +226,10 @@ class Evenement(Base):
     cotes_config: Mapped[str] = mapped_column(Text, default="")
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
+    # Décision 21 (droits.py) : vrai pour les fêtes créées AVANT la grille du
+    # 2026-11-12 (posé par la migration 0054) — elles gardent toutes les
+    # fonctions que leurs conditions promettaient.
+    droits_complets: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
     # Mur de Souvenirs (ADR-003 Phase 1) : relance anniversaire J+365 envoyée.
     relance_anniversaire_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
@@ -250,6 +254,17 @@ class Evenement(Base):
     paiements: Mapped[list["Paiement"]] = relationship(
         back_populates="evenement", cascade="all, delete-orphan"
     )
+
+    def _droits(self):
+        import droits
+        from sqlalchemy.orm import object_session
+        s = object_session(self)
+        jours = 1
+        if s is not None and self.id:
+            dates = {d for d in s.scalars(select(Moment.date).where(Moment.evenement_id == self.id)).all() if d}
+            jours = max(1, len(dates))
+        langues = len([l for l in (self.langues or "").split(",") if l]) or 1
+        return droits.resume(self, langues, jours)
 
     def to_dict(self, avec_secrets=False):
         d = {
@@ -305,6 +320,8 @@ class Evenement(Base):
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,
             "quota_invites": self.quota_invites,
+            # Ce que la formule permet (droits.py) ; les écrans s'y fient.
+            "droits": self._droits(),
             # Purge RGPD (N4) : transparence — dates effectives et prévues.
             "conservation_etendue": bool(self.conservation_etendue),
             "purge_invites_le": self.purge_invites_le.isoformat() if self.purge_invites_le else None,

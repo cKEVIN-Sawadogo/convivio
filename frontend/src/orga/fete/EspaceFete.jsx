@@ -5,6 +5,7 @@
 // (useFete). Les sections que la phase 5 n'a pas encore refaites passent
 // par les écrans du lot 6 (/evenements/:id/...) : aucun geste ne se perd en
 // route ; le fil et les artisans arrivent aux phases 7 et 9.
+import Verrou, { permis } from "./Verrou";
 import "./fete.css";
 import { createContext, useCallback, useContext, useEffect, useState } from "react";
 import { Navigate, useParams } from "react-router-dom";
@@ -30,6 +31,12 @@ const Ctx = createContext(null);
 export const useFete = () => useContext(Ctx);
 
 // Les écrans refaits, par section. Les autres : passerelle vers le lot 6.
+// Décision 21 (backend/droits.py) : les sections qu'une formule ne comprend
+// pas montrent le verrou. L'accueil (clés de porte) n'a rien à lire sans le
+// scan : le verrou seul. Le plan et les souvenirs gardent, sous le verrou, ce
+// qui a été préparé pendant l'essai (le serveur refuse les modifications).
+const VERROUS = { accueil: ["scan", false], "plan-de-table": ["plan_de_table", true], souvenirs: ["souvenirs", true] };
+
 const ECRANS = { "": TableauDeBord, invites: Invites, "plan-de-table": PlanDeTable, messages: Messages, reglages: Reglages, telecharger: Telecharger, accueil: Accueil, plus: Plus, fil: FilHotes, souvenirs: SouvenirsHotes, artisans: MesArtisans };
 // Plus aucune passerelle vers le lot 6 depuis la phase 8.
 const ANCIENNES = {};
@@ -68,7 +75,10 @@ export default function EspaceFete() {
   return (
     <Ctx.Provider value={{ id, ev, resume, recharger }}>
       <EspaceOrganisateur fete={fete} actif={ACTIF[section]} compteurs={{ invites: resume?.reponses?.total || 0 }}>
-        {!ev ? <Chargement quoi="" blocs={3} /> : Ecran ? <Ecran /> : <p className="fe-bientot">{t("fe.bientot")}</p>}
+        {!ev ? <Chargement quoi="" blocs={3} /> : !Ecran ? <p className="fe-bientot">{t("fe.bientot")}</p>
+          : VERROUS[section] && !permis(ev, VERROUS[section][0])
+            ? <div className="fe"><Verrou ev={{ ...ev, id }} fonction={VERROUS[section][0]} garde={VERROUS[section][1]} />{VERROUS[section][1] && <Ecran />}</div>
+            : <Ecran />}
       </EspaceOrganisateur>
     </Ctx.Provider>
   );

@@ -85,13 +85,19 @@ export function compterCanaux(invites) {
 /** Places : l'invité et ses accompagnants autorisés. */
 export const placesDe = (i) => 1 + (i.accompagnants_max || 0);
 
-/** La formule la plus petite qui couvre la liste ; null si aucune ne la couvre. */
-export function formuleConseillee(nb, quotas) {
-  for (const f of ["essentiel", "signature", "prestige"]) {
+const ORDRE = ["essentiel", "signature", "prestige"];
+
+/** La formule la plus petite qui couvre la liste ET ce que la carte exige
+ * (`requis` : langues, plusieurs jours — backend/droits.py) ; null si aucune. */
+export function formuleConseillee(nb, quotas, requis = "essentiel") {
+  for (const f of ORDRE.slice(Math.max(0, ORDRE.indexOf(requis)))) {
     if (quotas[f] != null && nb <= quotas[f]) return f;
   }
   return null;
 }
+
+/** La formule peut-elle porter cette carte ? (le serveur refuse sinon, 409). */
+export const formuleSuffit = (f, requis = "essentiel") => ORDRE.indexOf(f) >= ORDRE.indexOf(requis);
 
 /** Ce que le bouton de l'étape 4 doit faire : envoyer (déjà couvert) ou payer. */
 export function actionEnvoi(ev, nb, formule) {

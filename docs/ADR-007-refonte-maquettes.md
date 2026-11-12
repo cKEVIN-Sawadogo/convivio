@@ -312,3 +312,25 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - **Garde-fou** : `tests/vitrine-sans-trous.test.mjs` interdit, dans `src/public` (hors `Legal.jsx`), tout emplacement entre crochets écrit en dur et tout `ouEmplacement()`. Mutations : 2/2 tombent.
   - **Vu dans Chrome** : aucun emplacement sur 12 pages publiques (accueil, tarifs, comment ça marche, aide, artisans, confidentialité, conditions, les quatre univers, le fil), aucune erreur.
   - **Restent, assumés** : les fiches d'artisans d'exemple de l'accueil, annoncées comme telles (« Fiches d'exemple »), avec leur badge « Artisan vérifié » de la maquette ; et « Un accompagnement personnel » de Prestige, promesse que Christian tient lui-même (rien dans le produit ne la déclenche).
+- **2026-11-12 — Ce que chaque formule permet, appliqué par le serveur (décision 21, suite).**
+  - **Défaut trouvé.** La page Tarifs distinguait les formules (scan, plan de table, mur de souvenirs, langues, plusieurs jours), mais le serveur n'en appliquait aucune : une fête Essentiel avait tout. Personne n'avait donc de raison de monter de formule.
+  - **`backend/droits.py`, source unique** :
+    - scan, plan de table et souvenirs dès Signature ;
+    - plusieurs jours en Prestige ;
+    - langues de la carte : 1, 2 ou toutes.
+  - **Les règles** :
+    - **Avant le paiement, tout s'essaie** : rien ne peut partir tant que la fête n'a pas payé, l'essai ne coûte donc rien.
+    - **Après, la formule payée ou offerte décide.** Un compte abonné a tout.
+    - **Les fêtes d'avant gardent tout.** La migration 0054 (`evenements.droits_complets`, réversible, vérifiée en montée, descente et remontée) met ce drapeau à vrai pour toutes les fêtes existantes : leurs conditions disaient « toutes fonctionnalités incluses ».
+    - **Aucune donnée n'est retirée.** Ce qui est hors formule passe en lecture seule : le plan se lit et s'imprime, il ne se modifie plus.
+  - **La porte.** Une fête dont la formule ne comprend pas le scan n'en a pas :
+    - le PIN, le trousseau (créer ou réclamer une clé), le scan de l'hôte et la vérification de QR répondent 402 ;
+    - un jeton de porte obtenu pendant l'essai cesse de valoir (`_ev_via_scanner`).
+  - **Le paiement** refuse une formule trop petite pour la carte (409 `formule_trop_petite`), par exemple trois langues avec Essentiel. La création conseille la bonne formule (`formuleConseillee(nb, quotas, requis)`).
+  - **Les rappels** ne promettent que ce que la formule comprend :
+    - sans scan, la veille ne parle pas de « montrer la carte à l'accueil » ;
+    - sans souvenirs, le lendemain ne demande pas de déposer des photos.
+  - **Écrans.** `orga/fete/Verrou.jsx` affiche « Compris dès Signature » avec « Passer à Signature », qui mène au paiement de la différence. Il apparaît sur l'accueil du jour J, `/f/:id/scan`, le plan de table (lecture seule) et les souvenirs. Les réglages des langues bornent la sélection. L'invité ne voit pas l'entrée « Souvenirs » d'une fête qui ne l'a pas.
+  - **Garde-fou** : `test_droits.py` (15 tests). L'un d'eux relit le tableau de `Tarifs.jsx` et le compare à `droits.REQUIS`. Mutations : 11/11 tombent.
+  - **Vu dans Chrome** sur une fête Essentiel neuve : les quatre verrous, la limite de langues, le passage à Signature (40 $ CA), l'invitation sans Souvenirs ; une fête d'avant la grille n'a aucun verrou. Sans erreur ni débordement.
+  - **Non vérifié** : la migration 0054 sur PostgreSQL (vérifiée sur SQLite).

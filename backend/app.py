@@ -609,6 +609,10 @@ def create_app():
             liste = _moments.normaliser(data.get("moments"))
         except _moments.MomentInvalide as e:
             return jsonify({"erreur": str(e), "champ": "moments"}), 400
+        if len({m.get("date") for m in liste if m.get("date")}) > 1:
+            refus = _exiger("plusieurs_jours")
+            if refus:
+                return refus
         return jsonify({"moments": _moments.remplacer(db(), g.evenement, liste)})
 
     @app.post("/api/evenements/<evenement_id>/envoi/courriels")
@@ -657,6 +661,10 @@ def create_app():
                 return jsonify({"erreur": "Choisissez au moins une langue", "champ": "langues"}), 400
             data["langues"] = ",".join(dict.fromkeys(langues))
             data["langue"] = langues[0]
+            import droits
+            maxi = droits.langues_max(g.evenement, g.compte)
+            if maxi is not None and len(dict.fromkeys(langues)) > maxi:
+                return droits.refus("langues", droits.requis_langues(len(dict.fromkeys(langues))), n=maxi)
         if "rappels" in data:
             data["rappels"] = ",".join(r for r in dict.fromkeys(data["rappels"] or []) if r in ("relance", "veille", "lendemain"))
         if "invites_prevus" in data:
@@ -1809,6 +1817,17 @@ def create_app():
         return (request.headers.get("X-Scanner-Token", "")
                 or data.get("token") or request.args.get("token", ""))
 
+    def _compte_de(ev):
+        return db().get(Compte, ev.compte_id) if ev is not None and ev.compte_id else None
+
+    def _exiger(fonction, ev=None):
+        """None si la formule de la fête comprend la fonction, sinon le 402
+        commun (droits.py, décision 21)."""
+        import droits
+        ev = ev if ev is not None else g.evenement
+        compte = getattr(g, "compte", None) if ev is getattr(g, "evenement", None) else _compte_de(ev)
+        return None if droits.permis(ev, fonction, compte) else droits.refus(fonction)
+
     def _ev_via_scanner(evenement_id):
         """Valide le jeton de scanner et renvoie l'événement, sinon None.
 
@@ -1827,7 +1846,10 @@ def create_app():
             import trousseau
             if not trousseau.valider_porteur(db(), cle_id, cle_version):
                 return None
-        return db().get(Evenement, evenement_id)
+        ev = db().get(Evenement, evenement_id)
+        if ev is not None and _exiger("scan", ev):
+            return None
+        return ev
 
     def _cle_du_scanner():
         """Identifiant de la clé qui pointe, ou "" si c'est le PIN historique."""
@@ -1849,6 +1871,9 @@ def create_app():
     @sec.tenant_required
     def creer_cle(evenement_id):
         """Crée une clé et renvoie le QR à tendre — affiché sur l'écran de l'organisateur."""
+        refus = _exiger("scan")
+        if refus:
+            return refus
         import trousseau
         data = request.get_json(force=True, silent=True) or {}
         cle = trousseau.creer(db(), evenement_id, data.get("nom"))
@@ -1920,6 +1945,9 @@ def create_app():
         if cle.evenement_id != evenement_id:
             return jsonify({"erreur": "Clé introuvable"}), 403
         ev = s.get(Evenement, evenement_id)
+        refus = _exiger("scan", ev)
+        if refus:
+            return refus
         total = s.scalar(select(func.count()).select_from(Invite)
                          .where(Invite.evenement_id == evenement_id)) or 0
         return jsonify({"token": trousseau.jeton_scanner(cle, ev.date_ceremonie,
@@ -1940,6 +1968,9 @@ def create_app():
             return jsonify({"erreur": "Événement introuvable"}), 404
         if not ev.pin_orga or pin != str(ev.pin_orga):
             return jsonify({"erreur": "Code PIN incorrect"}), 403
+        refus = _exiger("scan", ev)
+        if refus:
+            return refus
         total = s.scalar(select(func.count()).select_from(Invite)
                          .where(Invite.evenement_id == evenement_id)) or 0
         # Le jeton meurt à la fin de la nuit de l'événement, et au plus tard
@@ -2063,6 +2094,9 @@ def create_app():
     @limiter.limit(config.RATE_LIMIT_SCAN)
     @sec.tenant_required
     def verifier_qr(evenement_id):
+        refus = _exiger("scan")
+        if refus:
+            return refus
         data = request.get_json(force=True, silent=True) or {}
         qr = data.get("qr", "")
         # La cle HMAC est celle de CET evenement : un QR d'un autre evenement
@@ -2091,6 +2125,9 @@ def create_app():
     @app.post("/api/evenements/<evenement_id>/confirmer-arrivee")
     @sec.tenant_required
     def confirmer_arrivee(evenement_id):
+        refus = _exiger("scan")
+        if refus:
+            return refus
         data = request.get_json(force=True, silent=True) or {}
         s = db()
         inv, raison = _invite_a_la_porte(s, evenement_id, data.get("code", ""))
@@ -2545,6 +2582,9 @@ def create_app():
         ev, inv = _fil_invite(jeton)
         if not inv:
             return jsonify({"erreur": "Souvenirs introuvables"}), 404
+        refus = _exiger("souvenirs", ev)
+        if refus:
+            return refus
         try:
             p = _fil.profil(s, ev, inv)
             ms = _souv.deposer(s, ev, inv, p.nom_affiche, request.files.getlist("photos"), storage.get_storage(),
@@ -3339,6 +3379,12 @@ def create_app():
         annonce est ce que la carte paie."""
         if plan not in config.FORMULES:
             return None, (jsonify({"erreur": "Plan invalide"}), 400)
+        import droits
+        requis = ev.to_dict()["droits"]["requis"]
+        if not ev.droits_complets and not droits.couvre(plan, requis):
+            return None, (jsonify({
+                "erreur": f"Votre carte demande la formule {droits.NOMS[requis]} (langues ou plusieurs jours).",
+                "code": "formule_trop_petite", "requis": requis}), 409)
         devise = (ev.devise or config.DEVISE).upper()
         deja = 0
         if ev.statut_paiement == "paye":
@@ -3791,6 +3837,8 @@ def create_app():
                 # l'organisateur l'a laissée ouverte (interrupteur N5).
                 "galerie_active": bool(ev.galerie_active)
                 if ev.galerie_active is not None else True,
+                # Décision 21 : le mur de souvenirs, dès Signature.
+                "souvenirs": _exiger("souvenirs", ev) is None,
                 # Refonte, phase 4 : ce que les écrans de l'invité montrent.
                 "nom_marie": ev.nom_marie, "nom_mariee": ev.nom_mariee,
                 "genre": ev.genre or "", "ville": ev.ville or "",
@@ -4043,6 +4091,9 @@ def create_app():
     @app.post("/api/evenements/<evenement_id>/tables/lot")
     @sec.tenant_required
     def creer_tables_lot(evenement_id):
+        refus = _exiger("plan_de_table")
+        if refus:
+            return refus
         # « 24 tables de 10 » d'un geste, numérotées à la suite des existantes.
         data = request.get_json(force=True, silent=True) or {}
         try:
@@ -4069,6 +4120,9 @@ def create_app():
     @app.post("/api/evenements/<evenement_id>/tables/placer-auto")
     @sec.tenant_required
     def placer_auto(evenement_id):
+        refus = _exiger("plan_de_table")
+        if refus:
+            return refus
         import plan_table
         s = db()
         tables = s.scalars(select(Table).where(Table.evenement_id == evenement_id)
@@ -4085,6 +4139,9 @@ def create_app():
     @app.post("/api/evenements/<evenement_id>/tables")
     @sec.tenant_required
     def creer_table(evenement_id):
+        refus = _exiger("plan_de_table")
+        if refus:
+            return refus
         data = request.get_json(force=True, silent=True) or {}
         nom = str(data.get("nom", "")).strip()[:80]
         if not nom:
@@ -4105,6 +4162,9 @@ def create_app():
     @app.patch("/api/evenements/<evenement_id>/tables/<table_id>")
     @sec.tenant_required
     def modifier_table(evenement_id, table_id):
+        refus = _exiger("plan_de_table")
+        if refus:
+            return refus
         data = request.get_json(force=True, silent=True) or {}
         s = db()
         t = s.scalar(select(Table).where(Table.id == table_id,
@@ -4135,6 +4195,9 @@ def create_app():
     @app.delete("/api/evenements/<evenement_id>/tables/<table_id>")
     @sec.tenant_required
     def supprimer_table(evenement_id, table_id):
+        refus = _exiger("plan_de_table")
+        if refus:
+            return refus
         s = db()
         t = s.scalar(select(Table).where(Table.id == table_id,
                                          Table.evenement_id == evenement_id))
@@ -4150,6 +4213,9 @@ def create_app():
     @app.post("/api/evenements/<evenement_id>/invites/<invite_id>/table")
     @sec.tenant_required
     def affecter_table(evenement_id, invite_id):
+        refus = _exiger("plan_de_table")
+        if refus:
+            return refus
         data = request.get_json(force=True, silent=True) or {}
         table_id = data.get("table_id") or None
         s = db()

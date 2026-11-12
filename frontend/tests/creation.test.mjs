@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionEnvoi, canal, compterCanaux, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, formuleConseillee, momentsProposes, typeEtGenre, PALETTES,
+  actionEnvoi, canal, compterCanaux, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, formuleConseillee, formuleSuffit, momentsProposes, typeEtGenre, PALETTES,
 } from "../src/orga/creation/logique.js";
 
 const f = (x = {}) => ({ univers: "mariage", autre: "", noms: "Awa & Kofi", date: "2027-06-12", ville: "Montréal", combien: "200_500",
@@ -53,6 +53,15 @@ test("canal d'envoi : courriel avant WhatsApp, rien sans contact", () => {
   assert.equal(canal({ courriel: " ", telephone: "+1" }), "whatsapp");
   assert.equal(canal({}), "");
   assert.deepEqual(compterCanaux([{ courriel: "a@b.c" }, { telephone: "1" }, {}]), { courriel: 1, whatsapp: 1, aucun: 1 });
+});
+
+test("formule : la carte peut exiger plus que la liste (décision 21, droits.py)", () => {
+  const quotas = { essentiel: 150, signature: 350, prestige: 100000 };
+  assert.equal(formuleConseillee(30, quotas, "signature"), "signature", "deux langues : Signature même pour 30 invités");
+  assert.equal(formuleConseillee(30, quotas, "prestige"), "prestige", "plusieurs jours : Prestige");
+  assert.equal(formuleConseillee(200, quotas, "essentiel"), "signature");
+  assert.equal(formuleSuffit("essentiel", "signature"), false);
+  assert.equal(formuleSuffit("prestige", "signature"), true);
 });
 
 test("formule : la plus petite qui couvre la liste ; envoyer si la fête est déjà couverte", () => {

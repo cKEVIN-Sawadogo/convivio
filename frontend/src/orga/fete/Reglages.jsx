@@ -57,7 +57,18 @@ function Langues({ id, ev, recharger }) {
   const { t } = useT();
   const [l, setL] = useState(ev.langues?.length ? ev.langues : [ev.langue || "fr"]);
   const [etat, enregistrer] = useCarte(id, recharger);
-  const basculer = (code) => setL((x) => (x.includes(code) ? (x.length > 1 ? x.filter((y) => y !== code) : x) : [...x, code]));
+  // Décision 21 : la formule borne le nombre de langues (1, 2, toutes) ; on
+  // l'empêche ici plutôt que de laisser le serveur refuser à l'enregistrement.
+  const maxi = ev.droits?.langues_max ?? null;
+  const [trop, setTrop] = useState(false);
+  const basculer = (code) => {
+    setTrop(false);
+    setL((x) => {
+      if (x.includes(code)) return x.length > 1 ? x.filter((y) => y !== code) : x;
+      if (maxi != null && x.length >= maxi) { setTrop(true); return x; }
+      return [...x, code];
+    });
+  };
   const principale = (code) => setL((x) => [code, ...x.filter((y) => y !== code)]);
   return (
     <Carte titre={t("rg.langues")}>
@@ -71,6 +82,7 @@ function Langues({ id, ev, recharger }) {
           </li>
         ))}
       </ul>
+      {trop && <p role="status" className="cv-petit">{t("vr.langues", { n: maxi, formule: t(maxi < 2 ? "formule.signature" : "formule.prestige") })}</p>}
       <div className="fe-boutons"><Bouton variante="prune" onClick={() => enregistrer({ langues: l })}>{t("rg.enregistrer")}</Bouton></div>
       <Etat texte={etat} />
     </Carte>

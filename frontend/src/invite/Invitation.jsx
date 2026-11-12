@@ -60,7 +60,7 @@ export default function Invitation() {
       <nav aria-label={t("iv.autour")} className="iv-autour">
         {!demo && !source.apercu && <Link to={vers("fil")}><Icone nom="photo" taille={22} />{t("iv.fil")}</Link>}
         <Link to={vers("programme")}><Icone nom="agenda" taille={22} />{t("iv.programme")}</Link>
-        {ev.galerie_active && !demo && !source.apercu && <Link to={vers("souvenirs")}><Icone nom="appareil" taille={22} />{t("iv.souvenirs")}</Link>}
+        {ev.galerie_active && ev.souvenirs !== false && !demo && !source.apercu && <Link to={vers("souvenirs")}><Icone nom="appareil" taille={22} />{t("iv.souvenirs")}</Link>}
         {ev.cagnotte_active && <Link to={vers("cagnotte")}><Icone nom="cadeau" taille={22} />{t("iv.cagnotte")}</Link>}
       </nav>
       <p className="iv-cree cv-doux cv-petit">{t("iv.cree")} <Link to={chemins.accueil()}>{t("iv.creeLien")}</Link></p>

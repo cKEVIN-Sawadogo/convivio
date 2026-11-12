@@ -180,6 +180,8 @@ export const api = {
   // ADR-006, lot 6·a : la première page de l'espace de la fête (backend/tableau_bord.py).
   tableauDeBord: (id) => req("GET", `/api/evenements/${id}/tableau-de-bord`),
   payer: (id, p) => req("POST", `/api/evenements/${id}/payer`, p),
+  // Ce que la carte paiera (la différence si la fête monte de formule).
+  devis: (id, plan) => req("GET", `/api/evenements/${id}/devis?plan=${encodeURIComponent(plan)}`),
   statutPaiement: (ref) => reqPublic("GET", `/api/paiement/statut/${encodeURIComponent(ref)}`),
 };
 

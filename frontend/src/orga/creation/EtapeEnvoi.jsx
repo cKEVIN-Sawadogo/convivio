@@ -6,8 +6,9 @@
 //   depuis Invités : aucun fournisseur n'envoie à sa place ;
 // - « Programmer » attend la tâche planifiée du serveur : affiché « bientôt ».
 // Les trois formules ont le même poids (règle de Christian). Si la formule de
-// la fête couvre déjà la liste (formule gratuite comprise), on envoie sans
-// payer.
+// la fête couvre déjà la liste, on envoie sans payer. Décision 21 : une fête
+// neuve n'a plus d'envoi gratuit (quota 0) ; celles créées avant gardent
+// leurs 25 invités.
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useT } from "../../i18n";
@@ -92,9 +93,10 @@ export default function EtapeEnvoi({ ev, params, onEnregistrer, onRetour }) {
           <p className="cv-doux">{ev.plan === "gratuit" ? t("c4.gratuit", { n: ev.quota_invites }) : t("c4.formuleLigne", { nom: t(`formule.${ev.plan}`) })}</p>
         ) : (
           <dl className="c4-total">
+            {/* Le prix de la formule ; le total exact (la différence si la fête
+                a déjà payé une formule) est sur la page de paiement, calculé
+                par le serveur. Plus de « [MONTANT] » ni de « [TOTAL] ». */}
             <dt>{t("c4.formuleLigne", { nom: t(`formule.${choisie || "essentiel"}`) })}</dt><dd>{prix[choisie] || "[PRIX]"}</dd>
-            <dt>{t("c4.taxes")}</dt><dd>[MONTANT]</dd>
-            <dt>{t("c4.total")}</dt><dd>[TOTAL]</dd>
           </dl>
         )}
         <Bouton variante="prune" large disabled={action === "aucune" || !nb} onClick={agir}>

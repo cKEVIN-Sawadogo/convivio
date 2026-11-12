@@ -80,12 +80,14 @@ def test_elle_annonce_ce_que_le_serveur_facture(client):
 def test_les_quotas_sont_ceux_qui_bloquent_reellement(client):
     """« jusqu'à 150 invités » doit être le nombre qui refuse le 151e."""
     grille = client.get("/api/tarifs").get_json()
-    assert {p["id"]: p["quota"] for p in grille["plans"]} == config.QUOTAS
+    assert {p["id"]: p["quota"] for p in grille["plans"]} == {f: config.QUOTAS[f] for f in config.FORMULES}
 
 
 def test_les_trois_plans_sont_la_dans_l_ordre_de_lecture(client):
+    """Décision 21 : trois formules payantes ; « gratuit » n'est plus vendu
+    (c'est l'état d'une fête qui n'a pas encore payé)."""
     grille = client.get("/api/tarifs").get_json()
-    assert [p["id"] for p in grille["plans"]] == ["gratuit", "essentiel", "prestige"]
+    assert [p["id"] for p in grille["plans"]] == ["essentiel", "signature", "prestige"]
 
 
 def test_toutes_les_devises_sont_servies_pour_tous_les_plans(client):
@@ -101,10 +103,13 @@ def test_la_devise_par_defaut_est_servie(client):
     assert grille["devise_defaut"] in grille["devises"]
 
 
-def test_le_plan_gratuit_est_gratuit_dans_toutes_les_devises(client):
+def test_aucune_formule_vendue_n_est_a_zero(client):
+    """Une formule à 0 dans une devise serait un envoi gratuit par la porte
+    de derrière (décision 21) ; et la grille monte avec le quota."""
     grille = client.get("/api/tarifs").get_json()
-    gratuit = next(p for p in grille["plans"] if p["id"] == "gratuit")
-    assert set(gratuit["prix"].values()) == {0}
+    for d in grille["devises"]:
+        prix = [p["prix"][d] for p in grille["plans"]]
+        assert all(x > 0 for x in prix) and prix == sorted(prix), (d, prix)
 
 
 def test_rien_de_secret_ne_fuit(client):
@@ -183,6 +188,27 @@ def test_aucun_quota_n_est_recopie_dans_les_traductions(langue):
         assert "{n}" in ligne, (
             f"{langue}.js / {cle} : le quota doit venir de l'API via {{n}}, "
             f"pas être écrit dans la traduction — {ligne.strip()}")
-        for quota in (config.QUOTAS["gratuit"], config.QUOTAS["essentiel"]):
+        for quota in (25, config.QUOTAS["essentiel"], config.QUOTAS["signature"]):
             assert not re.search(rf"(?<![\d{{]){quota}(?![\d}}])", ligne), (
                 f"{langue}.js / {cle} contient encore le nombre {quota}")
+
+
+# --- Les conditions de vente disent les prix que la caisse débite ------------
+
+CONDITIONS = RACINE / "frontend" / "src" / "public" / "legal" / "ConditionsEnVigueur.jsx"
+
+
+def test_les_conditions_de_vente_annoncent_la_grille_reelle():
+    """Décision 21 (2026-11-12) : les CGV écrivaient « Essentiel (39 $ CAD) »
+    et un plan gratuit de 25 invités. Un prix contractuel qui diverge de la
+    caisse est un litige ; ce test tombe le jour où l'un bouge sans l'autre."""
+    texte = re.sub(r"\s+", " ", CONDITIONS.read_text(encoding="utf-8"))
+    noms_en = {"essentiel": "Essential", "signature": "Signature", "prestige": "Prestige"}
+    for f in config.FORMULES:
+        prix = config.tarif(f, "CAD")
+        assert f"{f.capitalize()} ({prix} $ CAD" in texte, f"CGV FR : {f} à {prix} $"
+        assert f"{noms_en[f]} (CAD {prix}" in texte, f"CGV EN : {f} à {prix} $"
+    for f in ("essentiel", "signature"):
+        assert f"jusqu'à {config.QUOTAS[f]} invités" in texte
+        assert f"up to {config.QUOTAS[f]} guests" in texte
+    assert "plan gratuit" not in texte and "free plan" not in texte

@@ -1,16 +1,13 @@
 {
   "_lisez_moi": "Les valeurs PAS ENCORE DÉCIDÉES de la refonte (REFONTE.md §12, ADR-007). Christian les remplit ici, et nulle part ailleurs. Tant qu'une valeur vaut null, le site affiche son emplacement entre crochets (ex. [PRIX]) : rien n'est inventé. Une durée s'écrit en jours (« _jours ») ou en minutes (« _minutes »). Un prix s'écrit en dollars canadiens, avec deux décimales en texte (ex. \"49.00\").",
   "prix": {
-    "_note": "Les prix d'Essentiel et de Prestige existent déjà : ils vivent dans backend/config.py (TARIFS_PAR_DEVISE, la grille qui débite la carte) et ne sont PAS recopiés ici. Signature est une formule nouvelle des maquettes : tant que son prix et son quota sont vides, elle s'affiche avec [PRIX] et ne peut pas être achetée.",
+    "_note": "Les prix et les quotas des trois formules (Essentiel, Signature, Prestige) vivent dans backend/config.py (TARIFS_PAR_DEVISE et QUOTAS, la grille qui débite la carte ; décision 21 du 2026-11-12) et ne sont PAS recopiés ici. Ne restent ici que les options pas encore décidées.",
     "formules": {
       "essentiel": {
         "direct": null,
         "mur_de_salle": null
       },
       "signature": {
-        "prix_cad": null,
-        "prix_xof": null,
-        "invites": null,
         "direct": null,
         "mur_de_salle": null
       },

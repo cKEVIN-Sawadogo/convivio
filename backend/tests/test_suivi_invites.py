@@ -54,6 +54,9 @@ def _compte(client):
 
 def _fete(client, h, langue="fr"):
     e = client.post("/api/evenements", headers=h, json={"titre": "Noces", "langue": langue}).get_json()
+    # Décision 21 : plus d'envoi gratuit ; la fête est payée (fournisseur factice).
+    ref = client.post(f"/api/evenements/{e['id']}/payer", headers=h, json={"plan": "essentiel"}).get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
     inv = client.post(f"/api/evenements/{e['id']}/invites", headers=h, json={
         "nom": "Koné", "prenom": "Mariam", "code": "MK1", "accompagnants_max": 2,
         "telephone": "+15145550101"}).get_json()

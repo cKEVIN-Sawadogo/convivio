@@ -32,9 +32,9 @@ export const REPLI = {
   devise_defaut: "CAD",
   devises: ["CAD", "XOF"],
   plans: [
-    { id: "gratuit", quota: 25, prix: { CAD: 0, XOF: 0 } },
-    { id: "essentiel", quota: 150, prix: { CAD: 39, XOF: 20000 } },
-    { id: "prestige", quota: 100000, prix: { CAD: 99, XOF: 49000 } },
+    { id: "essentiel", quota: 150, prix: { CAD: 49, XOF: 20000 } },
+    { id: "signature", quota: 350, prix: { CAD: 89, XOF: 35000 } },
+    { id: "prestige", quota: 100000, prix: { CAD: 149, XOF: 55000 } },
   ],
 };
 

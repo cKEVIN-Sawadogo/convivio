@@ -290,8 +290,10 @@ titre "Grille tarifaire"
 # paraît parfait ; il annonce simplement des prix que le serveur ne pratique
 # peut-être plus. Cette sonde est le seul endroit qui le remarque.
 REP="$($C -s "$BASE/api/tarifs" 2>/dev/null || true)"
-if echo "$REP" | grep -q '"gratuit"' \
-   && echo "$REP" | grep -q '"essentiel"' \
+# 2026-11-12 (décision 21) : « gratuit » n'est plus une formule servie ; la
+# sonde l'exigeait encore et aurait crié à la panne au premier déploiement.
+if echo "$REP" | grep -q '"essentiel"' \
+   && echo "$REP" | grep -q '"signature"' \
    && echo "$REP" | grep -q '"prestige"'; then
   vert "la grille répond avec les trois plans"
   # Un plan sans prix se voit à l'endroit exact où le visiteur décide.

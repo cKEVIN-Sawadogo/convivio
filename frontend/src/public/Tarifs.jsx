@@ -2,10 +2,9 @@
 //
 // Trois formules à égalité : même carte, même bouton, aucune mise en avant
 // (règle de Christian et REFONTE.md §6). Prix et nombres d'invités viennent
-// de la grille du serveur ou de valeurs/valeurs.json (public/formules.js) ;
-// ce qui n'est pas décidé reste entre crochets, comme dans la maquette.
-// Signature ne peut pas être achetée tant que son prix n'existe pas :
-// le bouton mène à la création, qui ne propose que les formules achetables.
+// de la grille du serveur (public/formules.js ; décision 21 : Signature y est
+// entrée) ; les options pas encore décidées (valeurs/valeurs.json) restent
+// entre crochets, comme dans la maquette.
 import "./public.css";
 import { useT } from "../i18n";
 import { useAuth } from "../auth/AuthContext";

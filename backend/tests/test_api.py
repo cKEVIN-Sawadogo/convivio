@@ -164,21 +164,89 @@ def test_double_scan(client):
 
 def test_quota_plan_gratuit(client):
     """Décision 15 (refonte, ADR-007) : « créez gratuitement, payez à l'envoi ».
-    La liste se construit au-delà du quota ; c'est l'ENVOI qui est refusé tant
-    que la formule ne couvre pas toute la liste. (Avant la refonte, le 26e
-    invité était refusé à l'ajout.)"""
+    La liste se construit librement ; c'est l'ENVOI qui est refusé tant que la
+    formule ne couvre pas toute la liste.
+    Décision 21 (2026-11-12) : il n'y a plus d'envoi gratuit. Une fête non
+    payée n'envoie RIEN, même à un seul invité ; après paiement, elle envoie."""
     j = _inscrire(client, "quota@test.com")
     ev = client.post("/api/evenements", json={"titre": "Q", "date_ceremonie": "2027-01-01"}, headers=_auth(j)).get_json()
+    assert ev["quota_invites"] == 0
     ids = []
-    for i in range(26):
+    for i in range(3):
         r = client.post(f"/api/evenements/{ev['id']}/invites", json={"nom": f"N{i}"}, headers=_auth(j))
         assert r.status_code == 201, i
         ids.append(r.get_json()["id"])
     r = client.post(f"/api/evenements/{ev['id']}/invites/{ids[0]}/envoi", json={"canal": "whatsapp"}, headers=_auth(j))
     assert r.status_code == 402 and r.get_json()["code"] == "quota"
-    client.delete(f"/api/evenements/{ev['id']}/invites/{ids[-1]}", headers=_auth(j))
+    ref = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": "essentiel"}).get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
     r = client.post(f"/api/evenements/{ev['id']}/invites/{ids[0]}/envoi", json={"canal": "whatsapp"}, headers=_auth(j))
     assert r.status_code == 200
+
+
+def test_une_fete_creee_avant_la_decision_garde_ses_25_invites(client):
+    """On ne reprend pas une promesse : le quota est écrit sur chaque fête,
+    celles créées avec 25 envois gratuits les gardent."""
+    from db import get_session
+    from models import Evenement
+    j = _inscrire(client, "ancienne@test.com")
+    ev = client.post("/api/evenements", json={"titre": "A"}, headers=_auth(j)).get_json()
+    s = get_session()
+    s.get(Evenement, ev["id"]).quota_invites = 25
+    s.commit()
+    inv = client.post(f"/api/evenements/{ev['id']}/invites", json={"nom": "N"}, headers=_auth(j)).get_json()
+    r = client.post(f"/api/evenements/{ev['id']}/invites/{inv['id']}/envoi", json={"canal": "whatsapp"}, headers=_auth(j))
+    assert r.status_code == 200
+
+
+def test_monter_de_formule_ne_fait_payer_que_la_difference(client):
+    """Essentiel puis Signature : le second paiement vaut l'écart, pas le
+    plein prix. Redescendre ou repayer la même formule est refusé."""
+    from db import get_session
+    from models import Paiement
+    j = _inscrire(client, "monter@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={"devise": "CAD"}).get_json()
+    assert client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": "gratuit"}).status_code == 400
+    ref = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": "essentiel"}).get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
+    for plan in ("essentiel",):
+        r = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": plan})
+        assert r.status_code == 409 and r.get_json()["code"] == "deja_couvert"
+    # L'écran annonce exactement ce que la carte paiera.
+    d = client.get(f"/api/evenements/{ev['id']}/devis?plan=signature", headers=_auth(j)).get_json()
+    assert d["deja_paye"] == config.tarif("essentiel", "CAD") and d["prix"] == config.tarif("signature", "CAD")
+    r = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": "signature"})
+    assert r.status_code == 200
+    s = get_session()
+    p = s.query(Paiement).filter_by(ref_externe=r.get_json()["ref"]).one()
+    assert float(p.montant) == config.tarif("signature", "CAD") - config.tarif("essentiel", "CAD")
+    assert float(p.montant) == d["montant"]
+    client.post("/api/paiement/webhook", json={"transaction_id": p.ref_externe})
+    ev2 = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
+    assert ev2["plan"] == "signature" and ev2["quota_invites"] == 350
+    r = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": "essentiel"})
+    assert r.status_code == 409
+
+
+def test_une_fete_payee_avant_la_hausse_ne_repaie_pas_sa_formule(client):
+    """Payée 39 $ (ancienne grille) en Essentiel : la même formule, désormais
+    à 49 $, n'est pas facturée 10 $ de plus ; Signature coûte l'écart réel
+    avec ce qui a été payé. Et changer la devise de la fête après coup ne
+    fait pas tout repayer."""
+    from db import get_session
+    from models import Paiement
+    j = _inscrire(client, "hausse@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={"devise": "CAD"}).get_json()
+    ref = client.post(f"/api/evenements/{ev['id']}/payer", headers=_auth(j), json={"plan": "essentiel"}).get_json()["ref"]
+    client.post("/api/paiement/webhook", json={"transaction_id": ref})
+    s = get_session()
+    s.query(Paiement).filter_by(ref_externe=ref).one().montant = 39
+    s.commit()
+    r = client.get(f"/api/evenements/{ev['id']}/devis?plan=essentiel", headers=_auth(j))
+    assert r.status_code == 409
+    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"devise": "XOF"})
+    d = client.get(f"/api/evenements/{ev['id']}/devis?plan=signature", headers=_auth(j)).get_json()
+    assert d["devise"] == "CAD" and d["montant"] == config.tarif("signature", "CAD") - 39
 
 
 def test_paiement_debloque_evenement(client):
@@ -810,7 +878,8 @@ def test_devise_par_evenement(client):
 def test_tarif_par_devise():
     import config
     assert config.tarif("essentiel", "XOF") == int(__import__("os").environ.get("PRIX_ESSENTIEL", "20000"))
-    assert config.tarif("essentiel", "CAD") == 39
+    assert config.tarif("essentiel", "CAD") == int(__import__("os").environ.get("PRIX_ESSENTIEL_CAD", "49"))
+    assert config.tarif("signature", "CAD") == int(__import__("os").environ.get("PRIX_SIGNATURE_CAD", "89"))
     # Devise inconnue -> repli sur la devise par défaut
     assert config.tarif("prestige", "ZZZ") == config.tarif("prestige", config.DEVISE)
 
@@ -1894,7 +1963,9 @@ def test_prevol_detecte_ce_qui_ne_se_repare_quavant(client):
     codes = {a["code"] for a in veille_jour_j.controler(s, s.get(Evenement, ev["id"]))}
     assert "pin_faible" in codes
     assert "fuseau_absent" in codes          # créé sans fuseau
-    assert "quota_depasse" not in codes      # 3 invités < quota gratuit
+    # Une fête qui n'a pas payé ne peut rien envoyer (décision 21) : le
+    # contrôle le signale tant que c'est encore réparable.
+    assert "quota_depasse" in codes
 
 
 def test_prevol_quota_depasse_et_liste_vide(client):
@@ -1991,6 +2062,7 @@ def test_prevol_evenement_sain_ne_recoit_rien(client, monkeypatch):
     s = get_session()
     objet = s.get(Evenement, ev["id"])
     objet.pin_orga = "8305"
+    objet.quota_invites = 150      # payée : rien à signaler sur le quota
     s.commit()
     # Aucun invité -> « liste_vide » est une anomalie légitime : on en ajoute un
     # et on neutralise la vérification de stockage (pas de fichiers en test).

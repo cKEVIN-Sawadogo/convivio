@@ -187,7 +187,7 @@ def create_app():
                     "quota": config.QUOTAS[plan],
                     "prix": {d: config.tarif(plan, d) for d in devises},
                 }
-                for plan in ("gratuit", "essentiel", "prestige")
+                for plan in config.FORMULES
             ],
         })
 
@@ -3328,15 +3328,56 @@ def create_app():
     # ---------------------------------------------------------------
     # Paiement
     # ---------------------------------------------------------------
+    def _devis(ev, plan):
+        """Ce que coûte une formule pour CETTE fête : (devis, None) ou (None, réponse d'erreur).
+
+        Monter de formule ne fait payer que la DIFFÉRENCE (2026-11-12) : avec
+        trois formules, passer d'Essentiel à Signature devient courant, et la
+        route débitait jusqu'ici le plein prix une seconde fois. Redescendre,
+        ou repayer la même formule, n'a pas de sens : refusé. Le même calcul
+        sert l'écran (GET devis) et le débit (POST payer) : ce que la page
+        annonce est ce que la carte paie."""
+        if plan not in config.FORMULES:
+            return None, (jsonify({"erreur": "Plan invalide"}), 400)
+        devise = (ev.devise or config.DEVISE).upper()
+        deja = 0
+        if ev.statut_paiement == "paye":
+            couvert = (jsonify({"erreur": "Votre fête est déjà couverte par cette formule ou une formule plus grande.",
+                                "code": "deja_couvert"}), 409)
+            # Le quota d'abord, pas seulement l'argent : une fête payée 39 $
+            # avant la hausse de la grille ne repaie pas 10 $ pour la même
+            # formule.
+            if config.QUOTAS[plan] <= (ev.quota_invites or 0):
+                return None, couvert
+            payes = db().scalars(select(Paiement).where(
+                Paiement.evenement_id == ev.id, Paiement.statut == "reussi")).all()
+            # La différence se paie dans la devise du premier paiement : la
+            # devise de la fête reste modifiable, et changer de devise ne doit
+            # pas effacer ce qui a déjà été réglé.
+            if payes:
+                devise = (payes[0].devise or devise).upper()
+            deja = int(round(sum(float(x.montant or 0) for x in payes if (x.devise or "").upper() == devise)))
+        prix = config.tarif(plan, devise)
+        if deja and prix - deja <= 0:
+            return None, couvert
+        return {"plan": plan, "devise": devise, "prix": prix, "deja_paye": deja,
+                "montant": prix - deja}, None
+
+    @app.get("/api/evenements/<evenement_id>/devis")
+    @sec.tenant_required
+    def devis(evenement_id):
+        d, err = _devis(g.evenement, request.args.get("plan", ""))
+        return err if err else jsonify(d)
+
     @app.post("/api/evenements/<evenement_id>/payer")
     @sec.tenant_required
     def payer(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
         plan = data.get("plan", "essentiel")
-        if plan not in config.QUOTAS or plan == "gratuit":
-            return jsonify({"erreur": "Plan invalide"}), 400
-        devise = (g.evenement.devise or config.DEVISE).upper()
-        montant = config.tarif(plan, devise)
+        d, err = _devis(g.evenement, plan)
+        if err:
+            return err
+        devise, montant = d["devise"], d["montant"]
         ref = payments.nouvelle_reference()
         s = db()
         p = Paiement(evenement_id=evenement_id, montant=montant, devise=devise,

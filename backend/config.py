@@ -255,18 +255,35 @@ S3_SECRET_KEY = os.environ.get("S3_SECRET_KEY", "")
 # --- Tarifs ---
 # DEVISE = devise par défaut d'un nouvel événement (l'organisateur peut la changer).
 DEVISE = os.environ.get("DEVISE", "CAD")
-QUOTAS = {"gratuit": 25, "essentiel": 150, "prestige": 100000}
+# Grille décidée par Christian le 2026-11-12 (ADR-007, décision 21) : trois
+# formules payantes, aucune mise en avant. Signature (350 invités) couvre le
+# grand mariage de 200 à 400 invités, qui sautait jusqu'ici d'Essentiel, trop
+# petit, à Prestige.
+#
+# « gratuit » n'est plus une formule qu'on vend ni qu'on affiche : c'est
+# l'état d'une fête qu'on prépare sans avoir payé (décision 15 : « créez
+# gratuitement, payez à l'envoi »). Son quota d'envoi vaut 0 : la première
+# invitation part après le paiement. Les fêtes créées avant cette décision
+# gardent les 25 invités qui leur ont été donnés (le quota est écrit sur
+# chaque fête, Evenement.quota_invites) : on ne reprend pas une promesse.
+QUOTAS = {"gratuit": 0, "essentiel": 150, "signature": 350, "prestige": 100000}
+# Les formules que l'on vend, dans l'ordre de lecture d'une grille de prix.
+FORMULES = ("essentiel", "signature", "prestige")
 # Prix des plans par devise. XOF (FCFA) et CAD (dollars) ; étendre au besoin.
+# ⚠ Les variables d'environnement l'emportent : un `.env` qui fixe encore
+# PRIX_ESSENTIEL_CAD=39 garderait l'ancien prix (RUNBOOK_OPS, « Tarifs »).
 TARIFS_PAR_DEVISE = {
     "XOF": {
         "gratuit": 0,
         "essentiel": int(os.environ.get("PRIX_ESSENTIEL", "20000")),
-        "prestige": int(os.environ.get("PRIX_PRESTIGE", "49000")),
+        "signature": int(os.environ.get("PRIX_SIGNATURE", "35000")),
+        "prestige": int(os.environ.get("PRIX_PRESTIGE", "55000")),
     },
     "CAD": {
         "gratuit": 0,
-        "essentiel": int(os.environ.get("PRIX_ESSENTIEL_CAD", "39")),
-        "prestige": int(os.environ.get("PRIX_PRESTIGE_CAD", "99")),
+        "essentiel": int(os.environ.get("PRIX_ESSENTIEL_CAD", "49")),
+        "signature": int(os.environ.get("PRIX_SIGNATURE_CAD", "89")),
+        "prestige": int(os.environ.get("PRIX_PRESTIGE_CAD", "149")),
     },
 }
 # Compatibilité : TARIFS = tarifs de la devise par défaut.

@@ -37,6 +37,13 @@ def _fete(c, h, **kw):
     return c.post("/api/evenements", headers=h, json=corps).get_json()
 
 
+def _payer(c, h, eid, plan="essentiel"):
+    """Décision 21 : plus d'envoi gratuit, la première invitation part après
+    le paiement (fournisseur factice en test : le webhook confirme)."""
+    ref = c.post(f"/api/evenements/{eid}/payer", headers=h, json={"plan": plan}).get_json()["ref"]
+    c.post("/api/paiement/webhook", json={"transaction_id": ref})
+
+
 # --- Genres -------------------------------------------------------------------
 
 def test_un_genre_repose_sur_un_type_du_registre_et_porte_sa_phrase(c):
@@ -130,6 +137,7 @@ def test_mes_fetes_range_brouillons_en_cours_et_passees(c):
     # Un brouillon peut avoir des invités : tant qu'aucune carte n'est partie, il reste un brouillon.
     c.post(f"/api/evenements/{brouillon['id']}/invites", headers=h, json={"nom": "Fofana"})
     en_cours = _fete(c, h)
+    _payer(c, h, en_cours["id"])
     i1 = c.post(f"/api/evenements/{en_cours['id']}/invites", headers=h, json={"nom": "Koné", "prenom": "Mariam"}).get_json()
     c.post(f"/api/evenements/{en_cours['id']}/invites", headers=h, json={"nom": "Diallo"})
     c.post(f"/api/evenements/{en_cours['id']}/invites/{i1['id']}/envoi", headers=h, json={"canal": "whatsapp"})
@@ -191,6 +199,7 @@ def test_envoi_par_courriel_par_lots_note_et_ne_renvoie_pas(c, monkeypatch):
     monkeypatch.setattr(mailer, "get_mailer", lambda: Espion())
     h = _compte(c, "envoi@exemple.ca")
     ev = _fete(c, h)
+    _payer(c, h, ev["id"])
     a = c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Koné", "prenom": "Mariam", "courriel": "mariam@exemple.ca"}).get_json()
     c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Mensah", "prenom": "Kwame", "courriel": "kwame@exemple.ca", "langue": "en"})
     c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Diallo"})

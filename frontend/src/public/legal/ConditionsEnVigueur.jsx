@@ -1,5 +1,9 @@
 // Les conditions EN VIGUEUR, portées mot pour mot depuis pages/Conditions.jsx
 // (refonte, ADR-007 phase 2) : seul l'habillage change.
+// 2026-11-12 (décision 21) : §3 suit la nouvelle grille — plus de plan
+// gratuit à l'envoi, Signature ajoutée, prix d'Essentiel et de Prestige
+// relevés, montée de formule à la différence. Les prix écrits ici doivent
+// suivre backend/config.py (test_tarifs.py le vérifie).
 import { useT } from "../../i18n";
 
 // Pages légales : rédigées en français et en anglais uniquement (usage Québec/Canada).
@@ -8,7 +12,7 @@ export default function ConditionsEnVigueur() {
   const { langue } = useT();
   if (langue === "fr") {
     return (
-      <div className="leg-texte" data-titre="Conditions générales d'utilisation et de vente" data-maj="8 juin 2026">
+      <div className="leg-texte" data-titre="Conditions générales d'utilisation et de vente" data-maj="12 novembre 2026">
         <h2 className="leg-h2">1. Objet</h2>
         <p>
           Les présentes conditions régissent l'utilisation de Convivio, plateforme de gestion
@@ -27,9 +31,10 @@ export default function ConditionsEnVigueur() {
 
         <h2 className="leg-h2">3. Offres et tarifs</h2>
         <p>
-          Le service propose un plan gratuit (jusqu'à 25 invités, toutes fonctionnalités incluses,
-          sans filigrane) et des formules payantes par événement : Essentiel (39 $ CAD, jusqu'à 150
-          invités) et Prestige (99 $ CAD, invités illimités). Les paiements sont opérés par carte
+          La création d'un événement est gratuite ; l'envoi des invitations requiert une formule
+          payante par événement : Essentiel (49 $ CAD, jusqu'à 150 invités), Signature (89 $ CAD,
+          jusqu'à 350 invités) et Prestige (149 $ CAD, invités illimités). Passer à une formule
+          supérieure ne fait payer que la différence. Les paiements sont opérés par carte
           bancaire via Stripe (Visa, Mastercard, American Express, ainsi qu'Apple Pay et Google Pay).
           Les prix sont libellés en dollars canadiens (CAD) ; selon votre pays, le montant peut vous
           être présenté dans votre devise locale au moment du paiement. Taxes applicables selon votre
@@ -85,7 +90,7 @@ export default function ConditionsEnVigueur() {
   }
 
   return (
-    <div className="leg-texte" data-titre="Terms of Use and Sale" data-maj="June 8, 2026">
+    <div className="leg-texte" data-titre="Terms of Use and Sale" data-maj="November 12, 2026">
       <p className="cv-doux cv-petit"><em>
         This is an English translation provided for convenience. The French version prevails.
       </em></p>
@@ -107,9 +112,9 @@ export default function ConditionsEnVigueur() {
 
       <h2 className="leg-h2">3. Plans and pricing</h2>
       <p>
-        The service offers a free plan (up to 25 guests, all features included, no watermark) and
-        paid plans per event: Essential (CAD 39, up to 150 guests) and Prestige (CAD 99, unlimited
-        guests). Payments are processed by card via Stripe (Visa, Mastercard, American Express, as
+        Creating an event is free; sending invitations requires a paid plan per event: Essential
+        (CAD 49, up to 150 guests), Signature (CAD 89, up to 350 guests) and Prestige (CAD 149,
+        unlimited guests). Moving up to a larger plan only charges the difference. Payments are processed by card via Stripe (Visa, Mastercard, American Express, as
         well as Apple Pay and Google Pay). Prices are stated in Canadian dollars (CAD); depending on
         your country, the amount may be shown in your local currency at checkout. Taxes apply
         according to your jurisdiction. Prices may change; the applicable price is the one displayed

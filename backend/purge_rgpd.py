@@ -244,6 +244,9 @@ def executer(s, aujourd_hui=None, dry_run=False):
                     ids_invites = select(Invite.id).where(Invite.evenement_id == ev.id)
                     s.query(ReponseMoment).filter(ReponseMoment.invite_id.in_(ids_invites)).delete(
                         synchronize_session=False)
+                    # La trace des rappels automatiques (rappels_auto.py), même raison.
+                    from models import RappelEnvoye
+                    s.query(RappelEnvoye).filter(RappelEnvoye.evenement_id == ev.id).delete(synchronize_session=False)
                     s.query(Invite).filter(Invite.evenement_id == ev.id).delete()
                     # Adresses postales des commandes de cartons : la finalité
                     # (expédier ce colis) est éteinte depuis longtemps. On

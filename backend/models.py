@@ -1349,3 +1349,17 @@ class MessageDemande(Base):
     de: Mapped[str] = mapped_column(String(10), nullable=False)  # hote | artisan
     texte: Mapped[str] = mapped_column(Text, default="")
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class RappelEnvoye(Base):
+    """Un rappel automatique parti (rappels_auto.py) : une ligne par invité et
+    par rappel, pour qu'il ne parte qu'une fois même si la tâche tourne deux
+    fois. Effacée avec l'invité (purge RGPD comprise)."""
+    __tablename__ = "rappels_envoyes"
+    __table_args__ = (UniqueConstraint("invite_id", "type", name="uq_rappel_invite_type"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    envoye_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

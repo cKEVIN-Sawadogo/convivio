@@ -52,6 +52,14 @@ def _maintenant():
     return datetime.now(timezone.utc)
 
 
+def _iso(moment):
+    """Avec son fuseau : SQLite rend des dates sans fuseau, que le
+    navigateur lirait en heure locale (« dans 5 heures »)."""
+    if not moment:
+        return None
+    return (moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)).isoformat()
+
+
 def _fernet():
     from cryptography.fernet import Fernet
     import config
@@ -112,8 +120,7 @@ def vue(a, public=False):
          "langues": a.langues, "tarif_indicatif": a.tarif_indicatif, "site": a.site}
     if not public:
         d.update({"id": a.id, "etat": a.etat, "motif": a.motif,
-                  "consentement_le": a.consentement_le.isoformat() if a.consentement_le else None,
-                  "verifie_le": a.verifie_le.isoformat() if a.verifie_le else None})
+                  "consentement_le": _iso(a.consentement_le), "verifie_le": _iso(a.verifie_le)})
     return d
 
 
@@ -182,7 +189,7 @@ def pieces_admin(s, a):
             r = {}
         sortie.append({"id": p.id, "type": p.type, "page_url": p.page_url, "fichier": bool(p.fichier_cle),
                        "fichier_type": p.fichier_type, "renseignements": r,
-                       "cree_le": p.cree_le.isoformat() if p.cree_le else None})
+                       "cree_le": _iso(p.cree_le)})
     return sortie
 
 

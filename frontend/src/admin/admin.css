@@ -1,0 +1,4 @@
+/* Le back-office (refonte, phase 10). */
+.adm-presentation { margin: 0; font-size: 17px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.adm-piece { flex-wrap: wrap; }
+.adm-piece > span { display: flex; flex-direction: column; gap: 2px; min-width: 0; }

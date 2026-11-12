@@ -169,3 +169,10 @@ def test_l_artisan_recoit_un_courriel_a_chaque_decision(c, monkeypatch):
     _soumettre(c, h)
     c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "verifier"})
     assert partis[-1][1] == "Convivio : votre fiche est vérifiée"
+
+
+def test_les_dates_des_artisans_portent_leur_fuseau(c):
+    h, adm = _compte(c), _compte(c, admin=True)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    assert c.get(f"/api/admin/artisans/{a['id']}", headers=adm).get_json()["artisan"]["consentement_le"].endswith("+00:00")

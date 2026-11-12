@@ -32,6 +32,8 @@ export const importeurs = {
   // Les artisans de la refonte (ADR-007 phase 9).
   ArtisansPublic: () => import("../public/artisans/Artisans"),
   EspaceArtisan: () => import("../artisan/Espace"),
+  // Le back-office de la refonte (ADR-007 phase 10).
+  AdminRefonte: () => import("../admin/Artisans"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
   EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),
@@ -97,6 +99,7 @@ const ROUTES = [
   [/^\/cle\//, "Rejoindre"],
   [/^\/(artisans|devenir-artisan)/, "ArtisansPublic"],
   [/^\/artisan\//, "EspaceArtisan"],
+  [/^\/admin\//, "AdminRefonte"],
   [/^\/e\//, "EventPublic"],
   [/^\/demo/, "Demo"],
   [/^\/scan\//, "ScannerAcces"],

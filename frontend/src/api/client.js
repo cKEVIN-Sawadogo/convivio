@@ -103,6 +103,10 @@ export const api = {
   artisanModifier: (p) => req("PATCH", "/api/artisan/moi", p),
   artisanSoumettre: (formData) => req("POST", "/api/artisan/moi/verification", formData),
   artisanSupprimerPieces: () => req("DELETE", "/api/artisan/moi/pieces"),
+  // Le back-office (refonte, phase 10).
+  adminArtisans: (etat) => req("GET", `/api/admin/artisans?etat=${encodeURIComponent(etat)}`),
+  adminArtisan: (id) => req("GET", `/api/admin/artisans/${id}`),
+  adminArtisanDecider: (id, decision, motif) => req("POST", `/api/admin/artisans/${id}/decision`, { decision, motif }),
   relancerParCourriel: (id, ids) => req("POST", `/api/evenements/${id}/relances/courriel`, { ids }),
   // Le fil, côté hôtes (refonte, phase 7·a).
   filModeration: (id) => req("GET", `/api/evenements/${id}/fil/moderation`),

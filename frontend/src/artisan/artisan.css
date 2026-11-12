@@ -9,3 +9,18 @@
 .ar-rond { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--filet-fort); font-weight: 600; }
 .ar-fait .ar-rond { background: var(--succes-bouton); color: var(--blanc); border-color: transparent; }
 .ar-encours .ar-rond { background: var(--or-fonce); color: var(--blanc); border-color: transparent; }
+
+/* ---------- Une demande ---------- */
+.dm2 { display: flex; flex-direction: column; gap: 12px; }
+.dm2-tete { display: flex; justify-content: space-between; gap: 12px; align-items: flex-start; }
+.dm2-titre { margin: 6px 0 0; font-family: var(--police-titres); font-weight: 400; font-size: 26px; }
+.dm2-etat { padding: 3px 10px; border-radius: var(--rayon-pilule); background: var(--surface-douce); font-size: 13px; }
+.dm2-etat--nouvelle { background: color-mix(in srgb, var(--succes) 18%, var(--surface)); color: var(--succes); }
+.dm2-etat--pas_disponible, .dm2-etat--close { color: var(--texte-doux); }
+.dm2-fete { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.dm2-fete div { display: flex; flex-direction: column; }
+.dm2-fete dt { font-size: 12px; letter-spacing: var(--espacement-capitales); text-transform: uppercase; color: var(--accent-texte); }
+.dm2-fete dd { margin: 0; }
+.dm2-besoin { margin: 0; padding-left: 12px; border-left: 2px solid var(--or); font-style: italic; color: var(--texte-doux); }
+.dm2-messages { min-height: 0; }
+@media (max-width: 560px) { .dm2-fete { grid-template-columns: 1fr; } }

@@ -2815,6 +2815,113 @@ def create_app():
             return jsonify({"erreur": "Artisan introuvable"}), 404
         return jsonify(_a.vue(a, public=True))
 
+    # Les demandes des hôtes aux artisans (refonte, phase 9·b ; demandes.py).
+    def _prevenir_demande(s, d, cote, sujet, texte):
+        """Prévient l'autre côté, sans jamais lui donner le courriel de celui
+        qui écrit. Ne bloque pas la demande si l'envoi échoue."""
+        import demandes as _d
+        try:
+            from html import escape as _echap
+            dest = _d.destinataire(s, d, cote)
+            if not dest:
+                return
+            lien = f"{config.PUBLIC_BASE_URL}" + ("/artisan/demandes" if cote == "hote" else f"/f/{d.evenement_id}/artisans")
+            mailer.get_mailer().envoyer(dest.email, sujet, texte + (chr(10) * 2) + lien,
+                                        html=mailer.gabarit_html(_echap(sujet), [_echap(texte)], bouton=("Ouvrir", lien)))
+        except Exception:
+            app.logger.exception("Echec du courriel de demande artisan")
+
+    @app.post("/api/artisans/<slug>/demande")
+    @sec.auth_required
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def demande_creer(slug):
+        import demandes as _d
+        from models import Artisan
+        s = db()
+        a = s.scalar(select(Artisan).where(Artisan.slug == slug))
+        if not a:
+            return jsonify({"erreur": "Artisan introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            d = _d.creer(s, g.compte, a, data.get("evenement_id"), data.get("besoin"))
+        except _d.DemandeErreur as e:
+            s.rollback()
+            return jsonify({"erreur": str(e)}), e.statut
+        s.commit()
+        _prevenir_demande(s, d, "hote", "Convivio : une nouvelle demande", "Un hôte vous écrit pour sa fête. La demande vous attend dans votre espace.")
+        return jsonify(_d.vue(s, d, "hote")), 201
+
+    @app.get("/api/evenements/<evenement_id>/artisans")
+    @sec.tenant_required
+    def demandes_de_la_fete(evenement_id):
+        import demandes as _d
+        from models import DemandeArtisan
+        s = db()
+        ds = s.scalars(select(DemandeArtisan).where(DemandeArtisan.evenement_id == evenement_id).order_by(DemandeArtisan.cree_le.desc())).all()
+        return jsonify([_d.vue(s, d, "hote") for d in ds])
+
+    @app.get("/api/artisan/demandes")
+    @sec.auth_required
+    def demandes_de_l_artisan():
+        import artisans as _a
+        import demandes as _d
+        from models import DemandeArtisan
+        s = db()
+        a = _a.de_compte(s, g.compte)
+        if not a:
+            return jsonify([])
+        ds = s.scalars(select(DemandeArtisan).where(DemandeArtisan.artisan_id == a.id).order_by(DemandeArtisan.cree_le.desc())).all()
+        return jsonify([_d.vue(s, d, "artisan") for d in ds])
+
+    @app.post("/api/demandes/<demande_id>/messages")
+    @sec.auth_required
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def demande_ecrire(demande_id):
+        import demandes as _d
+        s = db()
+        d, cote = _d.du_cote(s, g.compte, demande_id)
+        if not d:
+            return jsonify({"erreur": "Demande introuvable"}), 404
+        try:
+            _d.ecrire(s, d, cote, (request.get_json(force=True, silent=True) or {}).get("texte"))
+        except _d.DemandeErreur as e:
+            s.rollback()
+            return jsonify({"erreur": str(e)}), e.statut
+        s.commit()
+        _prevenir_demande(s, d, cote, "Convivio : un nouveau message", "Vous avez un nouveau message au sujet d'une demande.")
+        return jsonify(_d.vue(s, d, cote)), 201
+
+    @app.post("/api/artisan/demandes/<demande_id>/reponse")
+    @sec.auth_required
+    def demande_repondre(demande_id):
+        import demandes as _d
+        s = db()
+        d, cote = _d.du_cote(s, g.compte, demande_id)
+        if not d or cote != "artisan":
+            return jsonify({"erreur": "Demande introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            _d.repondre(s, d, bool(data.get("disponible")), data.get("texte"))
+        except _d.DemandeErreur as e:
+            s.rollback()
+            return jsonify({"erreur": str(e)}), e.statut
+        s.commit()
+        _prevenir_demande(s, d, "artisan", "Convivio : l'artisan vous a répondu",
+                          "L'artisan est disponible pour votre fête." if d.etat == "disponible" else "L'artisan n'est pas disponible pour votre fête.")
+        return jsonify(_d.vue(s, d, "artisan"))
+
+    @app.post("/api/demandes/<demande_id>/clore")
+    @sec.auth_required
+    def demande_clore(demande_id):
+        import demandes as _d
+        s = db()
+        d, cote = _d.du_cote(s, g.compte, demande_id)
+        if not d:
+            return jsonify({"erreur": "Demande introuvable"}), 404
+        _d.clore(d)
+        s.commit()
+        return jsonify(_d.vue(s, d, cote))
+
     @app.get("/api/admin/artisans")
     @sec.admin_required
     def admin_artisans():

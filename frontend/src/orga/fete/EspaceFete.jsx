@@ -24,12 +24,13 @@ import Accueil from "./Accueil";
 import Plus from "./Plus";
 import FilHotes from "./Fil";
 import SouvenirsHotes from "./Souvenirs";
+import MesArtisans from "./MesArtisans";
 
 const Ctx = createContext(null);
 export const useFete = () => useContext(Ctx);
 
 // Les écrans refaits, par section. Les autres : passerelle vers le lot 6.
-const ECRANS = { "": TableauDeBord, invites: Invites, "plan-de-table": PlanDeTable, messages: Messages, reglages: Reglages, telecharger: Telecharger, accueil: Accueil, plus: Plus, fil: FilHotes, souvenirs: SouvenirsHotes };
+const ECRANS = { "": TableauDeBord, invites: Invites, "plan-de-table": PlanDeTable, messages: Messages, reglages: Reglages, telecharger: Telecharger, accueil: Accueil, plus: Plus, fil: FilHotes, souvenirs: SouvenirsHotes, artisans: MesArtisans };
 // Plus aucune passerelle vers le lot 6 depuis la phase 8.
 const ANCIENNES = {};
 const ACTIF = { "": "tableau", invites: "invites", "plan-de-table": "plan", messages: "messages", fil: "fil",

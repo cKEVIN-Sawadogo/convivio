@@ -142,6 +142,38 @@ export function Annuaire() {
   );
 }
 
+function Contacter({ a }) {
+  const { t } = useT();
+  const { estConnecte } = useAuth();
+  const [fetes, setFetes] = useState(null);
+  const [fete, setFete] = useState("");
+  const [besoin, setBesoin] = useState("");
+  const [etat, setEtat] = useState("");
+  const [envoyee, setEnvoyee] = useState(false);
+  useEffect(() => {
+    if (!estConnecte) return;
+    api.mesFetes().then((d) => { const l = [...(d.preparation || []), ...(d.aide || [])]; setFetes(l); setFete(l[0]?.id || ""); }).catch(() => setFetes([]));
+  }, [estConnecte]);
+  if (!estConnecte) return <Bouton vers={`${chemins.connexion()}?suite=${encodeURIComponent(chemins.artisan(a.slug))}`}>{t("ct.connexion")}</Bouton>;
+  if (fetes === null) return null;
+  if (!fetes.length) return <p className="cv-doux">{t("ct.aucuneFete")} <Link to={chemins.creer()}>{t("ct.creer")}</Link></p>;
+  if (envoyee) return <p role="status" className="ar-envoye">{t("ct.envoyee")}</p>;
+  async function envoyer(e) {
+    e.preventDefault();
+    setEtat("");
+    try { await api.demandeCreer(a.slug, fete, besoin.trim()); setEnvoyee(true); } catch (x) { setEtat(x.message); }
+  }
+  return (
+    <form className="cv-carte ar-form ar-contact" onSubmit={envoyer}>
+      <h2 className="cv-titre--section">{t("ct.titre", { nom: a.nom })}</h2>
+      <Champ label={t("ct.fete")} value={fete} onChange={(e) => setFete(e.target.value)} choix={fetes.map((f) => ({ valeur: f.id, libelle: f.titre || f.nom || f.id }))} />
+      <Champ label={t("ct.besoin")} aide={t("ct.besoinAide")} multiligne maxLength={2000} value={besoin} onChange={(e) => setBesoin(e.target.value)} />
+      {etat && <p role="alert" className="cv-petit">{etat}</p>}
+      <Bouton type="submit" variante="prune" disabled={!besoin.trim() || !fete}>{t("ct.envoyer")}</Bouton>
+    </form>
+  );
+}
+
 export function Fiche() {
   const { t } = useT();
   const { slug } = useParams();
@@ -164,7 +196,8 @@ export function Fiche() {
               {a.langues && <p className="cv-doux">{t("an.langues", { langues: a.langues })}</p>}
               {a.tarif_indicatif && <p className="cv-doux">{t("an.tarif", { tarif: a.tarif_indicatif })}</p>}
               {/^https:\/\//.test(a.site || "") && <Bouton variante="contour" href={a.site} target="_blank" rel="noopener noreferrer nofollow">{t("an.site")}</Bouton>}
-              <p className="cv-doux cv-petit">{t("an.contacterBientot")} {t("an.note")}</p>
+              <Contacter a={a} />
+              <p className="cv-doux cv-petit">{t("an.note")}</p>
             </div>
           )}
         </div>

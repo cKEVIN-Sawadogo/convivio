@@ -1320,3 +1320,27 @@ class PieceArtisan(Base):
     fichier_type: Mapped[str] = mapped_column(String(40), default="")
     renseignements: Mapped[str] = mapped_column(Text, default="")  # chiffré (Fernet)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class DemandeArtisan(Base):
+    """Un hôte écrit à un artisan pour une de ses fêtes (demandes.py)."""
+    __tablename__ = "demandes_artisan"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    artisan_id: Mapped[str] = mapped_column(ForeignKey("artisans.id", ondelete="CASCADE"), nullable=False)
+    evenement_id: Mapped[str] = mapped_column(ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False)
+    besoin: Mapped[str] = mapped_column(Text, default="")
+    etat: Mapped[str] = mapped_column(String(16), default="nouvelle")  # nouvelle | disponible | pas_disponible | close
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    repondue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class MessageDemande(Base):
+    """La conversation d'une demande, et rien d'autre (demandes.py)."""
+    __tablename__ = "messages_demande"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    demande_id: Mapped[str] = mapped_column(ForeignKey("demandes_artisan.id", ondelete="CASCADE"), nullable=False)
+    de: Mapped[str] = mapped_column(String(10), nullable=False)  # hote | artisan
+    texte: Mapped[str] = mapped_column(Text, default="")
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

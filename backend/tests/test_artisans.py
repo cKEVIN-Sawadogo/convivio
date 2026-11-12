@@ -176,3 +176,73 @@ def test_les_dates_des_artisans_portent_leur_fuseau(c):
     a = _artisan(c, h)
     _soumettre(c, h)
     assert c.get(f"/api/admin/artisans/{a['id']}", headers=adm).get_json()["artisan"]["consentement_le"].endswith("+00:00")
+
+
+
+def _fete(c, h):
+    from datetime import date, timedelta
+    ev = c.post("/api/evenements", headers=h, json={"type": "mariage", "nom_marie": "Awa", "nom_mariee": "Kofi",
+                                                     "date_ceremonie": (date.today() + timedelta(days=90)).isoformat(),
+                                                     "lieu_ceremonie": "Les Jardins"}).get_json()
+    c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Koné", "prenom": "Mariam", "telephone": "+15145550101"})
+    return ev
+
+
+def _verifie(c):
+    h, adm = _compte(c), _compte(c, admin=True)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "verifier"})
+    return h, a
+
+
+def test_une_demande_arrive_preparee_sans_contact_ni_liste(c, monkeypatch):
+    import mailer
+    partis = []
+
+    class Faux:
+        def envoyer(self, a, sujet, corps, html=None):
+            partis.append((a, sujet, corps))
+
+    monkeypatch.setattr(mailer, "get_mailer", lambda: Faux())
+    ha, a = _verifie(c)
+    hh = _compte(c)
+    ev = _fete(c, hh)
+    r = c.post(f"/api/artisans/{a['slug']}/demande", headers=hh, json={"evenement_id": ev["id"], "besoin": "Reportage de la journée"})
+    assert r.status_code == 201
+    vue = c.get("/api/artisan/demandes", headers=ha).get_json()[0]
+    assert vue["fete"]["date"] == ev["date_ceremonie"] and vue["fete"]["lieu"] == "Les Jardins" and vue["fete"]["places"] == 1
+    assert "Mariam" not in str(vue) and "5145550101" not in str(vue) and "@" not in str(vue)  # ni liste ni contact
+    assert "@" not in str(c.get(f"/api/evenements/{ev['id']}/artisans", headers=hh).get_json())
+    # L'artisan est prévenu ; le courriel de l'hôte n'apparaît pas dans le message.
+    assert partis and partis[-1][1] == "Convivio : une nouvelle demande"
+    # Une seule demande ouverte par artisan et par fête.
+    assert c.post(f"/api/artisans/{a['slug']}/demande", headers=hh, json={"evenement_id": ev["id"], "besoin": "x"}).status_code == 409
+
+
+def test_on_ne_demande_que_pour_sa_fete_et_qu_a_un_artisan_verifie(c):
+    ha, a = _verifie(c)
+    hh, intrus = _compte(c), _compte(c)
+    ev = _fete(c, hh)
+    assert c.post(f"/api/artisans/{a['slug']}/demande", headers=intrus, json={"evenement_id": ev["id"], "besoin": "x"}).status_code == 404
+    assert c.post(f"/api/artisans/{a['slug']}/demande", headers=hh, json={"evenement_id": ev["id"], "besoin": " "}).status_code == 400
+    hb = _compte(c)
+    b = _artisan(c, hb)  # brouillon, pas vérifié
+    assert c.post(f"/api/artisans/{b['slug']}/demande", headers=hh, json={"evenement_id": ev["id"], "besoin": "x"}).status_code == 404
+    assert c.post(f"/api/artisans/{a['slug']}/demande", json={"evenement_id": ev["id"], "besoin": "x"}).status_code in (401, 403)
+
+
+def test_repondre_et_converser_entre_eux_seulement(c):
+    ha, a = _verifie(c)
+    hh, intrus = _compte(c), _compte(c)
+    ev = _fete(c, hh)
+    did = c.post(f"/api/artisans/{a['slug']}/demande", headers=hh, json={"evenement_id": ev["id"], "besoin": "Reportage"}).get_json()["id"]
+    r = c.post(f"/api/artisan/demandes/{did}/reponse", headers=ha, json={"disponible": True, "texte": "Avec plaisir !"}).get_json()
+    assert r["etat"] == "disponible" and r["messages"][0]["de"] == "artisan"
+    assert c.post(f"/api/artisan/demandes/{did}/reponse", headers=hh, json={"disponible": True}).status_code == 404  # l'hôte ne répond pas à sa place
+    c.post(f"/api/demandes/{did}/messages", headers=hh, json={"texte": "Quel est votre tarif ?"})
+    msgs = c.get(f"/api/evenements/{ev['id']}/artisans", headers=hh).get_json()[0]["messages"]
+    assert [(m["de"], m["de_moi"]) for m in msgs] == [("artisan", False), ("hote", True)]
+    assert c.post(f"/api/demandes/{did}/messages", headers=intrus, json={"texte": "coucou"}).status_code == 404
+    c.post(f"/api/demandes/{did}/clore", headers=hh)
+    assert c.post(f"/api/demandes/{did}/messages", headers=ha, json={"texte": "?"}).status_code == 409

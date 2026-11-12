@@ -13,6 +13,8 @@ import { Bouton, Carte, Case, Champ, EspaceArtisan } from "../ui";
 import { Chargement, Erreur500 } from "../etats/Etats";
 import { METIERS } from "../public/artisans/Artisans";
 import { dateLongue } from "../orga/dates";
+import Demande from "./Demande";
+import "../fil/fil.css";
 
 const PIECES = ["page_officielle", "permis", "identite", "passeport"];
 const CHAMPS = ["nom", "metier", "ville", "presentation", "langues", "tarif_indicatif", "site"];
@@ -135,6 +137,22 @@ function MesPieces({ pieces, onSupprime }) {
   );
 }
 
+function Demandes({ a }) {
+  const { t } = useT();
+  const [l, setL] = useState(null);
+  useEffect(() => { api.demandesArtisan().then(setL).catch(() => setL([])); }, []);
+  if (!l) return <Chargement quoi="" blocs={2} />;
+  const maj = (d) => setL((x) => x.map((y) => (y.id === d.id ? d : y)));
+  return (
+    <>
+      <h1 className="cv-titre cv-titre--1 fe-h1">{t("dm2.titreArtisan")}</h1>
+      {a.etat !== "verifie" && <p className="fe-note">{t("dm2.pasVerifie")}</p>}
+      {l.length ? l.map((d) => <Demande key={d.id} d={d} cote="artisan" onChange={maj} />) : <p className="cv-doux">{t("dm2.videArtisan")}</p>}
+      <p className="cv-doux cv-petit">{t("dm2.note")}</p>
+    </>
+  );
+}
+
 export default function Espace() {
   const { t } = useT();
   const { section = "fiche" } = useParams();
@@ -173,7 +191,7 @@ export default function Espace() {
             <h1 className="cv-titre cv-titre--1 fe-h1">{t("ar.bienvenueSans")}</h1>
             <FormFiche a={{}} creer onEnregistre={() => charger()} key="vide" />
           </>
-        ) : section !== "fiche" ? <p className="cv-doux">{t("ar.bientot")}</p> : (
+        ) : section === "demandes" ? <Demandes a={a} /> : section !== "fiche" ? <p className="cv-doux">{t("ar.bientot")}</p> : (
           <>
             <Etat a={a} />
             <h1 className="cv-titre cv-titre--1 fe-h1">{t("ar.bienvenue", { nom: a.nom })}</h1>

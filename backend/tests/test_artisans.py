@@ -1,0 +1,152 @@
+"""Refonte, phase 9·a (ADR-007, décision 16) : les artisans et leur
+vérification. Les preuves sont chiffrées, jamais publiques, lues par
+l'administration seulement (journalisé), supprimables en tout temps ; seule
+une fiche vérifiée paraît dans l'annuaire."""
+import io
+import os
+import sys
+import tempfile
+
+import pytest
+
+_tmp = tempfile.NamedTemporaryFile(suffix=".db", delete=False)
+os.environ["APP_ENV"] = "test"
+os.environ["DATABASE_URL"] = f"sqlite:///{_tmp.name}"
+os.environ["APP_SECRET_KEY"] = "test-secret"
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+
+from app import create_app  # noqa: E402
+
+PIECE = b"%PDF-1.4 piece d'identite factice"
+
+
+@pytest.fixture()
+def c():
+    app = create_app()
+    app.testing = True
+    with app.test_client() as client:
+        yield client
+
+
+_n = [0]
+
+
+def _compte(c, admin=False):
+    _n[0] += 1
+    email = f"art{_n[0]}@exemple.ca"
+    r = c.post("/api/auth/inscription", json={"email": email, "mot_de_passe": "motdepasse123"})
+    if admin:
+        from db import get_session
+        from models import Compte
+        s = get_session()
+        s.query(Compte).filter_by(email=email).one().role = "admin"
+        s.commit()
+    return {"Authorization": f"Bearer {r.get_json()['jeton']}"}
+
+
+def _artisan(c, h):
+    r = c.post("/api/artisan/moi", headers=h, json={"nom": "Studio Lumière d'Ébène", "metier": "photographe", "ville": "Montréal"})
+    assert r.status_code == 201
+    return r.get_json()["artisan"]
+
+
+def _soumettre(c, h, **kw):
+    data = {"consentement": "oui", "nom_legal": "Fatou Diallo", "telephone": "+15145550101", "adresse": "1 rue X",
+            "type_piece": "passeport", "fichier": (io.BytesIO(PIECE), "passeport.pdf", "application/pdf")}
+    data.update(kw)
+    return c.post("/api/artisan/moi/verification", headers=h, data=data, content_type="multipart/form-data")
+
+
+def test_le_chemin_brouillon_verification_annuaire(c):
+    h, adm = _compte(c), _compte(c, admin=True)
+    a = _artisan(c, h)
+    assert a["etat"] == "brouillon" and a["slug"] == "studio-lumiere-d-ebene"
+    assert c.get("/api/artisans").get_json() == []
+    assert _soumettre(c, h).get_json()["artisan"]["etat"] == "a_verifier"
+    assert c.get(f"/api/artisans/{a['slug']}").status_code == 404  # pas encore vérifié
+    liste = c.get("/api/admin/artisans", headers=adm).get_json()
+    assert [x["slug"] for x in liste] == [a["slug"]]
+    c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "verifier"})
+    assert [x["nom"] for x in c.get("/api/artisans?metier=photographe&ville=montr").get_json()] == ["Studio Lumière d'Ébène"]
+    fiche = c.get(f"/api/artisans/{a['slug']}").get_json()
+    assert "etat" not in fiche and "id" not in fiche  # la fiche publique ne dit rien de la vérification
+
+
+def test_la_piece_est_chiffree_et_lue_seulement_par_l_administration(c):
+    from db import get_session
+    from models import PieceArtisan
+    import storage
+    h, adm, autre = _compte(c), _compte(c, admin=True), _compte(c)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    s = get_session()
+    p = s.query(PieceArtisan).filter_by(artisan_id=a["id"]).one()
+    brut = storage.get_storage().read(p.fichier_cle)
+    assert PIECE not in brut and b"Fatou" not in p.renseignements.encode()  # chiffré au repos
+    # Ni l'artisan, ni un autre compte, ni personne sans session ne lit la pièce.
+    for hh in (h, autre, {}):
+        assert c.get(f"/api/admin/artisans/{a['id']}/pieces/{p.id}", headers=hh).status_code in (401, 403, 404)
+        assert c.get(f"/api/admin/artisans/{a['id']}", headers=hh).status_code in (401, 403, 404)
+    r = c.get(f"/api/admin/artisans/{a['id']}/pieces/{p.id}", headers=adm)
+    assert r.status_code == 200 and r.data == PIECE and r.headers["Cache-Control"] == "no-store"
+    d = c.get(f"/api/admin/artisans/{a['id']}", headers=adm).get_json()
+    assert d["pieces"][0]["renseignements"]["nom_legal"] == "Fatou Diallo"
+    # Ce que l'artisan voit de ses pièces : le type et la date, rien d'autre.
+    moi = c.get("/api/artisan/moi", headers=h).get_json()
+    assert set(moi["pieces"][0]) == {"id", "type", "cree_le"}
+
+
+def test_l_artisan_supprime_ses_pieces_en_tout_temps(c):
+    from db import get_session
+    from models import PieceArtisan
+    import storage
+    h = _compte(c)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    cle = get_session().query(PieceArtisan).filter_by(artisan_id=a["id"]).one().fichier_cle
+    r = c.delete("/api/artisan/moi/pieces", headers=h).get_json()
+    assert r["supprimees"] == 1 and r["artisan"]["etat"] == "brouillon"
+    assert get_session().query(PieceArtisan).filter_by(artisan_id=a["id"]).count() == 0
+    assert storage.get_storage().read(cle) is None
+
+
+def test_formulaire_incomplet_refuse(c):
+    h = _compte(c)
+    _artisan(c, h)
+    assert _soumettre(c, h, consentement="").status_code == 400
+    assert _soumettre(c, h, nom_legal="").status_code == 400
+    assert _soumettre(c, h, type_piece="carte_de_fidelite").status_code == 400
+    assert _soumettre(c, h, fichier=(io.BytesIO(b"x"), "a.exe", "application/x-msdownload")).status_code == 400
+    assert _soumettre(c, h, type_piece="page_officielle", page_url="pas une adresse").status_code == 400
+    r = _soumettre(c, h, type_piece="page_officielle", page_url="https://www.studio-ebene.ca")
+    assert r.status_code == 200
+    assert _soumettre(c, h).status_code == 409  # déjà en vérification
+
+
+def test_precisions_et_refus_disent_pourquoi_et_sont_journalises(c):
+    from db import get_session
+    from models import EntreeJournal
+    h, adm = _compte(c), _compte(c, admin=True)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    assert c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "precisions"}).status_code == 400
+    r = c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "precisions", "motif": "Pièce illisible"})
+    assert r.get_json()["artisan"]["etat"] == "precisions"
+    assert c.get("/api/artisan/moi", headers=h).get_json()["artisan"]["motif"] == "Pièce illisible"
+    actions = [e.action for e in get_session().query(EntreeJournal).all()]
+    assert "artisan_soumis" in actions and "artisan_precisions" in actions
+    # Il peut renvoyer après des précisions.
+    assert _soumettre(c, h).status_code == 200
+    assert c.post(f"/api/admin/artisans/{a['id']}/decision", headers=h, json={"decision": "verifier"}).status_code in (403, 404)
+
+
+def test_supprimer_le_compte_emporte_les_pieces(c):
+    from db import get_session
+    from models import PieceArtisan
+    import storage
+    h = _compte(c)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    cle = get_session().query(PieceArtisan).filter_by(artisan_id=a["id"]).one().fichier_cle
+    assert c.delete("/api/compte", headers=h, json={"mot_de_passe": "motdepasse123"}).status_code == 200
+    assert storage.get_storage().read(cle) is None

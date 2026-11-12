@@ -1285,3 +1285,38 @@ class MessageSalon(Base):
     texte: Mapped[str] = mapped_column(Text, default="")
     retire: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class Artisan(Base):
+    """La fiche d'un artisan et l'état de sa vérification (artisans.py)."""
+    __tablename__ = "artisans"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    compte_id: Mapped[str] = mapped_column(ForeignKey("comptes.id", ondelete="CASCADE"), nullable=False, unique=True)
+    slug: Mapped[str] = mapped_column(String(80), nullable=False, unique=True)
+    nom: Mapped[str] = mapped_column(String(120), default="")
+    metier: Mapped[str] = mapped_column(String(40), default="")
+    ville: Mapped[str] = mapped_column(String(80), default="")
+    presentation: Mapped[str] = mapped_column(Text, default="")
+    langues: Mapped[str] = mapped_column(String(40), default="")
+    tarif_indicatif: Mapped[str] = mapped_column(String(120), default="")
+    site: Mapped[str] = mapped_column(String(255), default="")
+    etat: Mapped[str] = mapped_column(String(12), default="brouillon")
+    motif: Mapped[str] = mapped_column(String(500), default="")
+    consentement_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    verifie_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class PieceArtisan(Base):
+    """La preuve d'un artisan : chiffrée, jamais publique, supprimable (artisans.py)."""
+    __tablename__ = "pieces_artisan"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    artisan_id: Mapped[str] = mapped_column(ForeignKey("artisans.id", ondelete="CASCADE"), nullable=False)
+    type: Mapped[str] = mapped_column(String(20), nullable=False)
+    page_url: Mapped[str] = mapped_column(String(500), default="")
+    fichier_cle: Mapped[str] = mapped_column(String(255), default="")
+    fichier_type: Mapped[str] = mapped_column(String(40), default="")
+    renseignements: Mapped[str] = mapped_column(Text, default="")  # chiffré (Fernet)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

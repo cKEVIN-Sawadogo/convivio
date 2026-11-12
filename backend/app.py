@@ -539,6 +539,12 @@ def create_app():
                 app.logger.exception("Echec nettoyage stockage à la suppression du compte")
         # Le journal de ce compte part avec lui (droit à l'effacement) : il
         # n'a pas de clé étrangère, c'est donc écrit ici (models.EntreeJournal).
+        # Phase 9 : un compte d'artisan emporte ses pièces (fichiers chiffrés
+        # compris) — la cascade de la base ne touche pas au stockage.
+        import artisans as _artisans
+        _art = _artisans.de_compte(s, g.compte)
+        if _art:
+            _artisans.supprimer_pieces(s, _art, storage.get_storage())
         from models import EntreeJournal
         s.query(EntreeJournal).filter(EntreeJournal.compte_id == g.compte.id).delete()
         s.delete(g.compte)  # cascade ORM -> événements -> invités/tables/paiements/contributions
@@ -2714,6 +2720,157 @@ def create_app():
         if not m:
             return jsonify({"erreur": "Photo introuvable"}), 404
         return _servir_photo_fil(evenement_id, m.nom_fichier)
+
+    # ---------------------------------------------------------------
+    # Les artisans (refonte, phase 9 ; artisans.py ; décision 16).
+    # ---------------------------------------------------------------
+    def _artisan_erreur(e):
+        return jsonify({"erreur": str(e)}), getattr(e, "statut", 400)
+
+    @app.get("/api/artisan/moi")
+    @sec.auth_required
+    def artisan_moi():
+        import artisans as _a
+        s = db()
+        a = _a.de_compte(s, g.compte)
+        if not a:
+            return jsonify({"artisan": None})
+        pieces = [{"id": p["id"], "type": p["type"], "cree_le": p["cree_le"]} for p in _a.pieces_admin(s, a)]
+        return jsonify({"artisan": _a.vue(a), "pieces": pieces})
+
+    @app.post("/api/artisan/moi")
+    @sec.auth_required
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def artisan_creer():
+        import artisans as _a
+        s = db()
+        try:
+            a = _a.creer(s, g.compte, request.get_json(force=True, silent=True) or {})
+        except _a.ArtisanErreur as e:
+            s.rollback()
+            return _artisan_erreur(e)
+        s.commit()
+        return jsonify({"artisan": _a.vue(a), "pieces": []}), 201
+
+    @app.patch("/api/artisan/moi")
+    @sec.auth_required
+    def artisan_modifier():
+        import artisans as _a
+        s = db()
+        a = _a.de_compte(s, g.compte)
+        if not a:
+            return jsonify({"erreur": "Pas de fiche d'artisan"}), 404
+        try:
+            _a.modifier(a, request.get_json(force=True, silent=True) or {})
+        except _a.ArtisanErreur as e:
+            s.rollback()
+            return _artisan_erreur(e)
+        s.commit()
+        return jsonify({"artisan": _a.vue(a)})
+
+    @app.post("/api/artisan/moi/verification")
+    @sec.auth_required
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    def artisan_soumettre():
+        import artisans as _a
+        s = db()
+        a = _a.de_compte(s, g.compte)
+        if not a:
+            return jsonify({"erreur": "Pas de fiche d'artisan"}), 404
+        try:
+            _a.soumettre(s, a, request.form, request.files.get("fichier"), storage.get_storage())
+        except _a.ArtisanErreur as e:
+            s.rollback()
+            return _artisan_erreur(e)
+        journal.noter(s, "artisan_soumis", g.compte, details={"artisan_id": a.id}, commit=False)
+        s.commit()
+        return jsonify({"artisan": _a.vue(a)})
+
+    @app.delete("/api/artisan/moi/pieces")
+    @sec.auth_required
+    def artisan_supprimer_pieces():
+        import artisans as _a
+        s = db()
+        a = _a.de_compte(s, g.compte)
+        if not a:
+            return jsonify({"erreur": "Pas de fiche d'artisan"}), 404
+        n = _a.supprimer_pieces(s, a, storage.get_storage())
+        journal.noter(s, "artisan_pieces_supprimees", g.compte, details={"artisan_id": a.id, "pieces": n}, commit=False)
+        s.commit()
+        return jsonify({"supprimees": n, "artisan": _a.vue(a)})
+
+    @app.get("/api/artisans")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def artisans_annuaire():
+        import artisans as _a
+        return jsonify(_a.annuaire(db(), request.args.get("metier") or None, request.args.get("ville") or None))
+
+    @app.get("/api/artisans/<slug>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def artisan_fiche(slug):
+        import artisans as _a
+        from models import Artisan
+        a = db().scalar(select(Artisan).where(Artisan.slug == slug, Artisan.etat == "verifie"))
+        if not a:
+            return jsonify({"erreur": "Artisan introuvable"}), 404
+        return jsonify(_a.vue(a, public=True))
+
+    @app.get("/api/admin/artisans")
+    @sec.admin_required
+    def admin_artisans():
+        import artisans as _a
+        from models import Artisan
+        etat = request.args.get("etat") or "a_verifier"
+        rows = db().scalars(select(Artisan).where(Artisan.etat == etat).order_by(Artisan.consentement_le)).all()
+        return jsonify([_a.vue(a) for a in rows])
+
+    @app.get("/api/admin/artisans/<artisan_id>")
+    @sec.admin_required
+    def admin_artisan(artisan_id):
+        import artisans as _a
+        from models import Artisan
+        s = db()
+        a = s.get(Artisan, artisan_id)
+        if not a:
+            return jsonify({"erreur": "Artisan introuvable"}), 404
+        return jsonify({"artisan": _a.vue(a), "pieces": _a.pieces_admin(s, a)})
+
+    @app.get("/api/admin/artisans/<artisan_id>/pieces/<piece_id>")
+    @sec.admin_required
+    def admin_artisan_piece(artisan_id, piece_id):
+        """La pièce, déchiffrée pour l'administration seulement ; chaque
+        lecture est journalisée ; jamais mise en cache."""
+        import artisans as _a
+        from models import Artisan
+        s = db()
+        a = s.get(Artisan, artisan_id)
+        donnees, type_mime = _a.fichier_admin(s, a, piece_id, storage.get_storage()) if a else (None, None)
+        if not donnees:
+            return jsonify({"erreur": "Pièce introuvable"}), 404
+        journal.noter(s, "artisan_piece_lue", g.compte, details={"artisan_id": a.id, "piece_id": piece_id})
+        r = send_file(_io.BytesIO(donnees), mimetype=type_mime)
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
+    @app.post("/api/admin/artisans/<artisan_id>/decision")
+    @sec.admin_required
+    def admin_artisan_decider(artisan_id):
+        import artisans as _a
+        from models import Artisan
+        s = db()
+        a = s.get(Artisan, artisan_id)
+        if not a:
+            return jsonify({"erreur": "Artisan introuvable"}), 404
+        data = request.get_json(force=True, silent=True) or {}
+        try:
+            _a.decider(a, data.get("decision"), data.get("motif"))
+        except _a.ArtisanErreur as e:
+            s.rollback()
+            return _artisan_erreur(e)
+        action = {"verifie": "artisan_verifie", "precisions": "artisan_precisions", "refuse": "artisan_refuse"}[a.etat]
+        journal.noter(s, action, g.compte, details={"artisan_id": a.id, "motif": a.motif}, commit=False)
+        s.commit()
+        return jsonify({"artisan": _a.vue(a)})
 
     @app.get("/api/evenements/<evenement_id>/export-traiteur.csv")
     @sec.tenant_required

@@ -47,6 +47,12 @@ ACTIONS = {
     "versement_note": "Versement aux mariés noté",
     "versements_bloques": "Versements bloqués",
     "versements_debloques": "Versements débloqués",
+    "artisan_soumis": "Artisan : vérification demandée",
+    "artisan_verifie": "Artisan vérifié",
+    "artisan_precisions": "Artisan : précisions demandées",
+    "artisan_refuse": "Artisan refusé",
+    "artisan_piece_lue": "Artisan : pièce consultée",
+    "artisan_pieces_supprimees": "Artisan : pièces supprimées à sa demande",
     "inconnue": "Action inconnue",
 }
 

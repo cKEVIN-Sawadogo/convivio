@@ -23,6 +23,10 @@ const FeteRefonte = lazy(importeurs.FeteRefonte);
 const Rejoindre = lazy(importeurs.Rejoindre);
 const ScanOrganisateur = lazy(importeurs.ScanOrganisateur);
 const MurSalle = lazy(importeurs.MurSalle);
+const EspaceArtisanPage = lazy(importeurs.EspaceArtisan);
+const Devenir = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Devenir })));
+const Annuaire = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Annuaire })));
+const FicheArtisan = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Fiche })));
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
@@ -164,6 +168,11 @@ export default function App() {
         {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
         <Route path="/f/:id/scan" element={<Protected><ScanOrganisateur /></Protected>} />
         <Route path="/f/:id/mur" element={<Protected><MurSalle /></Protected>} />
+        <Route path="/devenir-artisan" element={<Devenir />} />
+        <Route path="/artisans" element={<Annuaire />} />
+        <Route path="/artisans/:slug" element={<FicheArtisan />} />
+        <Route path="/artisan" element={<Protected><EspaceArtisanPage /></Protected>} />
+        <Route path="/artisan/:section" element={<Protected><EspaceArtisanPage /></Protected>} />
         <Route path="/f/:id" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />

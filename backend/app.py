@@ -2870,6 +2870,23 @@ def create_app():
         action = {"verifie": "artisan_verifie", "precisions": "artisan_precisions", "refuse": "artisan_refuse"}[a.etat]
         journal.noter(s, action, g.compte, details={"artisan_id": a.id, "motif": a.motif}, commit=False)
         s.commit()
+        # La page de l'artisan promet un courriel « dans tous les cas » : il
+        # part ici, sans bloquer la décision si l'envoi échoue.
+        try:
+            from html import escape as _echap
+            compte_artisan = s.get(Compte, a.compte_id)
+            sujets = {"verifie": "Convivio : votre fiche est vérifiée",
+                      "precisions": "Convivio : nous avons besoin de précisions",
+                      "refuse": "Convivio : votre fiche n'a pas été retenue"}
+            textes = {"verifie": "Votre fiche est vérifiée : elle paraît maintenant dans l'annuaire des artisans.",
+                      "precisions": "Nous avons besoin de précisions pour vérifier votre fiche.",
+                      "refuse": "Votre fiche n'a pas été retenue."}
+            paragraphes = [textes[a.etat]] + ([f"Notre message : {a.motif}"] if a.motif else [])
+            lien = f"{config.PUBLIC_BASE_URL}/artisan/fiche"
+            mailer.get_mailer().envoyer(compte_artisan.email, sujets[a.etat], (chr(10) * 2).join(paragraphes + [lien]),
+                                        html=mailer.gabarit_html(sujets[a.etat], [_echap(x) for x in paragraphes], bouton=("Ouvrir mon espace", lien)))
+        except Exception:
+            app.logger.exception("Echec du courriel de decision artisan")
         return jsonify({"artisan": _a.vue(a)})
 
     @app.get("/api/evenements/<evenement_id>/export-traiteur.csv")

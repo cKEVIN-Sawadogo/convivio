@@ -26,12 +26,15 @@ const CACHE_TTL = 20000;  // 20 s
 function _viderCache() { _cache.clear(); }
 
 async function _fetchJson(method, path, body) {
-  const headers = { "Content-Type": "application/json" };
+  // Un FormData (fichier joint, phase 9) part tel quel : le navigateur pose
+  // lui-même l'en-tête multipart et sa frontière.
+  const multipart = typeof FormData !== "undefined" && body instanceof FormData;
+  const headers = multipart ? {} : { "Content-Type": "application/json" };
   if (_token) headers["Authorization"] = `Bearer ${_token}`;
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers,
-    body: body !== undefined ? JSON.stringify(body) : undefined,
+    body: body === undefined ? undefined : multipart ? body : JSON.stringify(body),
   });
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
@@ -92,6 +95,14 @@ export const api = {
   lireMoments: (id) => req("GET", `/api/evenements/${id}/moments`),
   remplacerMoments: (id, moments) => req("PUT", `/api/evenements/${id}/moments`, { moments }),
   envoyerCourriels: (id) => req("POST", `/api/evenements/${id}/envoi/courriels`),
+  // Les artisans (refonte, phase 9).
+  artisans: ({ metier = "", ville = "" } = {}) => req("GET", `/api/artisans?${new URLSearchParams({ metier, ville })}`),
+  artisan: (slug) => req("GET", `/api/artisans/${encodeURIComponent(slug)}`),
+  artisanMoi: () => req("GET", "/api/artisan/moi"),
+  artisanCreer: (p) => req("POST", "/api/artisan/moi", p),
+  artisanModifier: (p) => req("PATCH", "/api/artisan/moi", p),
+  artisanSoumettre: (formData) => req("POST", "/api/artisan/moi/verification", formData),
+  artisanSupprimerPieces: () => req("DELETE", "/api/artisan/moi/pieces"),
   relancerParCourriel: (id, ids) => req("POST", `/api/evenements/${id}/relances/courriel`, { ids }),
   // Le fil, côté hôtes (refonte, phase 7·a).
   filModeration: (id) => req("GET", `/api/evenements/${id}/fil/moderation`),

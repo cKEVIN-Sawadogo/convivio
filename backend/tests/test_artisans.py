@@ -150,3 +150,22 @@ def test_supprimer_le_compte_emporte_les_pieces(c):
     cle = get_session().query(PieceArtisan).filter_by(artisan_id=a["id"]).one().fichier_cle
     assert c.delete("/api/compte", headers=h, json={"mot_de_passe": "motdepasse123"}).status_code == 200
     assert storage.get_storage().read(cle) is None
+
+
+def test_l_artisan_recoit_un_courriel_a_chaque_decision(c, monkeypatch):
+    import mailer
+    partis = []
+
+    class Faux:
+        def envoyer(self, a, sujet, corps, html=None):
+            partis.append((a, sujet, corps))
+
+    monkeypatch.setattr(mailer, "get_mailer", lambda: Faux())
+    h, adm = _compte(c), _compte(c, admin=True)
+    a = _artisan(c, h)
+    _soumettre(c, h)
+    c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "precisions", "motif": "Pièce illisible"})
+    assert partis[-1][1] == "Convivio : nous avons besoin de précisions" and "Pièce illisible" in partis[-1][2]
+    _soumettre(c, h)
+    c.post(f"/api/admin/artisans/{a['id']}/decision", headers=adm, json={"decision": "verifier"})
+    assert partis[-1][1] == "Convivio : votre fiche est vérifiée"

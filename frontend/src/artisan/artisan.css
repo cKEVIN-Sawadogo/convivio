@@ -1,0 +1,11 @@
+/* L'espace de l'artisan. Reprend la grille de l'espace de la fête (fete.css). */
+@import "../orga/fete/fete.css";
+.ar-etat { display: flex; flex-direction: column; gap: 4px; padding: 16px 20px; border-radius: var(--rayon-carte); border: 1px solid var(--or); background: var(--surface-douce); }
+.ar-etat--verifie { border-color: var(--succes); }
+.ar-etat--precisions, .ar-etat--refuse { border-color: var(--erreur-bord); background: var(--erreur-fond); }
+.ar-etapes-espace { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 14px; }
+.ar-etapes-espace li { display: flex; align-items: center; gap: 12px; color: var(--texte-doux); }
+.ar-etapes-espace li.ar-fait, .ar-etapes-espace li.ar-encours { color: var(--texte); }
+.ar-rond { width: 34px; height: 34px; flex: none; border-radius: 50%; display: grid; place-items: center; border: 1px solid var(--filet-fort); font-weight: 600; }
+.ar-fait .ar-rond { background: var(--succes-bouton); color: var(--blanc); border-color: transparent; }
+.ar-encours .ar-rond { background: var(--or-fonce); color: var(--blanc); border-color: transparent; }

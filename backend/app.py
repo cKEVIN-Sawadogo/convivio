@@ -1349,84 +1349,9 @@ def create_app():
                              **carnet._stats_source(s, source_id)}
         rapport["filtre"] = filtre
         return jsonify(rapport)
-    # Aux couleurs des tiens (aso-ebi) : identité visuelle par groupe.
-    # Voir cotes.py. Aucune donnée personnelle nouvelle.
+    # « Aux couleurs des tiens » (parure de groupe, pagne) : retiré le
+    # 2026-11-12 (ADR-007, décision 20). Les colonnes restent en base.
     # ---------------------------------------------------------------
-    @app.get("/api/evenements/<evenement_id>/cotes")
-    @sec.tenant_required
-    def lister_cotes(evenement_id):
-        """Les groupes existants + leur parure + la jauge de chacun.
-
-        `groupes_detectes` vient de la base : on ne demande pas à
-        l'organisateur de ressaisir des côtés qu'il a déjà tapés à l'import.
-        """
-        import cotes
-        s = db()
-        existants = sorted({(i.cote or "").strip()
-                            for i in s.scalars(select(Invite).where(
-                                Invite.evenement_id == evenement_id)).all()
-                            if (i.cote or "").strip()})
-        return jsonify({"groupes_detectes": existants,
-                        "config": cotes.charger(g.evenement),
-                        "jauges": cotes.jauges(s, g.evenement)})
-
-    @app.put("/api/evenements/<evenement_id>/cotes")
-    @sec.tenant_required
-    def enregistrer_cotes(evenement_id):
-        import cotes
-        data = request.get_json(force=True, silent=True) or {}
-        cotes.enregistrer(g.evenement, data.get("config"))
-        s = db()
-        s.commit()
-        return jsonify({"config": cotes.charger(g.evenement),
-                        "jauges": cotes.jauges(s, g.evenement)})
-
-    @app.post("/api/evenements/<evenement_id>/cotes/<cote>/pagne")
-    @sec.tenant_required
-    def televerser_pagne(evenement_id, cote):
-        """Photo du tissu d'un groupe. Même pipeline Pillow que le gabarit.
-
-        Ré-encodage systématique : on ne stocke jamais le fichier tel quel
-        (métadonnées EXIF, formats exotiques, charges utiles déguisées).
-        """
-        import cotes
-        fichier = request.files.get("image")
-        if not fichier:
-            return jsonify({"erreur": "Aucune image reçue"}), 400
-        try:
-            img = images_sures.ouvrir(fichier.stream)
-            img = img.convert("RGB")
-            img.thumbnail((900, 900))
-        except Exception:
-            return jsonify({"erreur": "Image illisible"}), 400
-        buf = _io.BytesIO()
-        img.save(buf, format="JPEG", quality=85)
-        nom = f"pagne_{abs(hash(cote)) % 10**8}.jpg"
-        # `.save`, pas `.write` : AUCUN stockage du projet n'a de méthode
-        # `write`. Cette route répondait 500 à chaque envoi depuis sa création
-        # — la photo du pagne, celle qui habille le côté de la famille, ne
-        # pouvait pas être déposée. Aucun test ne l'envoyait (trouvé en revue
-        # le 2026-10-28, voir `test_un_pagne_se_depose`).
-        storage.get_storage().save(f"{evenement_id}/pagnes/{nom}", buf.getvalue(),
-                                   "image/jpeg")
-
-        # NB : surtout pas `config` comme nom local — c'est le module importé
-        # en haut du fichier, et l'ombrer ici serait un piège pour la suite.
-        parures = cotes.charger(g.evenement)
-        parures.setdefault(cote, {})["pagne"] = nom
-        cotes.enregistrer(g.evenement, parures)
-        db().commit()
-        return jsonify({"pagne": nom})
-
-    @app.get("/api/evenements/<evenement_id>/pagne/<nom>")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def voir_pagne(evenement_id, nom):
-        """Image du tissu — publique : l'invité doit la voir sur sa carte."""
-        donnees = storage.get_storage().read(f"{evenement_id}/pagnes/{nom}")
-        if not donnees:
-            return jsonify({"erreur": "Introuvable"}), 404
-        return send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
-
     # ---------------------------------------------------------------
     # « À ton tour » : le cadeau des mariés. Voir dons.py.
     # ---------------------------------------------------------------
@@ -2996,6 +2921,11 @@ def create_app():
             app.logger.exception("Echec du courriel de decision artisan")
         return jsonify({"artisan": _a.vue(a)})
 
+    # L'ancienne galerie PUBLIQUE (/api/galerie/…) a été retirée le
+    # 2026-11-12 (ADR-007, décision 17) : les photos ne sont jamais
+    # publiques. Les souvenirs (souvenirs.py) passent par le lien de
+    # l'invité ou la session des hôtes, avec les mêmes filtres.
+
     @app.get("/api/evenements/<evenement_id>/export-traiteur.csv")
     @sec.tenant_required
     def export_traiteur_csv(evenement_id):
@@ -3418,100 +3348,6 @@ def create_app():
     # ---------------------------------------------------------------
     # Galerie photo live (public : les invités déposent leurs photos)
     # ---------------------------------------------------------------
-    @app.post("/api/galerie/<evenement_id>")
-    @limiter.limit(config.RATE_LIMIT_UPLOAD)
-    def galerie_upload(evenement_id):
-        import uuid as _uuid
-        s = db()
-        evt = s.get(Evenement, evenement_id)
-        if not evt:
-            return jsonify({"erreur": "Événement introuvable"}), 404
-        # N5 : l'organisateur peut couper la galerie (dépôt refusé).
-        if evt.galerie_active is not None and not evt.galerie_active:
-            return jsonify({"erreur": "La galerie de cet événement est désactivée"}), 403
-        fichier = request.files.get("photo")
-        if not fichier:
-            return jsonify({"erreur": "Aucune photo reçue"}), 400
-        # SEC-04 : plafond de photos par événement — l'endpoint étant public,
-        # on borne l'espace de stockage qu'un tiers peut consommer.
-        existantes = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
-        if len(existantes) >= config.GALERIE_MAX_PHOTOS:
-            return jsonify({"erreur": "La galerie de cet événement est pleine"}), 429
-        try:
-            img = images_sures.ouvrir(fichier.stream).convert("RGB")
-        except Exception:
-            return jsonify({"erreur": "Cette image n'a pas pu être lue. Formats acceptés : JPG ou PNG."}), 400
-        img.thumbnail((1600, 1600))  # limite la taille stockée
-        buf = _io.BytesIO()
-        img.save(buf, format="JPEG", quality=85)
-        nom = f"{_uuid.uuid4().hex}.jpg"
-        storage.get_storage().save(f"{evenement_id}/galerie/{nom}", buf.getvalue(), "image/jpeg")
-        # Mur de Souvenirs (feature flag) : indexation + dédoublonnage (P1),
-        # filtre qualité — flou + modération NSFW optionnelle (P3).
-        publie = True
-        if config.MUR_SOUVENIRS_ACTIF:
-            try:
-                import mur_souvenirs
-                media = mur_souvenirs.enregistrer_media(s, evenement_id, nom, img)
-                if config.NETTETE_MIN and float(media.nettete or 0) < config.NETTETE_MIN:
-                    media.statut = "rejete"
-                    publie = False
-                elif config.MODERATION_IMAGES:
-                    import moderation_provider
-                    prov = moderation_provider.get_moderation_provider()
-                    if prov:
-                        verdict = prov.verifier(buf.getvalue())
-                        if not verdict.get("ok"):
-                            media.statut = "rejete"
-                            publie = False
-                s.commit()
-            except Exception:
-                s.rollback()
-                # Choix assumé : en cas de panne du filtre, on PUBLIE.
-                # Bloquer les dépôts parce qu'un service tiers est indisponible
-                # reviendrait à éteindre la galerie au milieu d'une noce — une
-                # panne bien pire que le risque évité. Mais c'est une décision,
-                # pas un accident : elle est journalisée en avertissement.
-                app.logger.warning(
-                    "Filtre indisponible sur %s : photo PUBLIEE sans controle",
-                    evenement_id, exc_info=True)
-        # On ne rend le nom du fichier QUE s'il est publié.
-        #
-        # Sinon la réponse livrait à l'auteur du dépôt l'adresse exacte de ce
-        # qu'on venait de lui refuser. Refuser puis tendre l'URL, c'est ne pas
-        # refuser du tout.
-        reponse = {"ok": True, "publie": publie}
-        if publie:
-            reponse["photo"] = nom
-        return jsonify(reponse)
-
-    @app.get("/api/galerie/<evenement_id>")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def galerie_liste(evenement_id):
-        s = db()
-        evt = s.get(Evenement, evenement_id)
-        if not evt:
-            return jsonify({"erreur": "Événement introuvable"}), 404
-        # N5 : galerie coupée = aucune photo exposée au public.
-        if evt.galerie_active is not None and not evt.galerie_active:
-            return jsonify({"photos": [], "galerie_active": False})
-        # Mur de Souvenirs : rafales repliées (P1) ; après l'événement, la
-        # grille « Héritage » trie par score qualité (P2). Repli sûr sur le
-        # listage fichiers si rien n'est indexé.
-        if config.MUR_SOUVENIRS_ACTIF:
-            import mur_souvenirs
-            from datetime import date as _date
-            heritage = bool(evt.date_ceremonie) and evt.date_ceremonie < _date.today().isoformat()
-            noms = mur_souvenirs.noms_visibles(s, evenement_id, heritage=heritage)
-            if noms is not None:
-                return jsonify({"photos": noms, "galerie_active": True,
-                                "heritage": heritage,
-                                "credits": _credits_pro(s, evenement_id)})
-        cles = storage.get_storage().lister_prefix(f"{evenement_id}/galerie/")
-        noms = sorted(k.rsplit("/", 1)[-1] for k in cles if k.lower().endswith(".jpg"))
-        return jsonify({"photos": noms, "galerie_active": True,
-                        "credits": _credits_pro(s, evenement_id)})
-
     def _credits_pro(s, evenement_id):
         """Les noms des professionnels ayant livré. Un remerciement, rien d'autre.
 
@@ -3521,81 +3357,6 @@ def create_app():
         """
         import livraison_pro
         return livraison_pro.credit(s, evenement_id)
-
-    @app.get("/api/galerie/<evenement_id>/pouls")
-    @limiter.limit(config.RATE_LIMIT_POULS)
-    def galerie_pouls(evenement_id):
-        """Battement quasi-live : compteurs bruts, très bon marché. Le client
-        sonde ceci toutes les ~3 s et ne recharge la galerie QUE si la signature
-        (n photos, n interactions) change. Sans le flag Mur, renvoie actif=false
-        et le client reste sur le rythme lent (15 s) — aucun coût ajouté."""
-        if not config.MUR_SOUVENIRS_ACTIF:
-            return jsonify({"actif": False})
-        from sqlalchemy import func as _func
-        from models import Media, Interaction
-        s = db()
-        n = s.scalar(select(_func.count()).select_from(Media).where(
-            Media.evenement_id == evenement_id, Media.statut == "publie")) or 0
-        i = s.scalar(select(_func.count()).select_from(Interaction).where(
-            Interaction.evenement_id == evenement_id)) or 0
-        return jsonify({"actif": True, "n": int(n), "i": int(i)})
-
-    @app.get("/api/galerie/<evenement_id>/<photo>")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def galerie_image(evenement_id, photo):
-        if "/" in photo or ".." in photo:
-            return jsonify({"erreur": "Invalide"}), 400
-        # Le refus doit être RÉEL, et c'est ici qu'il se joue.
-        #
-        # Le filtre (flou, NSFW) marquait le média `statut="rejete"` et le
-        # listage l'excluait — mais cette route servait n'importe quel fichier
-        # par son nom, sans regarder son statut. Une image interdite déposée
-        # sur la galerie d'un mariage restait donc hébergée et téléchargeable
-        # sur le domaine des mariés, invisible dans la galerie : exactement ce
-        # qu'un hébergement discret et déniable demande. Le refus n'était
-        # qu'un masquage.
-        #
-        # Activer une IA de modération sans corriger ça aurait AGGRAVÉ les
-        # choses : on aurait fabriqué l'illusion d'une protection.
-        #
-        # L'organisateur, lui, doit voir ce qui a été écarté : c'est le
-        # responsable de traitement, c'est lui qui arbitre un faux positif.
-        if config.MUR_SOUVENIRS_ACTIF:
-            from models import Media
-            s = db()
-            media = s.scalar(select(Media).where(
-                Media.evenement_id == evenement_id,
-                Media.nom_fichier == photo))
-            if media is not None and media.statut != "publie" \
-                    and not sec.est_proprietaire(evenement_id):
-                # Même réponse que pour un fichier absent : on ne confirme même
-                # pas l'existence de ce qu'on refuse.
-                return jsonify({"erreur": "Introuvable"}), 404
-        data = storage.get_storage().read(f"{evenement_id}/galerie/{photo}")
-        if data is None:
-            return jsonify({"erreur": "Introuvable"}), 404
-        return send_file(_io.BytesIO(data), mimetype="image/jpeg")
-
-    @app.delete("/api/galerie/<evenement_id>/<photo>")
-    @sec.tenant_required
-    def galerie_supprimer(evenement_id, photo):
-        # N5 / LEG-02 : l'organisateur retire une photo (droit à l'image).
-        if "/" in photo or ".." in photo or not photo.lower().endswith(".jpg"):
-            return jsonify({"erreur": "Invalide"}), 400
-        cle = f"{evenement_id}/galerie/{photo}"
-        if not storage.get_storage().exists(cle):
-            return jsonify({"erreur": "Introuvable"}), 404
-        storage.get_storage().delete_prefix(cle)
-        # Mur de Souvenirs Phase 1 : désindexer + promouvoir la suivante du groupe.
-        if config.MUR_SOUVENIRS_ACTIF:
-            try:
-                import mur_souvenirs
-                mur_souvenirs.retirer_media(db(), evenement_id, photo)
-                db().commit()
-            except Exception:
-                db().rollback()
-                app.logger.exception("Desindexation media en echec")
-        return jsonify({"supprime": True, "photo": photo})
 
     # ---------------------------------------------------------------
     # Interactions galerie : likes + commentaires (Mur de Souvenirs P3).
@@ -3619,76 +3380,6 @@ def create_app():
             return None, (jsonify({"erreur": "Photo introuvable"}), 404)
         return media, None
 
-    @app.get("/api/galerie/<evenement_id>/interactions")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def galerie_interactions(evenement_id):
-        """Compteurs par photo + likes déjà posés par cette empreinte."""
-        if not config.MUR_SOUVENIRS_ACTIF:
-            return jsonify({"compteurs": {}})
-        from models import Interaction, Media
-        s = db()
-        empreinte = (request.args.get("empreinte") or "")[:40]
-        noms = {m.id: m.nom_fichier for m in s.scalars(select(Media).where(
-            Media.evenement_id == evenement_id, Media.statut == "publie")).all()}
-        compteurs, mes_likes = {}, []
-        for i in s.scalars(select(Interaction).where(
-                Interaction.evenement_id == evenement_id)).all():
-            nom = noms.get(i.media_id)
-            if not nom:
-                continue
-            c = compteurs.setdefault(nom, {"likes": 0, "commentaires": 0})
-            c["likes" if i.type == "like" else "commentaires"] += 1
-            if i.type == "like" and empreinte and i.empreinte == empreinte:
-                mes_likes.append(nom)
-        return jsonify({"compteurs": compteurs, "mes_likes": mes_likes})
-
-    @app.post("/api/galerie/<evenement_id>/<photo>/like")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def galerie_like(evenement_id, photo):
-        from models import Interaction
-        s = db()
-        media, erreur = _media_public(s, evenement_id, photo)
-        if erreur:
-            return erreur
-        data = request.get_json(force=True, silent=True) or {}
-        empreinte = (data.get("empreinte") or "")[:40]
-        if not empreinte:
-            return jsonify({"erreur": "Empreinte manquante"}), 400
-        deja = s.scalar(select(Interaction).where(
-            Interaction.media_id == media.id, Interaction.type == "like",
-            Interaction.empreinte == empreinte))
-        if deja:  # dé-like : le second clic retire le like
-            s.delete(deja)
-            s.commit()
-            return jsonify({"ok": True, "like": False})
-        s.add(Interaction(media_id=media.id, evenement_id=evenement_id,
-                          type="like", empreinte=empreinte))
-        s.commit()
-        return jsonify({"ok": True, "like": True})
-
-    @app.post("/api/galerie/<evenement_id>/<photo>/signaler")
-    @limiter.limit(config.RATE_LIMIT_CODES)
-    def galerie_signaler(evenement_id, photo):
-        """Un invité signale une photo déplacée. Public, anonyme, silencieux.
-
-        La réponse est TOUJOURS la même — succès — que le signalement soit
-        nouveau, déjà émis, ou qu'il vienne de faire basculer la photo. Sinon
-        l'auteur d'un abus apprendrait, en réessayant, combien de signalements
-        il a réussi à placer, et l'auteur d'une photo saurait qu'elle vient
-        d'être masquée.
-        """
-        if "/" in photo or ".." in photo:
-            return jsonify({"erreur": "Invalide"}), 400
-        import signalements as _sig
-        s = db()
-        data = request.get_json(force=True, silent=True) or {}
-        ok, erreur = _sig.signaler(s, evenement_id, photo,
-                                   data.get("empreinte"), data.get("motif"))
-        if not ok:
-            return jsonify({"erreur": erreur}), 400
-        # Volontairement muet sur la suite : ni compteur, ni statut.
-        return jsonify({"ok": True})
-
     @app.get("/api/evenements/<evenement_id>/signalements")
     @sec.tenant_required
     def signalements_lister(evenement_id):
@@ -3706,59 +3397,6 @@ def create_app():
         if not ok:
             return jsonify({"erreur": erreur}), 404
         return jsonify({"ok": True})
-
-    @app.get("/api/galerie/<evenement_id>/<photo>/commentaires")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def galerie_commentaires(evenement_id, photo):
-        from models import Interaction
-        s = db()
-        media, erreur = _media_public(s, evenement_id, photo)
-        if erreur:
-            return erreur
-        commentaires = s.scalars(select(Interaction).where(
-            Interaction.media_id == media.id, Interaction.type == "commentaire")
-            .order_by(Interaction.cree_le.asc())).all()
-        return jsonify({"commentaires": [c.to_dict() for c in commentaires]})
-
-    @app.post("/api/galerie/<evenement_id>/<photo>/commentaire")
-    @limiter.limit(config.RATE_LIMIT_AUTH)  # plus strict : du texte libre public
-    def galerie_commenter(evenement_id, photo):
-        from sqlalchemy import func as _func
-        from models import Interaction
-        s = db()
-        media, erreur = _media_public(s, evenement_id, photo)
-        if erreur:
-            return erreur
-        data = request.get_json(force=True, silent=True) or {}
-        texte = (data.get("texte") or "").strip()[:config.COMMENTAIRE_MAX_CAR]
-        if not texte:
-            return jsonify({"erreur": "Commentaire vide"}), 400
-        nb = s.scalar(select(_func.count()).select_from(Interaction).where(
-            Interaction.media_id == media.id, Interaction.type == "commentaire")) or 0
-        if nb >= config.COMMENTAIRES_MAX_PAR_PHOTO:
-            return jsonify({"erreur": "Le fil de cette photo est plein"}), 429
-        inter = Interaction(
-            media_id=media.id, evenement_id=evenement_id, type="commentaire",
-            auteur_nom=(data.get("auteur") or "").strip()[:60],
-            texte=texte, empreinte=(data.get("empreinte") or "")[:40])
-        s.add(inter)
-        s.commit()
-        return jsonify({"ok": True, "commentaire": inter.to_dict()})
-
-    @app.delete("/api/galerie/<evenement_id>/commentaire/<interaction_id>")
-    @sec.tenant_required
-    def galerie_moderer(evenement_id, interaction_id):
-        """Modération (LEG) : l'organisateur retire n'importe quel commentaire."""
-        from models import Interaction
-        s = db()
-        inter = s.scalar(select(Interaction).where(
-            Interaction.id == interaction_id,
-            Interaction.evenement_id == evenement_id))
-        if not inter:
-            return jsonify({"erreur": "Introuvable"}), 404
-        s.delete(inter)
-        s.commit()
-        return jsonify({"supprime": True})
 
     # ---------------------------------------------------------------
     # Livre photo (Mur de Souvenirs Phase 2 / E5) — derrière le flag.
@@ -3938,7 +3576,6 @@ def create_app():
     @app.get("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def rsvp_info(evenement_id, code):
-        import cotes
         import genres
         import reponse_invite
         s = db()
@@ -3998,17 +3635,7 @@ def create_app():
                 # réponse réseau n'est pas un dévoilement, c'est une animation.
                 "table": (tbl.nom if tbl else None) if devoilee else None,
                 "table_scellee": bool(tbl) and not devoilee,
-                "pagne_confirme": bool(inv.pagne_confirme),
             },
-            # « Aux couleurs des tiens » : le lien signé sait déjà à quel groupe
-            # l'invité appartient — sa page s'ouvre donc DÉJÀ habillée de SES
-            # couleurs. Il ne choisit rien, il découvre qu'il fait partie d'une
-            # délégation. C'est toute la différence avec un champ « dress code ».
-            "parure": cotes.pour_invite(ev, inv),
-            # Combien d'autres portent ces mêmes couleurs. « Vous porterez ce
-            # tissu avec 40 autres proches de la mariée » — l'appartenance
-            # montrée, pas dite.
-            "parure_groupe": _taille_groupe(s, evenement_id, inv.cote),
         })
 
     @app.get("/api/rsvp/<evenement_id>/<code>/qr.png")
@@ -4046,33 +3673,6 @@ def create_app():
         reponse = send_file(buf, mimetype="image/png")
         reponse.headers["Cache-Control"] = "private, max-age=300"
         return reponse
-    def _taille_groupe(s, evenement_id, cote):
-        """Nombre de personnes du même groupe. Un chiffre, aucun nom."""
-        if not (cote or "").strip():
-            return 0
-        return s.scalar(select(func.count()).select_from(Invite).where(
-            Invite.evenement_id == evenement_id,
-            Invite.cote == cote)) or 0
-
-    @app.post("/api/rsvp/<evenement_id>/<code>/pagne")
-    @limiter.limit(config.RATE_LIMIT_AUTH)
-    def rsvp_pagne(evenement_id, code):
-        """L'invité déclare avoir son pagne. Alimente la jauge du groupe.
-
-        Déclaratif et réversible : personne ne vérifie, et c'est très bien.
-        Le but n'est pas de contrôler les gens, c'est d'éviter à
-        l'organisateur de relancer 55 personnes une par une sur WhatsApp.
-        """
-        s = db()
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code))
-        if not inv:
-            return jsonify({"erreur": "Invitation introuvable"}), 404
-        data = request.get_json(force=True, silent=True) or {}
-        inv.pagne_confirme = bool(data.get("confirme", True))
-        s.commit()
-        return jsonify({"pagne_confirme": bool(inv.pagne_confirme)})
-
     @app.post("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def rsvp_repondre(evenement_id, code):

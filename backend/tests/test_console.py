@@ -362,7 +362,6 @@ def _fete(client, email):
 
 ROUTES_INVITES = [
     "/api/public/evenement/{id}",
-    "/api/galerie/{id}",
     "/api/rsvp/{id}/CODE-INCONNU",
     "/api/og/{id}",
 ]

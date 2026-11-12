@@ -93,8 +93,8 @@ def test_les_photos_du_fil_ne_sont_jamais_publiques(c):
     assert c.get(f"/api/evenements/{ev['id']}/fil/photo/{mid}", headers=h).status_code == 200
     c.post(f"/api/evenements/{ev['id']}/fil/publications/{pub['id']}/decision", headers=h, json={"decision": "publier"})
     assert c.get(f"/api/fil/{jb}/photo/{mid}").status_code == 200
-    # La galerie publique ne la liste pas.
-    assert c.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
+    # (L'ancienne galerie publique, qui aurait pu la lister, est retirée.)
+    assert c.get(f"/api/galerie/{ev['id']}").status_code == 404
 
 
 def test_aimer_commenter_et_signaler_anonymement(c):

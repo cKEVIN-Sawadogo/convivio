@@ -103,3 +103,71 @@ def test_une_photo_du_fil_en_attente_ne_passe_pas_par_les_souvenirs(c):
     assert pub["etat"] == "attente"
     assert c.get(f"/api/fil/{jb}/souvenirs/photo/{mid}").status_code == 404
     assert c.get(f"/api/evenements/{ev['id']}/souvenirs/photo/{mid}", headers=h).status_code == 200
+
+
+def _bruit(graine, delta=0, taille=64):
+    """Image de bruit déterministe (les aplats unis ont tous le même dHash)."""
+    import random
+    from PIL import Image
+    rnd = random.Random(graine)
+    img = Image.new("L", (taille, taille))
+    img.putdata([min(255, max(0, rnd.randint(0, 255) + delta)) for _ in range(taille * taille)])
+    buf = io.BytesIO()
+    img.convert("RGB").save(buf, format="PNG")
+    buf.seek(0)
+    return buf
+
+
+def _deposer(c, j, buf):
+    return c.post(f"/api/fil/{j}/souvenirs", data={"photos": (buf, "p.png")}, content_type="multipart/form-data")
+
+
+def test_les_rafales_sont_repliees_et_retirer_la_meilleure_promeut_la_suivante(c):
+    """Repris de la galerie retirée (décision 17)."""
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    for buf in (_bruit(1), _bruit(1, delta=4)):
+        assert _deposer(c, ja, buf).status_code == 201
+    photos = c.get(f"/api/fil/{jb}/souvenirs").get_json()["photos"]
+    assert len(photos) == 1
+    tete = photos[0]["id"]
+    c.post(f"/api/evenements/{ev['id']}/souvenirs/{tete}/decision", headers=h, json={"decision": "retirer"})
+    photos = c.get(f"/api/fil/{jb}/souvenirs").get_json()["photos"]
+    assert len(photos) == 1 and photos[0]["id"] != tete
+    _deposer(c, ja, _bruit(2))
+    assert len(c.get(f"/api/fil/{jb}/souvenirs").get_json()["photos"]) == 2
+
+
+def test_une_photo_floue_est_rejetee(c, monkeypatch):
+    import config
+    monkeypatch.setattr(config, "NETTETE_MIN", 10 ** 9)  # tout est « trop flou »
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    _deposer(c, ja, _bruit(55))
+    assert c.get(f"/api/fil/{jb}/souvenirs").get_json()["photos"] == []
+    assert c.get(f"/api/fil/{ja}/souvenirs").get_json()["photos"] == []  # même pas pour son auteur
+
+
+def test_une_photo_refusee_par_la_moderation_n_est_jamais_servie(c, monkeypatch):
+    import config
+    import moderation_provider
+
+    class Refuse(moderation_provider.ModerationProvider):
+        def verifier(self, image_bytes):
+            return {"ok": False, "raison": "test"}
+
+    monkeypatch.setattr(config, "MODERATION_IMAGES", "fake")
+    monkeypatch.setattr(moderation_provider, "get_moderation_provider", lambda: Refuse())
+    from db import SessionLocal
+    from models import Media
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    _deposer(c, ja, _bruit(9))
+    s = SessionLocal()
+    try:
+        mid = s.query(Media).filter(Media.evenement_id == ev["id"]).one().id
+    finally:
+        SessionLocal.remove()
+    # Même en connaissant l'identifiant : ni l'auteur, ni un autre invité.
+    assert c.get(f"/api/fil/{ja}/souvenirs/photo/{mid}").status_code == 404
+    assert c.get(f"/api/fil/{jb}/souvenirs/photo/{mid}").status_code == 404

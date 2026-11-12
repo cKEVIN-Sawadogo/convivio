@@ -38,8 +38,6 @@ export const importeurs = {
   EspaceFete: () => import("../organisateur/EspaceFete"),
   Scanner: () => import("../pages/Scanner"),
   PaiementRetour: () => import("../pages/PaiementRetour"),
-  Rsvp: () => import("../pages/Rsvp"),
-  Galerie: () => import("../pages/Galerie"),
   EventPublic: () => import("../pages/EventPublic"),
   // Le compte de la refonte (ADR-007 phase 5).
   Compte: () => import("../orga/Compte"),
@@ -90,8 +88,6 @@ const ROUTES = [
   [/^\/mot-de-passe-oublie/, "ForgotPassword"],
   [/^\/reinitialiser/, "ResetPassword"],
   [/^\/paiement\/retour/, "PaiementRetour"],
-  [/^\/rsvp\//, "Rsvp"],
-  [/^\/galerie\//, "Galerie"],
   [/^\/i\//, "EspaceInvite"],
   [/^\/f\/[^/]+\/scan/, "ScanOrganisateur"],
   [/^\/f\/[^/]+\/mur/, "MurSalle"],

@@ -87,10 +87,27 @@ def deposer(s, ev, inv, nom_auteur, fichiers, stockage, ouvrir_image):
         stockage.save(f"{ev.id}/galerie/{nom}", buf.getvalue(), "image/jpeg")
         m = mur_souvenirs.enregistrer_media(s, ev.id, nom, img, auteur_nom=nom_auteur)
         m.invite_id = inv.id
-        if attente:
+        # Les mêmes filtres que l'ancienne galerie (reportés ici le
+        # 2026-11-12, quand elle a été retirée — décision 17) : une photo
+        # floue, ou refusée par le service de modération, est rejetée.
+        if _rejetee(m, buf.getvalue()):
+            m.statut = "rejete"
+        elif attente:
             m.statut = "attente"
         deposees.append(m)
     return deposees
+
+
+def _rejetee(m, octets):
+    import config
+    if config.NETTETE_MIN and float(m.nettete or 0) < config.NETTETE_MIN:
+        return True
+    if config.MODERATION_IMAGES:
+        import moderation_provider
+        prov = moderation_provider.get_moderation_provider()
+        if prov and not prov.verifier(octets).get("ok"):
+            return True
+    return False
 
 
 def media_visible(s, ev, media_id, inv=None, hotes=False):
@@ -116,3 +133,13 @@ def decider(s, ev, media_id, decision):
     if decision not in ("accepter", "retirer"):
         raise SouvenirErreur("Décision inconnue.")
     m.statut = "publie" if decision == "accepter" else "retire"
+    # Retirer la meilleure d'une rafale promeut la suivante (comme le
+    # faisait la galerie, mur_souvenirs.retirer_media) : sinon les photos
+    # sœurs, repliées derrière elle, disparaîtraient avec.
+    if decision == "retirer" and m.groupe_rafale and m.meilleure:
+        m.meilleure = False
+        s.flush()
+        restants = s.scalars(select(Media).where(Media.evenement_id == ev.id, Media.groupe_rafale == m.groupe_rafale,
+                                                 Media.statut == "publie")).all()
+        if restants:
+            max(restants, key=lambda x: float(x.nettete or 0)).meilleure = True

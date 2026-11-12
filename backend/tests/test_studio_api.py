@@ -1362,18 +1362,6 @@ def test_la_photo_deposee_complete_la_carte_jusqu_a_la_generation(client, rendu_
     assert client.post(f"/api/evenements/{ev}/generer", headers=_auth(jeton)).status_code == 200
 
 
-def test_un_pagne_se_depose(client):
-    """La route répondait 500 à chaque envoi : elle appelait `storage.write`,
-    qui n'existe dans aucun stockage du projet. Aucun test ne l'envoyait."""
-    jeton = _inscrire(client, "pagne@test.com")
-    ev = _evenement(client, jeton)
-    r = client.post(f"/api/evenements/{ev}/cotes/mariee/pagne", headers=_auth(jeton),
-                    data={"image": (_image(), "pagne.jpg")}, content_type="multipart/form-data")
-    assert r.status_code == 200, r.get_json()
-
-
-# --- Ce que le navigateur doit pouvoir lire (ADR-005, P0) -------------------
-
 def test_la_palette_donne_au_navigateur_les_memes_polices_que_le_serveur(client):
     """Chaque police porte son FICHIER — celui que le service de rendu
     enregistre. Mêmes octets des deux côtés, ou les mesures divergent."""

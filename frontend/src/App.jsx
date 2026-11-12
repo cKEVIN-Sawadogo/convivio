@@ -1,6 +1,6 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
-import { VersNouvelleInvite } from "./orga/Passerelles";
+import { VersNouvelleInvite, VersNouvelEspace } from "./orga/Passerelles";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 // Les écrans d'état sont déjà dans le paquet principal (ErrorBoundary) : la
@@ -32,8 +32,6 @@ const FicheArtisan = lazy(() => importeurs.ArtisansPublic().then((m) => ({ defau
 const EspaceFete = lazy(importeurs.EspaceFete);
 const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
-const Rsvp = lazy(importeurs.Rsvp);
-const Galerie = lazy(importeurs.Galerie);
 const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
 const Accueil = lazy(importeurs.Accueil);
@@ -111,8 +109,8 @@ export default function App() {
         <Route path="/mot-de-passe-oublie" element={<ForgotPassword />} />
         <Route path="/reinitialiser" element={<ResetPassword />} />
         <Route path="/paiement/retour" element={<PaiementRetour />} />
-        <Route path="/rsvp/:id/:code" element={<Rsvp />} />
-        <Route path="/galerie/:id" element={<Galerie />} />
+        {/* L'ancienne page de réponse mène à l'espace de l'invité de la refonte. */}
+        <Route path="/rsvp/:id/:code" element={<VersNouvelleInvite />} />
         <Route path="/demo" element={<Demo />} />
         <Route path="/demo/:section" element={<Demo />} />
         <Route path="/e/:id" element={<EventPublic />} />
@@ -182,8 +180,11 @@ export default function App() {
         <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />
         <Route path="/i/:jeton/:section" element={<EspaceInvite />} />
-        <Route path="/evenements/:id" element={<Protected><EspaceFete /></Protected>} />
-        <Route path="/evenements/:id/:section" element={<Protected><EspaceFete /></Protected>} />
+        {/* L'ancien espace de la fête (lot 6) mène au nouveau (/f/:id). Seule la
+            section « carte » (impression des cartes) reste, faute d'écran neuf. */}
+        <Route path="/evenements/:id/carte" element={<Protected><EspaceFete /></Protected>} />
+        <Route path="/evenements/:id" element={<VersNouvelEspace />} />
+        <Route path="/evenements/:id/:section" element={<VersNouvelEspace />} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
         <Route path="/" element={<Accueil />} />
         <Route path="/mes-fetes" element={<Protected><MesFetes /></Protected>} />

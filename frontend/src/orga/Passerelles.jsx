@@ -16,3 +16,14 @@ export function VersNouvelleInvite() {
   if (!/^[0-9a-f]{1,32}$/.test(id || "") || !code) return <Introuvable />;
   return <Navigate to={chemins.invite(jetonInvite(id, code))} replace />;
 }
+
+// L'ancien espace de la fête (lot 6, /evenements/:id/<section>) mène à celui
+// de la refonte (phase 5, 2026-11-12). Les liens déjà envoyés ou gardés en
+// favori ne tombent pas dans le vide.
+const SECTIONS_NOUVELLES = { invites: "invites", plan: "plan-de-table", messages: "messages", souvenirs: "souvenirs",
+  "jour-j": "accueil", reglages: "reglages", cagnotte: "reglages" };
+export function VersNouvelEspace() {
+  const { id, section } = useParams();
+  const neuve = section ? SECTIONS_NOUVELLES[section] : "";
+  return <Navigate to={neuve ? `/f/${id}/${neuve}` : `/f/${id}`} replace />;
+}

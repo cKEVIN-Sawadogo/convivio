@@ -31,7 +31,6 @@ import LangSwitcher from "../components/LangSwitcher";
 import InvitationsTab from "../components/InvitationsTab";
 import GaleriePanel from "../components/GaleriePanel";
 import BenedictionsPanel from "../components/BenedictionsPanel";
-import CotesPanel from "../components/CotesPanel";
 import TrousseauPanel from "../components/TrousseauPanel";
 import DonsPanel from "../components/DonsPanel";
 import LivraisonPanel from "../components/LivraisonPanel";
@@ -174,7 +173,11 @@ function Menu({ id, ev, nbInvites, actuelle }) {
 }
 
 export default function EspaceFete() {
-  const { id, section } = useParams();
+  const params = useParams();
+  const { id } = params;
+  // Depuis la refonte, seule « /evenements/:id/carte » mène encore ici (route
+  // littérale, sans « :section ») : on la reconnaît à l'adresse.
+  const section = params.section ?? (typeof window !== "undefined" && window.location.pathname.endsWith("/carte") ? "carte" : undefined);
   const { t, dir } = useT();
   const { compte } = useAuth();
   const nav = useNavigate();
@@ -208,7 +211,6 @@ export default function EspaceFete() {
       case "invites":
         return (<>
           <ListeInvites id={id} ev={ev} invites={invites} onChange={recharger} />
-          <Bloc titre={t("ed.tabPagne")}><CotesPanel id={id} /></Bloc>
         </>);
       case "carte":
         return <Bloc><InvitationsTab id={id} ev={ev} invites={invites} onChange={recharger} onNext={aller("reglages")} /></Bloc>;

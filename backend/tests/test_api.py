@@ -257,21 +257,6 @@ def test_supprimer_invite(client):
     assert client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json() == []
 
 
-def test_galerie_upload_liste(client):
-    import io as _io
-    from PIL import Image
-    j = _inscrire(client, "gal@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    buf = _io.BytesIO()
-    Image.new("RGB", (10, 10), (200, 100, 50)).save(buf, format="PNG")
-    buf.seek(0)
-    up = client.post(f"/api/galerie/{ev['id']}",
-                     data={"photo": (buf, "p.png")}, content_type="multipart/form-data")
-    assert up.status_code == 200
-    photos = client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]
-    assert len(photos) == 1
-
-
 def _photo_test():
     import io as _io
     from PIL import Image
@@ -279,50 +264,6 @@ def _photo_test():
     Image.new("RGB", (10, 10), (200, 100, 50)).save(buf, format="PNG")
     buf.seek(0)
     return buf
-
-
-def test_galerie_suppression_par_organisateur(client):
-    """N5 : l'organisateur supprime une photo ; un anonyme ne peut pas."""
-    j = _inscrire(client, "gal-del@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    up = client.post(f"/api/galerie/{ev['id']}",
-                     data={"photo": (_photo_test(), "p.png")}, content_type="multipart/form-data")
-    assert up.status_code == 200
-    nom = up.get_json()["photo"]
-    # Sans jeton : refusé.
-    assert client.delete(f"/api/galerie/{ev['id']}/{nom}").status_code in (401, 403)
-    # Avec jeton : supprimé.
-    r = client.delete(f"/api/galerie/{ev['id']}/{nom}", headers=_auth(j))
-    assert r.status_code == 200 and r.get_json()["supprime"] is True
-    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
-    # Photo déjà supprimée : 404.
-    assert client.delete(f"/api/galerie/{ev['id']}/{nom}", headers=_auth(j)).status_code == 404
-
-
-def test_galerie_interrupteur(client):
-    """N5 : galerie coupée = dépôt refusé (403) et photos masquées."""
-    j = _inscrire(client, "gal-off@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    assert ev.get("galerie_active", True) is True  # active par défaut
-    # Une photo déposée pendant que la galerie est ouverte.
-    assert client.post(f"/api/galerie/{ev['id']}",
-                       data={"photo": (_photo_test(), "p.png")},
-                       content_type="multipart/form-data").status_code == 200
-    # L'organisateur coupe la galerie.
-    r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
-                     json={"galerie_active": False})
-    assert r.status_code == 200 and r.get_json()["galerie_active"] is False
-    # Dépôt refusé, liste vide, page publique sans galerie.
-    assert client.post(f"/api/galerie/{ev['id']}",
-                       data={"photo": (_photo_test(), "p.png")},
-                       content_type="multipart/form-data").status_code == 403
-    liste = client.get(f"/api/galerie/{ev['id']}").get_json()
-    assert liste["photos"] == [] and liste["galerie_active"] is False
-    pub = client.get(f"/api/public/evenement/{ev['id']}").get_json()
-    assert pub["galerie_active"] is False and pub["nb_photos"] == 0
-    # Réactivation : les photos réapparaissent.
-    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"galerie_active": True})
-    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 1
 
 
 def test_export_csv(client):
@@ -349,6 +290,28 @@ def test_stats_rsvp(client):
     assert st["sans_reponse"] == 0
 
 
+def _deposer_souvenir(client, jeton, evenement_id, photo):
+    """Une photo de la fête, déposée comme le fait maintenant un invité : par
+    SON lien, dans les souvenirs (l'ancienne galerie publique a été retirée,
+    décision 17). La fête ne valide pas, pour que la photo paraisse."""
+    # Un invité déjà là dépose (les comptes d'invités des tests restent justes) ;
+    # sinon on en ajoute un.
+    invs = client.get(f"/api/evenements/{evenement_id}/invites", headers=_auth(jeton)).get_json()
+    if invs:
+        code = invs[0]["code"]
+    else:
+        import uuid as _uuid
+        code = _uuid.uuid4().hex[:8].upper()
+        client.post(f"/api/evenements/{evenement_id}/invites", headers=_auth(jeton), json={"nom": "Photographe", "code": code})
+    client.patch(f"/api/evenements/{evenement_id}", headers=_auth(jeton), json={"fil_validation": False})
+    return client.post(f"/api/fil/{evenement_id}-{code}/souvenirs", data={"photos": (photo, "p.png")},
+                       content_type="multipart/form-data")
+
+
+def _souvenirs_photos(client, jeton, evenement_id):
+    return client.get(f"/api/evenements/{evenement_id}/souvenirs", headers=_auth(jeton)).get_json()["photos"]
+
+
 def test_purge_rgpd(client):
     """N4 : avertissement J-14, purge invités à +6 mois, photos à +13 mois."""
     from datetime import date, timedelta
@@ -364,8 +327,7 @@ def test_purge_rgpd(client):
                 json={"nom": "Zon", "prenom": "Awa", "code": "PU1"})
     client.post(f"/api/rsvp/{ev['id']}/PU1", json={"reponse": "present", "nb": 0})
     # Une photo dans la galerie.
-    client.post(f"/api/galerie/{ev['id']}",
-                data={"photo": (_photo_test(), "p.png")}, content_type="multipart/form-data")
+    _deposer_souvenir(client, j, ev['id'], _photo_test())
 
     # Échéances prévues exposées par l'API.
     d = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
@@ -398,7 +360,7 @@ def test_purge_rgpd(client):
     assert client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json() == []
     st = client.get(f"/api/evenements/{ev['id']}/statistiques", headers=_auth(j)).get_json()
     assert st["donnees_purgees"] is True and st["total_invites"] == 1 and st["confirmes"] == 1
-    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 1
+    assert len(_souvenirs_photos(client, j, ev['id'])) == 1
 
     # Échéance photos : galerie purgée à son tour. Relance idempotente.
     s = SessionLocal()
@@ -414,7 +376,7 @@ def test_purge_rgpd(client):
             "attente_purgees": 0, "erreurs": 0}
     finally:
         SessionLocal.remove()
-    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
+    assert _souvenirs_photos(client, j, ev['id']) == []
 
 
 def test_purge_rgpd_dry_run(client):
@@ -470,42 +432,6 @@ def test_perception_dhash_et_nettete():
     assert perception.score_nettete(plate) < perception.score_nettete(a)
 
 
-def test_mur_dedoublonnage_upload(client, monkeypatch):
-    """Mur Phase 1 : flag actif, les rafales sont repliées dans la liste."""
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    j = _inscrire(client, "mur@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    # Une rafale : deux dépôts quasi identiques -> une seule photo visible.
-    for buf in (_photo_bruit(1), _photo_bruit(1, delta=4)):
-        r = client.post(f"/api/galerie/{ev['id']}",
-                        data={"photo": (buf, "p.png")}, content_type="multipart/form-data")
-        assert r.status_code == 200
-    photos = client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]
-    assert len(photos) == 1  # la rafale est repliée, rien n'est perdu côté stockage
-    tete = photos[0]
-    # La suppression de la tête de groupe promeut l'autre photo de la rafale.
-    r = client.delete(f"/api/galerie/{ev['id']}/{tete}", headers=_auth(j))
-    assert r.status_code == 200
-    photos = client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]
-    assert len(photos) == 1 and photos[0] != tete
-    # Une photo réellement différente s'ajoute sans être repliée.
-    client.post(f"/api/galerie/{ev['id']}",
-                data={"photo": (_photo_bruit(2), "p.png")}, content_type="multipart/form-data")
-    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 2
-
-
-def test_mur_flag_eteint_comportement_intact(client):
-    """Flag éteint (défaut) : la galerie liste les fichiers comme avant."""
-    j = _inscrire(client, "mur-off@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    for buf in (_photo_bruit(1), _photo_bruit(1, delta=4)):
-        client.post(f"/api/galerie/{ev['id']}",
-                    data={"photo": (buf, "p.png")}, content_type="multipart/form-data")
-    # Pas de dédoublonnage sans le flag : les 2 fichiers sont listés.
-    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 2
-
-
 def test_relance_j365(client, monkeypatch):
     """Mur Phase 1 : relance anniversaire idempotente, fenêtre bornée."""
     from datetime import date, timedelta
@@ -518,8 +444,7 @@ def test_relance_j365(client, monkeypatch):
     il_y_a_un_an = (date.today() - timedelta(days=365)).isoformat()
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"date_ceremonie": il_y_a_un_an}).get_json()
-    client.post(f"/api/galerie/{ev['id']}",
-                data={"photo": (_photo_bruit(7), "p.png")}, content_type="multipart/form-data")
+    _deposer_souvenir(client, j, ev['id'], _photo_bruit(7))
 
     s = SessionLocal()
     try:
@@ -533,8 +458,7 @@ def test_relance_j365(client, monkeypatch):
     trop_vieux = (date.today() - timedelta(days=400)).isoformat()
     ev2 = client.post("/api/evenements", headers=_auth(j2),
                       json={"date_ceremonie": trop_vieux}).get_json()
-    client.post(f"/api/galerie/{ev2['id']}",
-                data={"photo": (_photo_bruit(8), "p.png")}, content_type="multipart/form-data")
+    _deposer_souvenir(client, j2, ev2['id'], _photo_bruit(8))
     s = SessionLocal()
     try:
         assert relance_j365.executer(s)["envoyees"] == 0
@@ -554,26 +478,6 @@ def _photo_floue(graine, taille=64):
     return buf
 
 
-def test_mur_grille_heritage(client, monkeypatch):
-    """P2 : événement passé -> tri par score qualité (nette avant floue)."""
-    from datetime import date, timedelta
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    j = _inscrire(client, "heritage@test.com")
-    hier = (date.today() - timedelta(days=1)).isoformat()
-    ev = client.post("/api/evenements", headers=_auth(j),
-                     json={"date_ceremonie": hier}).get_json()
-    nette = client.post(f"/api/galerie/{ev['id']}",
-                        data={"photo": (_photo_bruit(11), "a.png")},
-                        content_type="multipart/form-data").get_json()["photo"]
-    floue = client.post(f"/api/galerie/{ev['id']}",
-                        data={"photo": (_photo_floue(12), "b.png")},
-                        content_type="multipart/form-data").get_json()["photo"]
-    r = client.get(f"/api/galerie/{ev['id']}").get_json()
-    assert r["heritage"] is True
-    assert r["photos"] == [nette, floue]  # la plus nette d'abord, malgré l'ordre d'upload
-
-
 def test_livre_photo_flux_complet(client, monkeypatch):
     """P2 : proposition J+7 -> PDF -> checkout -> webhook -> envoi partenaire."""
     from datetime import date, timedelta
@@ -588,9 +492,7 @@ def test_livre_photo_flux_complet(client, monkeypatch):
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"date_ceremonie": il_y_a_8j}).get_json()
     for g_ in (21, 22, 23):
-        assert client.post(f"/api/galerie/{ev['id']}",
-                           data={"photo": (_photo_bruit(g_), "p.png")},
-                           content_type="multipart/form-data").status_code == 200
+        assert _deposer_souvenir(client, j, ev['id'], _photo_bruit(g_)).status_code == 201
 
     s = SessionLocal()
     try:
@@ -664,8 +566,7 @@ def test_livre_checkout_refuse_sans_partenaire(client, monkeypatch):
     il_y_a_8j = (date.today() - timedelta(days=8)).isoformat()
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"date_ceremonie": il_y_a_8j}).get_json()
-    client.post(f"/api/galerie/{ev['id']}",
-                data={"photo": (_photo_bruit(61), "p.png")}, content_type="multipart/form-data")
+    _deposer_souvenir(client, j, ev['id'], _photo_bruit(61))
     s = SessionLocal()
     try:
         # Sans imprimeur, la passe quotidienne ne propose RIEN et n'envoie
@@ -707,8 +608,7 @@ def test_livre_devise_non_couverte(client, monkeypatch):
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"date_ceremonie": il_y_a_8j}).get_json()
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j), json={"devise": "XOF"})
-    client.post(f"/api/galerie/{ev['id']}",
-                data={"photo": (_photo_bruit(31), "p.png")}, content_type="multipart/form-data")
+    _deposer_souvenir(client, j, ev['id'], _photo_bruit(31))
     s = SessionLocal()
     try:
         assert livre_photo.executer(s)["proposes"] == 0
@@ -727,8 +627,7 @@ def test_coffre_bloque_purge_photos(client, monkeypatch):
     hier = (date.today() - timedelta(days=1)).isoformat()
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"date_ceremonie": hier}).get_json()
-    client.post(f"/api/galerie/{ev['id']}",
-                data={"photo": (_photo_bruit(41), "p.png")}, content_type="multipart/form-data")
+    _deposer_souvenir(client, j, ev['id'], _photo_bruit(41))
     r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
                      json={"conservation_etendue": True})
     assert r.get_json()["conservation_etendue"] is True
@@ -743,7 +642,7 @@ def test_coffre_bloque_purge_photos(client, monkeypatch):
     finally:
         SessionLocal.remove()
     # Coffre actif : les photos de cet événement survivent à l'échéance.
-    assert len(client.get(f"/api/galerie/{ev['id']}").get_json()["photos"]) == 1
+    assert len(_souvenirs_photos(client, j, ev['id'])) == 1
     # Coffre désactivé : la purge reprend son cours.
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
                  json={"conservation_etendue": False})
@@ -752,128 +651,7 @@ def test_coffre_bloque_purge_photos(client, monkeypatch):
         purge_rgpd.executer(s, aujourd_hui=ech_pho)
     finally:
         SessionLocal.remove()
-    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
-
-
-def test_interactions_like_delike_et_compteurs(client, monkeypatch):
-    """P3 : like anonyme par empreinte, dé-like au second clic, compteurs."""
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    j = _inscrire(client, "like@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    nom = client.post(f"/api/galerie/{ev['id']}",
-                      data={"photo": (_photo_bruit(51), "p.png")},
-                      content_type="multipart/form-data").get_json()["photo"]
-    # Like puis dé-like avec la même empreinte.
-    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like",
-                       json={"empreinte": "visiteur-A"}).get_json()["like"] is True
-    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like",
-                       json={"empreinte": "visiteur-A"}).get_json()["like"] is False
-    # Deux visiteurs distincts = deux likes.
-    client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={"empreinte": "visiteur-A"})
-    client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={"empreinte": "visiteur-B"})
-    r = client.get(f"/api/galerie/{ev['id']}/interactions?empreinte=visiteur-A").get_json()
-    assert r["compteurs"][nom]["likes"] == 2 and nom in r["mes_likes"]
-    # Empreinte manquante : refus.
-    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={}).status_code == 400
-    # Battement quasi-live : la signature reflète photos + interactions.
-    p = client.get(f"/api/galerie/{ev['id']}/pouls").get_json()
-    assert p["actif"] is True and p["n"] == 1 and p["i"] == 2
-
-
-def test_pouls_inactif_sans_flag(client):
-    """Sans le flag Mur, le battement renvoie actif=false (client en mode lent)."""
-    j = _inscrire(client, "pouls-off@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    assert client.get(f"/api/galerie/{ev['id']}/pouls").get_json() == {"actif": False}
-
-
-def test_commentaires_moderation_et_galerie_coupee(client, monkeypatch):
-    """P3 : commentaire plafonné, modération organisateur, galerie off = coupé."""
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    j = _inscrire(client, "comm@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    nom = client.post(f"/api/galerie/{ev['id']}",
-                      data={"photo": (_photo_bruit(52), "p.png")},
-                      content_type="multipart/form-data").get_json()["photo"]
-    # Commentaire trop long : tronqué à la limite, jamais rejeté pour ça.
-    r = client.post(f"/api/galerie/{ev['id']}/{nom}/commentaire",
-                    json={"auteur": "Awa", "texte": "x" * 500, "empreinte": "v1"})
-    assert r.status_code == 200
-    assert len(r.get_json()["commentaire"]["texte"]) == _config.COMMENTAIRE_MAX_CAR
-    cid = r.get_json()["commentaire"]["id"]
-    assert len(client.get(f"/api/galerie/{ev['id']}/{nom}/commentaires")
-               .get_json()["commentaires"]) == 1
-    # Vide : refusé. Anonyme sans jeton ne peut pas modérer.
-    assert client.post(f"/api/galerie/{ev['id']}/{nom}/commentaire",
-                       json={"texte": "  "}).status_code == 400
-    assert client.delete(f"/api/galerie/{ev['id']}/commentaire/{cid}").status_code in (401, 403)
-    # L'organisateur modère.
-    assert client.delete(f"/api/galerie/{ev['id']}/commentaire/{cid}",
-                         headers=_auth(j)).get_json()["supprime"] is True
-    assert client.get(f"/api/galerie/{ev['id']}/{nom}/commentaires") \
-        .get_json()["commentaires"] == []
-    # Galerie coupée : interactions coupées aussi.
-    client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
-                 json={"galerie_active": False})
-    assert client.post(f"/api/galerie/{ev['id']}/{nom}/like",
-                       json={"empreinte": "v2"}).status_code == 403
-
-
-def test_heritage_engagement_prime(client, monkeypatch):
-    """P3 : une photo floue mais aimée passe devant une photo nette ignorée."""
-    from datetime import date, timedelta
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    j = _inscrire(client, "engage@test.com")
-    hier = (date.today() - timedelta(days=1)).isoformat()
-    ev = client.post("/api/evenements", headers=_auth(j),
-                     json={"date_ceremonie": hier}).get_json()
-    nette = client.post(f"/api/galerie/{ev['id']}",
-                        data={"photo": (_photo_bruit(53), "a.png")},
-                        content_type="multipart/form-data").get_json()["photo"]
-    floue = client.post(f"/api/galerie/{ev['id']}",
-                        data={"photo": (_photo_floue(54), "b.png")},
-                        content_type="multipart/form-data").get_json()["photo"]
-    # Sans engagement : la nette d'abord (P2).
-    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == [nette, floue]
-    # La floue reçoit likes + commentaire : l'engagement la fait passer devant.
-    for emp in ("v1", "v2", "v3"):
-        client.post(f"/api/galerie/{ev['id']}/{floue}/like", json={"empreinte": emp})
-    client.post(f"/api/galerie/{ev['id']}/{floue}/commentaire",
-                json={"texte": "Magnifique !", "empreinte": "v1"})
-    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == [floue, nette]
-
-
-def test_filtre_flou_rejette(client, monkeypatch):
-    """P3 : seuil de netteté actif -> la photo floue est stockée mais masquée."""
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    monkeypatch.setattr(_config, "NETTETE_MIN", 10 ** 9)  # tout est « trop flou »
-    j = _inscrire(client, "flou@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    r = client.post(f"/api/galerie/{ev['id']}",
-                    data={"photo": (_photo_bruit(55), "p.png")},
-                    content_type="multipart/form-data").get_json()
-    assert r["ok"] is True and r["publie"] is False
-    assert client.get(f"/api/galerie/{ev['id']}").get_json()["photos"] == []
-
-
-def test_suppression_photo_emporte_ses_interactions(client, monkeypatch):
-    """P3 : supprimer une photo supprime ses likes/commentaires (pas d'orphelins)."""
-    import config as _config
-    monkeypatch.setattr(_config, "MUR_SOUVENIRS_ACTIF", True)
-    j = _inscrire(client, "orphelin@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    nom = client.post(f"/api/galerie/{ev['id']}",
-                      data={"photo": (_photo_bruit(56), "p.png")},
-                      content_type="multipart/form-data").get_json()["photo"]
-    client.post(f"/api/galerie/{ev['id']}/{nom}/like", json={"empreinte": "v1"})
-    client.post(f"/api/galerie/{ev['id']}/{nom}/commentaire",
-                json={"texte": "Bravo", "empreinte": "v1"})
-    client.delete(f"/api/galerie/{ev['id']}/{nom}", headers=_auth(j))
-    assert client.get(f"/api/galerie/{ev['id']}/interactions").get_json()["compteurs"] == {}
+    assert _souvenirs_photos(client, j, ev['id']) == []
 
 
 def test_relance_j365_flag_eteint(client):
@@ -1581,88 +1359,6 @@ def test_benediction_isolation_multitenant(client):
     assert client.post(f"/api/evenements/{ev['id']}/benedictions/{inv['id']}/masquer",
                        headers=_auth(jb), json={"masquee": True}).status_code == 404
 # Aux couleurs des tiens (cotes.py) — l'aso-ebi
-# ---------------------------------------------------------------------------
-def test_cotes_groupes_detectes_depuis_la_base(client):
-    """On ne redemande jamais un côté déjà tapé à l'import."""
-    j = _inscrire(client, "pagne-detect@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    for code, cote in (("PG1", "mariee"), ("PG2", "mariee"), ("PG3", "marie"),
-                       ("PG4", "")):
-        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                    json={"nom": f"N{code}", "code": code, "cote": cote})
-    d = client.get(f"/api/evenements/{ev['id']}/cotes", headers=_auth(j)).get_json()
-    assert d["groupes_detectes"] == ["marie", "mariee"]  # le côté vide est ignoré
-
-
-def test_cotes_parure_et_jauge(client):
-    j = _inscrire(client, "pagne-jauge@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    for code in ("PJ1", "PJ2", "PJ3"):
-        client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                    json={"nom": code, "code": code, "cote": "mariee"})
-    client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(j), json={
-        "config": {"mariee": {"couleur": "#1E9AA0", "limite": "2026-08-15"}}})
-
-    # L'invité ouvre son lien : sa page arrive DÉJÀ habillée de ses couleurs.
-    d = client.get(f"/api/rsvp/{ev['id']}/PJ1").get_json()
-    assert d["parure"]["couleur"] == "#1E9AA0"
-    assert d["parure"]["cote"] == "mariee"
-    assert d["parure_groupe"] == 3      # « avec 2 autres proches »
-    assert d["invite"]["pagne_confirme"] is False
-
-    # Deux confirment leur pagne -> la jauge suit.
-    client.post(f"/api/rsvp/{ev['id']}/PJ1/pagne", json={"confirme": True})
-    client.post(f"/api/rsvp/{ev['id']}/PJ2/pagne", json={"confirme": True})
-    jauge = client.get(f"/api/evenements/{ev['id']}/cotes",
-                       headers=_auth(j)).get_json()["jauges"][0]
-    assert jauge["confirmes"] == 2 and jauge["attendus"] == 3
-
-    # Réversible : personne ne vérifie, on ne contrôle pas les gens.
-    client.post(f"/api/rsvp/{ev['id']}/PJ1/pagne", json={"confirme": False})
-    jauge = client.get(f"/api/evenements/{ev['id']}/cotes",
-                       headers=_auth(j)).get_json()["jauges"][0]
-    assert jauge["confirmes"] == 1
-
-
-def test_cotes_config_invalide_est_ignoree_sans_echouer(client):
-    """Une couleur mal formée ne doit jamais empêcher d'enregistrer le reste."""
-    j = _inscrire(client, "pagne-valid@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    r = client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(j), json={
-        "config": {
-            "bon":     {"couleur": "#AABBCC", "limite": "2026-08-15"},
-            "mauvais": {"couleur": "turquoise", "limite": "le 15 août"},
-            "":        {"couleur": "#000000"},
-        }})
-    assert r.status_code == 200
-    cfg = r.get_json()["config"]
-    assert cfg["bon"] == {"couleur": "#AABBCC", "limite": "2026-08-15"}
-    assert "mauvais" not in cfg      # rien de valide dedans -> écarté
-    assert "" not in cfg             # un groupe sans nom n'existe pas
-
-
-def test_cotes_sans_groupe_pas_de_parure(client):
-    """Un invité sans côté n'a pas de délégation — et c'est très bien."""
-    j = _inscrire(client, "pagne-sans@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
-                json={"nom": "Seul", "code": "PS1"})
-    d = client.get(f"/api/rsvp/{ev['id']}/PS1").get_json()
-    assert d["parure"] is None and d["parure_groupe"] == 0
-
-
-def test_cotes_isolation_multitenant(client):
-    ja = _inscrire(client, "pagne-a@test.com")
-    jb = _inscrire(client, "pagne-b@test.com")
-    ev = client.post("/api/evenements", headers=_auth(ja), json={}).get_json()
-    assert client.get(f"/api/evenements/{ev['id']}/cotes",
-                      headers=_auth(jb)).status_code == 404
-    assert client.put(f"/api/evenements/{ev['id']}/cotes", headers=_auth(jb),
-                      json={"config": {"x": {"couleur": "#FFFFFF"}}}).status_code == 404
-
-
-# ---------------------------------------------------------------------------
-# Le trousseau (trousseau.py) — la clé qu'on tend, pas le code qu'on donne
 # ---------------------------------------------------------------------------
 def _cle_tendue(client, jeton, ev_id, nom="Ali - entree principale"):
     r = client.post(f"/api/evenements/{ev_id}/cles", headers=_auth(jeton),
@@ -2495,21 +2191,6 @@ def test_storage_local_ne_sort_jamais_de_sa_base(tmp_path):
             raise AssertionError(f"{hostile!r} aurait dû être refusé")
         except storage.CleInvalide:
             pass
-
-
-def test_cle_invalide_repond_404_et_non_500(client):
-    """Une requête malformée n'est pas une panne — et ne dit rien de plus
-    qu'un fichier absent."""
-    j = _inscrire(client, "secu-404@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    # Le routage bloque déjà ces formes ; on vérifie surtout qu'aucune ne
-    # produit un 500 (qui, lui, révélerait une trace interne).
-    for charge in ("..%2fsecret.txt", "..%2F..%2Fsecret.txt", "..%5csecret.txt"):
-        for url in (f"/api/evenements/{ev['id']}/pagne/{charge}",
-                    f"/api/galerie/{ev['id']}/{charge}"):
-            r = client.get(url)
-            assert r.status_code != 500, f"{url} -> 500"
-            assert b"Traceback" not in r.get_data()
 
 
 def test_plafond_upload_elargi_uniquement_pour_le_pro(client):

@@ -27,9 +27,11 @@ const REMPLACES = {
   // L'ancien onglet « RSVP » : questions + relances (+ la cagnotte, qui a sa section).
   OngletRsvp: ["MessagesFete", "QuestionsRsvp"],
 };
+// « CotesPanel » (parure, pagne) ne fait plus partie de la liste : retiré
+// volontairement le 2026-11-12 (ADR-007, décision 20).
 const ANCIENS_PANNEAUX = [
   "OngletInfos", "OngletInvites", "InvitationsTab", "OngletPaiement", "OngletStats",
-  "OngletRsvp", "PlanTable", "GaleriePanel", "BenedictionsPanel", "CotesPanel",
+  "OngletRsvp", "PlanTable", "GaleriePanel", "BenedictionsPanel",
   "TrousseauPanel", "DonsPanel", "LivraisonPanel", "CagnotteOrga", "AccesPorte",
   "SupprimerFete",
 ];
@@ -79,8 +81,11 @@ test("les adresses sont stables", () => {
   // Les chemins ne doivent pas avaler les pages fixes de la fête.
   for (const s of SECTIONS) assert.ok(!["scanner", "studio"].includes(s.chemin));
   const app = lire("../src/App.jsx");
-  assert.match(app, /path="\/evenements\/:id" element=\{<Protected><EspaceFete \/>/);
-  assert.match(app, /path="\/evenements\/:id\/:section" element=\{<Protected><EspaceFete \/>/);
+  // Depuis la refonte (phase 5, 2026-11-12), l'ancienne adresse mène au
+  // nouvel espace ; seule la section « carte » garde l'ancien écran.
+  assert.match(app, /path="\/evenements\/:id" element=\{<VersNouvelEspace \/>/);
+  assert.match(app, /path="\/evenements\/:id\/carte" element=\{<Protected><EspaceFete \/>/);
+  assert.match(app, /path="\/evenements\/:id\/:section" element=\{<VersNouvelEspace \/>/);
 });
 
 test("« À faire » demande la date et le lieu quand ils manquent", () => {

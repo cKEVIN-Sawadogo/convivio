@@ -88,6 +88,10 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 	#   /assets/*         le code des pages invitées ;
 	#   /modeles/*        les vignettes de modèles (frontend/public/modeles) ;
 	#   /e/* /rsvp/*      l'invitation et la réponse ;
+	#   /i/*              l'espace de l'invité de la refonte (ADR-007) : les
+	#                     anciens liens /rsvp/* y mènent, les rappels aussi.
+	#                     Oublié jusqu'au 2026-11-12 : rideau allumé, un
+	#                     mariage en cours n'aurait plus pu répondre ;
 	#   /galerie/* /a-ton-tour/* /livraison/*  souvenirs et livraison ;
 	#   /scan/* /cle/*    le scan délégué (PIN) et la clé de porte du jour J ;
 	#   /paiement/retour  retour de Stripe après une contribution d'invité ;
@@ -124,7 +128,7 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 			root /etc/caddy/maintenance
 			try_files /ACTIVE
 		}
-		not path /api/* /assets/* /modeles/* /e/* /rsvp/* /galerie/* /a-ton-tour/* /livraison/* /scan/* /cle/* /paiement/retour /confidentialite /conditions /.well-known/*
+		not path /api/* /assets/* /modeles/* /e/* /rsvp/* /i/* /galerie/* /a-ton-tour/* /livraison/* /scan/* /cle/* /paiement/retour /confidentialite /conditions /.well-known/*
 		not expression `{http.request.cookie.convivio_coulisses} == "{$MAINTENANCE_CLE}" && size("{$MAINTENANCE_CLE}") >= 32`
 	}
 	# L'API reste ouverte, mais personne ne crée de compte sur un site fermé.

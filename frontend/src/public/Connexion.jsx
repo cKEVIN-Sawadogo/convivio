@@ -41,7 +41,12 @@ export default function Connexion() {
   const { connexion } = useAuth();
   const nav = useNavigate();
   const [params] = useSearchParams();
-  const [onglet, setOnglet] = useState(params.get("onglet") === "creer" ? "creer" : "connexion");
+  // « À ton tour » : le cadeau d'un couple voyage jusqu'à la création du
+  // compte (pages/ATonTour → /inscription?don=… → ici). Défaut trouvé le
+  // 2026-11-12 (retrait 2) : la page de la refonte l'ignorait, et le cadeau
+  // accepté ne se rattachait jamais au compte.
+  const don = params.get("don") || "";
+  const [onglet, setOnglet] = useState(params.get("onglet") === "creer" || don ? "creer" : "connexion");
   const [mode, setMode] = useState("lien");             // lien | mdp
   const [email, setEmail] = useState(params.get("email") || "");
   const [prenom, setPrenom] = useState("");
@@ -72,7 +77,7 @@ export default function Connexion() {
         await connexion(email.trim(), mdp);
         nav(suite || chemins.mesFetes());
       } else {
-        await api.demanderLien({ email: email.trim(), creer, prenom: prenom.trim(), langue, suite });
+        await api.demanderLien({ email: email.trim(), creer, prenom: prenom.trim(), langue, suite, ...(creer && don ? { don } : {}) });
         setEnvoye(true);
       }
     } catch (e) {

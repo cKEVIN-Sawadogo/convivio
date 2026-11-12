@@ -244,3 +244,25 @@
 .fe-fil__photo { width: 150px; height: 112px; object-fit: cover; border-radius: 10px; background: var(--surface-douce); display: block; }
 .fe-vert, .cv-page a.fe-vert { background: var(--succes-bouton); color: var(--blanc); }
 .fe-fil__pub .cv-bouton { white-space: normal; height: auto; text-align: center; }
+
+/* Sous le mur de Souvenirs (ApresFete.jsx, retrait 2). */
+.af { margin-top: 28px; }
+.af-mots li, .af-liste li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px 12px; }
+.af-mots li > span { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1 1 220px; }
+.af-mots q { font-style: italic; overflow-wrap: anywhere; }
+.af-masque { opacity: 0.55; }
+.af-haut { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; min-width: 0; }
+.af-lien { display: flex; align-items: center; gap: 8px; width: 100%; min-width: 0; }
+.af-lien code { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 13px; padding: 8px 10px; border-radius: 10px; background: var(--surface-douce); }
+.af-ligne { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; }
+.af-ligne .cv-champ { flex: 1 1 220px; }
+.af-adresse { border: 0; padding: 0; margin: 8px 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 10px 12px; }
+.af-adresse legend { padding: 0; margin-bottom: 6px; font-weight: 600; }
+.af-diffusion { margin-top: 8px; }
+
+/* Les photos écartées, à arbitrer (Souvenirs.jsx, retrait 2). */
+.sv-ecartees { margin: 16px 0; }
+.sv-ecartee { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; }
+.sv-ecartee__image { width: 64px; height: 64px; border-radius: 10px; overflow: hidden; flex: none; background: var(--surface-douce); }
+.sv-ecartee__image img { width: 100%; height: 100%; object-fit: cover; }
+.sv-ecartee > .cv-petit { flex: 1 1 140px; }

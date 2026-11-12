@@ -4,6 +4,8 @@
 export default {
   fr: {
     "jj.equipe": "Équipe d'accueil",
+    "sa.erreur": "Ce code ne s'ouvre pas. Vérifiez-le auprès des organisateurs.",
+    "sa.porte": "Accès par code",
     "jj.confie": "On vous confie",
     "jj.confieEm": "l'accueil des invités.",
     "jj.cle": "Votre clé : {nom}",
@@ -52,6 +54,8 @@ export default {
   },
   en: {
     "jj.equipe": "Check-in team",
+    "sa.erreur": "This code doesn't open. Check it with the hosts.",
+    "sa.porte": "Code access",
     "jj.confie": "You're in charge of",
     "jj.confieEm": "welcoming the guests.",
     "jj.cle": "Your key: {nom}",

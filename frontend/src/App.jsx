@@ -32,8 +32,6 @@ const AdminBientot = lazy(() => importeurs.AdminRefonte().then((m) => ({ default
 const Devenir = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Devenir })));
 const Annuaire = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Annuaire })));
 const FicheArtisan = lazy(() => importeurs.ArtisansPublic().then((m) => ({ default: m.Fiche })));
-const EspaceFete = lazy(importeurs.EspaceFete);
-const Scanner = lazy(importeurs.Scanner);
 const PaiementRetour = lazy(importeurs.PaiementRetour);
 const EventPublic = lazy(importeurs.EventPublic);
 const Compte = lazy(importeurs.Compte);
@@ -54,7 +52,6 @@ const Demo = lazy(importeurs.Demo);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
 const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
-const ClePorte = lazy(importeurs.ClePorte);
 const Studio = lazy(importeursALaDemande.Studio);
 // Aperçu des mises en page : en développement seulement ; absent du paquet de production.
 const Apercu = import.meta.env.DEV ? lazy(() => import("./etats/Apercu")) : null;
@@ -128,14 +125,6 @@ export default function App() {
         {/* Le trousseau : l'agent arrive ici en scannant le QR tendu. */}
         {/* Les codes déjà montrés mènent toujours à /cle/:id ; l'écran est celui de la refonte (phase 6). */}
         <Route path="/cle/:id" element={<Rejoindre />} />
-        <Route
-          path="/evenements/:id/scanner"
-          element={
-            <Protected>
-              <Scanner />
-            </Protected>
-          }
-        />
         {/* Le studio plein écran (ADR-005) : hors du Layout, la page entière
             est l'espace de travail. */}
         <Route
@@ -188,7 +177,6 @@ export default function App() {
         <Route path="/i/:jeton/:section" element={<EspaceInvite />} />
         {/* L'ancien espace de la fête (lot 6) mène au nouveau (/f/:id). Seule la
             section « carte » (impression des cartes) reste, faute d'écran neuf. */}
-        <Route path="/evenements/:id/carte" element={<Protected><EspaceFete /></Protected>} />
         <Route path="/evenements/:id" element={<VersNouvelEspace />} />
         <Route path="/evenements/:id/:section" element={<VersNouvelEspace />} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}

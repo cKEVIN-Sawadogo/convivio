@@ -436,71 +436,6 @@ export function publicInviteApercuUrl(eventId, code) {
   return `${BASE}/api/public/evenement/${eventId}/invite/${encodeURIComponent(code)}/apercu`;
 }
 
-// --- Galerie photo live ---
-export function galerieListe(eventId) {
-  return req("GET", `/api/galerie/${eventId}`);
-}
-// Battement quasi-live : compteurs légers sondés toutes les ~3 s.
-export function galeriePouls(eventId) {
-  return req("GET", `/api/galerie/${eventId}/pouls`);
-}
-export function galerieUpload(eventId, file) {
-  const fd = new FormData();
-  fd.append("photo", file);
-  return postForm(`/api/galerie/${eventId}`, fd);
-}
-export function galerieImageUrl(eventId, nom) {
-  return `${BASE}/api/galerie/${eventId}/${nom}`;
-}
-// N5 : suppression d'une photo par l'organisateur (jeton requis).
-export function galerieSupprimer(eventId, nom) {
-  return req("DELETE", `/api/galerie/${eventId}/${nom}`);
-}
-// Mur de Souvenirs P3 : likes + commentaires (invités anonymes par empreinte).
-export function galerieInteractions(eventId, empreinte) {
-  return req("GET", `/api/galerie/${eventId}/interactions?empreinte=${encodeURIComponent(empreinte || "")}`);
-}
-export function galerieLike(eventId, nom, empreinte) {
-  return req("POST", `/api/galerie/${eventId}/${nom}/like`, { empreinte });
-}
-export function galerieCommentaires(eventId, nom) {
-  return req("GET", `/api/galerie/${eventId}/${nom}/commentaires`);
-}
-export function galerieCommenter(eventId, nom, payload) {
-  return req("POST", `/api/galerie/${eventId}/${nom}/commentaire`, payload);
-}
-export function commentaireSupprimer(eventId, interactionId) {
-  return req("DELETE", `/api/galerie/${eventId}/commentaire/${interactionId}`);
-}
-// Signalement d'une photo déplacée, par un invité.
-//
-// La réponse est toujours `{ok: true}`, quoi qu'il arrive — jamais de
-// compteur, jamais de statut. L'appelant ne doit RIEN pouvoir en déduire :
-// une réponse qui varierait apprendrait à l'auteur d'un abus combien de
-// signalements il a placés, et à l'auteur d'une photo qu'elle vient d'être
-// masquée, en pleine réception.
-export function galerieSignaler(eventId, nom, empreinte, motif) {
-  return req("POST", `/api/galerie/${eventId}/${nom}/signaler`, { empreinte, motif });
-}
-// Côté organisateur : ce qui a été écarté, et le rétablissement.
-export function signalementsListe(eventId) {
-  return req("GET", `/api/evenements/${eventId}/signalements`);
-}
-export function signalementRetablir(eventId, mediaId) {
-  return req("POST", `/api/evenements/${eventId}/signalements/${mediaId}/retablir`);
-}
-// Empreinte visiteur anonyme, stable par événement (localStorage, sans cookie).
-export function empreinteVisiteur(eventId) {
-  const cle = `convivio_empreinte_${eventId}`;
-  let e = localStorage.getItem(cle);
-  if (!e) {
-    const b = new Uint8Array(16);
-    crypto.getRandomValues(b);
-    e = Array.from(b, (x) => x.toString(16).padStart(2, "0")).join("");
-    localStorage.setItem(cle, e);
-  }
-  return e;
-}
 
 // Mur de Souvenirs P2 : livre photo souvenir (organisateur).
 export function livreStatut(eventId) {
@@ -523,6 +458,17 @@ export function rsvpInfo(eventId, code) {
 // Le « non » ne ferme pas la page : il ouvre une porte.
 export function rsvpBenir(eventId, code, texte) {
   return reqPublic("POST", `/api/rsvp/${eventId}/${code}/benediction`, { texte });
+}
+
+// Côté organisateur : ce qui a été écarté (filtre automatique ou
+// signalements), et le rétablissement. Servait l'ancienne galerie ; rendu au
+// mur de Souvenirs au retrait 2 (sans lui, un faux positif était définitif).
+export function signalementsListe(eventId) {
+  return req("GET", `/api/evenements/${eventId}/signalements`);
+}
+
+export function signalementRetablir(eventId, mediaId) {
+  return req("POST", `/api/evenements/${eventId}/signalements/${mediaId}/retablir`);
 }
 
 export function listerBenedictions(eventId) {
@@ -673,7 +619,7 @@ export function souscrireAbonnement(periode) {
 
 // --- L'invitation de démonstration (ADR-006 lot 4·c ; backend/demo.py) ---
 // Trois LECTURES. La démo n'a aucune route d'écriture : les réponses du
-// visiteur restent dans son navigateur (vitrine/sourceDemo.js).
+// visiteur restent dans son navigateur (invite/sourceDemo.js).
 export function demoPaquet(langue) {
   return reqPublic("GET", `/api/demo?langue=${encodeURIComponent(langue || "")}`);
 }

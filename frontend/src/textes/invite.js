@@ -5,6 +5,10 @@
 // sur l'anglais (décision 14).
 export default {
   fr: {
+    "ef.texte": "Cette fête se vit sur invitation. Entrez le code reçu avec votre invitation pour retrouver votre carte, votre réponse et le programme.",
+    "ef.code": "Votre code d'invitation",
+    "ef.codeAide": "Il figure sur votre carte, ou à la fin du lien reçu.",
+    "ef.entrer": "Ouvrir mon invitation",
     "iv.langue": "Changer de langue",
     "iv.et": "et",
     "dm.bandeau": "Invitation de démonstration : exactement ce que recevront vos invités.",
@@ -143,6 +147,10 @@ export default {
     "cg.erreurNom": "Indiquez votre nom.",
   },
   en: {
+    "ef.texte": "This celebration is by invitation. Enter the code you received with your invitation to find your card, your reply and the programme.",
+    "ef.code": "Your invitation code",
+    "ef.codeAide": "It's on your card, or at the end of the link you received.",
+    "ef.entrer": "Open my invitation",
     "iv.langue": "Change language",
     "iv.et": "and",
     "dm.bandeau": "Sample invitation: exactly what your guests will receive.",

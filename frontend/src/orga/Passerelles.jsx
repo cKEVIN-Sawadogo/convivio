@@ -21,7 +21,11 @@ export function VersNouvelleInvite() {
 // de la refonte (phase 5, 2026-11-12). Les liens déjà envoyés ou gardés en
 // favori ne tombent pas dans le vide.
 const SECTIONS_NOUVELLES = { invites: "invites", plan: "plan-de-table", messages: "messages", souvenirs: "souvenirs",
-  "jour-j": "accueil", reglages: "reglages", cagnotte: "reglages" };
+  "jour-j": "accueil", reglages: "reglages", cagnotte: "reglages",
+  // Retrait 2 (2026-11-12) : les deux derniers écrans de l'ancien espace.
+  // Les cartes à imprimer vivent dans « Télécharger », le scan de
+  // l'organisateur dans /f/:id/scan.
+  carte: "telecharger", scanner: "scan" };
 export function VersNouvelEspace() {
   const { id, section } = useParams();
   const neuve = section ? SECTIONS_NOUVELLES[section] : "";

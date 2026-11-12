@@ -910,6 +910,25 @@ def test_le_mode_mon_visuel_n_existe_plus(client):
     assert client.get(f"/api/public/evenement/{ev['id']}/invite/INCONNU/apercu").status_code == 404
 
 
+def test_cartes_zip_donne_les_cartes_preparees_et_dit_celles_qui_manquent(client):
+    """Retrait 2 : l'impression des cartes passe par Télécharger. Une carte
+    non préparée n'est jamais inventée : elle manque, et l'en-tête le dit."""
+    import io
+    import zipfile
+    j = _inscrire(client, "cartes-zip@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j), json={"nom": "Lawani", "prenom": "Awa", "code": "CZ1"})
+    client.post(f"/api/evenements/{ev['id']}/generer", headers=_auth(j))
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j), json={"nom": "Diallo", "prenom": "Fatou", "code": "CZ2"})
+    r = client.get(f"/api/evenements/{ev['id']}/cartes.zip", headers=_auth(j))
+    assert r.status_code == 200 and r.headers["X-Cartes-Manquantes"] == "1"
+    noms = zipfile.ZipFile(io.BytesIO(r.get_data())).namelist()
+    assert "Lawani-Awa_CZ1_recto.png" in noms and not any("CZ2" in n for n in noms)
+    autre = _inscrire(client, "cartes-zip-autre@test.com")
+    assert client.get(f"/api/evenements/{ev['id']}/cartes.zip", headers=_auth(autre)).status_code in (403, 404)
+    assert client.get(f"/api/evenements/{ev['id']}/cartes.zip").status_code == 401
+
+
 def test_export_compte(client):
     j = _inscrire(client, "exp@test.com")
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
@@ -1590,6 +1609,21 @@ def test_don_rarete_volontaire(client):
                       headers=_auth(j)).get_json()["restants"] == 0
 
 
+def test_don_se_rattache_aussi_quand_le_compte_nait_d_un_lien(client):
+    """Défaut trouvé le 2026-11-12 (retrait 2) : la création de compte par
+    lien de connexion (la page de la refonte) oubliait le cadeau."""
+    from db import get_session
+    from models import Compte
+    ja = _inscrire(client, "don-lien-maries@test.com")
+    ev = client.post("/api/evenements", headers=_auth(ja), json={"nom_marie": "Ibrahim", "nom_mariee": "Awa"}).get_json()
+    jeton = client.post(f"/api/evenements/{ev['id']}/dons", headers=_auth(ja), json={"pour": "Kadi"}).get_json()["lien"].rsplit("/", 1)[-1]
+    r = client.post("/api/auth/lien", json={"email": "kadi-lien@test.com", "creer": True, "prenom": "Kadi", "don": jeton})
+    assert r.status_code == 200
+    assert get_session().query(Compte).filter_by(email="kadi-lien@test.com").one().don_recu_id
+    vue = client.get(f"/api/evenements/{ev['id']}/dons", headers=_auth(ja)).get_json()["dons"][0]
+    assert vue["accepte"] is True
+
+
 def test_don_boucle_complete_et_attribution(client):
     """Du mariage qui offre jusqu'à la fête que le cadeau a semée."""
     import dons
@@ -2098,8 +2132,9 @@ def test_livraison_diffuse_a_ceux_qui_sont_venus(client, monkeypatch):
 
     d = livraison_pro.diffusion(get_session(), ev["id"])
     assert [x["nom"] for x in d] == ["NLV2", "NLV3"]
-    # Chacun par SON lien signé — celui qui a servi au RSVP puis à la porte.
-    assert all(f"/rsvp/{ev['id']}/" in x["lien"] for x in d)
+    # Chacun par SON lien — celui de l'invitation — ouvert sur les Souvenirs
+    # (retrait 2 : plus l'ancienne adresse /rsvp/…, qui ne fait que rediriger).
+    assert [x["lien"].rsplit("/i/", 1)[1] for x in d] == [f"{ev['id']}-LV2/souvenirs", f"{ev['id']}-LV3/souvenirs"]
 
     # Le chiffre qui donne son sens au geste, côté organisateur ET côté pro.
     etat = client.get(f"/api/evenements/{ev['id']}/livraisons",

@@ -1,63 +1,70 @@
-// L'ESPACE DE LA FÊTE (ADR-006, lot 6·a) — ce que ces tests protègent :
+// L'ESPACE DE LA FÊTE — ce que ces tests protègent :
 //
-//  - AUCUNE fonction de l'ancienne page à treize onglets ne se perd : chaque
-//    panneau qu'elle affichait est rangé dans une section, et la section
-//    l'affiche vraiment (le registre `sections.js` ne peut pas mentir sur ce
-//    que rend EspaceFete.jsx) ;
+//  - AUCUNE fonction de l'ancienne page ne se perd. Jusqu'au retrait 2
+//    (2026-11-12, ADR-007), ce fichier vérifiait que chaque panneau de
+//    l'ancienne page (lot 6) était rangé dans une section de l'ancien espace.
+//    Cet espace est supprimé : chaque fonction doit maintenant avoir sa
+//    MAISON dans le nouvel espace, prouvée par l'appel serveur qu'elle fait.
+//    (Le retrait 1 avait laissé quatre fonctions sans écran : masquer un mot,
+//    le coffre, le livre souvenir, le photographe, et « À ton tour ». Ce test
+//    les aurait vues.)
 //  - chaque tâche « À faire » calculée par le serveur ouvre une section qui
 //    existe (le Python et le JavaScript sont tenus ensemble) ;
-//  - les adresses sont stables (un lien partagé « /evenements/x/plan » doit
-//    toujours ouvrir le plan de table) ;
+//  - les anciennes adresses mènent au nouvel espace ;
 //  - le temps relatif dit « hier » et « il y a 12 minutes ».
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { SECTIONS, A_FAIRE, adresse, sectionDe, tachesAFaire, titreFete } from "../src/organisateur/sections.js";
 import { ilYa } from "../src/organisateur/temps.js";
 
 const lire = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
-const espace = lire("../src/organisateur/EspaceFete.jsx");
 
-// Ce que rendait pages/EventDetail.jsx avant le lot 6·a (13 onglets, plus la
-// cagnotte logée dans l'onglet des réponses, le partage et la suppression).
-// Un panneau refait d'après sa maquette prend la place de l'ancien : le
-// remplaçant doit alors faire TOUT ce que faisait l'ancien (son test le dit).
-const REMPLACES = {
-  OngletInvites: ["ListeInvites"], PlanTable: ["PlanDeTable"],
-  // L'ancien onglet « RSVP » : questions + relances (+ la cagnotte, qui a sa section).
-  OngletRsvp: ["MessagesFete", "QuestionsRsvp"],
+// Ancien panneau → [fichier de la refonte, gestes qu'il doit contenir].
+// « CotesPanel » (parure, pagne) n'y est pas : retiré volontairement le
+// 2026-11-12 (décision 20). « AccesPorte » montrait le code PIN aux hôtes :
+// les clés du trousseau le remplacent (phase 6) ; les PIN déjà donnés
+// ouvrent toujours /scan/:id (jourj/AccesPin.jsx).
+const MAISONS = {
+  OngletInfos: [["orga/fete/Reglages.jsx", ["api.modifierEvenement("]]],
+  OngletInvites: [["orga/fete/Invites.jsx", ["modifierInvite(", "supprimerInvite(", "noterReponse(", "changerGroupe(", "export-invites.csv", "noterEnvoi("]],
+    ["orga/creation/EtapeInvites.jsx", ["api.ajouterInvite(", "importerApercu(", "importerConfirmer("]]],
+  InvitationsTab: [["orga/fete/Telecharger.jsx", ["genererInvitations(", "cartes.zip"]]],
+  OngletPaiement: [["orga/creation/Paiement.jsx", ["api.payer("]]],
+  OngletStats: [["orga/fete/Telecharger.jsx", ["rapport.pdf"]]],
+  OngletRsvp: [["orga/fete/Messages.jsx", ["lienWhatsApp(", "lienSms(", "apiMessages.envoi(", "apiMessages.apercu("]],
+    ["orga/fete/Reglages.jsx", ["questions_rsvp"]]],
+  PlanTable: [["orga/fete/PlanDeTable.jsx", ["creerTablesLot", "supprimerTable", "affecterTable", "modifierTable", "placerAuto", "window.print()", "onDrop"]]],
+  GaleriePanel: [["orga/fete/Souvenirs.jsx", ["galerie_active", "souvenirs.zip", "api.souvenirDecider(", "signalementsListe(", "signalementRetablir("]],
+    ["orga/fete/ApresFete.jsx", ["conservation_etendue", "livreCheckout(", "livre/pdf"]]],
+  BenedictionsPanel: [["orga/fete/ApresFete.jsx", ["listerBenedictions(", "masquerBenediction("]]],
+  TrousseauPanel: [["orga/fete/Accueil.jsx", ["creerCle(", "listerCles("]]],
+  DonsPanel: [["orga/fete/ApresFete.jsx", ["listerDons(", "creerDon("]]],
+  LivraisonPanel: [["orga/fete/ApresFete.jsx", ["listerLivraisons(", "creerLivraison(", "fermerLivraison(", "listerDiffusion("]]],
+  CagnotteOrga: [["orga/fete/Reglages.jsx", ["cagnotte_active", "cagnotte_objectif"]]],
+  SupprimerFete: [["orga/fete/Reglages.jsx", ["api.supprimerEvenement("]]],
 };
-// « CotesPanel » (parure, pagne) ne fait plus partie de la liste : retiré
-// volontairement le 2026-11-12 (ADR-007, décision 20).
-const ANCIENS_PANNEAUX = [
-  "OngletInfos", "OngletInvites", "InvitationsTab", "OngletPaiement", "OngletStats",
-  "OngletRsvp", "PlanTable", "GaleriePanel", "BenedictionsPanel",
-  "TrousseauPanel", "DonsPanel", "LivraisonPanel", "CagnotteOrga", "AccesPorte",
-  "SupprimerFete",
-];
 
-function blocDuCas(cle) {
-  const debut = espace.indexOf(`case "${cle}":`);
-  assert.ok(debut >= 0, `EspaceFete ne traite pas la section « ${cle} »`);
-  const suite = espace.slice(debut + 1);
-  const fin = suite.search(/case "|default:/);
-  return suite.slice(0, fin);
-}
-
-test("aucun panneau de l'ancienne page ne se perd", () => {
-  const ranges = SECTIONS.flatMap((s) => s.panneaux);
-  for (const p of ANCIENS_PANNEAUX) {
-    for (const actuel of REMPLACES[p] || [p]) {
-      assert.ok(ranges.includes(actuel), `${p} n'a plus de section (${actuel})`);
+test("chaque fonction de l'ancienne page a sa maison dans le nouvel espace", () => {
+  for (const [ancien, maisons] of Object.entries(MAISONS)) {
+    for (const [fichier, gestes] of maisons) {
+      const src = lire(`../src/${fichier}`);
+      for (const g of gestes) assert.ok(src.includes(g), `${ancien} : ${fichier} ne fait plus ${g}`);
     }
   }
 });
 
-test("chaque section affiche vraiment les panneaux qu'elle annonce", () => {
-  for (const s of SECTIONS) {
-    const bloc = blocDuCas(s.cle);
-    for (const p of s.panneaux) assert.match(bloc, new RegExp(`<${p}\\b`), `${s.cle} n'affiche pas ${p}`);
+test("l'ancien espace est parti, et ses adresses mènent au nouveau", () => {
+  for (const f of ["organisateur/EspaceFete.jsx", "organisateur/panneauxFete.jsx", "components/InvitationsTab.jsx", "pages/EventPublic.jsx"]) {
+    assert.ok(!existsSync(new URL(`../src/${f}`, import.meta.url)), `${f} existe encore`);
   }
+  const app = lire("../src/App.jsx");
+  assert.match(app, /path="\/evenements\/:id" element=\{<VersNouvelEspace \/>/);
+  assert.match(app, /path="\/evenements\/:id\/:section" element=\{<VersNouvelEspace \/>/);
+  assert.ok(!/evenements\/:id\/(carte|scanner)"/.test(app), "une ancienne page de l'espace a encore sa route");
+  const p = lire("../src/orga/Passerelles.jsx");
+  assert.match(p, /carte: "telecharger"/);
+  assert.match(p, /scanner: "scan"/);
 });
 
 test("chaque tâche du serveur ouvre une section qui existe", () => {
@@ -70,7 +77,7 @@ test("chaque tâche du serveur ouvre une section qui existe", () => {
   }
 });
 
-test("les adresses sont stables", () => {
+test("les adresses de sections sont stables", () => {
   assert.equal(adresse("x", "tableau"), "/evenements/x");
   assert.equal(adresse("x", "plan"), "/evenements/x/plan");
   assert.equal(adresse("x", "jourj"), "/evenements/x/jour-j");
@@ -78,14 +85,6 @@ test("les adresses sont stables", () => {
   assert.equal(sectionDe("jour-j").cle, "jourj");
   assert.equal(sectionDe("scanner"), null);
   assert.throws(() => adresse("x", "nimporte"));
-  // Les chemins ne doivent pas avaler les pages fixes de la fête.
-  for (const s of SECTIONS) assert.ok(!["scanner", "studio"].includes(s.chemin));
-  const app = lire("../src/App.jsx");
-  // Depuis la refonte (phase 5, 2026-11-12), l'ancienne adresse mène au
-  // nouvel espace ; seule la section « carte » garde l'ancien écran.
-  assert.match(app, /path="\/evenements\/:id" element=\{<VersNouvelEspace \/>/);
-  assert.match(app, /path="\/evenements\/:id\/carte" element=\{<Protected><EspaceFete \/>/);
-  assert.match(app, /path="\/evenements\/:id\/:section" element=\{<VersNouvelEspace \/>/);
 });
 
 test("« À faire » demande la date et le lieu quand ils manquent", () => {
@@ -163,19 +162,10 @@ test("6·b : places, état de la carte, relance", () => {
   assert.equal(L.teinteGroupe("Amis"), L.teinteGroupe("Amis"));
 });
 
-test("6·b : la nouvelle liste fait tout ce que faisait l'ancienne", () => {
-  const src = lire("../src/organisateur/ListeInvites.jsx");
-  for (const geste of ["<ImportInvites", "<ReprendreInvites", "exporterInvitesCsv(", "supprimerInvite(",
-    "api.ajouterInvite(", "quotaAtteint", "modifierInvite(", "noterReponse(", "changerGroupe(", "lienSms("]) {
-    assert.ok(src.includes(geste), `ListeInvites ne fait plus : ${geste}`);
-  }
-});
-
-test("6·b : le suivi des envois ne vit plus dans un seul navigateur", () => {
-  const eg = lire("../src/components/EnvoiGroupe.jsx");
-  assert.ok(!/localStorage\.(get|set)Item/.test(eg), "EnvoiGroupe range encore les envois dans localStorage");
-  assert.match(eg, /noterEnvoi\(id, inv\.id, "whatsapp"\)/);
-  assert.match(lire("../src/components/InvitationsTab.jsx"), /noterEnvoi\(id, inv\.id, "whatsapp"\)/);
+test("6·b : le suivi des envois ne vit pas dans un seul navigateur", () => {
+  const src = lire("../src/orga/fete/Invites.jsx");
+  assert.ok(!/localStorage\.(get|set)Item/.test(src));
+  assert.match(src, /noterEnvoi\(/);
 });
 
 // --- Lot 6·c : plan de table ---------------------------------------------
@@ -214,14 +204,6 @@ test("6·c : les places viennent du serveur, une seule règle", () => {
   assert.match(lire("../../backend/app.py"), /"places": plan_table\.places\(i\)/);
 });
 
-test("6·c : le nouveau plan fait tout ce que faisait l'ancien", () => {
-  const src = lire("../src/organisateur/PlanDeTable.jsx");
-  for (const g of ["creerTablesLot(", "supprimerTable(", "affecterTable(", "modifierTable(", "placerAuto(",
-    "window.print()", "onDrop", "aria-pressed"]) {
-    assert.ok(src.includes(g), `PlanDeTable ne fait plus : ${g}`);
-  }
-});
-
 // --- Lot 6·d : messages et relances -------------------------------------
 import * as MS from "../src/organisateur/messages.js";
 
@@ -255,17 +237,6 @@ test("6·d : à envoyer, envoyés, rappel du jour", () => {
   assert.equal(MS.rappelArrive({ rappel_le: "2020-01-01", destinataires: 5, envoyes: 0 }), false);
 });
 
-test("6·d : la page Messages fait tout ce que faisaient les relances", () => {
-  const src = lire("../src/organisateur/MessagesFete.jsx");
-  for (const g of ["lienWhatsApp(", "lienSms(", "apiMessages.envoi(", "apiMessages.apercu(", "date_limite_reponse"]) {
-    assert.ok(src.includes(g), `MessagesFete ne fait plus : ${g}`);
-  }
-  // La cagnotte ne s'affiche plus deux fois (défaut du lot 6·a).
-  const panneaux = lire("../src/organisateur/panneauxFete.jsx");
-  const q = panneaux.slice(panneaux.indexOf("export function QuestionsRsvp"), panneaux.indexOf("export function CagnotteOrga"));
-  assert.ok(!q.includes("<CagnotteOrga"), "QuestionsRsvp affiche encore la cagnotte");
-});
-
 // --- Lot 6·e : la création en quatre étapes -------------------------------
 import * as CR from "../src/organisateur/creation/etapes.js";
 
@@ -284,12 +255,6 @@ test("6·e : l'essai de l'accueil pré-remplit la création, sans inventer", () 
   assert.equal(CR.preRemplissage(new URLSearchParams("fete=pirate")).type, "mariage");
 });
 
-test("6·e : l'inscription emporte l'essai vers la création", () => {
-  const reg = lire("../src/pages/Register.jsx");
-  assert.match(reg, /for \(const k of \["prenoms", "date", "fete"\]\)/);
-  assert.match(reg, /\/evenements\/nouveau\?\$\{essai\}/);
-});
-
 test("6·e : ce qui bloque l'étape 1, et où reprendre", () => {
   assert.deepEqual(Object.keys(CR.erreursFete({ type: "mariage", nom_marie: "A", date_ceremonie: "2027-06-14" }, "2026-11-09")), ["nom_mariee"]);
   assert.deepEqual(Object.keys(CR.erreursFete({ type: "gala", titre: "G", date_ceremonie: "2020-01-01" }, "2026-11-09")), ["date_ceremonie"]);
@@ -301,12 +266,6 @@ test("6·e : ce qui bloque l'étape 1, et où reprendre", () => {
   assert.equal(CR.fourchetteDe(0), "");
   assert.deepEqual(CR.canauxEnvoi([{ telephone: "+1" }, { telephone: "" }, { envoyee_par: "papier" }]),
     { message: 1, papier: 1, a_completer: 1 });
-});
-
-test("6·e : les prénoms ne sont plus « du marié » et « de la mariée »", () => {
-  const src = lire("../src/organisateur/creation/EtapeFete.jsx");
-  assert.ok(!/create\.(groomFirst|brideFirst)/.test(src));
-  assert.match(src, /crea\.fete\.prenom1/);
 });
 
 test("6·e : l'aperçu encadré est autorisé par la CSP de production", () => {

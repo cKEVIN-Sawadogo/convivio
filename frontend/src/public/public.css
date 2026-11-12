@@ -58,3 +58,17 @@
 .pub-offre .cv-bouton { margin-top: auto; }
 .cv-page .pub-bouton-gala { background: var(--gala); color: var(--gala-nuit); border-color: var(--gala); }
 .cv-page .pub-bouton-gala:hover { background: var(--blanc); color: var(--gala-nuit); }
+
+/* La porte d'une fête, /e/:id (EntreeFete.jsx, retrait 2). */
+.ef { max-width: 560px; margin: 0 auto; padding: 56px 16px 72px; display: grid; gap: 14px; }
+.ef h1 { overflow-wrap: anywhere; }
+.ef-code { display: grid; gap: 14px; margin-top: 8px; }
+
+/* Les pages de passage (Passages.jsx, retrait 2) : paiement, livraison,
+   « À ton tour ». Une colonne, la marque discrète. */
+.ps-entete { padding: 20px 16px; display: flex; justify-content: center; }
+.ps { max-width: 520px; margin: 0 auto; padding: 32px 16px 72px; display: grid; gap: 16px; text-align: center; justify-items: center; }
+.ps h1 { overflow-wrap: anywhere; }
+.ps-actions { display: grid; gap: 8px; justify-items: center; }
+.ps .cv-progression { width: 100%; }
+.ef-date::first-letter { text-transform: uppercase; }

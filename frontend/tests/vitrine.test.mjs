@@ -59,55 +59,9 @@ test("liste de contrôle de la bascule (informatif)", () => {
   assert.ok(Array.isArray(restantes));
 });
 
-// --- L'invitation de démonstration (lot 4·c) --------------------------------
-import { creerSourceDemo } from "../src/vitrine/sourceDemo.js";
-
-const PAQUET = {
-  langue: "fr",
-  evenement: { id: "demo", titre: "Awa & Kofi", cagnotte_active: true },
-  invite: { prenom: "Camille", code: "DEMO", rsvp_reponse: "", table: null },
-  questions: [{ id: "menu", type: "choix", options: ["Poisson"] }],
-  table: "Table Jasmin",
-  cagnotte: { titre: "Voyage", contributions: [] },
-};
-const sourceDemo = () => creerSourceDemo(PAQUET, {
-  decompte: async () => ({ paye: 1 }), carteUrl: "/api/demo/carte.png?langue=fr",
-});
-
-test("la source de démo offre chaque méthode que la page invité appelle", () => {
-  const page = readFileSync(racine("frontend/src/pages/EventPublic.jsx"), "utf8");
-  const appelees = new Set([...page.matchAll(/source\.(\w+)\(/g)].map((m) => m[1]));
-  assert.ok(appelees.size >= 8, "la page n'appelle plus sa source ?");
-  const s = sourceDemo();
-  for (const m of appelees) assert.equal(typeof s[m], "function", `démo : ${m} manquante`);
-});
-
-test("la démo n'importe aucune route d'écriture de l'API", () => {
-  for (const f of ["frontend/src/vitrine/sourceDemo.js", "frontend/src/vitrine/Demo.jsx"]) {
-    const src = readFileSync(racine(f), "utf8");
-    for (const m of src.matchAll(/import\s*\{([^}]*)\}\s*from\s*"[^"]*api\/client"/g)) {
-      for (const nom of m[1].split(",").map((x) => x.trim()).filter(Boolean)) {
-        assert.match(nom, /^demo[A-Z]/, `${f} importe ${nom} de l'API`);
-      }
-    }
-  }
-});
-
-test("démo : la table n'est révélée qu'à qui vient, et la réponse est retenue", async () => {
-  const s = sourceDemo();
-  assert.equal((await s.rsvpRepondre("demo", "DEMO", { reponse: "absent" })).table, null);
-  assert.equal((await s.rsvpRepondre("demo", "DEMO", { reponse: "present", nb: 1 })).table, "Table Jasmin");
-  const info = await s.rsvpInfo("demo", "DEMO");
-  assert.equal(info.invite.rsvp_reponse, "present");
-  assert.equal(info.invite.prenom, "Camille");
-  assert.deepEqual(info.evenement.questions_rsvp, PAQUET.questions);
-});
-
-test("démo : la cagnotte ne mène à aucun paiement", async () => {
-  const r = await sourceDemo().cagnotteContribuer("demo", { montant: 50 });
-  assert.equal(r.url_paiement, undefined);
-  assert.equal(r.demo, true);
-});
+// L'ancienne invitation de démonstration (vitrine/sourceDemo.js, pages/EventPublic.jsx)
+// est retirée (retrait 2, 2026-11-12) : la démo de la refonte (invite/Demo.jsx) a ses
+// propres garde-fous dans tests/invite.test.mjs (aucune écriture, table scellée…).
 
 test("aucun module ne diffère d'un voisin que par la casse ou l'extension", async () => {
   // Défaut du 2026-11-09 : vitrine/Demo.jsx et vitrine/demo.js cohabitaient.

@@ -316,7 +316,7 @@ def test_supprimer_son_compte_efface_son_journal(client):
 
 
 def test_la_politique_annonce_la_duree_du_journal():
-    page = open(os.path.join(RACINE, "frontend", "src", "pages", "Confidentialite.jsx"),
+    page = open(os.path.join(RACINE, "frontend", "src", "public", "legal", "PolitiqueEnVigueur.jsx"),  # portée mot pour mot de l'ancienne pages/Confidentialite.jsx (retirée au retrait 2)
                 encoding="utf-8").read()
     assert config.JOURNAL_JOURS == 90
     assert "journal des connexions" in page and "90 jours" in page

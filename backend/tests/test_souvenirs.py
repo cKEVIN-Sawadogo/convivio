@@ -148,6 +148,24 @@ def test_une_photo_floue_est_rejetee(c, monkeypatch):
     assert c.get(f"/api/fil/{ja}/souvenirs").get_json()["photos"] == []  # même pas pour son auteur
 
 
+def test_les_hotes_voient_les_photos_ecartees_et_retablissent_un_faux_positif(c, monkeypatch):
+    """Retrait 2 : l'arbitrage de l'ancienne galerie, rendu au mur de
+    Souvenirs. Sans lui, un faux positif du filtre serait définitif."""
+    import config
+    monkeypatch.setattr(config, "NETTETE_MIN", 10 ** 9)
+    h, ev, ja, jb = _fete(c)
+    c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
+    _deposer(c, ja, _bruit(56))
+    ecartees = c.get(f"/api/evenements/{ev['id']}/signalements", headers=h).get_json()["photos"]
+    assert len(ecartees) == 1 and ecartees[0]["origine"] == "filtre"
+    mid = ecartees[0]["id"]
+    assert c.get(f"/api/evenements/{ev['id']}/souvenirs/photo/{mid}", headers=h).status_code == 200  # les hôtes la voient
+    assert c.get(f"/api/fil/{jb}/souvenirs/photo/{mid}").status_code == 404  # pas les invités
+    assert c.post(f"/api/evenements/{ev['id']}/signalements/{mid}/retablir", headers=h).status_code == 200
+    assert [p["id"] for p in c.get(f"/api/fil/{jb}/souvenirs").get_json()["photos"]] == [mid]
+    assert c.get(f"/api/evenements/{ev['id']}/signalements", headers=h).get_json()["photos"] == []
+
+
 def test_une_photo_refusee_par_la_moderation_n_est_jamais_servie(c, monkeypatch):
     import config
     import moderation_provider

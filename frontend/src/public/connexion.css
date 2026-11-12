@@ -25,3 +25,6 @@
   .cx-formulaire { padding: 28px 16px 48px; }
   .cx-titre { font-size: 38px; }
 }
+
+/* Mot de passe oublié et nouveau (MotDePasse.jsx, retrait 2). */
+.cx-champs { display: grid; gap: 16px; margin-top: 8px; }

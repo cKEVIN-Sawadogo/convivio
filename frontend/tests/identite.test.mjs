@@ -56,12 +56,15 @@ test("le favicon de l'application est le monogramme", () => {
   assert.ok(!html.includes("playfair"), "index.html charge encore l'ancienne police");
 });
 
-test("l'accueil reprend les couleurs de la marque et des univers", () => {
-  const css = lire("frontend/src/vitrine/accueil.css");
-  for (const cle of ["fond", "fond_2", "texte", "texte_doux", "champagne", "champagne_clair"]) {
-    assert.ok(css.includes(JETONS.nuit[cle]), `accueil.css : nuit.${cle} absent`);
+test("les jetons de la refonte reprennent les couleurs de la marque et des univers", () => {
+  // Jusqu'au retrait 2 (2026-11-12) : l'ancien vitrine/accueil.css. La refonte
+  // n'écrit ses couleurs qu'une fois, dans ui/jetons.css. Le texte doux de
+  // nuit y est celui des maquettes (creme-douce), pas l'ancien gris rosé.
+  const css = lire("frontend/src/ui/jetons.css");
+  for (const cle of ["fond", "fond_2", "texte", "champagne", "champagne_clair"]) {
+    assert.ok(css.includes(JETONS.nuit[cle]), `jetons.css : nuit.${cle} absent`);
   }
   for (const [u, v] of Object.entries(JETONS.univers)) {
-    assert.ok(css.includes(v), `accueil.css : univers ${u} absent`);
+    assert.ok(css.includes(v), `jetons.css : univers ${u} absent`);
   }
 });

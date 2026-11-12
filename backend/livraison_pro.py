@@ -200,10 +200,10 @@ def diffusion(session, evenement_id):
     return [{
         "nom": f"{i.prenom} {i.nom}".strip(),
         "telephone": i.telephone or "",
-        # Le pass vivant bascule tout seul en phase « après » : le même lien
-        # qui a servi à répondre, puis à entrer, ouvre maintenant les photos.
-        # Aucune URL nouvelle à apprendre, aucune page à construire.
-        "lien": f"{config.PUBLIC_BASE_URL}/rsvp/{evenement_id}/{i.code}",
+        # Le même lien que l'invitation, ouvert directement sur les
+        # Souvenirs. (Jusqu'au 2026-11-12 : l'ancienne adresse /rsvp/…, qui
+        # ne fait plus que rediriger vers l'espace de l'invité ; retrait 2.)
+        "lien": f"{config.PUBLIC_BASE_URL}/i/{evenement_id}-{i.code}/souvenirs",
     } for i in invs if i.id in venus]
 
 

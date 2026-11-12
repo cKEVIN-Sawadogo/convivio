@@ -16,8 +16,8 @@ export const importeurs = {
   // Refonte (ADR-007).
   Connexion: () => import("../public/Connexion"),
   ConnexionLien: () => import("../public/ConnexionLien"),
-  ForgotPassword: () => import("../pages/ForgotPassword"),
-  ResetPassword: () => import("../pages/ResetPassword"),
+  ForgotPassword: () => import("../public/MotDePasse").then((m) => ({ default: m.MotDePasseOublie })),
+  ResetPassword: () => import("../public/MotDePasse").then((m) => ({ default: m.Reinitialiser })),
   // La création en quatre étapes (lot 6·e) remplace pages/EventCreate.jsx.
   // La création de la refonte (ADR-007 phase 3).
   Creation: () => import("../orga/creation/Creation"),
@@ -38,10 +38,8 @@ export const importeurs = {
   AdminSupport: () => import("../admin/Support"),
   AdminJournal: () => import("../admin/Journal"),
   // L'espace de la fête (ADR-006, lot 6·a) remplace pages/EventDetail.jsx.
-  EspaceFete: () => import("../organisateur/EspaceFete"),
-  Scanner: () => import("../pages/Scanner"),
-  PaiementRetour: () => import("../pages/PaiementRetour"),
-  EventPublic: () => import("../pages/EventPublic"),
+  PaiementRetour: () => import("../public/Passages").then((m) => ({ default: m.PaiementRetour })),
+  EventPublic: () => import("../public/EntreeFete"),
   // Le compte de la refonte (ADR-007 phase 5).
   Compte: () => import("../orga/Compte"),
   // L'accueil de la refonte (ADR-007, phase 2). L'ancien vitrine/Accueil.jsx
@@ -62,10 +60,9 @@ export const importeurs = {
   // L'invitation de démonstration (lot 4·c) : la vraie page invité, en mémoire.
   // La démonstration de la refonte : les vraies pages de l'invité (phase 4).
   Demo: () => import("../invite/Demo"),
-  ScannerAcces: () => import("../pages/ScannerAcces"),
-  Livraison: () => import("../pages/Livraison"),
-  ATonTour: () => import("../pages/ATonTour"),
-  ClePorte: () => import("../pages/ClePorte"),
+  ScannerAcces: () => import("../jourj/AccesPin"),
+  Livraison: () => import("../public/Passages").then((m) => ({ default: m.Livraison })),
+  ATonTour: () => import("../public/Passages").then((m) => ({ default: m.ATonTour })),
 };
 
 // 1 bis) Les pages qu'on NE précharge PAS à l'inactivité.
@@ -102,10 +99,8 @@ const ROUTES = [
   [/^\/e\//, "EventPublic"],
   [/^\/demo/, "Demo"],
   [/^\/scan\//, "ScannerAcces"],
-  [/^\/evenements\/[^/]+\/scanner/, "Scanner"],
   [/^\/evenements\/[^/]+\/studio/, "Studio"],
   [/^\/creer\//, "Creation"],
-  [/^\/evenements\//, "EspaceFete"],
   [/^\/compte/, "Compte"],
   [/^\/console/, "Console"],
   [/^\/$/, "Accueil"],

@@ -63,3 +63,7 @@
   color: var(--texte); font: inherit; font-size: 24px; cursor: pointer;
 }
 .jj-nombres .jj-nombre--max { background: var(--succes-bouton); color: var(--blanc); border-color: transparent; }
+
+/* L'accès par code PIN (AccesPin.jsx, retrait 2). */
+.jj-pin { display: grid; gap: 14px; margin: 18px 0; }
+.jj-pin input { letter-spacing: 0.3em; text-align: center; font-size: 22px; }

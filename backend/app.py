@@ -332,6 +332,12 @@ def create_app():
             s.add(compte)
             s.commit()
             journal.noter(s, "inscription", compte, details={"par": "lien"})
+            # « À ton tour » : comme à l'inscription par mot de passe, le
+            # cadeau se rattache sans se consommer (dons.reclamer). Oublié
+            # quand la connexion par lien est arrivée ; corrigé le 2026-11-12.
+            if data.get("don"):
+                import dons
+                dons.reclamer(s, data["don"], compte)
         if compte and (compte.statut or "actif") == "actif":
             if not liens_connexion.envoyer(s, compte, langue=langue, suite=data.get("suite") or "",
                                            ip=request.remote_addr or ""):
@@ -3265,6 +3271,45 @@ def create_app():
             return jsonify({"erreur": "Image non generee"}), 404
         return send_file(_io.BytesIO(data), mimetype="image/png")
 
+    @app.get("/api/evenements/<evenement_id>/cartes.zip")
+    @sec.tenant_required
+    def cartes_zip(evenement_id):
+        """Les cartes déjà préparées (recto, verso), une paire par invité, en
+        un fichier — pour l'imprimeur ou l'impression maison (retrait 2 :
+        c'était l'ancien onglet « Cartes », sans équivalent dans le nouvel
+        espace). Une carte non préparée n'est pas inventée : elle manque, et
+        `X-Cartes-Manquantes` le dit.
+
+        Écrit dans un fichier temporaire au-delà de 32 Mo : 300 invités font
+        vite plusieurs centaines de mégaoctets, à ne pas garder en mémoire."""
+        import re
+        import tempfile
+        import zipfile
+        s = db()
+        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)
+                         .order_by(Invite.nom, Invite.prenom)).all()
+        store = storage.get_storage()
+        tmp = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)
+        manquantes = 0
+        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
+            for inv in invs:
+                base = re.sub(r"[^A-Za-z0-9-]+", "-", f"{inv.nom}-{inv.prenom}".strip("-")).strip("-")[:60] or "invite"
+                trouve = False
+                for face in ("recto", "verso"):
+                    try:
+                        donnees = store.read(f"{evenement_id}/{inv.code}/{face}.png")
+                    except Exception:
+                        donnees = None
+                    if donnees:
+                        z.writestr(f"{base}_{inv.code}_{face}.png", donnees)
+                        trouve = True
+                manquantes += 0 if trouve else 1
+        tmp.seek(0)
+        r = send_file(tmp, mimetype="application/zip", as_attachment=True,
+                      download_name=f"cartes_{evenement_id}.zip")
+        r.headers["X-Cartes-Manquantes"] = str(manquantes)
+        return r
+
     @app.get("/api/evenements/<evenement_id>/invites/<code>/apercu")
     @sec.tenant_required
     def img_apercu(evenement_id, code):
@@ -3649,16 +3694,8 @@ def create_app():
         return send_file(_io.BytesIO(data), mimetype="application/pdf",
                          download_name=f"livre_souvenir_{evenement_id}.pdf")
 
-    @app.get("/api/evenements/<evenement_id>/galerie-qr")
-    @sec.tenant_required
-    def galerie_qr(evenement_id):
-        import io as _io, qrcode
-        url = f"{config.PUBLIC_BASE_URL}/galerie/{evenement_id}"
-        img = qrcode.make(url)
-        buf = _io.BytesIO()
-        img.save(buf, format="PNG")
-        buf.seek(0)
-        return send_file(buf, mimetype="image/png")
+    # Le QR de l'ancienne galerie publique (/galerie/:id) est retiré avec elle
+    # (retrait 2, 2026-11-12) : il menait à une page supprimée.
 
     @app.get("/api/evenements/<evenement_id>/page-qr")
     @sec.tenant_required

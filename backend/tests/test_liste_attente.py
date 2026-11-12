@@ -259,7 +259,7 @@ def test_la_purge_respecte_les_deux_durees(client):
 def test_la_politique_de_confidentialite_dit_ce_que_fait_la_purge():
     """La politique promet des durées ; la purge les applique. Si l'un bouge
     sans l'autre, la page ment."""
-    page = open(os.path.join(RACINE, "frontend", "src", "pages", "Confidentialite.jsx"),
+    page = open(os.path.join(RACINE, "frontend", "src", "public", "legal", "PolitiqueEnVigueur.jsx"),  # portée mot pour mot de l'ancienne pages/Confidentialite.jsx (retirée au retrait 2)
                 encoding="utf-8").read()
     assert la.JOURS_SANS_CONFIRMATION == 30 and la.JOURS_CONSERVATION_CONFIRMEE == 730
     assert "effacée 30 jours après la demande" in page

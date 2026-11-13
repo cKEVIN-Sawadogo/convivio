@@ -143,7 +143,9 @@ export default function Connexion() {
                     <Bouton variante="lien" className="cx-lien-inline" onClick={() => setMode("lien")}>{t("cx.utiliserLien")}</Bouton>
                   </p>
                 )}
-                {creer && <p className="cv-doux cv-petit">{t("cx.conditions")}{" "}<Link to={chemins.confidentialite("conditions")}>{t("pied.conditions")}</Link></p>}
+                {/* Loi 25 : la politique de confidentialité est LIÉE, pas seulement
+                    nommée (revue externe, 2026-11-12 ; seul « Conditions » l'était). */}
+                {creer && <p className="cv-doux cv-petit">{t("cx.conditions")}{" "}<Link to={chemins.confidentialite("conditions")}>{t("pied.conditions")}</Link>{" · "}<Link to={chemins.confidentialite()}>{t("pied.confidentialite")}</Link></p>}
               </form>
 
               <div className="cv-encart">

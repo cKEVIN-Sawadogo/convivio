@@ -105,6 +105,12 @@ MAX_UPLOAD = int(os.environ.get("MAX_UPLOAD", str(12 * 1024 * 1024)))  # 12 Mo
 # Limites de debit (rate limiting) configurables.
 RATE_LIMIT_DEFAUT = os.environ.get("RATE_LIMIT_DEFAUT", "1200 per hour")
 RATE_LIMIT_AUTH = os.environ.get("RATE_LIMIT_AUTH", "10 per minute")
+# Revue externe (2026-11-12) : en plus de la limite par IP, une limite PAR
+# ADRESSE courriel — liens de connexion et « mot de passe oublié » (anti
+# bombardement d'une boîte), et échecs de mot de passe par compte (verrou ;
+# le lien par courriel reste ouvert au vrai titulaire).
+RATE_LIMIT_PAR_COURRIEL = os.environ.get("RATE_LIMIT_PAR_COURRIEL", "5 per hour")
+RATE_LIMIT_ECHECS_COMPTE = os.environ.get("RATE_LIMIT_ECHECS_COMPTE", "10 per 15 minutes")
 RATE_LIMIT_SCAN = os.environ.get("RATE_LIMIT_SCAN", "120 per minute")
 # Battement quasi-live de la galerie (endpoint /pouls) : lecture triviale de
 # compteurs, sondée toutes les ~3 s. Limite généreuse — plusieurs invités

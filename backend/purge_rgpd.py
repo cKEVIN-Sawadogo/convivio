@@ -25,6 +25,7 @@ Exécution (cron quotidien sur le VPS — voir GUIDE_DEPLOIEMENT.md) :
     python -m purge_rgpd --dry-run  # montre ce qui serait fait, sans rien toucher
 """
 
+from html import escape
 import json
 import logging
 from datetime import date, datetime, timedelta, timezone
@@ -135,7 +136,7 @@ def _avertir(s, ev, echeance_invites):
     corps = N["purge_text"].format(titre=titre_ev, date=date_txt)
     html = mailer.gabarit_html(
         N["purge_title"],
-        [N["purge_p1"].format(titre=f"<b>{titre_ev}</b>", date=f"<b>{date_txt}</b>"),
+        [N["purge_p1"].format(titre=f"<b>{escape(titre_ev)}</b>", date=f"<b>{date_txt}</b>"),
          N["purge_p2"]],
         bouton=(N["purge_btn"], lien),
         pied=N["purge_pied"])

@@ -16,6 +16,7 @@ Les règles :
   /connexion/lien du site fait le POST, en JavaScript, une fois ouverte par
   un humain.
 """
+from html import escape
 import hashlib
 import secrets
 from datetime import datetime, timedelta, timezone
@@ -118,9 +119,15 @@ def envoyer(s, compte: Compte, langue: str = "fr", suite: str = "", ip: str = ""
                 "Si vous n'êtes pas à l'origine de cette demande, ignorez ce courriel : "
                 "personne ne peut se connecter sans lui.")
     corps = "\n\n".join(paragraphes + [lien, pied])
+    # Le prénom est choisi par QUI DEMANDE le lien, pas par le titulaire de
+    # l'adresse : n'importe qui peut ouvrir un compte au nom d'une adresse
+    # tierce. Non échappé, il glissait du HTML (un faux lien) dans un vrai
+    # courriel Convivio envoyé à la victime (trouvé le 2026-11-12, en revoyant
+    # la connexion). Échappé pour la version HTML ; le texte brut le garde.
+    paragraphes_html = [escape(p) for p in paragraphes]
     try:
         mailer.get_mailer().envoyer(compte.email, sujet, corps,
-                                    html=mailer.gabarit_html(sujet, paragraphes, bouton=bouton, pied=pied))
+                                    html=mailer.gabarit_html(sujet, paragraphes_html, bouton=bouton, pied=pied))
         return True
     except Exception:
         return False

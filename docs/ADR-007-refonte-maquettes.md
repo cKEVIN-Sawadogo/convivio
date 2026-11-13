@@ -335,3 +335,22 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - **Vu dans Chrome** sur une fête Essentiel neuve : les quatre verrous, la limite de langues, le passage à Signature (40 $ CA), l'invitation sans Souvenirs ; une fête d'avant la grille n'a aucun verrou. Sans erreur ni débordement.
   - **Non vérifié** : la migration 0054 sur PostgreSQL (vérifiée sur SQLite).
 - **2026-11-12 — La page d'attente laissait l'ancien chemin des invités, pas le nouveau.** Défaut trouvé avant le premier déploiement : le rideau (`Caddyfile`, `@maintenance`) laissait passer `/e/*` et `/rsvp/*`, mais pas `/i/*`, l'espace de l'invité de la refonte, vers lequel mènent les anciens liens `/rsvp/*` et les rappels. Avec le rideau allumé, un mariage en cours n'aurait plus pu répondre ni montrer sa carte d'entrée. `/i/*` est ajouté ; `fumee.sh` vérifie `/i/…` et `/i/…/entree`. Caddyfile validé par `caddy validate` (image caddy:2-alpine). **Non vérifié** : le passage réel derrière le rideau, en production (c'est la section « Page d'attente » de `fumee.sh`).
+- **2026-11-12 — Revue externe de la connexion : corrigé, et ce qu'elle a fait trouver.**
+  - **Un champ qui n'est pas une chaîne fait un 400, plus un 500.** Un `email` envoyé en tableau ou en objet, ou un corps JSON qui est une liste, faisait tomber la route. Corrigé sur les 6 routes `/api/auth/*` (`_corps_json`, `_texte`, `ChampInvalide`).
+  - **Toute erreur HTTP de `/api/*` répond en JSON** (429 avec `Retry-After`, 404, 405…). Avant, c'était la page HTML de Werkzeug, qui affichait la pile technique et cassait l'écran.
+  - **Une limite par adresse s'ajoute à celle par IP** (`_cle_courriel`) :
+    - 5 liens de connexion ou « mot de passe oublié » par heure et par adresse (`RATE_LIMIT_PAR_COURRIEL`) ;
+    - 10 échecs de mot de passe par 15 minutes et par compte (`RATE_LIMIT_ECHECS_COMPTE`, seuls les 401 comptent).
+
+    Au-delà, même le bon mot de passe est refusé un moment, mais le lien par courriel reste ouvert au vrai titulaire. La limite vaut aussi pour les adresses sans compte : elle ne révèle rien.
+  - **Trouvé en vérifiant le point « XSS du prénom » : injection de HTML dans les courriels.** `mailer.gabarit_html` n'échappe rien. Or le lien de connexion insérait le prénom brut, et ce prénom est choisi par QUI DEMANDE le lien : n'importe qui pouvait faire envoyer, à l'adresse d'un tiers, un vrai courriel Convivio contenant un faux lien. Même défaut dans la notification de cagnotte (nom et message d'un donateur anonyme), la notification de réponse et de bénédiction (noms), et les courriels livre, purge et J+365 (titre). Tout est échappé.
+  - **Loi 25** : à l'inscription, la politique de confidentialité est désormais un lien, et plus seulement nommée.
+  - **Pas changé, après vérification** :
+    - L'adresse vidée par « Utiliser une autre adresse » est voulue : c'est ce que dit le bouton.
+    - L'adresse partagée entre les onglets « Se connecter » et « Créer » est voulue ; les erreurs s'effacent déjà au changement d'onglet.
+    - Les en-têtes sont posés par Caddy : CSP (`script-src 'self'`, `frame-ancestors 'self'`), HSTS, `nosniff`, `X-Frame-Options`, `Referrer-Policy`.
+    - La session n'est pas un cookie mais un jeton porteur : les attributs de cookie ne s'appliquent pas, et c'est la CSP qui protège le jeton.
+    - L'interface n'a aucun `dangerouslySetInnerHTML` : React échappe le prénom affiché.
+  - **Garde-fou** : `test_auth_robuste.py` (23 tests ; le limiteur y est vraiment allumé, avec des requêtes venant de plusieurs IP). Mutations : 8/8 tombent.
+  - **Au passage** : `test_mes_fetes…` tombait chaque soir après 19 h, parce que le test comptait en heure locale et le serveur en UTC. Il utilise maintenant la même horloge que le serveur.
+  - **Non vérifié** : les limites sur le Redis de production (vérifiées avec le stockage mémoire) et derrière Caddy. La vraie IP doit arriver via `PROXY_RELAIS`, sinon tout le monde partage la limite par IP.

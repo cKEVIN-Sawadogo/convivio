@@ -21,6 +21,7 @@ Garde-fous :
 Exécution : python -m livre_photo [--dry-run]
 """
 
+from html import escape
 import io
 import json
 import logging
@@ -109,7 +110,7 @@ def _notifier_organisateur(s, ev, commande):
                                    prix=prix)
     html = mailer.gabarit_html(
         N["livre_title"],
-        [N["livre_p1"].format(titre=f"<b>{titre_ev}</b>",
+        [N["livre_p1"].format(titre=f"<b>{escape(titre_ev)}</b>",
                               n=len(json.loads(commande.media_noms))),
          N["livre_p2"].format(prix=f"<b>{prix}</b>")],
         bouton=(N["livre_btn"], lien),

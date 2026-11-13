@@ -151,7 +151,12 @@ def test_mes_fetes_range_brouillons_en_cours_et_passees(c):
     assert f["statut"] == "en_cours" and f["etape"] is None
     assert (f["total"], f["acceptees"], f["attente"], f["declinees"]) == (2, 1, 1, 0)
     # Sans accompagnant autorisé, la réponse « 1 de plus » est ramenée à 0 (suivi_invites).
-    assert f["a_placer"] == 1 and f["jours_restants"] == 60
+    # Même horloge que le serveur (fuseaux.aujourdhui : UTC pour une fête
+    # sans fuseau). Écrit avec date.today(), ce test tombait chaque soir après
+    # 19 h à Montréal, quand UTC a déjà changé de jour (constaté le 2026-11-12).
+    import fuseaux
+    attendu = (date.fromisoformat(en_cours["date_ceremonie"]) - fuseaux.aujourdhui(en_cours.get("fuseau"))).days
+    assert f["a_placer"] == 1 and f["jours_restants"] == attendu
     assert [p["id"] for p in r["passees"]] == [passee["id"]]
     assert r["aide"] == []
 

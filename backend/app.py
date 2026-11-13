@@ -7,7 +7,8 @@ Production :      gunicorn "app:create_app()" -b 0.0.0.0:$PORT
 Toutes les routes de donnees sont protegees par tenant_required, qui
 garantit l'isolation entre comptes.
 """
-
+
+from html import escape as _html_echap  # courriels : toute donnée saisie est échappée
 import io as _io
 import json
 import logging
@@ -104,6 +105,43 @@ def create_app():
     )
     if config.ENV == "test":
         limiter.enabled = False  # ne pas gêner la suite de tests
+
+    # --- Entrées des routes d'authentification (revue externe, 2026-11-12) ---
+    # Défaut signalé : un `email` envoyé en tableau ou en objet atteignait
+    # `.strip()` et faisait tomber la route en 500 ; un corps JSON qui est une
+    # liste, pareil. Une entrée mal formée doit s'arrêter à la porte, en 400.
+    class ChampInvalide(Exception):
+        def __init__(self, champ):
+            super().__init__(champ)
+            self.champ = champ
+
+    def _corps_json():
+        d = request.get_json(force=True, silent=True)
+        return d if isinstance(d, dict) else {}
+
+    def _texte(data, cle, defaut=""):
+        v = data.get(cle)
+        if v is None:
+            return defaut
+        if not isinstance(v, str):
+            raise ChampInvalide(cle)
+        return v
+
+    @app.errorhandler(ChampInvalide)
+    def _champ_invalide(e):
+        return jsonify({"erreur": "Requête invalide", "code": "requete_invalide", "champ": e.champ}), 400
+
+    def _cle_courriel():
+        """La limite PAR ADRESSE, en plus de celle par IP (revue externe) :
+        un réseau partagé (campus, café) ne bloque plus ses voisins, et un
+        attaquant réparti sur plusieurs IP ne peut ni bombarder une adresse
+        de liens ni essayer mille mots de passe sur un même compte. Elle
+        s'applique aussi aux adresses sans compte : elle ne révèle rien."""
+        d = request.get_json(force=True, silent=True)
+        e = d.get("email") if isinstance(d, dict) else None
+        if isinstance(e, str) and e.strip():
+            return "courriel:" + e.strip().lower()[:255]
+        return "ip:" + (get_remote_address() or "")
     # En production, le schéma est piloté UNIQUEMENT par Alembic (migrations).
     # En dev/test, on crée les tables automatiquement pour simplifier.
     if config.ENV != "production":
@@ -197,9 +235,9 @@ def create_app():
     @app.post("/api/auth/inscription")
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def inscription():
-        data = request.get_json(force=True, silent=True) or {}
-        email = (data.get("email") or "").strip().lower()
-        mdp = data.get("mot_de_passe") or ""
+        data = _corps_json()
+        email = _texte(data, "email").strip().lower()
+        mdp = _texte(data, "mot_de_passe")
         if not email or len(mdp) < 8:
             return jsonify({"erreur": "Une adresse e-mail valide et un mot de passe d'au moins 8 caractères sont requis"}), 400
         s = db()
@@ -208,8 +246,8 @@ def create_app():
         compte = Compte(
             email=email,
             mot_de_passe_hash=sec.hacher_mot_de_passe(mdp),
-            nom=data.get("nom", ""),
-            type=data.get("type", "particulier"),
+            nom=_texte(data, "nom")[:255],
+            type=_texte(data, "type", "particulier")[:20] or "particulier",
         )
         s.add(compte)
         s.commit()
@@ -218,19 +256,25 @@ def create_app():
         # événement (dons.appliquer). Quelqu'un qui s'inscrit sans jamais
         # organiser n'a rien coûté, et le chiffre d'attribution ne doit
         # compter que les vraies fêtes.
-        if data.get("don"):
+        if _texte(data, "don"):
             import dons
-            dons.reclamer(s, data["don"], compte)
+            dons.reclamer(s, _texte(data, "don"), compte)
         journal.noter(s, "inscription", compte)
         return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
                         "compte": compte.to_dict()}), 201
 
     @app.post("/api/auth/connexion")
     @limiter.limit(config.RATE_LIMIT_AUTH)
+    # Verrou par compte (revue externe) : seuls les ÉCHECS comptent ; au-delà,
+    # l'adresse est refusée un moment, même avec le bon mot de passe. Le lien
+    # par courriel reste ouvert : l'attaquant ne peut pas enfermer dehors le
+    # vrai titulaire.
+    @limiter.limit(lambda: config.RATE_LIMIT_ECHECS_COMPTE, key_func=_cle_courriel,
+                   deduct_when=lambda r: r.status_code == 401)
     def connexion():
-        data = request.get_json(force=True, silent=True) or {}
-        email = (data.get("email") or "").strip().lower()
-        mdp = data.get("mot_de_passe") or ""
+        data = _corps_json()
+        email = _texte(data, "email").strip().lower()
+        mdp = _texte(data, "mot_de_passe")
         s = db()
         compte = s.scalar(select(Compte).where(Compte.email == email))
         if not compte or not sec.verifier_mot_de_passe(mdp, compte.mot_de_passe_hash):
@@ -251,9 +295,10 @@ def create_app():
 
     @app.post("/api/auth/mot-de-passe-oublie")
     @limiter.limit(config.RATE_LIMIT_AUTH)
+    @limiter.limit(lambda: config.RATE_LIMIT_PAR_COURRIEL, key_func=_cle_courriel)
     def mot_de_passe_oublie():
-        data = request.get_json(force=True, silent=True) or {}
-        email = (data.get("email") or "").strip().lower()
+        data = _corps_json()
+        email = _texte(data, "email").strip().lower()
         s = db()
         compte = s.scalar(select(Compte).where(Compte.email == email)) if email else None
         # On répond toujours pareil pour ne pas révéler si le compte existe.
@@ -282,9 +327,9 @@ def create_app():
     @app.post("/api/auth/reinitialiser")
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def reinitialiser():
-        data = request.get_json(force=True, silent=True) or {}
-        jeton = data.get("token") or ""
-        mdp = data.get("mot_de_passe") or ""
+        data = _corps_json()
+        jeton = _texte(data, "token")
+        mdp = _texte(data, "mot_de_passe")
         if len(mdp) < 8:
             return jsonify({"erreur": "Mot de passe trop court (8+ caractères)"}), 400
         compte_id = sec.lire_jeton_reset(jeton)
@@ -305,6 +350,7 @@ def create_app():
     # --- Connexion par lien (refonte, ADR-007 1·c ; liens_connexion.py) ---
     @app.post("/api/auth/lien")
     @limiter.limit(config.RATE_LIMIT_AUTH)
+    @limiter.limit(lambda: config.RATE_LIMIT_PAR_COURRIEL, key_func=_cle_courriel)
     def demander_lien():
         """Envoie un lien de connexion. Avec `creer`, ouvre le compte s'il n'existe pas.
 
@@ -315,12 +361,15 @@ def create_app():
         import secrets as _secrets
         import liens_connexion
         import valeurs
-        data = request.get_json(force=True, silent=True) or {}
-        email = (data.get("email") or "").strip().lower()
+        data = _corps_json()
+        email = _texte(data, "email").strip().lower()
         if len(email) > 255 or not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
             return jsonify({"erreur": "Adresse courriel invalide", "code": "courriel_invalide",
                             "champ": "email"}), 400
-        langue = (data.get("langue") or "fr")[:5]
+        langue = (_texte(data, "langue") or "fr")[:5]
+        prenom = _texte(data, "prenom").strip()[:120]
+        suite = _texte(data, "suite")
+        don = _texte(data, "don")
         s = db()
         compte = s.scalar(select(Compte).where(Compte.email == email))
         if not compte and data.get("creer"):
@@ -328,18 +377,18 @@ def create_app():
             # l'empreinte d'un secret aléatoire, jeté aussitôt. Personne ne
             # peut la deviner, et « mot de passe oublié » permet d'en choisir un.
             compte = Compte(email=email, mot_de_passe_hash=sec.hacher_mot_de_passe(_secrets.token_urlsafe(32)),
-                            prenom=(data.get("prenom") or "").strip()[:120], langue=langue)
+                            prenom=prenom, langue=langue)
             s.add(compte)
             s.commit()
             journal.noter(s, "inscription", compte, details={"par": "lien"})
             # « À ton tour » : comme à l'inscription par mot de passe, le
             # cadeau se rattache sans se consommer (dons.reclamer). Oublié
             # quand la connexion par lien est arrivée ; corrigé le 2026-11-12.
-            if data.get("don"):
+            if don:
                 import dons
-                dons.reclamer(s, data["don"], compte)
+                dons.reclamer(s, don, compte)
         if compte and (compte.statut or "actif") == "actif":
-            if not liens_connexion.envoyer(s, compte, langue=langue, suite=data.get("suite") or "",
+            if not liens_connexion.envoyer(s, compte, langue=langue, suite=suite,
                                            ip=request.remote_addr or ""):
                 app.logger.error("Echec envoi du lien de connexion")
             journal.noter(s, "lien_connexion_envoye", compte)
@@ -352,9 +401,9 @@ def create_app():
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def verifier_lien():
         import liens_connexion
-        data = request.get_json(force=True, silent=True) or {}
+        data = _corps_json()
         s = db()
-        compte, raison = liens_connexion.consommer(s, (data.get("jeton") or "").strip())
+        compte, raison = liens_connexion.consommer(s, _texte(data, "jeton").strip())
         if not compte:
             journal.noter(s, "lien_connexion_refuse", None, details={"raison": raison})
             return jsonify({"erreur": "Ce lien n'est plus valable", "code": "lien_expire", "raison": raison}), 410
@@ -3944,7 +3993,7 @@ def create_app():
             proprietaire = s.get(Compte, ev.compte_id)
             if proprietaire:
                 N = notif_i18n.strings(ev.langue)
-                nom_inv = f"{inv.prenom} {inv.nom}".strip()
+                nom_inv = _html_echap(f"{inv.prenom} {inv.nom}".strip())
                 etat = N["rsvp_present"] if reponse == "present" else N["rsvp_absent"]
                 extra = (N["rsvp_extra"].format(n=inv.rsvp_nb)
                          if reponse == "present" and inv.rsvp_nb else "")
@@ -4007,9 +4056,10 @@ def create_app():
                 if proprietaire:
                     N = notif_i18n.strings(ev.langue)
                     auteur = f"{inv.prenom} {inv.nom}".strip()
+                    auteur_html = _html_echap(auteur)
                     html = mailer.gabarit_html(
                         N["benediction_subject"],
-                        [N["benediction_p1"].format(auteur=auteur)],
+                        [N["benediction_p1"].format(auteur=auteur_html)],
                         bouton=(N["benediction_btn"],
                                 f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
                     mailer.get_mailer().envoyer(
@@ -4820,10 +4870,28 @@ def create_app():
 
     # Gestionnaire global : renvoie le message d'erreur réel (diagnostic).
     from werkzeug.exceptions import HTTPException
+    _MESSAGES_HTTP = {
+        400: "Requête invalide", 401: "Connexion requise", 403: "Accès refusé",
+        404: "Introuvable", 405: "Méthode non permise", 413: "Fichier trop volumineux",
+        429: "Trop de tentatives. Réessayez dans un moment.",
+    }
+    _CODES_HTTP = {400: "requete_invalide", 401: "non_connecte", 403: "refuse", 404: "introuvable",
+                   405: "methode", 413: "trop_volumineux", 429: "trop_de_requetes"}
 
     @app.errorhandler(Exception)
     def _erreur_non_geree(e):
         if isinstance(e, HTTPException):
+            # Revue externe (2026-11-12) : un 429 de l'API répondait la page
+            # HTML brute de Werkzeug (« 10 per 1 minute ») — la pile technique
+            # affichée, et un écran qui attend du JSON. L'API répond désormais
+            # TOUJOURS en JSON, dans le format de ses autres erreurs.
+            if request.path.startswith("/api/"):
+                r = jsonify({"erreur": _MESSAGES_HTTP.get(e.code, "Requête refusée"),
+                             "code": _CODES_HTTP.get(e.code, f"http_{e.code}")})
+                r.status_code = e.code or 500
+                if e.code == 429:
+                    r.headers["Retry-After"] = "60"
+                return r
             return e
         # Clé de stockage refusée (traversée, antislash, chemin absolu) : c'est
         # une requête malformée, pas une panne. On répond 404 comme pour un
@@ -4885,10 +4953,13 @@ def _webhook_contribution(s, c, ref):
                 don = c.donateur or N["contrib_anon"]
                 montant = f"{float(c.montant):.0f}"
                 corps = N["contrib_text"].format(don=don, montant=montant, devise=c.devise)
+                # Le nom et le message viennent d'un donateur ANONYME (le lien de
+                # la cagnotte) : échappés, sinon n'importe qui glisse du HTML
+                # (un faux lien) dans un courriel signé Convivio.
                 html = mailer.gabarit_html(
                     N["contrib_title"],
-                    [N["contrib_p1"].format(don=don, montant=montant, devise=c.devise)]
-                    + ([f"« {c.message} »"] if c.message else [])
+                    [N["contrib_p1"].format(don=_html_echap(don), montant=montant, devise=c.devise)]
+                    + ([f"« {_html_echap(c.message)} »"] if c.message else [])
                     + [N["contrib_thanks"]],
                     bouton=(N["contrib_see"], f"{config.PUBLIC_BASE_URL}/evenements/{c.evenement_id}"))
                 mailer.get_mailer().envoyer(

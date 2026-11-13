@@ -17,6 +17,7 @@ Exécution (cron quotidien, voir GUIDE_DEPLOIEMENT.md) :
     python -m relance_j365 --dry-run  # montre sans envoyer
 """
 
+from html import escape
 import logging
 from datetime import date, datetime, timedelta, timezone
 
@@ -57,7 +58,7 @@ def _envoyer(s, ev):
     corps = N["anniv_text"].format(titre=titre_ev)
     html = mailer.gabarit_html(
         N["anniv_title"],
-        [N["anniv_p1"].format(titre=f"<b>{titre_ev}</b>"), N["anniv_p2"]],
+        [N["anniv_p1"].format(titre=f"<b>{escape(titre_ev)}</b>"), N["anniv_p2"]],
         bouton=(N["anniv_btn"], lien),
         pied=N["anniv_pied"])
     mailer.get_mailer().envoyer(proprietaire.email, N["anniv_subject"], corps, html=html)

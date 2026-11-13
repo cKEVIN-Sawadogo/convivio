@@ -425,6 +425,85 @@ def create_app():
         return jsonify({"jeton": sec.generer_jeton(compte.id, compte.jeton_version),
                         "compte": compte.to_dict()})
 
+    # --- Se connecter avec Google (connexion_google.py, 2026-11-13) ---
+    @app.get("/api/auth/fournisseurs")
+    def fournisseurs_connexion():
+        """Les boutons de connexion à montrer : seulement ce qui est configuré."""
+        import connexion_google
+        return jsonify({"google": connexion_google.actif()})
+
+    @app.get("/api/auth/google/debut")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def google_debut():
+        from flask import redirect
+        import connexion_google
+        if not connexion_google.actif():
+            return redirect("/connexion?erreur=google", 302)
+        adresse, cookie = connexion_google.debut(
+            suite=request.args.get("suite", ""), langue=request.args.get("langue", "fr"),
+            don=request.args.get("don", ""))
+        r = redirect(adresse, 302)
+        # SameSite=Lax : le retour de Google est une navigation de premier
+        # niveau, le cookie l'accompagne ; une requête tierce cachée, non.
+        r.set_cookie(connexion_google.COOKIE, cookie, max_age=connexion_google.DUREE,
+                     path=connexion_google.CHEMIN_COOKIE, httponly=True,
+                     secure=config.ENV == "production", samesite="Lax")
+        r.headers["Cache-Control"] = "no-store"
+        return r
+
+    @app.get("/api/auth/google/retour")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def google_retour():
+        from flask import redirect
+        from urllib.parse import quote
+        import connexion_google
+        import liens_connexion
+        import secrets as _secrets
+
+        def vers(chemin):
+            r = redirect(chemin, 302)
+            # Le cookie ne sert qu'une fois, réussite ou échec.
+            r.delete_cookie(connexion_google.COOKIE, path=connexion_google.CHEMIN_COOKIE)
+            r.headers["Cache-Control"] = "no-store"
+            return r
+
+        s = db()
+        if request.args.get("error"):
+            # La personne a fermé la fenêtre de Google, ou refusé : rien à dire.
+            return vers("/connexion")
+        try:
+            if not connexion_google.actif():
+                raise connexion_google.RefusGoogle("non_configure")
+            memo = connexion_google.lire_cookie(request.cookies.get(connexion_google.COOKIE))
+            qui = connexion_google.identite(request.args.get("code", ""), request.args.get("state", ""), memo)
+        except connexion_google.RefusGoogle as refus:
+            journal.noter(s, "connexion_google_refusee", None, details={"raison": refus.raison})
+            code = "google_courriel" if refus.raison == "courriel_non_verifie" else "google"
+            return vers(f"/connexion?erreur={code}")
+        compte = s.scalar(select(Compte).where(Compte.email == qui["email"]))
+        if not compte:
+            # Même règle que le lien par courriel : rideau baissé, aucune
+            # création (Caddy pose l'en-tête, voir demander_lien).
+            if request.headers.get("X-Convivio-Rideau") == "1":
+                return vers("/connexion?erreur=inscriptions_fermees")
+            compte = Compte(email=qui["email"], prenom=qui["prenom"], langue=memo.get("l") or "fr",
+                            mot_de_passe_hash=sec.hacher_mot_de_passe(_secrets.token_urlsafe(32)))
+            s.add(compte)
+            s.commit()
+            journal.noter(s, "inscription", compte, details={"par": "google"})
+            if memo.get("d"):
+                import dons
+                dons.reclamer(s, memo["d"], compte)
+        if (compte.statut or "actif") != "actif":
+            journal.noter(s, "connexion_refusee", compte, details={"par": "google"})
+            return vers("/connexion?erreur=compte_non_actif")
+        jeton = liens_connexion.creer(s, compte, ip=request.remote_addr or "")
+        journal.noter(s, "connexion_google", compte)
+        suite = memo.get("s") or ""
+        if not (suite.startswith("/") and not suite.startswith("//") and "\\" not in suite):
+            suite = ""  # jamais de redirection ouverte (même règle que le courriel)
+        return vers(f"/connexion/lien?jeton={jeton}" + (f"&suite={quote(suite)}" if suite else ""))
+
     @app.post("/api/auth/deconnexion-globale")
     @sec.auth_required
     def deconnexion_globale():

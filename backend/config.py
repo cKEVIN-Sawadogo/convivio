@@ -60,6 +60,14 @@ SMTP_TLS = os.environ.get("SMTP_TLS", "true").lower() == "true"
 # Brevo via API HTTP (port 443, non bloqué par les hébergeurs). Prioritaire si défini.
 BREVO_API_KEY = os.environ.get("BREVO_API_KEY", "")
 
+# --- Connexion avec Google (connexion_google.py, ADR-007, 2026-11-13) ---
+# Client OAuth « Application Web » de Google Cloud. Sans les deux valeurs,
+# le bouton n'apparaît pas (/api/auth/fournisseurs) : un bouton qui mène à
+# une erreur serait pire que pas de bouton. Le secret ne quitte jamais le
+# serveur ; l'identifiant n'est pas un secret.
+GOOGLE_CLIENT_ID = os.environ.get("GOOGLE_CLIENT_ID", "")
+GOOGLE_CLIENT_SECRET = os.environ.get("GOOGLE_CLIENT_SECRET", "")
+
 # --- Observabilité (Sentry) ---
 SENTRY_DSN = os.environ.get("SENTRY_DSN", "")
 

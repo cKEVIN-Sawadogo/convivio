@@ -354,3 +354,14 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - **Garde-fou** : `test_auth_robuste.py` (23 tests ; le limiteur y est vraiment allumé, avec des requêtes venant de plusieurs IP). Mutations : 8/8 tombent.
   - **Au passage** : `test_mes_fetes…` tombait chaque soir après 19 h, parce que le test comptait en heure locale et le serveur en UTC. Il utilise maintenant la même horloge que le serveur.
   - **Non vérifié** : les limites sur le Redis de production (vérifiées avec le stockage mémoire) et derrière Caddy. La vraie IP doit arriver via `PROXY_RELAIS`, sinon tout le monde partage la limite par IP.
+- **2026-11-12 — Mise en production de la refonte (déployée par Christian), rideau levé.**
+  - **Vérifié de l'extérieur après le dernier déploiement** :
+    - santé de l'API ;
+    - la grille 49 / 89 / 149 $ CA et 20 000 / 35 000 / 55 000 FCFA ;
+    - les en-têtes (CSP sans Contentsquare, HSTS, nosniff, X-Frame) ;
+    - l'API répond en JSON (404, 405) ;
+    - un courriel envoyé en tableau fait un 400, plus un 500 ;
+    - 12 pages publiques vues dans Chrome sur conviviotech.com : aucun emplacement entre crochets, aucune erreur JavaScript ;
+    - avant la levée du rideau, `/i/*` passait le rideau (les mariages en cours ont été servis).
+  - **Vérifié par Christian sur le serveur** : migration 0054, `fumee.sh`, les rappels à blanc et leur cron, le tour par les coulisses.
+  - **Reste** : l'annonce de l'ouverture aux inscrits de la liste d'attente (outil à écrire, texte à valider) ; le premier vrai envoi des rappels (cron de 10 h) à surveiller dans `/var/log/convivio-rappels.log`.

@@ -7,7 +7,7 @@ Production :      gunicorn "app:create_app()" -b 0.0.0.0:$PORT
 Toutes les routes de donnees sont protegees par tenant_required, qui
 garantit l'isolation entre comptes.
 """
-
+
 from html import escape as _html_echap  # courriels : toute donnée saisie est échappée
 import io as _io
 import json
@@ -370,6 +370,17 @@ def create_app():
         prenom = _texte(data, "prenom").strip()[:120]
         suite = _texte(data, "suite")
         don = _texte(data, "don")
+        # Rideau baissé (Caddyfile, `@rideau_api`) : personne ne crée de compte
+        # sur un site fermé. Caddy ferme `/api/auth/inscription` à lui seul,
+        # mais ne lit pas le corps JSON, donc pas `creer` : il pose l'en-tête
+        # (après avoir effacé celui d'un client) et c'est ici qu'on refuse.
+        # Défaut trouvé le 2026-11-13 : la création par lien de la refonte
+        # restait ouverte, rideau baissé. Le refus vaut que le compte existe
+        # ou non (sinon un 503 dirait quelles adresses sont clientes) ; la
+        # simple connexion d'un compte existant, elle, reste ouverte.
+        if data.get("creer") and request.headers.get("X-Convivio-Rideau") == "1":
+            return jsonify({"erreur": "Inscriptions fermées pendant la refonte. Elles rouvrent très bientôt.",
+                            "code": "inscriptions_fermees"}), 503
         s = db()
         compte = s.scalar(select(Compte).where(Compte.email == email))
         if not compte and data.get("creer"):

@@ -83,8 +83,9 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 	# CE QUI RESTE OUVERT, et pourquoi : des mariages ont lieu pendant la refonte.
 	# Couper l'invitation, la réponse ou le scan le jour J, c'est gâcher la fête
 	# d'un client (registre A de docs/EXCELLENCE.md). Restent donc ouverts :
-	#   /api/*            les pages invitées en dépendent (l'inscription, elle,
-	#                     est fermée juste en dessous) ;
+	#   /api/*            les pages invitées en dépendent (la création de
+	#                     compte, elle, est fermée : `@inscription_fermee`
+	#                     et `@rideau_api` plus bas) ;
 	#   /assets/*         le code des pages invitées ;
 	#   /modeles/*        les vignettes de modèles (frontend/public/modeles) ;
 	#   /e/* /rsvp/*      l'invitation et la réponse ;
@@ -157,9 +158,30 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 		}
 	}
 
-	# Tout le trafic va vers le conteneur frontend (nginx),
-	# qui sert l'app et relaie /api vers le backend.
-	reverse_proxy frontend:80
+	# La création de compte PAR LIEN (`POST /api/auth/lien` avec `creer`, la
+	# voie de la refonte) ne se reconnaît qu'au corps JSON, que Caddy ne lit
+	# pas. Caddy dit donc au backend « rideau baissé » par un en-tête, et c'est
+	# le backend qui refuse `creer` (app.py, demander_lien). Défaut trouvé le
+	# 2026-11-13 : seule l'ancienne inscription était fermée.
+	# L'en-tête d'un CLIENT est toujours effacé d'abord : sans cela, n'importe
+	# qui pourrait se fermer lui-même… ou, pire demain, se faire passer pour
+	# Caddy. `route` garde l'ordre écrit (hors `route`, Caddy trie les
+	# directives et l'effacement sans filtre passerait APRÈS la pose).
+	@rideau_api {
+		file {
+			root /etc/caddy/maintenance
+			try_files /ACTIVE
+		}
+		path /api/*
+		not expression `{http.request.cookie.convivio_coulisses} == "{$MAINTENANCE_CLE}" && size("{$MAINTENANCE_CLE}") >= 32`
+	}
+	route {
+		request_header -X-Convivio-Rideau
+		request_header @rideau_api X-Convivio-Rideau "1"
+		# Tout le trafic va vers le conteneur frontend (nginx),
+		# qui sert l'app et relaie /api vers le backend (en-têtes compris).
+		reverse_proxy frontend:80
+	}
 }
 
 # Tableau de bord analytics (Umami) sur un sous-domaine dédié.

@@ -41,6 +41,53 @@ def env(monkeypatch):
         yield c, espion
 
 
+def test_un_envoi_refuse_est_journalise_avec_sa_cause_sans_le_jeton(monkeypatch, caplog):
+    """2026-11-13 : courriel de création jamais reçu, et le journal muet sur la
+    cause (exception avalée). La cause doit apparaître ; le jeton, jamais."""
+    import logging
+
+    class Refus:
+        def envoyer(self, destinataire, sujet, corps, html=None, repondre_a=None):
+            jeton = re.search(r"jeton=([A-Za-z0-9_\-]+)", corps).group(1)
+            raise RuntimeError(f"Brevo a refusé l'envoi (401) : Key not found ; lien {jeton}")
+
+    monkeypatch.setattr(mailer, "get_mailer", lambda: Refus())
+    app = create_app()
+    app.testing = True
+    with app.test_client() as c, caplog.at_level(logging.ERROR):
+        r = c.post("/api/auth/lien", json={"email": "refus@exemple.ca", "creer": True})
+    assert r.status_code == 200 and r.get_json()["ok"] is True  # même réponse : pas d'énumération
+    journal = "\n".join(rec.getMessage() for rec in caplog.records)
+    assert "RuntimeError" in journal and "Key not found" in journal
+    s = _session()
+    from models import LienConnexion
+    lien = s.query(LienConnexion).order_by(LienConnexion.id.desc()).first()
+    assert re.search(r"lien \*\*\*", journal), "le jeton doit être masqué dans le journal"
+    assert lien is not None
+
+
+def test_rideau_baisse_aucune_creation_mais_la_connexion_reste(env):
+    """2026-11-13 : rideau baissé, la création par lien restait ouverte.
+    Caddy pose X-Convivio-Rideau: 1 ; `creer` est alors refusé, que le compte
+    existe ou non (pas d'énumération), sans rien créer ni envoyer. La simple
+    connexion d'un compte existant passe toujours."""
+    c, espion = env
+    rideau = {"X-Convivio-Rideau": "1"}
+    c.post("/api/auth/lien", json={"email": "deja@exemple.ca", "creer": True})  # compte existant
+    espion.envois.clear()
+    for email in ("neuf-rideau@exemple.ca", "deja@exemple.ca"):
+        r = c.post("/api/auth/lien", headers=rideau, json={"email": email, "creer": True})
+        assert r.status_code == 503 and r.get_json()["code"] == "inscriptions_fermees"
+    assert espion.envois == []
+    from models import Compte
+    assert _session().query(Compte).filter_by(email="neuf-rideau@exemple.ca").first() is None
+    r = c.post("/api/auth/lien", headers=rideau, json={"email": "deja@exemple.ca"})
+    assert r.status_code == 200 and len(espion.envois) == 1
+    # Sans l'en-tête (rideau levé, ou coulisses) : la création marche.
+    r = c.post("/api/auth/lien", json={"email": "neuf-rideau@exemple.ca", "creer": True})
+    assert r.status_code == 200 and len(espion.envois) == 2
+
+
 def _jeton(envoi):
     return re.search(r"jeton=([A-Za-z0-9_\-]+)", envoi["corps"]).group(1)
 

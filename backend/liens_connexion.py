@@ -129,5 +129,15 @@ def envoyer(s, compte: Compte, langue: str = "fr", suite: str = "", ip: str = ""
         mailer.get_mailer().envoyer(compte.email, sujet, corps,
                                     html=mailer.gabarit_html(sujet, paragraphes_html, bouton=bouton, pied=pied))
         return True
-    except Exception:
+    except Exception as e:
+        # La CAUSE est journalisée (type et message du fournisseur), jamais le
+        # lien : il contient le jeton, utilisable tel quel. Défaut trouvé le
+        # 2026-11-13 : la création de compte « ne fonctionnait pas » (courriel
+        # jamais reçu) et l'exception était avalée ; le journal ne disait que
+        # « Echec envoi », sans raison, et l'écran dit « envoyé » par
+        # conception (pas d'énumération des comptes). On cherchait à l'aveugle.
+        import logging
+        message = str(e).replace(jeton, "***")[:300]
+        logging.getLogger("liens_connexion").error(
+            "Envoi du lien de connexion refusé : %s : %s", type(e).__name__, message)
         return False

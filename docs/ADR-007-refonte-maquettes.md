@@ -410,3 +410,9 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
   - **Politique de confidentialité** (en vigueur, mise à jour au 13 novembre) : Google ajouté aux destinataires — ce qu'il apprend, ce qu'il nous transmet. **À relire par le juriste.**
   - **Défaut du banc trouvé en écrivant le test** : empaqueté par esbuild, `await act(async …)` de React se rabat sur un `MessageChannel` jamais fermé, et le fichier de test ne finissait jamais. Contourné dans ce fichier (canal sur `setImmediate`). Autre piège : le cache des lectures du client d'API passe d'un test à l'autre (`viderCacheApi`).
   - **Non vérifié** : le parcours réel avec Google (client OAuth à créer par Christian). En développement avec Vite (`npm run dev`), le retour aboutit sur le port du backend et non sur Vite : essayer avec docker compose.
+- **2026-11-17 — Connexion Google vérifiée en production (par Christian).**
+  - **Premier essai raté, cause établie** : seul `app.py` (commit « ajout ») était en ligne. Il manquait `connexion_google.py`, donc les routes tombaient en 500. Il manquait aussi `docker-compose.prod.yml`, donc `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` restaient dans le `.env` sans atteindre le conteneur.
+  - **Après le push et `deployer.sh`** : la connexion avec Google fonctionne.
+  - **Leçon** : un commit partiel peut mettre en ligne des routes qui importent un module absent ; on pousse un lot entier.
+  - **Non vérifié** : la création d'un compte neuf par Google rideau baissé (attendu : `inscriptions_fermees`), et le rattachement d'un cadeau « À ton tour ». Couverts par les tests, pas essayés en production.
+  - **Reste** de la liste du 2026-11-13 : l'annonce aux inscrits de la liste d'attente ; le premier envoi réel des rappels ; la migration 0054 et les limites de connexion sur le Redis de prod.

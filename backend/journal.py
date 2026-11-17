@@ -34,6 +34,8 @@ ACTIONS = {
     "connexion_refusee": "Connexion refusée (compte non actif)",
     "lien_connexion_envoye": "Lien de connexion envoyé",
     "lien_connexion_refuse": "Lien de connexion refusé (expiré, déjà utilisé ou inconnu)",
+    "connexion_google": "Lien de connexion délivré par Google",
+    "connexion_google_refusee": "Retour de Google refusé (state, jeton ou courriel non vérifié)",
     "inscription": "Inscription",
     "mdp_oublie": "Demande de réinitialisation",
     "mdp_reinitialise": "Mot de passe réinitialisé",

@@ -365,3 +365,48 @@ Les dix phases de `REFONTE.md` §9, découpées en sous-lots :
     - avant la levée du rideau, `/i/*` passait le rideau (les mariages en cours ont été servis).
   - **Vérifié par Christian sur le serveur** : migration 0054, `fumee.sh`, les rappels à blanc et leur cron, le tour par les coulisses.
   - **Reste** : l'annonce de l'ouverture aux inscrits de la liste d'attente (outil à écrire, texte à valider) ; le premier vrai envoi des rappels (cron de 10 h) à surveiller dans `/var/log/convivio-rappels.log`.
+- **2026-11-13 — Rideau remis : des points restent à finir avant l'ouverture.** Christian rallume la page d'attente (`touch maintenance/ACTIVE`). À finir :
+  1. la création de compte (courriel du lien jamais reçu) ;
+  2. la connexion Google (Apple retiré pour l'ouverture) ;
+  3. l'annonce aux inscrits de la liste d'attente ;
+  4. le premier envoi réel des rappels ;
+  5. la migration 0054 sur PostgreSQL et les limites de connexion sur le Redis de prod (non vérifiées).
+- **2026-11-13 — Création de compte : courriel jamais reçu, cause invisible.**
+  - **Symptôme** : à la création d'un compte, l'écran dit « lien envoyé », mais rien n'arrive.
+  - **Ce qui nous rendait aveugles** : `liens_connexion.envoyer` avalait l'exception du fournisseur. Le journal ne disait que « Echec envoi du lien de connexion ». L'écran annonce « envoyé » quoi qu'il arrive, et c'est voulu : pas d'énumération des comptes.
+  - **Corrigé** : la cause (type et message du fournisseur, par exemple le refus de Brevo) est journalisée en ERROR. Le jeton y est masqué, car il est utilisable tel quel.
+  - **Garde-fou** : `test_un_envoi_refuse_est_journalise_avec_sa_cause_sans_le_jeton`. Mutations : 2/2 tombent (journal rétrogradé en debug ; jeton non masqué).
+  - **Configuration de prod vue (valeurs masquées)** : `BREVO_API_KEY` présent, donc Brevo prime sur le SMTP ; `MAIL_FROM=contact@conviviotech.com`.
+  - **Non encore établi** : la cause réelle. Test d'envoi direct depuis le conteneur demandé à Christian.
+  - **Vérifié en production le 2026-11-13 (par Christian, depuis le VPS)** :
+    - un envoi direct par `mailer` (Brevo) est accepté et reçu ;
+    - une création par `POST https://conviviotech.com/api/auth/lien` avec `creer` (en passant par Caddy) répond 200 ; le courriel du lien est reçu ; aucune erreur au journal.
+    - **Le chemin serveur fonctionne de bout en bout.** La cause de l'essai raté n'est pas établie : courriel filtré, mauvaise adresse ou essai rideau baissé, rien ne le montre. Si cela se reproduit, le journal donne maintenant la cause de tout refus du fournisseur.
+  - **Défaut trouvé au passage** : rideau baissé, Caddy ferme `/api/auth/inscription` (l'ancienne inscription), mais pas `/api/auth/lien` avec `creer`. La création par lien restait ouverte sur un site fermé. Corrigé le même jour (entrée suivante).
+- **2026-11-13 — Rideau baissé : la création de compte par lien est fermée.**
+  - **Comment** : Caddy ne lit pas le corps JSON, donc pas `creer`.
+    - Rideau baissé et sans cookie des coulisses, Caddy pose `X-Convivio-Rideau: 1` sur `/api/*` (`@rideau_api`). Il efface toujours d'abord l'en-tête d'un client.
+    - Les deux directives sont dans un `route`, qui garde l'ordre écrit. Hors `route`, Caddy les trierait et l'effacement sans filtre passerait après la pose.
+    - Le backend (`demander_lien`) répond 503 `inscriptions_fermees` à toute demande avec `creer`, que le compte existe ou non, pour ne rien énumérer.
+    - La simple connexion d'un compte existant reste ouverte.
+  - **Écran** : la page de connexion dit « Les inscriptions rouvrent très bientôt » au lieu d'accuser le réseau.
+  - **Garde-fou** : `test_rideau_baisse_aucune_creation_mais_la_connexion_reste`. Mutations : 2/2 tombent (refus supprimé ; refus étendu à toute connexion).
+  - **Fumée** : `fumee.sh` vérifie le 503 rideau baissé, avec un en-tête forgé `X-Convivio-Rideau: 0` qui ne doit rien rouvrir.
+  - **Non vérifié** : le Caddyfile n'a pas été validé ici (Docker éteint sur le poste). `deployer.sh` le valide avant tout rechargement. Le comportement réel de Caddy (effacement puis pose) n'est prouvé que par `fumee.sh` en production.
+- **2026-11-13 — Se connecter avec Google ; Apple retiré pour l'ouverture.**
+  - **Décision de Christian** : Google d'abord. Le bouton Apple, affiché désactivé (« bientôt ») depuis la décision 9, est retiré : pas de compte Apple Developer pour l'ouverture.
+  - **Le parcours** (`backend/connexion_google.py`, routes dans `app.py`) :
+    - le flux OAuth « code » côté serveur, avec PKCE (S256), `state` et `nonce` ;
+    - le cookie de parcours est signé (itsdangerous, 10 minutes, `HttpOnly`, `SameSite=Lax`, limité à `/api/auth/google`) ;
+    - le code est échangé directement auprès de Google, avec le secret du client. La signature du jeton d'identité n'est pas vérifiée, et c'est voulu : il vient du point d'échange, en TLS (OIDC Core §3.1.3.7). L'émetteur, le destinataire, l'expiration, le nonce et `email_verified` sont vérifiés.
+  - **La session** : le serveur fabrique un lien de connexion ordinaire et redirige vers `/connexion/lien?jeton=…`. Usage unique, 15 minutes, consommé par POST, comme le courriel : aucune nouvelle façon d'ouvrir une session.
+  - **Aucun script Google dans la page** : CSP inchangée.
+  - **Le compte** est retrouvé par l'adresse vérifiée par Google ; sinon il est créé, sauf rideau baissé (même règle que le lien). Un compte suspendu est refusé, la suite est filtrée (pas de redirection ouverte), un cadeau « À ton tour » se rattache.
+  - **Le bouton** n'apparaît que si `GOOGLE_CLIENT_ID` et `GOOGLE_CLIENT_SECRET` sont remplis (`/api/auth/fournisseurs`). Un retour en échec s'affiche (`?erreur=google`, `google_courriel`, `inscriptions_fermees`, `compte_non_actif`). Une annulation chez Google ne dit rien.
+  - **Garde-fous** :
+    - `test_connexion_google.py` (14 tests ; faux point d'échange de Google, tout le reste réel). Mutations : 12/12 tombent (state, nonce, aud, iss, exp, email_verified, PKCE, signature du cookie, rideau, compte suspendu, redirection ouverte, bouton sans configuration).
+    - `frontend/tests/connexion-google.test.mjs` (3 tests jsdom). Mutations : 4/4.
+  - **`fumee.sh`** dit si Google est configuré et si `/api/auth/google/debut` redirige bien vers Google.
+  - **Politique de confidentialité** (en vigueur, mise à jour au 13 novembre) : Google ajouté aux destinataires — ce qu'il apprend, ce qu'il nous transmet. **À relire par le juriste.**
+  - **Défaut du banc trouvé en écrivant le test** : empaqueté par esbuild, `await act(async …)` de React se rabat sur un `MessageChannel` jamais fermé, et le fichier de test ne finissait jamais. Contourné dans ce fichier (canal sur `setImmediate`). Autre piège : le cache des lectures du client d'API passe d'un test à l'autre (`viderCacheApi`).
+  - **Non vérifié** : le parcours réel avec Google (client OAuth à créer par Christian). En développement avec Vite (`npm run dev`), le retour aboutit sur le port du backend et non sur Vite : essayer avec docker compose.

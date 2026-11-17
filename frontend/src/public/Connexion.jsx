@@ -4,15 +4,19 @@
 // retenir. Le mot de passe existant reste accepté derrière « Utiliser un mot
 // de passe » pendant la transition (décision 3).
 //
-// Google et Apple sont affichés comme dans la maquette, mais désactivés :
-// leurs comptes développeur n'existent pas encore (décision 9). Un bouton
-// qui ne mène nulle part serait pire qu'un bouton qui dit « bientôt ».
+// « Continuer avec Google » (2026-11-13) : un simple lien vers le serveur,
+// qui fait tout le parcours et revient par /connexion/lien, comme le
+// courriel (backend/connexion_google.py). Aucun script Google dans la page.
+// Le bouton n'apparaît que si le serveur dit Google configuré : un bouton
+// qui mène à une erreur serait pire que pas de bouton. Apple est retiré
+// pour l'ouverture (décision de Christian, 2026-11-13) ; il était affiché
+// désactivé, « bientôt », depuis la décision 9.
 import "./connexion.css";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { useT } from "../i18n";
 import { useAuth } from "../auth/AuthContext";
-import { api } from "../api/client";
+import { api, API_BASE } from "../api/client";
 import { Bouton, Champ, Lanterne, Logo, Onglets, chemins } from "../ui";
 import { minutesLienConnexion } from "../valeurs";
 
@@ -55,9 +59,21 @@ export default function Connexion() {
   const [general, setGeneral] = useState("");
   const [encours, setEncours] = useState(false);
   const [envoye, setEnvoye] = useState(false);
+  const [google, setGoogle] = useState(false);
+  // Retour du parcours Google en échec : le serveur renvoie ?erreur=…
+  const ERREURS_RETOUR = { google: "cx.err.google", google_courriel: "cx.err.googleCourriel",
+    inscriptions_fermees: "cx.err.fermees", compte_non_actif: "cx.err.compteSuspendu" };
+  const erreurRetour = ERREURS_RETOUR[params.get("erreur")];
+  useEffect(() => {
+    let vivant = true;
+    api.fournisseurs().then((f) => { if (vivant) setGoogle(!!f?.google); }).catch(() => {});
+    return () => { vivant = false; };
+  }, []);
   const suite = suiteSure(params.get("suite"));
   const duree = t("etat.minutes", { n: minutesLienConnexion() });
   const creer = onglet === "creer";
+  const versGoogle = API_BASE + "/api/auth/google/debut?" + new URLSearchParams(
+    { langue, ...(suite ? { suite } : {}), ...(don ? { don } : {}) }).toString();
 
   const valider = () => {
     const e = {};
@@ -85,6 +101,9 @@ export default function Connexion() {
       else if (e.statut === 401) setErreurs({ mdp: t("cx.err.mdp") });
       else if (e.statut === 429) setGeneral(t("cx.err.trop"));
       else if (e.code === "compte_non_actif") setGeneral(t("cx.err.compteSuspendu"));
+      // Rideau baissé : le serveur refuse la création (503, voir app.py,
+      // demander_lien). Le dire, plutôt que d'accuser le réseau.
+      else if (e.code === "inscriptions_fermees") setGeneral(t("cx.err.fermees"));
       else setGeneral(t("cx.err.reseau"));
     } finally {
       setEncours(false);
@@ -113,14 +132,17 @@ export default function Connexion() {
                 {creer ? t("cx.titre.creer") : t("cx.titre.connexion")} <em>{creer ? t("cx.titre.creerEm") : t("cx.titre.connexionEm")}</em>
               </h1>
 
-              <div className="cx-fournisseurs">
-                <Bouton variante="contour" className="cv-bouton--fournisseur" disabled aria-disabled="true">{t("cx.google")} · {t("cx.bientot")}</Bouton>
-                <Bouton variante="contour" className="cv-bouton--fournisseur" disabled aria-disabled="true">{t("cx.apple")} · {t("cx.bientot")}</Bouton>
-              </div>
-              <div className="cv-separateur" aria-hidden="true">{t("cx.ou")}</div>
+              {google && (
+                <>
+                  <div className="cx-fournisseurs">
+                    <Bouton variante="contour" className="cv-bouton--fournisseur" href={versGoogle}>{t("cx.google")}</Bouton>
+                  </div>
+                  <div className="cv-separateur" aria-hidden="true">{t("cx.ou")}</div>
+                </>
+              )}
 
               <form onSubmit={soumettre} noValidate className="cx-form">
-                {general && <div role="alert" className="cv-alerte"><span className="cv-alerte__titre">{general}</span></div>}
+                {(general || erreurRetour) && <div role="alert" className="cv-alerte"><span className="cv-alerte__titre">{general || t(erreurRetour)}</span></div>}
                 {creer && <Champ label={t("cx.prenom")} value={prenom} onChange={(e) => setPrenom(e.target.value)} autoComplete="given-name" />}
                 <Champ id="cx-mail" label={t("cx.courriel")} type="email" value={email} autoComplete="email" inputMode="email"
                   erreur={erreurs.email} onChange={(e) => setEmail(e.target.value)} />

@@ -88,6 +88,11 @@ services:
       # messages en quarantaine. Voir docs/RUNBOOK_OPS.md §4.b.
       MAIL_FROM: ${MAIL_FROM:-contact@${DOMAIN}}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      # Se connecter avec Google (backend/connexion_google.py). Vides = pas de
+      # bouton. URI de redirection à déclarer chez Google :
+      # https://<domaine>/api/auth/google/retour
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}

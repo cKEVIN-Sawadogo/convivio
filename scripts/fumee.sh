@@ -132,6 +132,16 @@ CODE_INSCR="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: applic
 [ "$CODE_INSCR" = "503" ] \
   && vert "inscription par l'API fermée (503)" \
   || rouge "inscription par l'API : HTTP $CODE_INSCR (attendu 503)"
+# La création PAR LIEN (la voie de la refonte) doit l'être aussi : Caddy pose
+# X-Convivio-Rideau, le backend refuse `creer` (défaut trouvé le 2026-11-13).
+# Adresse en example.com : si la porte était ouverte, rien ne partirait chez
+# une vraie personne. L'en-tête forgé à 0 ne doit rien rouvrir (Caddy l'efface).
+CODE_LIEN="$($C -o /dev/null -w '%{http_code}' -X POST -H 'Content-Type: application/json' \
+  -H 'X-Convivio-Rideau: 0' \
+  -d '{"email":"fumee-rideau@example.com","creer":true}' "$BASE/api/auth/lien" || true)"
+[ "$CODE_LIEN" = "503" ] \
+  && vert "création de compte par lien fermée (503)" \
+  || rouge "création de compte par lien : HTTP $CODE_LIEN (attendu 503)"
 # Un faux cookie de coulisses ne doit rien ouvrir.
 est_rideau -b "convivio_coulisses=devine" "$BASE/connexion" \
   && vert "un faux cookie de coulisses n'ouvre rien" \
@@ -187,6 +197,17 @@ titre "Interrupteurs de fonctionnalité"
 # On ne peut pas lire ces flags sans compte : on vérifie ce qui est
 # observable publiquement, et on rappelle le reste.
 jaune "CARTON_ACTIF / LIVRAISON_PRO_ACTIF : à confirmer dans .env (docs/SECURITE.md)"
+# Se connecter avec Google : le bouton n'apparaît que si le serveur est
+# configuré. Ici on dit seulement ce qui est en place (2026-11-13).
+if $C "$BASE/api/auth/fournisseurs" 2>/dev/null | grep -q '"google": *true'; then
+  CODE_G="$($C -o /dev/null -w '%{http_code} %{redirect_url}' "$BASE/api/auth/google/debut" || true)"
+  case "$CODE_G" in
+    "302 https://accounts.google.com/"*) vert "connexion Google configurée (redirige vers Google)" ;;
+    *) rouge "connexion Google annoncée mais /api/auth/google/debut répond : $CODE_G" ;;
+  esac
+else
+  jaune "connexion Google non configurée (GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET vides) : pas de bouton"
+fi
 
 # --------------------------------------------------------------------------
 titre "Fuites d'information"

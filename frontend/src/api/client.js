@@ -90,6 +90,8 @@ export const api = {
   // Connexion par lien (refonte, ADR-007 1·c).
   demanderLien: (p) => req("POST", "/api/auth/lien", p),
   verifierLien: (jeton) => req("POST", "/api/auth/lien/verifier", { jeton }),
+  // Les boutons « Continuer avec… » configurés sur le serveur (2026-11-13).
+  fournisseurs: () => req("GET", "/api/auth/fournisseurs"),
   // Refonte, phase 3.
   mesFetes: () => req("GET", "/api/mes-fetes"),
   lireMoments: (id) => req("GET", `/api/evenements/${id}/moments`),

@@ -9,7 +9,7 @@ export default function PolitiqueEnVigueur() {
   const { langue } = useT();
   if (langue === "fr") {
     return (
-      <div className="leg-texte" data-titre="Politique de confidentialité" data-maj="8 novembre 2026">
+      <div className="leg-texte" data-titre="Politique de confidentialité" data-maj="13 novembre 2026">
         <h2 className="leg-h2">1. Responsable du traitement</h2>
         <p>
           Convivio est un service exploité par Christian Sawadogo, entreprise individuelle
@@ -51,7 +51,10 @@ export default function PolitiqueEnVigueur() {
           commandez un livre souvenir imprimé, les photos sélectionnées sont transmises à notre
           imprimeur partenaire (Gelato) uniquement pour fabriquer et livrer votre livre. Notre
           outil de statistiques (Umami) est auto-hébergé sur notre serveur : aucune donnée
-          d'audience n'est transmise à un tiers. Nous ne vendons jamais vos données.
+          d'audience n'est transmise à un tiers. Si vous choisissez « Continuer avec Google »,
+          Google sait que vous vous connectez à Convivio et nous transmet votre adresse courriel,
+          votre prénom et la confirmation que l'adresse est vérifiée ; nous ne recevons ni votre
+          mot de passe Google ni rien d'autre de votre compte. Nous ne vendons jamais vos données.
         </p>
 
         <h2 className="leg-h2">5. Durée de conservation</h2>
@@ -111,7 +114,7 @@ export default function PolitiqueEnVigueur() {
   }
 
   return (
-    <div className="leg-texte" data-titre="Privacy Policy" data-maj="November 8, 2026">
+    <div className="leg-texte" data-titre="Privacy Policy" data-maj="November 13, 2026">
       <p className="cv-doux cv-petit"><em>
         This is an English translation provided for convenience. The French version prevails.
       </em></p>
@@ -152,7 +155,10 @@ export default function PolitiqueEnVigueur() {
         (sending transactional emails). If you order a printed keepsake book, the selected photos
         are sent to our print partner (Gelato) solely to produce and deliver your book. Our
         analytics tool (Umami) is self-hosted on our server: no audience data is transmitted to a
-        third party. We never sell your data.
+        third party. If you choose "Continue with Google", Google knows you are signing in to
+        Convivio and sends us your email address, your first name and confirmation that the
+        address is verified; we receive neither your Google password nor anything else from your
+        account. We never sell your data.
       </p>
 
       <h2 className="leg-h2">5. Retention period</h2>

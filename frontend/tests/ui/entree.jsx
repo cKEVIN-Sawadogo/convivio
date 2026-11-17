@@ -7,4 +7,10 @@ import { act } from "react";
 import { MemoryRouter } from "react-router-dom";
 import * as UI from "../../src/ui";
 
-export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI };
+// La page de connexion (2026-11-13) : le bouton Google ne paraît que si le
+// serveur le dit configuré, et le retour en échec s'affiche.
+import Connexion from "../../src/public/Connexion";
+import { AuthProvider } from "../../src/auth/AuthContext";
+import { viderCacheApi } from "../../src/api/client";
+
+export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi };

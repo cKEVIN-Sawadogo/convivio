@@ -160,3 +160,16 @@ lot pour les chiffres.
   regardé à l'écran ; le QR fait 62 mm) ;
 - les **traductions** es, pt, ar, zh de `textes/porte.js` : à relire par un
   locuteur.
+
+### 2026-11-18 — Déployé et vérifié en production (par Christian, depuis le VPS)
+
+- `deployer.sh` puis `fumee.sh` : **53 réussis, 0 échoué**.
+- **Migration 0055 sur PostgreSQL** : `arrivees` porte `moment_id`, `force`
+  et `motif` (non nuls, avec leur défaut) ; un seul index unique,
+  `uq_arrivee_invite_moment (invite_id, moment_id)` ; l'ancien
+  `uq_arrivee_invite` a disparu. La forme « index unique » de l'ancienne
+  unicité était bien celle de la production, et la migration l'a retirée.
+- **Règle de la porte** : les **16** fêtes existantes sont en « avertir ».
+- **Reste non vérifié** : le scanner sur un vrai téléphone (choix de
+  l'entrée, ambre/rouge, passage forcé, hors ligne réel), le passe imprimé
+  et scanné en pénombre, la relecture des traductions es/pt/ar/zh.

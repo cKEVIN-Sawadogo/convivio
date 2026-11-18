@@ -685,6 +685,7 @@ def create_app():
         # Refonte (phase 3) : un genre de fête (fiançailles, hommage…) repose
         # sur un type de base et apporte sa phrase d'invitation (genres.py).
         import genres as _genres
+        import porte as _porte
         type_ev, genre_ev = _genres.resoudre(data.get("type", "mariage"), data.get("genre"))
         dsg = types_evenement.design(type_ev)
         ev = Evenement(
@@ -714,6 +715,9 @@ def create_app():
             # valeur d'usine. Plutôt que d'espérer que l'organisateur remplace
             # `0000`, il reçoit d'emblée un code tiré au sort (pin_porte.py).
             pin_orga=(data.get("pin_orga") or pin_porte.generer()),
+            # ADR-009 : la règle de la porte, choisie à la création. Une
+            # valeur inconnue retombe sur « avertir » (porte.regle_valide).
+            porte_sans_oui=_porte.regle_valide(data.get("porte_sans_oui")),
             devise=(data.get("devise") or config.DEVISE).upper(),
             cle_hmac=config.cle_hmac_nouvelle(),  # cle UNIQUE par evenement
             plan="gratuit",
@@ -789,6 +793,14 @@ def create_app():
             ok, message = pin_porte.valider(data["pin_orga"])
             if not ok:
                 return jsonify({"erreur": message}), 400
+        # ADR-009 : la règle de la porte. Une valeur inconnue est REFUSÉE ici
+        # (à la création, elle retombe sur le défaut) : un organisateur qui
+        # change sa règle doit savoir si elle a été prise.
+        regle_avant = g.evenement.porte_sans_oui or "avertir"
+        if "porte_sans_oui" in data:
+            import porte as _porte_m
+            if data["porte_sans_oui"] not in _porte_m.REGLES:
+                return jsonify({"erreur": "Règle de la porte inconnue", "champ": "porte_sans_oui"}), 400
         if "creation_etape" in data and data["creation_etape"] not in ("fete", "carte", "invites", "envoi", ""):
             return jsonify({"erreur": "Étape inconnue"}), 400
         if "ville" in data:
@@ -828,9 +840,16 @@ def create_app():
                      "cagnotte_objectif", "cagnotte_frais_donateur",
                      "galerie_active", "conservation_etendue", "date_limite_reponse",
                      "invites_prevus", "ville", "creation_etape", "langues", "rappels",
-                     "fil_validation"):
+                     "fil_validation", "porte_sans_oui"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
+        if g.evenement.porte_sans_oui != regle_avant:
+            # Le changement de règle est une décision sur la porte : il se
+            # retrouve au journal, avec l'avant et l'après.
+            import journal
+            journal.noter(db(), "regle_porte_modifiee", g.compte, commit=False, details={
+                "evenement": g.evenement.id, "avant": regle_avant,
+                "apres": g.evenement.porte_sans_oui})
         # Cagnotte activée par un compte pas encore approuvé (lot 2·b) : la
         # demande est notée et l'admin prévenu. On ne prévient qu'au passage
         # éteinte → allumée, pas à chaque enregistrement du formulaire.
@@ -2065,6 +2084,23 @@ def create_app():
         trousseau.reprendre(s, cle)
         return jsonify(cle.to_dict())
 
+    @app.patch("/api/evenements/<evenement_id>/cles/<cle_id>")
+    @sec.tenant_required
+    def modifier_cle(evenement_id, cle_id):
+        """« Peut laisser passer » (ADR-009) : seul réglage modifiable d'une
+        clé. Le droit de forcer un passage que la règle refuse se donne clé
+        par clé, et se reprend aussi silencieusement que la clé elle-même."""
+        data = request.get_json(force=True, silent=True) or {}
+        s = db()
+        cle = s.get(ClePorte, cle_id)
+        if not cle or cle.evenement_id != evenement_id:
+            return jsonify({"erreur": "Clé introuvable"}), 404
+        if not isinstance(data.get("peut_forcer"), bool):
+            return jsonify({"erreur": "Réglage illisible", "champ": "peut_forcer"}), 400
+        cle.peut_forcer = data["peut_forcer"]
+        s.commit()
+        return jsonify(cle.to_dict())
+
     @app.post("/api/cle/<evenement_id>/reclamer")
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def reclamer_cle(evenement_id):
@@ -2127,16 +2163,26 @@ def create_app():
         ev = _ev_via_scanner(evenement_id)
         if not ev:
             return jsonify({"erreur": "Accès scanner invalide"}), 403
-        s = db()
-        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
         # Refonte, phase 6 : l'accueil accueille par le NOM, même hors ligne, et
         # cherche un invité dont le QR ne passe pas. Il reçoit donc le nom, la
         # table et les places — rien d'autre : ni contact, ni réponse
         # détaillée, ni allergie (données de santé).
-        tables = {t.id: t.nom for t in s.scalars(select(Table).where(Table.evenement_id == evenement_id)).all()}
-        return jsonify([{"code": i.code, "prenom": i.prenom or "", "nom": i.nom or "",
-                         "table": tables.get(i.table_id), "rsvp_nb": i.rsvp_nb or 0,
-                         "rsvp_reponse": i.rsvp_reponse or ""} for i in invs])
+        # ADR-009 : et sa réponse et ses moments, pour que la règle de la
+        # porte s'applique aussi sans réseau (porte_base.codes).
+        import porte_base
+        return jsonify(porte_base.codes(db(), ev))
+
+    @app.get("/api/scan/<evenement_id>/porte")
+    @limiter.limit(config.RATE_LIMIT_CODES)
+    def scan_porte(evenement_id):
+        """La règle, les moments et les entrées déjà faites (ADR-009) : ce que
+        le scanner rafraîchit pendant la soirée pour décider hors ligne."""
+        ev = _ev_via_scanner(evenement_id)
+        if not ev:
+            return jsonify({"erreur": "Accès scanner invalide"}), 403
+        import porte_base
+        s = db()
+        return jsonify(porte_base.infos(s, ev, porte_base.peut_forcer(s, _cle_du_scanner())))
 
     @app.post("/api/scan/<evenement_id>/verifier")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -2158,22 +2204,20 @@ def create_app():
         inv, raison = _invite_a_la_porte(s, evenement_id, code_invite)
         if not inv:
             return jsonify({"autorise": False, "raison": raison})
-        deja = s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id))
         table = s.get(Table, inv.table_id) if inv.table_id else None
-        return jsonify({
-            "autorise": deja is None,
-            "raison": "deja_scanne" if deja else "ok",
-            # Vue « porte » : ni téléphone, ni message RSVP, ni réponses aux
-            # questions personnalisées. L'agent voit ce qu'il lui faut pour
-            # faire entrer et placer — rien de plus. L'organisateur connecté,
-            # lui, garde la fiche complète (route /verifier-qr).
-            "invite": inv.to_dict_porte(),
-            "table": table.nom if table else None,
-            "accompagnants": inv.rsvp_nb or 0,
-            # L'agent voit d'où vient l'autorisation. Un code tapé n'est pas
-            # un QR vérifié, et l'interface ne doit pas les confondre.
-            "mode": mode,
-        })
+        # ADR-009 : la règle de la porte (sans « oui », moments, usage unique)
+        # est tranchée par porte.decider, la même pour les quatre routes.
+        # Vue « porte » : ni téléphone, ni message RSVP, ni réponses aux
+        # questions personnalisées. L'agent voit ce qu'il lui faut pour
+        # faire entrer et placer — rien de plus. L'organisateur connecté,
+        # lui, garde la fiche complète (route /verifier-qr).
+        # `mode` : l'agent voit d'où vient l'autorisation. Un code tapé n'est
+        # pas un QR vérifié, et l'interface ne doit pas les confondre.
+        import porte_base
+        v = porte_base.verdict(s, ev, inv, str(data.get("moment") or ""))
+        return jsonify(porte_base.reponse_verifier(
+            v, inv, inv.to_dict_porte(), table.nom if table else None, mode,
+            porte_base.peut_forcer(s, _cle_du_scanner())))
 
     @app.post("/api/scan/<evenement_id>/confirmer")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -2186,12 +2230,6 @@ def create_app():
         inv, raison = _invite_a_la_porte(s, evenement_id, data.get("code", ""))
         if not inv:
             return jsonify({"erreur": raison}), 404
-        if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
-            return jsonify({"deja": True})
-        try:
-            presents = max(1, int(data.get("presents") or 1))
-        except (TypeError, ValueError):
-            presents = 1
         # Chaque arrivée porte la clé qui l'a laissée entrer. Le lendemain,
         # « qui a fait entrer les 14 personnes hors liste ? » a une réponse.
         # Finalité écrite : attribution, JAMAIS surveillance — aucun écran de
@@ -2201,19 +2239,16 @@ def create_app():
         # client sait produire — seul un payload correctement signé pour CET
         # invité vaut « scanné ». Un champ déclaratif aurait suffi à n'importe
         # quel appelant pour s'attribuer la preuve forte.
+        #
+        # ADR-009 : la règle de la porte et le passage forcé (porte_base).
+        import porte_base
         import scan_admission
-        s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
-                      cle_id=_cle_du_scanner(),
-                      mode_admission=scan_admission.mode_de_confirmation(
-                          data.get("qr"), inv.code, ev.cle_hmac),
-                      heure_arrivee=data.get("heure", ""), nb_presents=presents))
-        try:
-            s.commit()
-        except IntegrityError:
-            # Course entre deux scans quasi simultanés du même QR : déjà pointé.
-            s.rollback()
-            return jsonify({"deja": True})
-        return jsonify({"confirme": True})
+        cle_id = _cle_du_scanner()
+        corps, statut = porte_base.confirmer(
+            s, ev, inv, data, cle_id, porte_base.peut_forcer(s, cle_id),
+            scan_admission.mode_de_confirmation(data.get("qr"), inv.code, ev.cle_hmac),
+            compte=ev.compte)
+        return jsonify(corps), statut
 
     # La CONFIGURATION historique de la carte a ete retiree le 2026-08-24 :
     # /api/evenements/<id>/palette (couleurs deduites de la photo) et
@@ -2250,16 +2285,13 @@ def create_app():
         inv, raison = _invite_a_la_porte(s, evenement_id, code_invite)
         if not inv:
             return jsonify({"autorise": False, "raison": raison}), 200
-        deja = s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id))
         table = s.get(Table, inv.table_id) if inv.table_id else None
-        return jsonify({
-            "mode": mode,
-            "autorise": deja is None,
-            "raison": "deja_scanne" if deja else "ok",
-            "invite": inv.to_dict(),
-            "table": table.nom if table else None,
-            "accompagnants": inv.rsvp_nb or 0,
-        })
+        # ADR-009 : même règle que le scanner délégué ; l'organisateur peut
+        # toujours forcer un passage (c'est sa porte).
+        import porte_base
+        v = porte_base.verdict(s, g.evenement, inv, str(data.get("moment") or ""))
+        return jsonify(porte_base.reponse_verifier(
+            v, inv, inv.to_dict(), table.nom if table else None, mode, True)), 200
 
     @app.post("/api/evenements/<evenement_id>/confirmer-arrivee")
     @sec.tenant_required
@@ -2272,25 +2304,68 @@ def create_app():
         inv, raison = _invite_a_la_porte(s, evenement_id, data.get("code", ""))
         if not inv:
             return jsonify({"erreur": raison}), 404
-        if s.scalar(select(Arrivee).where(Arrivee.invite_id == inv.id)):
-            return jsonify({"deja": True})
-        try:
-            presents = max(1, int(data.get("presents") or 1))
-        except (TypeError, ValueError):
-            presents = 1
         # SCAN-01 : le mode est déduit, jamais déclaré. Voir scan_admission.py.
+        # ADR-009 : la règle de la porte ; l'organisateur peut forcer.
+        import porte_base
         import scan_admission
-        s.add(Arrivee(evenement_id=evenement_id, invite_id=inv.id,
-                      mode_admission=scan_admission.mode_de_confirmation(
-                          data.get("qr"), inv.code, g.evenement.cle_hmac),
-                      heure_arrivee=data.get("heure", ""), nb_presents=presents))
-        inv.statut = "arrive"
-        try:
+        mode = scan_admission.mode_de_confirmation(data.get("qr"), inv.code, g.evenement.cle_hmac)
+        corps, statut = porte_base.confirmer(s, g.evenement, inv, data, "", True, mode,
+                                             compte=g.compte)
+        if corps.get("confirme"):
+            inv.statut = "arrive"
             s.commit()
-        except IntegrityError:
-            s.rollback()
-            return jsonify({"deja": True})
-        return jsonify({"confirme": True})
+        return jsonify(corps), statut
+
+    @app.get("/api/evenements/<evenement_id>/porte")
+    @sec.tenant_required
+    def porte_organisateur(evenement_id):
+        """La règle, les moments et les entrées (ADR-009), pour le scanner de
+        l'organisateur — le même que celui de l'équipe d'accueil."""
+        import porte_base
+        return jsonify(porte_base.infos(db(), g.evenement, True))
+
+    @app.get("/api/evenements/<evenement_id>/porte/codes")
+    @sec.tenant_required
+    def porte_codes_organisateur(evenement_id):
+        """La liste hors ligne du scanner de l'organisateur : la même que
+        celle de l'équipe d'accueil (porte_base.codes)."""
+        refus = _exiger("scan")
+        if refus:
+            return refus
+        import porte_base
+        return jsonify(porte_base.codes(db(), g.evenement))
+
+    @app.get("/api/evenements/<evenement_id>/invites/<invite_id>/passe.pdf")
+    @sec.tenant_required
+    def passe_invite(evenement_id, invite_id):
+        """Le passe imprimable d'un invité sans téléphone (ADR-009, décision 4).
+        Seulement après un « oui » : le papier ne contourne pas la règle."""
+        refus = _exiger("scan")
+        if refus:
+            return refus
+        import moments as _moments
+        import passe_entree
+        import porte
+        from flask import Response
+        from models import ReponseMoment
+        s = db()
+        inv = s.get(Invite, invite_id)
+        if not inv or inv.evenement_id != evenement_id:
+            return jsonify({"erreur": "Invité introuvable"}), 404
+        tous = _moments.lister(s, evenement_id)
+        choisis = s.scalars(select(ReponseMoment.moment_id).where(ReponseMoment.invite_id == inv.id)).all()
+        noms = {m["id"]: m["nom"] for m in tous}
+        siens = [noms[i] for i in porte.moments_de_l_invite(tous, inv.cote, inv.rsvp_reponse or "", choisis)]
+        ev = g.evenement
+        try:
+            octets = passe_entree.fabriquer(ev, inv, types_evenement.titre_evenement(ev.to_dict()), siens,
+                                            inv.langue or ev.langue or "fr")
+        except passe_entree.PasseRefuse as r:
+            return jsonify({"erreur": "Le passe suit le « oui » de l'invité.", "raison": r.raison}), 409
+        return Response(octets, mimetype="application/pdf", headers={
+            # Le code de l'invité, jamais son nom, dans le nom du fichier.
+            "Content-Disposition": f'attachment; filename="carte-entree-{inv.code}.pdf"',
+            "Cache-Control": "no-store"})
 
     @app.get("/api/evenements/<evenement_id>/statistiques")
     @sec.tenant_required
@@ -2304,7 +2379,8 @@ def create_app():
             return jsonify(archive)
         invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
         total = len(invs)
-        arrives = s.scalar(select(func.count()).select_from(Arrivee)
+        # ADR-009 : une arrivée PAR MOMENT ; on compte des INVITÉS, pas des lignes.
+        arrives = s.scalar(select(func.count(func.distinct(Arrivee.invite_id)))
                            .where(Arrivee.evenement_id == evenement_id)) or 0
         confirmes = sum(1 for i in invs if i.rsvp_reponse == "present")
         absents = sum(1 for i in invs if i.rsvp_reponse == "absent")
@@ -4007,12 +4083,18 @@ def create_app():
     @app.get("/api/rsvp/<evenement_id>/<code>/qr.png")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def rsvp_qr(evenement_id, code):
-        """Le QR signé de l'invité, plein écran, pour la porte (phase jour J).
+        """Le QR signé de l'invité : sa carte d'entrée (CarteEntree.jsx).
 
-        Le lien signé EST déjà le titre d'accès : servir le QR ici n'ouvre rien
-        de plus que ce que l'invité peut déjà faire avec son invitation. En
-        revanche il supprime le geste le plus fragile du jour J — retrouver
-        l'image reçue sur WhatsApp trois semaines plus tôt.
+        ADR-009 (2026-11-17) : L'INVITATION N'EST PLUS UN TITRE D'ACCÈS. Ce QR
+        n'est servi qu'à un invité qui a répondu « oui ». Avant, la docstring
+        disait « le lien signé EST déjà le titre d'accès » : une invitation
+        transférée sur WhatsApp transférait le droit d'entrer, et un invité
+        qui avait dit « non » pouvait encore afficher son QR. Sans « oui »,
+        la réponse est un refus clair (403, `raison`), que la page affiche.
+
+        Un QR déjà gardé dans le téléphone (réponse changée ensuite) ne rouvre
+        rien : c'est la porte qui tranche, avec la règle de l'organisateur
+        (porte.py).
 
         Registre A : lisible en plein soleil (grosse marge, contraste maximal),
         et rien d'autre sur l'écran.
@@ -4024,6 +4106,12 @@ def create_app():
             Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
         if not ev or not inv:
             return jsonify({"erreur": "Invitation introuvable"}), 404
+        if inv.rsvp_reponse != "present":
+            raison = "a_decline" if inv.rsvp_reponse == "absent" else "sans_reponse"
+            reponse = jsonify({"erreur": "La carte d'entrée suit votre « oui ».", "raison": raison})
+            # Jamais en cache : la réponse change dès que l'invité répond.
+            reponse.headers["Cache-Control"] = "no-store"
+            return reponse, 403
         # Charge utile IDENTIQUE à celle de la carte imprimée (invitations.py) :
         # l'invité ne doit pas se retrouver avec deux QR différents selon qu'il
         # montre son écran ou son papier.

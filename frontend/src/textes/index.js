@@ -30,8 +30,9 @@ import lefil from "./lefil.js";
 import comment from "./comment.js";
 import tarifs from "./tarifs.js";
 import admin from "./admin.js";
+import porte from "./porte.js";
 
-export const MODULES = { admin, artisans, souvenirs, fil, jourj, suivi, invite, creation, orga, univers, modeles, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
+export const MODULES = { porte, admin, artisans, souvenirs, fil, jourj, suivi, invite, creation, orga, univers, modeles, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

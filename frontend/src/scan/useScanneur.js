@@ -1,23 +1,42 @@
 // LE MOTEUR DU SCANNER DE L'ACCUEIL (registre A).
 //
-// Extrait TEL QUEL de pages/Scanner.jsx (refonte, phase 6, 2026-11-11) pour
-// que l'ancien écran et celui de la refonte (jourj/) partagent un seul
-// moteur : liste préchargée pour le hors-ligne, file d'attente, anti-rebond,
-// confirmation du nombre de présents, caméra. Aucune règle n'a changé ici ;
-// seule l'identité de l'élément vidéo devient un paramètre (`idLecteur`).
+// Extrait de pages/Scanner.jsx (refonte, phase 6, 2026-11-11) pour que
+// l'ancien écran et celui de la refonte (jourj/) partagent un seul moteur :
+// liste préchargée pour le hors-ligne, file d'attente, anti-rebond,
+// confirmation du nombre de présents, caméra.
+//
+// ADR-009 (2026-11-17) — L'INVITATION N'EST PLUS UN TITRE D'ACCÈS :
+//   · l'agent choisit l'ENTRÉE où il se tient (le moment) ; un QR unique vaut
+//     pour la journée, mais une entrée par moment ;
+//   · la règle de l'organisateur pour un invité sans « oui » : AVERTIR (ambre,
+//     « Laisser entrer ») ou REFUSER (rouge, avec le nom ; « Faire entrer quand
+//     même » si ce porteur en a le droit) ;
+//   · hors ligne, la MÊME décision (scan/porte.js, tenu identique au serveur
+//     par des vecteurs) avec la liste et la règle rafraîchies toutes les deux
+//     minutes tant que le réseau est là ;
+//   · une RÉPONSE du serveur (refus 409, 403) n'est jamais prise pour une
+//     panne : le scanner ne bascule hors ligne que si le réseau manque.
+//     Avant, toute exception basculait — un refus serait devenu une entrée.
 import { useEffect, useRef, useState, useCallback } from "react";
 import { useT } from "../i18n";
 import { track } from "../analytics";
 import { codeDepuisQr, codeConnu } from "./charge";
+import { cleEntree, momentCourant } from "./porte";
+import { issueEnLigne, issueHorsLigne } from "./issue";
 
 // Cle localStorage par evenement
 export const kQueue = (id) => `scanner_queue_${id}`;
 export const kDone = (id) => `scanner_done_${id}`;
+export const kPorte = (id) => `scanner_porte_${id}`;
+export const kMoment = (id) => `scanner_moment_${id}`;
+const RAFRAICHIR_MS = 120000;
 
 export function lire(cle, def) {
   try { return JSON.parse(localStorage.getItem(cle)) || def; } catch { return def; }
 }
-export function ecrire(cle, val) { localStorage.setItem(cle, JSON.stringify(val)); }
+export function ecrire(cle, val) {
+  try { localStorage.setItem(cle, JSON.stringify(val)); } catch { /* stockage plein ou bloqué */ }
+}
 
 // `codeDepuisQr` vit dans `scan/charge.js` depuis le 2026-10-28 : il doit lire
 // DEUX formats (la charge courte « CV1.… » et l'ancien JSON des cartons déjà
@@ -31,7 +50,7 @@ export function feedback(ok) {
     _audio = _audio || new (window.AudioContext || window.webkitAudioContext)();
     const o = _audio.createOscillator(), g = _audio.createGain();
     o.connect(g); g.connect(_audio.destination);
-    o.frequency.value = ok ? 880 : 220;     // aigu = ok, grave = refus
+    o.frequency.value = ok ? 880 : 220;     // aigu = ok, grave = refus ou alerte
     g.gain.value = 0.08;
     o.start();
     o.stop(_audio.currentTime + (ok ? 0.12 : 0.3));
@@ -39,14 +58,28 @@ export function feedback(ok) {
   try { navigator.vibrate?.(ok ? 80 : [60, 50, 60]); } catch { /* vibration indispo */ }
 }
 
+/** L'heure locale de l'appareil, au format de `porte.moment_courant`. */
+function maintenantLocal() {
+  const d = new Date();
+  const p = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())}`;
+}
+
+/** Les codes distincts déjà entrés (le compteur compte des INVITÉS). */
+function codesEntres(cles) {
+  return new Set([...cles].map((k) => { const i = k.lastIndexOf("|"); return i > 0 ? k.slice(0, i) : k; }));
+}
+
 // Composant réutilisable : la logique de scan (caméra, hors-ligne, bip, table)
 // est paramétrée par les fonctions d'accès aux données (compte ou jeton délégué).
-export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = "lecteur-qr" }) {
+export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idLecteur = "lecteur-qr" }) {
   const { t, langue } = useT();
   const [pret, setPret] = useState(false);
-  const [invMap, setInvMap] = useState(new Map()); // code -> { nb, nom }
-  const [enAttente, setEnAttente] = useState(null); // {code, heure, nom, table, max, offline}
-  const [resultat, setResultat] = useState(null); // {ok, couleur, titre, detail}
+  const [invMap, setInvMap] = useState(new Map()); // code -> { nb, nom, table, reponse, moments }
+  const [porte, setPorte] = useState(() => lire(kPorte(id), null));
+  const [moment, setMomentEtat] = useState(() => lire(kMoment(id), null));
+  const [enAttente, setEnAttente] = useState(null); // {code, heure, nom, table, max, offline, qr, forcer, moment}
+  const [resultat, setResultat] = useState(null); // une issue (scan/issue.js) + {etat:"ok"|"erreur", …}
   const [enLigne, setEnLigne] = useState(navigator.onLine);
   const [aSync, setASync] = useState(lire(kQueue(id), []).length);
   const [compteur, setCompteur] = useState(0);
@@ -58,28 +91,55 @@ export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = 
   const enAttenteRef = useRef(false); // bloque le scan pendant la confirmation accompagnants
   // Réf stable vers les fonctions d'accès (évite de relancer la caméra à chaque rendu).
   const fnsRef = useRef({});
-  fnsRef.current = { fnCodes, fnVerifier, fnConfirmer };
+  fnsRef.current = { fnCodes, fnPorte, fnVerifier, fnConfirmer };
 
-  // Charge la liste des codes pour le mode hors-ligne
-  useEffect(() => {
-    fnsRef.current.fnCodes()
-      .then((invs) => {
-        const m = new Map();
-        invs.forEach((i) => m.set(i.code, {
-          nb: i.rsvp_nb || 0,
-          nom: `${i.prenom || ""} ${i.nom || ""}`.trim(),
-          // Refonte, phase 6 : la recherche par nom de l'accueil (lecture seule).
-          table: i.table || null,
-          reponse: i.rsvp_reponse || "",
-        }));
-        setInvMap(m);
-        setTotal(invs.length);
-        // Reprend le compteur d'arrivées déjà enregistrées localement.
-        setCompteur(Object.keys(lire(kDone(id), {})).length);
-      })
-      .catch(() => {})
-      .finally(() => setPret(true));
+  const entresServeur = new Set((porte?.entres || []).map(([c, m]) => cleEntree(c, m)));
+  const recompter = useCallback((p) => {
+    const locales = Object.keys(lire(kDone(id), {}));
+    const serveur = (p?.entres || []).map(([c, m]) => cleEntree(c, m));
+    setCompteur(codesEntres([...locales, ...serveur]).size);
   }, [id]);
+
+  // Le moment de l'entrée : celui choisi par l'agent s'il existe encore, sinon
+  // celui de l'heure. Gardé sur l'appareil : un rechargement ne le perd pas.
+  const momentEffectif = (() => {
+    const ids = (porte?.moments || []).map((m) => m.id);
+    if (!ids.length) return "";
+    if (moment && ids.includes(moment)) return moment;
+    return momentCourant(porte.moments, porte.date || "", maintenantLocal());
+  })();
+  const setMoment = useCallback((m) => { setMomentEtat(m); ecrire(kMoment(id), m); }, [id]);
+
+  // Charge (puis rafraîchit) la liste et la règle pour le mode hors-ligne.
+  const charger = useCallback(async () => {
+    const [invs, p] = await Promise.all([
+      fnsRef.current.fnCodes().catch(() => null),
+      fnsRef.current.fnPorte ? fnsRef.current.fnPorte().catch(() => null) : Promise.resolve(null),
+    ]);
+    if (invs) {
+      const m = new Map();
+      invs.forEach((i) => m.set(i.code, {
+        nb: i.rsvp_nb || 0,
+        nom: `${i.prenom || ""} ${i.nom || ""}`.trim(),
+        // Refonte, phase 6 : la recherche par nom de l'accueil (lecture seule).
+        table: i.table || null,
+        reponse: i.rsvp_reponse || "",
+        moments: i.moments || [],
+      }));
+      setInvMap(m);
+      setTotal(invs.length);
+    }
+    if (p) { setPorte(p); ecrire(kPorte(id), p); }
+    recompter(p || lire(kPorte(id), null));
+  }, [id, recompter]);
+
+  useEffect(() => {
+    charger().finally(() => setPret(true));
+    // Un « oui » de dernière minute, une règle changée, les entrées faites
+    // aux autres portes : rafraîchis tant que le réseau est là.
+    const minuterie = setInterval(() => { if (navigator.onLine) charger(); }, RAFRAICHIR_MS);
+    return () => clearInterval(minuterie);
+  }, [charger]);
 
   // Empêche la mise en veille de l'écran pendant le pointage (Wake Lock).
   useEffect(() => {
@@ -103,36 +163,72 @@ export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = 
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
 
+  const noterHorsLigne = useCallback(({ code, heure, presents, qr, forcer, moment: m }) => {
+    const done = lire(kDone(id), {});
+    done[cleEntree(code, m)] = heure; ecrire(kDone(id), done);
+    // La file d'attente garde le QR : au retour du réseau, le serveur peut
+    // encore vérifier la signature. Sans lui, une soirée entière pointée
+    // hors-ligne serait consignée comme « saisie » alors qu'elle a bien été
+    // scannée.
+    const q = lire(kQueue(id), []); q.push({ code, heure, presents, qr, forcer: !!forcer, moment: m }); ecrire(kQueue(id), q);
+    setASync(q.length);
+  }, [id]);
+
   // Enregistre l'arrivée pour de bon (en ligne ou hors-ligne), avec le nombre réel de présents.
   // `qr` est la chaîne d'origine : payload signé si la caméra a lu un QR,
   // code nu si l'agent l'a tapé. On la transmet au serveur, qui en DÉDUIT le
-  // mode d'admission (SCAN-01). Un simple drapeau « scanné » aurait été une
-  // déclaration ; ici, seul un payload correctement signé prouve le scan.
-  const finaliser = useCallback(async ({ code, heure, presents, offline, nom, qr, table = null }) => {
-    if (offline) {
-      const done = lire(kDone(id), {});
-      done[code] = heure; ecrire(kDone(id), done);
-      // La file d'attente garde le QR : au retour du réseau, le serveur peut
-      // encore vérifier la signature. Sans lui, une soirée entière pointée
-      // hors-ligne serait consignée comme « saisie » alors qu'elle a bien été
-      // scannée.
-      const q = lire(kQueue(id), []); q.push({ code, heure, presents, qr }); ecrire(kQueue(id), q);
-      setASync(q.length);
-      setResultat({
-        couleur: "success.main", titre: t("scan.authorizedOffline"),
-        detail: nom || code, presents, async: true, table,
-      });
-    } else {
-      await fnsRef.current.fnConfirmer(code, heure, presents, qr);
-      setResultat({
-        couleur: "success.main", titre: t("scan.entryAuthorized"),
-        detail: nom || code, presents, table,
-      });
+  // mode d'admission (SCAN-01).
+  const finaliser = useCallback(async (e) => {
+    const { code, heure, presents, offline, nom, table = null, forcer, moment: m } = e;
+    let async = !!offline;
+    if (!offline) {
+      try {
+        const r = await fnsRef.current.fnConfirmer(code, heure, presents, e.qr, { moment: m, forcer: !!forcer });
+        if (r && r.deja) {
+          setResultat({ etat: "deja", code, nom: nom || code, dejaHeure: r.heure || "" });
+          feedback(false);
+          return;
+        }
+      } catch (err) {
+        if (err && err.statut) {
+          // Le serveur a RÉPONDU non (règle changée entre « vérifier » et
+          // « confirmer », droit de forcer retiré) : jamais d'entrée en douce.
+          setResultat({ etat: "regle", code, nom: nom || code, raison: err.donnees?.raison || err.donnees?.erreur || "",
+            forcable: false, momentsInvite: [], table });
+          feedback(false);
+          return;
+        }
+        // Le réseau a lâché entre les deux appels : la décision est prise,
+        // on la garde hors ligne.
+        async = true;
+      }
     }
-    setCompteur((c) => c + 1);
+    if (async) noterHorsLigne({ code, heure, presents, qr: e.qr, forcer, moment: m });
+    setResultat({ etat: "ok", code, nom: nom || code, presents, async, table, force: !!forcer });
+    recompter(porte);
     feedback(true);
-    track("pointage_arrivee", { mode: offline ? "hors_ligne" : "en_ligne" }); // N2 : usage jour J
-  }, [id, t]);
+    track("pointage_arrivee", { mode: async ? "hors_ligne" : "en_ligne" }); // N2 : usage jour J
+  }, [noterHorsLigne, recompter, porte]);
+
+  // Faire entrer selon une issue : par le nombre de présents s'il y a des
+  // accompagnants, directement sinon. `forcer` : passage forcé.
+  const admettre = useCallback(async (issue, ctx, forcer = false) => {
+    const e = { code: issue.code, heure: ctx.heure, nom: issue.nom, table: issue.table, qr: ctx.qr,
+      offline: ctx.offline, forcer, moment: ctx.offline ? ctx.moment : (issue.moment || ctx.moment) };
+    if ((issue.max || 1) > 1) {
+      enAttenteRef.current = true;
+      setEnAttente({ ...e, max: issue.max });
+      feedback(true);
+    } else {
+      await finaliser({ ...e, presents: 1 });
+    }
+  }, [finaliser]);
+
+  const presenter = useCallback(async (issue, ctx) => {
+    if (issue.etat === "admettre") { await admettre(issue, ctx); return; }
+    setResultat({ ...issue, ctx });
+    feedback(false);
+  }, [admettre]);
 
   const traiter = useCallback(async (qr) => {
     if (verrouRef.current || enAttenteRef.current) return;
@@ -142,64 +238,57 @@ export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = 
 
     const codeLu = codeDepuisQr(qr);
     const heure = new Date().toLocaleTimeString(langue || "fr", { hour: "2-digit", minute: "2-digit" });
+    const ctx = { qr, heure, moment: momentEffectif, offline: false };
 
     if (navigator.onLine) {
+      let r = null;
       try {
-        const r = await fnsRef.current.fnVerifier(qr);
+        r = await fnsRef.current.fnVerifier(qr, momentEffectif);
+      } catch (err) {
+        if (err && err.statut) {
+          // Réponse du serveur (accès scanner révoqué, fête fermée…) : on
+          // le dit, on ne bascule pas hors ligne.
+          setResultat({ etat: "invalide", code: codeLu, nom: codeLu, detail: err.message });
+          feedback(false);
+          return;
+        }
+        // panne de réseau : bascule en mode hors-ligne
+      }
+      if (r) {
         // Le code tel que la BASE le connaît. L'agent a pu taper « A3F91C0D »
         // pour « a3f91c0d » : confirmer avec le texte tapé échouait à l'étape
-        // suivante, après que l'écran a dit « autorisé ».
-        //
-        // Déclaré AVANT `nom`, qui s'en sert : dans l'autre ordre, un refus du
-        // serveur (pas d'invité) lisait `code` avant sa déclaration, levait, et
-        // le `catch` plus bas basculait en hors-ligne sans rien dire.
-        const code = (r.invite && r.invite.code) || codeLu;
-        const nom = r.invite ? `${r.invite.prenom} ${r.invite.nom}`.trim() : code;
-        if (r.autorise) {
-          const nb = r.accompagnants || 0;
-          if (nb > 0) {
-            // On demande à l'agent combien de personnes entrent réellement.
-            enAttenteRef.current = true;
-            setEnAttente({ code, heure, nom, table: r.table, max: nb + 1, offline: false, qr });
-            feedback(true);
-          } else {
-            await finaliser({ code, heure, presents: 1, offline: false, nom, qr, table: r.table || null });
-          }
-        } else if (r.raison === "deja_scanne") {
-          setResultat({ couleur: "warning.main", titre: t("scan.alreadyChecked"), detail: nom });
-          feedback(false);
-        } else {
-          setResultat({ couleur: "error.main", titre: t("scan.refused"), detail: r.raison || t("scan.invalidQr") });
-          feedback(false);
-        }
+        // suivante, après que l'écran a dit « autorisé » (issue.js).
+        await presenter(issueEnLigne(r, codeLu), ctx);
         return;
-      } catch {
-        // bascule en mode hors-ligne si le reseau a coupe
       }
     }
-    // --- Mode hors-ligne : verification par liste cachee + file d'attente ---
+    // --- Mode hors-ligne : la même règle, avec la liste et la porte gardées ---
     const done = lire(kDone(id), {});
     // Même tolérance de casse qu'en ligne : le code est imprimé en capitales.
     const code = codeConnu(invMap, codeLu);
     const info = code !== null ? invMap.get(code) : null;
     if (!info) {
-      setResultat({ couleur: "error.main", titre: t("scan.unknownOffline"), detail: codeLu });
+      setResultat({ etat: "invalide", code: codeLu, nom: codeLu, detail: t("scan.unknownOffline") });
       feedback(false);
       return;
     }
-    if (done[code]) {
-      setResultat({ couleur: "warning.main", titre: t("scan.alreadyCheckedOffline"), detail: info.nom || code });
-      feedback(false);
-      return;
-    }
-    if ((info.nb || 0) > 0) {
-      enAttenteRef.current = true;
-      setEnAttente({ code, heure, nom: info.nom, table: info.table || null, max: info.nb + 1, offline: true, qr });
-      feedback(true);
-    } else {
-      await finaliser({ code, heure, presents: 1, offline: true, nom: info.nom, qr, table: info.table || null });
-    }
-  }, [id, invMap, finaliser, t, langue]);
+    const cle = cleEntree(code, momentEffectif);
+    const deja = done[cle] || (entresServeur.has(cle) ? true : false);
+    await presenter(issueHorsLigne(info, code, porte, momentEffectif, deja), { ...ctx, offline: true });
+  }, [id, invMap, porte, momentEffectif, entresServeur, presenter, t, langue]);
+
+  // La caméra lit par cette référence : elle appelle toujours le dernier
+  // `traiter` (liste, règle et moment à jour) sans redémarrer.
+  const traiterRef = useRef(traiter);
+  traiterRef.current = traiter;
+
+  // L'agent a lu l'alerte ou demande un passage forcé : il fait entrer.
+  const laisserEntrer = useCallback(async () => {
+    const r = resultat;
+    if (!r || !r.ctx) return;
+    setResultat(null);
+    await admettre(r, r.ctx, r.etat === "regle");
+  }, [resultat, admettre]);
 
   // L'agent choisit le nombre réel de personnes entrées sous ce QR.
   const choisirPresents = async (n) => {
@@ -207,7 +296,13 @@ export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = 
     setEnAttente(null);
     enAttenteRef.current = false;
     if (!e) return;
-    await finaliser({ code: e.code, heure: e.heure, presents: n, offline: e.offline, nom: e.nom, qr: e.qr, table: e.table || null });
+    await finaliser({ ...e, presents: n });
+  };
+
+  /** Cet invité est-il déjà entré à l'entrée où se tient l'agent ? */
+  const estEntre = (code) => {
+    const cle = cleEntree(code, momentEffectif);
+    return !!lire(kDone(id), {})[cle] || entresServeur.has(cle);
   };
 
   // Demarre la camera
@@ -218,8 +313,15 @@ export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = 
     const hote = window.location.hostname;
     const sesur = window.isSecureContext || hote === "localhost" || hote === "127.0.0.1";
     if (!sesur) {
-      setResultat({ couleur: "error.main", titre: t("scan.httpsRequired"),
-        detail: t("scan.httpsDetail") });
+      setResultat({ etat: "erreur", titre: t("scan.httpsRequired"), detail: t("scan.httpsDetail") });
+      return;
+    }
+    // Aucun accès caméra possible (navigateur intégré d'une messagerie,
+    // ancien navigateur) : on le dit tout de suite. Charger la bibliothèque
+    // pour rien laissait l'écran attendre une caméra qui ne viendrait pas ;
+    // la recherche par nom reste là.
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setResultat({ etat: "erreur", titre: t("scan.cameraUnavailable"), detail: t("scan.noCamera") });
       return;
     }
     import("html5-qrcode").then(async ({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
@@ -243,38 +345,60 @@ export function useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur = 
           width: { ideal: 1280 }, height: { ideal: 720 },
         },
       };
+      // `traiter` change avec la liste et le moment : la caméra appelle la
+      // DERNIÈRE version, sans redémarrer à chaque rafraîchissement.
+      const lu = (txt) => traiterRef.current(txt);
       try {
         // 1) caméra arrière de préférence
-        await sc.start({ facingMode: "environment" }, cfg, (txt) => traiter(txt), () => {});
+        await sc.start({ facingMode: "environment" }, cfg, lu, () => {});
       } catch {
         // 2) repli : première caméra disponible (utile sur PC / webcam frontale)
         try {
           const cams = await Html5Qrcode.getCameras();
           if (!cams || !cams.length) throw new Error(t("scan.noCamera"));
-          await sc.start(cams[cams.length - 1].id, cfg, (txt) => traiter(txt), () => {});
+          await sc.start(cams[cams.length - 1].id, cfg, lu, () => {});
         } catch (e2) {
-          setResultat({ couleur: "error.main", titre: t("scan.cameraUnavailable"),
-            detail: String(e2.message || e2) });
+          setResultat({ etat: "erreur", titre: t("scan.cameraUnavailable"), detail: String(e2.message || e2) });
         }
       }
     });
     return () => {
       actif = false;
       const sc = scannerRef.current;
-      if (sc) sc.stop().then(() => sc.clear()).catch(() => {});
+      // `stop()` LÈVE (de façon synchrone, une chaîne) quand la caméra n'a
+      // jamais démarré : refus d'autorisation, pas de caméra, page sans
+      // HTTPS. Le `.catch` de la promesse ne l'attrapait pas, et quitter
+      // l'écran du scanner après une caméra refusée finissait en erreur non
+      // rattrapée (trouvé le 2026-11-17 par le banc jsdom de la porte).
+      if (sc) {
+        try { sc.stop().then(() => sc.clear()).catch(() => {}); } catch { /* jamais démarrée */ }
+      }
     };
-  }, [pret, traiter]);
-
+    // `t` n'est PAS une dépendance : son identité change à chaque rendu, et
+    // cet effet pose un état (caméra indisponible) — boucle de rendu sans
+    // fin, trouvée par le banc jsdom le 2026-11-17. Le `t` du rendu où la
+    // caméra démarre suffit : la langue ne change pas pendant le pointage.
+  }, [pret, idLecteur]); // eslint-disable-line react-hooks/exhaustive-deps
   const synchroniser = async () => {
     const q = lire(kQueue(id), []);
     const restants = [];
     for (const item of q) {
-      try { await fnConfirmer(item.code, item.heure, item.presents || 1, item.qr); }
-      catch { restants.push(item); }
+      try {
+        // `hors_ligne` : l'arrivée a DÉJÀ eu lieu ; le serveur la consigne
+        // (avec son motif) au lieu de la refuser.
+        await fnsRef.current.fnConfirmer(item.code, item.heure, item.presents || 1, item.qr,
+          { moment: item.moment || "", forcer: !!item.forcer, hors_ligne: true });
+      } catch (err) {
+        // Le serveur a répondu (invité supprimé depuis…) : rejouer ne
+        // changerait rien. Seule une panne de réseau garde l'arrivée en file.
+        if (!(err && err.statut)) restants.push(item);
+      }
     }
     ecrire(kQueue(id), restants);
     setASync(restants.length);
+    charger();
   };
 
-  return { pret, invMap, enAttente, resultat, setResultat, enLigne, aSync, compteur, total, seq, manuel, setManuel, traiter, choisirPresents, synchroniser };
+  return { pret, invMap, porte, moment: momentEffectif, setMoment, enAttente, resultat, setResultat, enLigne,
+    aSync, compteur, total, seq, manuel, setManuel, traiter, choisirPresents, laisserEntrer, estEntre, synchroniser };
 }

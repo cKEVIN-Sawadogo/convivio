@@ -1344,6 +1344,9 @@ def test_pass_qr_identique_a_la_carte(client):
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "Traore", "prenom": "Awa", "code": "QR1",
                       "accompagnants_max": 2})
+    # ADR-009 : le QR suit le « oui » (le refus sans réponse est testé dans
+    # test_porte_api.py).
+    client.post(f"/api/rsvp/{ev['id']}/QR1", json={"reponse": "present"})
     r = client.get(f"/api/rsvp/{ev['id']}/QR1/qr.png")
     assert r.status_code == 200
     assert r.headers["Content-Type"] == "image/png"
@@ -1491,7 +1494,9 @@ def test_la_liste_de_la_porte_donne_le_nom_et_la_table_mais_aucun_contact(client
                         json={"invitation": cle["invitation"], "empreinte": "tel-pn"}).get_json()["token"]
     d = client.get(f"/api/scan/{ev['id']}/codes", headers={"X-Scanner-Token": token}).get_json()
     assert d[0]["code"] == "PN1" and d[0]["prenom"] == "Mariam" and d[0]["nom"] == "Koné"
-    assert set(d[0]) == {"code", "prenom", "nom", "table", "rsvp_nb", "rsvp_reponse"}
+    # ADR-009 : + `moments` (identifiants des moments où il peut entrer), pour
+    # que la règle de la porte s'applique hors ligne. Rien d'autre.
+    assert set(d[0]) == {"code", "prenom", "nom", "table", "rsvp_nb", "rsvp_reponse", "moments"}
 
 
 def test_trousseau_reprise_immediate_et_silencieuse(client):

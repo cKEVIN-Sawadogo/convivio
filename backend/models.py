@@ -18,6 +18,7 @@ from datetime import datetime, timezone
 from sqlalchemy import (
     select, String, Integer, Text, DateTime, ForeignKey, UniqueConstraint, Numeric, Index, Boolean,
 )
+from sqlalchemy import false as sa_false
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from db import Base
@@ -170,6 +171,12 @@ class Evenement(Base):
     # Refonte, phase 7·a : les hôtes valident les publications du fil avant
     # qu'elles paraissent (par défaut), ou les laissent paraître tout de suite.
     fil_validation: Mapped[bool] = mapped_column(Boolean, default=True)
+    # La règle de la porte pour un invité qui n'a pas dit « oui » (ADR-009,
+    # porte.py) : « avertir » l'agent, ou « refuser ». Choisie à la création,
+    # modifiable ensuite. « avertir » par défaut, fêtes existantes comprises
+    # (migration 0055) : c'est le comportement d'avant, plus un avertissement.
+    porte_sans_oui: Mapped[str] = mapped_column(String(10), default="avertir",
+                                                server_default="avertir")
     # Cagnotte (contributions financières des invités)
     cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
@@ -300,6 +307,7 @@ class Evenement(Base):
             "questions_rsvp": _charger_json(self.questions_rsvp, []),
             "galerie_active": bool(self.galerie_active) if self.galerie_active is not None else True,
             "fil_validation": self.fil_validation is not False,
+            "porte_sans_oui": self.porte_sans_oui or "avertir",
             "cagnotte_active": bool(self.cagnotte_active),
             "cagnotte_titre": self.cagnotte_titre,
             "cagnotte_message": self.cagnotte_message,
@@ -806,6 +814,11 @@ class ClePorte(Base):
     empreinte: Mapped[str] = mapped_column(String(64), default="")
     cle_version: Mapped[int] = mapped_column(Integer, default=0)
     revoquee_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # « Peut laisser passer » (ADR-009) : cette clé peut forcer un passage que
+    # la règle de la porte refuse. Faux par défaut : confier la porte à un
+    # cousin ne lui confie pas l'exception.
+    peut_forcer: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(),
+                                              nullable=False)
     derniere_vue_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -815,6 +828,7 @@ class ClePorte(Base):
             "nom": self.nom,
             "liee": bool(self.empreinte),      # a-t-elle trouvé son téléphone ?
             "revoquee": self.revoquee_le is not None,
+            "peut_forcer": bool(self.peut_forcer),
             "derniere_vue_le": self.derniere_vue_le.isoformat()
             if self.derniere_vue_le else None,
             "cree_le": self.cree_le.isoformat() if self.cree_le else None,
@@ -938,9 +952,12 @@ class Arrivee(Base):
     __tablename__ = "arrivees"
     __table_args__ = (
         Index("ix_arrivees_evenement", "evenement_id"),
-        # Une seule arrivée par invité : empêche le double-pointage (race au scan)
-        # ET indexe invite_id (lookup O(log n) au lieu d'un balayage à chaque scan).
-        UniqueConstraint("invite_id", name="uq_arrivee_invite"),
+        # Une seule arrivée par invité ET PAR MOMENT (ADR-009, migration 0055) :
+        # empêche le double-pointage (course au scan, capture du QR partagée)
+        # tout en laissant l'invité de la cérémonie revenir au dîner. Avant,
+        # l'unicité portait sur l'invité seul : un QR unique pour la journée
+        # aurait été « déjà entré » au deuxième moment.
+        UniqueConstraint("invite_id", "moment_id", name="uq_arrivee_invite_moment"),
     )
 
     id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
@@ -969,6 +986,22 @@ class Arrivee(Base):
     # Nombre de personnes réellement entrées sous ce QR (invité principal inclus).
     # Permet à l'agent de porte de confirmer combien d'accompagnants sont vraiment là.
     nb_presents: Mapped[int] = mapped_column(Integer, default=1)
+    # Le moment dont l'agent tenait l'entrée ('' : fête sans moment, ou
+    # arrivée antérieure à la migration 0055). Jamais NULL : PostgreSQL tient
+    # deux NULL pour distincts, et l'unicité ne garderait plus rien. Pas de
+    # ForeignKey : les moments sont remplacés en bloc (moments.remplacer), une
+    # arrivée doit leur survivre.
+    moment_id: Mapped[str] = mapped_column(String(32), default="", server_default="",
+                                           nullable=False)
+    # Passage forcé (ADR-009) : la règle de la porte disait « refuser », une
+    # personne autorisée a fait entrer quand même. `motif` dit aussi pourquoi
+    # l'agent a été averti quand il n'y avait rien à forcer (« sans_reponse »,
+    # « hors_moment », « places »). Finalité : que l'organisateur sache, le
+    # lendemain, qui est entré hors des règles qu'il avait posées.
+    force: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false(),
+                                        nullable=False)
+    motif: Mapped[str] = mapped_column(String(40), default="", server_default="",
+                                       nullable=False)
     horodatage: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     evenement: Mapped["Evenement"] = relationship(back_populates="arrivees")

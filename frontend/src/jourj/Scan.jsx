@@ -1,22 +1,26 @@
 // LE SCAN DE L'ACCUEIL (maquettes Accueil-scan, Accueil-resultats,
 // Accueil-recherche). Registre A : la vue seulement. Le moteur — liste
-// préchargée, hors ligne, anti-rebond, nombre de présents, caméra — est
-// scan/useScanneur.js, le même que l'ancien écran : aucune règle ne change.
+// préchargée, hors ligne, anti-rebond, nombre de présents, caméra, règle de
+// la porte — est scan/useScanneur.js ; ce que montre l'écran, scan/issue.js.
 //
-// Trois résultats plein écran : bienvenue (vert), déjà entré (ambre),
-// invitation non valide (rouge) — chacun avec SON geste suivant.
+// Les résultats plein écran, chacun avec SON geste suivant :
+//   bienvenue (vert) ; déjà entré à cette entrée (ambre) ;
+//   à vérifier (ambre, ADR-009 : la règle dit « avertir ») → « Laisser entrer » ;
+//   entrée non prévue (rouge, avec le NOM, ADR-009 : la règle refuse) →
+//     « Faire entrer quand même » si ce porteur le peut, sinon « appelez
+//     l'organisateur » ;
+//   invitation non valide (rouge) ; panne (caméra, HTTPS).
 import { useCallback, useMemo, useState } from "react";
 import { useT } from "../i18n";
 import { Bouton, FeuilleBas, Icone } from "../ui";
-import { kDone, lire, useScanneur } from "../scan/useScanneur";
+import { useScanneur } from "../scan/useScanneur";
 import "./jourj.css";
 
 const plat = (s) => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLowerCase();
 
-function Recherche({ id, ouverte, onFermer, invMap, traiter }) {
+function Recherche({ ouverte, onFermer, invMap, traiter, estEntre }) {
   const { t } = useT();
   const [q, setQ] = useState("");
-  const entres = ouverte ? lire(kDone(id), {}) : {};
   const liste = useMemo(() => [...invMap.entries()]
     .map(([code, x]) => ({ code, ...x }))
     .filter((x) => !q.trim() || plat(`${x.nom} ${x.code}`).includes(plat(q.trim())))
@@ -35,7 +39,7 @@ function Recherche({ id, ouverte, onFermer, invMap, traiter }) {
             <li key={x.code}>
               <button type="button" onClick={() => { onFermer(); traiter(x.code); }} aria-label={t("jj.r.admettre", { nom: x.nom || x.code })}>
                 <span><b>{x.nom || x.code}</b>{x.table && <span className="cv-doux cv-petit"> · {t("jj.table")} {x.table}</span>}</span>
-                <span className="cv-doux cv-petit">{entres[x.code] ? t("jj.r.entre") : x.reponse === "present" ? t("jj.r.vient") : ""}</span>
+                <span className="cv-doux cv-petit">{ouverte && estEntre(x.code) ? t("jj.r.entre") : x.reponse === "present" ? t("jj.r.vient") : ""}</span>
               </button>
             </li>
           ))}
@@ -45,35 +49,73 @@ function Recherche({ id, ouverte, onFermer, invMap, traiter }) {
   );
 }
 
-function Resultat({ r, onSuivant, onChercher }) {
+const RAISONS = { sans_reponse: "po.sansReponse", a_decline: "po.aDecline", hors_moment: "po.horsMoment" };
+
+function Resultat({ r, onSuivant, onChercher, onLaisser }) {
   const { t } = useT();
-  const etat = r.couleur === "success.main" ? "ok" : r.couleur === "warning.main" ? "deja" : "refus";
-  // Un rouge n'est pas toujours un refus : caméra coupée, page sans HTTPS…
-  // Ceux-là gardent leur propre titre, sans le conseil donné pour un code refusé.
-  const refusDeCode = etat === "refus" && [t("scan.refused"), t("scan.unknownOffline")].includes(r.titre);
-  const icone = etat === "ok" ? "valider" : etat === "deja" ? "horloge" : "fermer";
-  const titre = etat === "ok" ? t("jj.bienvenue") : etat === "deja" ? t("jj.deja") : refusDeCode ? t("jj.refus") : r.titre;
+  // L'apparence : vert (entré), ambre (déjà entré, à vérifier), rouge (refus,
+  // panne). La règle de la porte (« regle ») est rouge, mais NOMME la personne.
+  const etat = { ok: "ok", deja: "deja", alerte: "deja" }[r.etat] || "refus";
+  const icone = { ok: "valider", deja: "horloge", alerte: "horloge" }[r.etat] || "fermer";
+  const titre = {
+    ok: t("jj.bienvenue"), deja: t("jj.deja"), alerte: t("po.alerte"), regle: t("po.regle"),
+    invalide: t("jj.refus"),
+  }[r.etat] || r.titre;
   // « Table 2 » sous l'étiquette « Table » : on n'en garde que le numéro.
   const numeroTable = r.table && /^table\s/i.test(r.table) ? (/(\d+)\s*$/.exec(r.table) || [])[1] || r.table : r.table;
+  const pourquoi = RAISONS[r.raison] ? t(RAISONS[r.raison]) : "";
+  const moments = (r.momentsInvite || []).length && r.raison === "hors_moment"
+    ? t("po.sesMoments", { moments: r.momentsInvite.join(" · ") }) : "";
+  const decision = r.etat === "alerte" || r.etat === "regle";
   return (
     <div className={`jj-resultat jj-resultat--${etat}`} role="alert">
       <span className="jj-resultat__rond" aria-hidden="true"><Icone nom={icone} taille={44} /></span>
       <p className="jj-resultat__etat">{titre}</p>
-      <p className="jj-resultat__nom">{etat === "refus" ? (refusDeCode ? r.detail : "") : r.detail}</p>
-      {etat === "ok" && (
+      {r.etat !== "erreur" && <p className="jj-resultat__nom">{r.etat === "invalide" ? r.detail : r.nom}</p>}
+      {r.etat === "ok" && (
         <dl className="jj-chiffres">
           {r.table && <div><dt>{t("jj.table")}</dt><dd>{numeroTable}</dd></div>}
           <div><dt>{t((r.presents || 1) === 1 ? "jj.personnes.un" : "jj.personnes")}</dt><dd>{r.presents || 1}</dd></div>
         </dl>
       )}
-      {etat === "ok" && r.async && <p className="jj-note">{t("jj.horsLigneNote")}</p>}
-      {etat === "deja" && <p className="jj-note">{t("jj.dejaAide")}</p>}
-      {etat === "refus" && <p className="jj-note">{refusDeCode ? t("jj.refusAide") : r.detail}</p>}
+      {r.etat === "ok" && r.force && <p className="jj-note">{t("po.force")}</p>}
+      {r.etat === "ok" && r.async && <p className="jj-note">{t("jj.horsLigneNote")}</p>}
+      {r.etat === "deja" && <p className="jj-note">{r.dejaHeure ? `${t("po.dejaA", { heure: r.dejaHeure })}. ` : ""}{t("jj.dejaAide")}</p>}
+      {decision && (
+        <>
+          {pourquoi && <p className="jj-resultat__pourquoi">{pourquoi}</p>}
+          {moments && <p className="jj-note">{moments}</p>}
+          <p className="jj-note">{r.etat === "alerte" ? t("po.alerteAide") : r.forcable ? `${t("po.regleAide")} ${t("po.forcerNote")}` : t("po.appeler")}</p>
+        </>
+      )}
+      {r.etat === "invalide" && <p className="jj-note">{t("jj.refusAide")}</p>}
+      {r.etat === "erreur" && <p className="jj-note">{r.detail}</p>}
       <div className="jj-resultat__gestes">
-        {etat !== "ok" && <Bouton variante="contour" large onClick={onChercher}>{t("jj.chercherNom")}</Bouton>}
-        <Bouton large className={`jj-bouton--${etat}`} onClick={onSuivant}>{etat === "refus" ? t("jj.reessayer") : t("jj.suivant")}</Bouton>
+        {r.etat === "alerte" && <Bouton large className="jj-bouton--ok" onClick={onLaisser}>{t("po.laisser")}</Bouton>}
+        {r.etat === "regle" && r.forcable && <Bouton large variante="contour" onClick={onLaisser}>{t("po.forcer")}</Bouton>}
+        {(r.etat === "invalide" || r.etat === "deja") && <Bouton variante="contour" large onClick={onChercher}>{t("jj.chercherNom")}</Bouton>}
+        {decision
+          ? <Bouton large variante="contour" onClick={onSuivant}>{t("po.nePas")}</Bouton>
+          : <Bouton large className={`jj-bouton--${etat}`} onClick={onSuivant}>{etat === "refus" ? t("jj.reessayer") : t("jj.suivant")}</Bouton>}
       </div>
     </div>
+  );
+}
+
+/** L'entrée où se tient l'agent (ADR-009). Rien à choisir pour une fête
+ *  sans moment, ou à un seul moment. */
+function ChoixEntree({ porte, moment, setMoment }) {
+  const { t } = useT();
+  const moments = porte?.moments || [];
+  if (moments.length < 2) return null;
+  return (
+    <label className="jj-entree">
+      <span>{t("po.entree")}</span>
+      <select className="cv-saisie" value={moment} onChange={(e) => setMoment(e.target.value)} aria-describedby="jj-entree-aide">
+        {moments.map((m) => <option key={m.id} value={m.id}>{m.nom}{m.heure ? ` · ${m.heure}` : ""}</option>)}
+      </select>
+      <span id="jj-entree-aide" className="cv-doux cv-petit">{t("po.entreeAide")}</span>
+    </label>
   );
 }
 
@@ -81,9 +123,9 @@ function Resultat({ r, onSuivant, onChercher }) {
  * @param porte  le nom de la clé (« Entrée principale »), ou rien
  * @param titre  l'intitulé de la fête
  */
-export default function VueScan({ id, porte, titre, fnCodes, fnVerifier, fnConfirmer, onRetour }) {
+export default function VueScan({ id, porte, titre, fnCodes, fnPorte, fnVerifier, fnConfirmer, onRetour }) {
   const { t } = useT();
-  const s = useScanneur({ id, fnCodes, fnVerifier, fnConfirmer, idLecteur: "jj-lecteur" });
+  const s = useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idLecteur: "jj-lecteur" });
   const [cherche, setCherche] = useState(false);
   const fermer = useCallback(() => setCherche(false), []);
   const pct = s.total ? Math.min(100, Math.round((s.compteur / s.total) * 100)) : 0;
@@ -98,6 +140,7 @@ export default function VueScan({ id, porte, titre, fnCodes, fnVerifier, fnConfi
           </div>
           <span className={`jj-pastille ${s.enLigne ? "" : "jj-pastille--hors"}`}>{s.enLigne ? t("jj.enLigne") : t("jj.horsLigne")}</span>
         </div>
+        <ChoixEntree porte={s.porte} moment={s.moment} setMoment={s.setMoment} />
         <div className="jj-compteur">
           <p><b>{s.compteur}</b> {s.total ? t("jj.arrives", { n: "", total: s.total }).trim() : t("jj.arrivesSans", { n: "" }).trim()}</p>
           <div className="jj-barre" role="img" aria-label={s.total ? t("jj.arrives", { n: s.compteur, total: s.total }) : t("jj.arrivesSans", { n: s.compteur })}>
@@ -130,9 +173,10 @@ export default function VueScan({ id, porte, titre, fnCodes, fnVerifier, fnConfi
         </div>
       )}
       {s.resultat && !s.enAttente && (
-        <Resultat r={s.resultat} onSuivant={() => s.setResultat(null)} onChercher={() => { s.setResultat(null); setCherche(true); }} />
+        <Resultat r={s.resultat} onSuivant={() => s.setResultat(null)} onLaisser={s.laisserEntrer}
+          onChercher={() => { s.setResultat(null); setCherche(true); }} />
       )}
-      <Recherche id={id} ouverte={cherche} onFermer={fermer} invMap={s.invMap} traiter={s.traiter} />
+      <Recherche ouverte={cherche} onFermer={fermer} invMap={s.invMap} traiter={s.traiter} estEntre={s.estEntre} />
     </div>
   );
 }

@@ -1,5 +1,11 @@
 // LA CARTE D'ENTRÉE (maquette Invite-carte-entree), après un « oui ».
 //
+// ADR-009 : l'invitation n'est plus un titre d'accès ; CETTE carte l'est. Le
+// serveur ne sert le QR qu'à un « oui » (403 sinon). Le QR gardé dans le
+// téléphone est EFFACÉ dès que la réponse n'est plus « oui » : un invité qui
+// change d'avis ne garde pas un laissez-passer à montrer (la porte le
+// refuserait ou l'avertirait de toute façon, porte.py — ceinture et bretelles).
+//
 // Registre A : le QR vient du serveur, qui le signe (`/qr.png`, même charge
 // que la carte imprimée) ; le navigateur ne le fabrique jamais. Pour tenir
 // « il fonctionne même sans réseau », l'image est gardée dans le stockage du
@@ -15,12 +21,21 @@ import { lienCalendrier } from "./outils";
 
 const CLE_QR = (jeton) => `convivio.qr.${jeton}`;
 
+export function oublierQr(jeton) {
+  try { localStorage.removeItem(CLE_QR(jeton)); } catch { /* stockage bloqué : rien n'était gardé */ }
+}
+
 function useQrGarde(src, jeton) {
   const [image, setImage] = useState(() => { try { return localStorage.getItem(CLE_QR(jeton)) || ""; } catch { return ""; } });
   useEffect(() => {
     if (!src) return undefined;
     let vivant = true;
-    fetch(src).then((r) => (r.ok ? r.blob() : Promise.reject()))
+    fetch(src).then((r) => {
+      if (r.ok) return r.blob();
+      // Le serveur a RÉPONDU non (plus de « oui ») : le QR gardé part avec.
+      if (r.status === 403 && vivant) { oublierQr(jeton); setImage(""); }
+      return Promise.reject();
+    })
       .then((b) => new Promise((ok) => { const f = new FileReader(); f.onload = () => ok(f.result); f.readAsDataURL(b); }))
       .then((url) => { if (!vivant) return; setImage(url); try { localStorage.setItem(CLE_QR(jeton), url); } catch { /* stockage plein : l'image en ligne suffit */ } })
       .catch(() => { /* hors ligne : on garde l'image déjà enregistrée */ });
@@ -33,13 +48,15 @@ export default function CarteEntree() {
   const { t, langue } = useT();
   const { evenementId, code, jeton, source, donnees, vers, demo } = useInvite();
   const { evenement: ev, invite: inv, refonte: r = {} } = donnees;
-  const qr = useQrGarde(inv.rsvp_reponse === "present" ? source.qrUrl(evenementId, code) : "", jeton);
+  const present = inv.rsvp_reponse === "present";
+  const qr = useQrGarde(present ? source.qrUrl(evenementId, code) : "", jeton);
+  useEffect(() => { if (!present) oublierQr(jeton); }, [present, jeton]);
 
-  if (inv.rsvp_reponse !== "present") {
+  if (!present) {
     return (
       <div className="iv">
         <Retour vers={vers("")} />
-        <p className="iv-centre">{inv.rsvp_reponse === "absent" ? t("ce.absent") : t("iv.question")}</p>
+        <p className="iv-centre">{inv.rsvp_reponse === "absent" ? t("ce.absent") : t("po.ce.attente")}</p>
         <Bouton vers={vers(inv.rsvp_reponse === "absent" ? "absent" : "reponse")} variante="contour" large>{t("iv.modifier")}</Bouton>
       </div>
     );

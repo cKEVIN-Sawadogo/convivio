@@ -2,6 +2,7 @@
 // tests/creation.test.mjs. Les vues (Etape*.jsx) n'en sont que l'affichage.
 import PALETTES_BRUTES from "./palettes.json" with { type: "json" };
 import { FOURCHETTES, dateDepuis, prenomsDepuis } from "../../organisateur/creation/etapes.js";
+import { regleValide } from "../../scan/porte.js";
 
 export { FOURCHETTES, dateDepuis, prenomsDepuis };
 
@@ -60,7 +61,9 @@ export function erreursEtape1(f, aujourdhui) {
 export function corpsFete(f, langue, fuseau) {
   const { type, genre } = typeEtGenre(f.univers, f.autre);
   const base = { type, genre, date_ceremonie: f.date, ville: (f.ville || "").trim(), langue, fuseau,
-    invites_prevus: (FOURCHETTES.find((q) => q.cle === f.combien) || {}).valeur || 0 };
+    invites_prevus: (FOURCHETTES.find((q) => q.cle === f.combien) || {}).valeur || 0,
+    // ADR-009 : la règle de la porte ; « avertir » par défaut (porte.js).
+    porte_sans_oui: regleValide(f.porte) };
   if (deuxNoms(f.univers, f.autre)) {
     const { nom_marie, nom_mariee } = prenomsDepuis(f.noms);
     return { ...base, nom_marie, nom_mariee, titre: "" };

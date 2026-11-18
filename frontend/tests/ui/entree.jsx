@@ -13,4 +13,9 @@ import Connexion from "../../src/public/Connexion";
 import { AuthProvider } from "../../src/auth/AuthContext";
 import { viderCacheApi } from "../../src/api/client";
 
-export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi };
+// La porte de l'ADR-009 (2026-11-17) : l'écran du scanner (règle, entrée,
+// passage forcé, hors ligne) et la carte d'entrée de l'invité.
+import VueScan from "../../src/jourj/Scan";
+import { EspaceInviteAvec } from "../../src/invite/EspaceInvite";
+
+export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec };

@@ -8,6 +8,7 @@ import { AlerteFormulaire, Champ, Groupe, Icone, chemins } from "../../ui";
 import { Vignette, useCatalogue } from "../../public/catalogue";
 import { AUTRES, FOURCHETTES, UNIVERS, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, momentsProposes } from "./logique";
 import { PiedEtape } from "./Creation";
+import ReglePorte from "../ReglePorte";
 
 /** Le nom d'un genre « autre fête » (les textes de la page Autres fêtes). */
 export function libelleGenre(t, a) {
@@ -21,13 +22,15 @@ const aujourdhuiIso = () => new Date().toISOString().slice(0, 10);
 function etatInitial(ev, params, t) {
   if (!ev) {
     const d = depuisAdresse(params);
-    return { ...d, ville: "", combien: "", moments: momentsProposes(d.univers).map(([cle, coche]) => ({ cle, nom: t(`m.${cle}`), coche })) };
+    return { ...d, ville: "", combien: "", porte: "avertir",
+      moments: momentsProposes(d.univers).map(([cle, coche]) => ({ cle, nom: t(`m.${cle}`), coche })) };
   }
   const univers = ev.genre ? "autre" : (UNIVERS.includes(ev.type) ? ev.type : "autre");
   return {
     univers, autre: ev.genre || "", noms: [ev.nom_marie, ev.nom_mariee].filter(Boolean).join(" & ") || ev.titre || "",
     date: ev.date_ceremonie || "", ville: ev.ville || "", modele: "",
     combien: (FOURCHETTES.find((q) => q.valeur === ev.invites_prevus) || {}).cle || "", moments: null,
+    porte: ev.porte_sans_oui || "avertir",
   };
 }
 
@@ -144,6 +147,10 @@ export default function EtapeFete({ ev, params, onCree, onEnregistrer, onSuivant
         </div>
         {erreurs.moments && <span className="cv-champ__erreur"><Icone nom="fermer" taille={16} />{t(erreurs.moments)}</span>}
       </Groupe>
+
+      {/* ADR-009 : la carte d'entrée suit le « oui » ; ce choix dit quoi
+          faire de qui se présente sans. */}
+      <ReglePorte valeur={f.porte} onChange={(porte) => setF((x) => ({ ...x, porte }))} />
 
       {!ev && modeles.length > 0 && (
         <section aria-labelledby="t-modele-c1" className="cr-section">

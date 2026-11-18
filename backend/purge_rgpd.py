@@ -66,10 +66,15 @@ def _figer_stats(s, ev):
     total = len(invs)
     confirmes = sum(1 for i in invs if i.rsvp_reponse == "present")
     absents = sum(1 for i in invs if i.rsvp_reponse == "absent")
-    arrives = s.scalar(select(func.count()).select_from(Arrivee)
+    # ADR-009 : une arrivée PAR MOMENT. On compte des invités distincts, et
+    # pour chacun le plus grand nombre de personnes entrées sous son QR à un
+    # même moment : sommer les moments compterait deux fois l'invité de la
+    # cérémonie revenu au dîner.
+    arrives = s.scalar(select(func.count(func.distinct(Arrivee.invite_id)))
                        .where(Arrivee.evenement_id == ev.id)) or 0
-    personnes_entrees = s.scalar(select(func.coalesce(func.sum(Arrivee.nb_presents), 0))
-                                 .where(Arrivee.evenement_id == ev.id)) or 0
+    par_invite = (select(func.max(Arrivee.nb_presents).label("n"))
+                  .where(Arrivee.evenement_id == ev.id).group_by(Arrivee.invite_id).subquery())
+    personnes_entrees = s.scalar(select(func.coalesce(func.sum(par_invite.c.n), 0))) or 0
     ev.stats_archive = json.dumps({
         "total_invites": total,
         "confirmes": confirmes,

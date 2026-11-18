@@ -34,6 +34,12 @@ test("corps de création : deux prénoms ou un intitulé, et la fourchette en no
   assert.equal(a.titre, "Les 50 ans de Paul"); assert.equal(a.nom_marie, "");
 });
 
+test("corps de création : la règle de la porte part avec la fête, « avertir » par défaut (ADR-009)", () => {
+  assert.equal(corpsFete(f(), "fr", "").porte_sans_oui, "avertir");
+  assert.equal(corpsFete(f({ porte: "refuser" }), "fr", "").porte_sans_oui, "refuser");
+  assert.equal(corpsFete(f({ porte: "ouvrir" }), "fr", "").porte_sans_oui, "avertir");
+});
+
 test("depuis l'adresse : essai de l'accueil, galerie des modèles, Autres fêtes", () => {
   const p = (s) => depuisAdresse(new URLSearchParams(s));
   assert.deepEqual([p("fete=dot").univers, p("fete=dot").autre], ["autre", "dot"]);

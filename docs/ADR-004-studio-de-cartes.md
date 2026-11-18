@@ -225,6 +225,12 @@ service de rendu peut s'écrire.
 
 ## 3. La frontière de registre : le bloc d'accès n'entre pas dans l'éditeur
 
+> **Remplacé en partie par l'ADR-009 (2026-11-17)** : l'invitation n'est plus
+> un titre d'accès. Le QR signé vit sur la carte d'entrée, remise après le
+> « oui », et la porte applique la règle de l'organisateur (avertir /
+> refuser) à qui n'a pas dit « oui ». Les invariants ci-dessous restent vrais
+> pour les cartes du studio déjà imprimées, jusqu'au retrait (ADR-010).
+
 La carte porte deux objets de nature opposée (cf. `EXCELLENCE.md` §1).
 
 **La zone d'annonce** (photo, titre, dates, lieux, ornements) est du registre B.

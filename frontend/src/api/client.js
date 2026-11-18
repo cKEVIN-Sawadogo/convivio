@@ -299,14 +299,24 @@ export function carnetApercu(eventId, sourceId, filtre = "venus") {
 }
 
 // --- Scanner jour J (organisateur connecté) ---
-export function verifierQr(eventId, qr) {
-  return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr });
+// ADR-009 : `moment` = l'entrée où se tient l'agent ('' : le serveur prend
+// celui de l'heure). `forcer` = passage forcé demandé ; `hors_ligne` =
+// arrivée déjà faite hors ligne, que le serveur consigne sans la refuser.
+export function verifierQr(eventId, qr, moment = "") {
+  return req("POST", `/api/evenements/${eventId}/verifier-qr`, { qr, moment });
 }
 // `qr` (facultatif) : la chaîne d'origine du scan. Le serveur en DÉDUIT le
 // mode d'admission — seul un payload correctement signé vaut « scanné »
 // (SCAN-01). On ne déclare jamais le mode, on le prouve.
-export function confirmerArrivee(eventId, code, heure, presents = 1, qr) {
-  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure, presents, qr });
+export function confirmerArrivee(eventId, code, heure, presents = 1, qr, porte = {}) {
+  return req("POST", `/api/evenements/${eventId}/confirmer-arrivee`, { code, heure, presents, qr, ...porte });
+}
+// La règle, les moments et les entrées ; la liste hors ligne (ADR-009).
+export function porteOrganisateur(eventId) {
+  return req("GET", `/api/evenements/${eventId}/porte`);
+}
+export function porteCodesOrganisateur(eventId) {
+  return req("GET", `/api/evenements/${eventId}/porte/codes`);
 }
 
 // --- Scanner délégué (accès par PIN, sans compte) ---
@@ -321,7 +331,10 @@ async function reqPublic(method, path, body, scannerToken) {
     body: body !== undefined ? JSON.stringify(body) : undefined,
   });
   const data = await res.json().catch(() => ({}));
-  if (!res.ok) throw new Error(data.erreur || `Erreur ${res.status}`);
+  // `statut` : le serveur a RÉPONDU (refus de la porte, 409 ou 403). Le
+  // scanner ne doit jamais prendre une réponse pour une panne de réseau et
+  // basculer hors ligne — il ferait entrer celui que le serveur refuse.
+  if (!res.ok) throw Object.assign(new Error(data.erreur || `Erreur ${res.status}`), { statut: res.status, donnees: data });
   return data;
 }
 // --- Le trousseau : confier la porte sans donner un code partagé ---
@@ -331,6 +344,11 @@ export function listerCles(eventId) {
 
 export function creerCle(eventId, nom) {
   return req("POST", `/api/evenements/${eventId}/cles`, { nom });
+}
+
+// « Peut laisser passer » : le droit de forcer un passage (ADR-009).
+export function modifierCle(eventId, cleId, peutForcer) {
+  return req("PATCH", `/api/evenements/${eventId}/cles/${cleId}`, { peut_forcer: peutForcer });
 }
 
 export function reprendreCle(eventId, cleId) {
@@ -362,11 +380,14 @@ export function scanOuvrir(eventId, pin) {
 export function scanCodes(eventId, token) {
   return reqPublic("GET", `/api/scan/${eventId}/codes`, undefined, token);
 }
-export function scanVerifier(eventId, qr, token) {
-  return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr }, token);
+export function scanPorte(eventId, token) {
+  return reqPublic("GET", `/api/scan/${eventId}/porte`, undefined, token);
 }
-export function scanConfirmer(eventId, code, heure, token, presents = 1, qr) {
-  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, presents, qr }, token);
+export function scanVerifier(eventId, qr, token, moment = "") {
+  return reqPublic("POST", `/api/scan/${eventId}/verifier`, { qr, moment }, token);
+}
+export function scanConfirmer(eventId, code, heure, token, presents = 1, qr, porte = {}) {
+  return reqPublic("POST", `/api/scan/${eventId}/confirmer`, { code, heure, presents, qr, ...porte }, token);
 }
 
 // `listerThemes` et `paletteAuto` vivaient ici : le catalogue des thèmes et la

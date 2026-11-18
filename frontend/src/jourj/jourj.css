@@ -13,6 +13,13 @@
 .jj-pastille { flex: none; padding: 6px 12px; border-radius: var(--rayon-pilule); border: 1px solid var(--succes); color: var(--succes); font-size: 13px; }
 .jj-pastille--hors { border-color: var(--or); color: var(--or); }
 .jj-compteur p b { font-size: 30px; font-variant-numeric: lining-nums; }
+/* ADR-009 : l'entrée où se tient l'agent (une carte vaut pour chaque moment,
+   une fois). Une cible tactile pleine largeur, jamais sous 44 px. */
+.jj-entree { display: flex; flex-direction: column; gap: 6px; }
+.jj-entree > span:first-child { font-size: 12px; letter-spacing: var(--espacement-capitales); text-transform: uppercase; color: var(--or); font-weight: 600; }
+.jj-entree select { min-height: 48px; font-size: 18px; }
+/* Pourquoi la règle s'en mêle : écrit gros, c'est ce que l'agent doit lire. */
+.jj-resultat__pourquoi { font-size: 20px; font-weight: 600; }
 .jj-barre { height: 6px; border-radius: var(--rayon-pilule); background: var(--filet); overflow: hidden; margin-top: 8px; }
 .jj-barre span { display: block; height: 100%; background: var(--or); transition: width .3s; }
 .jj-barre--vert span { background: var(--succes); }

@@ -7,7 +7,7 @@
 import { useEffect, useState } from "react";
 import { useParams, useSearchParams } from "react-router-dom";
 import { useT } from "../i18n";
-import { empreinteAppareil, reclamerCle, scanCodes, scanConfirmer, scanVerifier } from "../api/client";
+import { empreinteAppareil, reclamerCle, scanCodes, scanConfirmer, scanPorte, scanVerifier } from "../api/client";
 import { Bouton, Logo } from "../ui";
 import VueScan from "./Scan";
 import "./jourj.css";
@@ -35,8 +35,9 @@ export default function Rejoindre() {
     return (
       <VueScan id={id} porte={cle.nom} titre={cle.titre}
         fnCodes={() => scanCodes(id, cle.token)}
-        fnVerifier={(qr) => scanVerifier(id, qr, cle.token)}
-        fnConfirmer={(code, heure, presents, qr) => scanConfirmer(id, code, heure, cle.token, presents, qr)} />
+        fnPorte={() => scanPorte(id, cle.token)}
+        fnVerifier={(qr, moment) => scanVerifier(id, qr, cle.token, moment)}
+        fnConfirmer={(code, heure, presents, qr, porte) => scanConfirmer(id, code, heure, cle.token, presents, qr, porte)} />
     );
   }
   return (

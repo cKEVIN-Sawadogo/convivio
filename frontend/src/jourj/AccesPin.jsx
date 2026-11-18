@@ -7,7 +7,7 @@
 import { useState } from "react";
 import { useParams } from "react-router-dom";
 import { useT } from "../i18n";
-import { scanCodes, scanConfirmer, scanOuvrir, scanVerifier } from "../api/client";
+import { scanCodes, scanConfirmer, scanOuvrir, scanPorte, scanVerifier } from "../api/client";
 import { Bouton, Champ, Logo } from "../ui";
 import VueScan from "./Scan";
 import "./jourj.css";
@@ -28,8 +28,9 @@ export default function AccesPin() {
     return (
       <VueScan id={id} porte={t("sa.porte")} titre={acces.titre || ""}
         fnCodes={() => scanCodes(id, acces.token)}
-        fnVerifier={(qr) => scanVerifier(id, qr, acces.token)}
-        fnConfirmer={(code, heure, presents, qr) => scanConfirmer(id, code, heure, acces.token, presents, qr)} />
+        fnPorte={() => scanPorte(id, acces.token)}
+        fnVerifier={(qr, moment) => scanVerifier(id, qr, acces.token, moment)}
+        fnConfirmer={(code, heure, presents, qr, porte) => scanConfirmer(id, code, heure, acces.token, presents, qr, porte)} />
     );
   }
   return (

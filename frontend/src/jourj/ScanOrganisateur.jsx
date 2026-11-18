@@ -2,7 +2,7 @@
 // Même vue que l'équipe d'accueil, avec les routes de l'organisateur connecté.
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
-import { api, confirmerArrivee, verifierQr } from "../api/client";
+import { api, confirmerArrivee, porteCodesOrganisateur, porteOrganisateur, verifierQr } from "../api/client";
 import { chemins } from "../ui";
 import { titreFete } from "../organisateur/sections";
 import VueScan from "./Scan";
@@ -21,9 +21,12 @@ export default function ScanOrganisateur() {
   if (!permis(ev, "scan")) return <main id="contenu" className="fe" style={{ padding: 16 }}><Verrou ev={{ ...ev, id }} fonction="scan" /></main>;
   return (
     <VueScan id={id} titre={titre}
-      fnCodes={() => api.listerInvites(id)}
-      fnVerifier={(qr) => verifierQr(id, qr)}
-      fnConfirmer={(code, heure, presents, qr) => confirmerArrivee(id, code, heure, presents, qr)}
+      // ADR-009 : la même liste que l'équipe d'accueil (réponse et moments
+      // de chaque invité), pour que la règle s'applique aussi hors ligne.
+      fnCodes={() => porteCodesOrganisateur(id)}
+      fnPorte={() => porteOrganisateur(id)}
+      fnVerifier={(qr, moment) => verifierQr(id, qr, moment)}
+      fnConfirmer={(code, heure, presents, qr, porte) => confirmerArrivee(id, code, heure, presents, qr, porte)}
       onRetour={() => navigate(chemins.fete(id, "accueil"))} />
   );
 }

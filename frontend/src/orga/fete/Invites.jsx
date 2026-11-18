@@ -180,6 +180,16 @@ function FeuilleInvite({ id, invite: i, onFermer, onChange }) {
         <Champ label={t("gi.ed.accompagnants")} type="number" min={0} max={20} inputMode="numeric" {...champ("accompagnants_max")} />
       </div>
       <Bouton large onClick={enregistrer}>{t("gi.enregistrer")}</Bouton>
+      {/* ADR-009 : pour qui vient sans téléphone, le passe papier — seulement
+          après un « oui » (le serveur le refuse sinon). */}
+      {i?.rsvp_reponse === "present" && (
+        <>
+          <Bouton variante="contour" large icone="qr"
+            onClick={() => telechargerFichier(`/api/evenements/${id}/invites/${i.id}/passe.pdf`, `carte-entree-${i.code}.pdf`)
+              .catch(() => setErreurs({ "ed-nom": { libelle: t("gi.erreur") } }))}>{t("po.passe")}</Bouton>
+          <p className="cv-doux cv-petit">{t("po.passeAide")}</p>
+        </>
+      )}
       {confirmer ? (
         <div className="fe-confirmer" role="alert">
           <p>{i && t("gi.ed.confirmer", { nom: nomComplet(i) })}</p>

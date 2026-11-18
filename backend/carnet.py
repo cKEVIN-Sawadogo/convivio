@@ -73,8 +73,9 @@ def _stats_source(session, evenement_id):
     total = session.scalar(
         select(func.count()).select_from(Invite)
         .where(Invite.evenement_id == evenement_id)) or 0
+    # ADR-009 : une arrivée par moment ; on compte des invités, pas des lignes.
     venus = session.scalar(
-        select(func.count()).select_from(Arrivee)
+        select(func.count(func.distinct(Arrivee.invite_id)))
         .where(Arrivee.evenement_id == evenement_id)) or 0
     decline = session.scalar(
         select(func.count()).select_from(Invite)

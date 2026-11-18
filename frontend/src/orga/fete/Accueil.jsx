@@ -3,9 +3,15 @@
 // scanne, son téléphone devient l'accès d'accueil. « Reprendre la clé »
 // la coupe sans bruit. Le QR est servi par le serveur, derrière la session
 // de l'organisateur (registre A : le navigateur ne fabrique aucun QR).
+//
+// ADR-009 : la RÈGLE DE LA PORTE (avertir / refuser un invité sans « oui »)
+// se change ici, et chaque clé peut recevoir le droit de « laisser passer »
+// hors de la règle. Ce droit se donne clé par clé : confier la porte à un
+// cousin ne lui confie pas l'exception.
 import { useCallback, useEffect, useState } from "react";
 import { useT } from "../../i18n";
-import { creerCle, imageAuthentifiee, listerCles, reprendreCle } from "../../api/client";
+import { api, creerCle, imageAuthentifiee, listerCles, modifierCle, reprendreCle } from "../../api/client";
+import ReglePorte from "../ReglePorte";
 import { Bouton, Carte, Champ, QR, chemins } from "../../ui";
 import { Chargement } from "../../etats/Etats";
 import { ilYa } from "../../organisateur/temps";
@@ -29,7 +35,9 @@ function CodeCle({ id, cle }) {
 
 export default function Accueil() {
   const { t, langue } = useT();
-  const { id, recharger } = useFete();
+  const { id, ev, recharger } = useFete();
+  const [regle, setRegle] = useState(null);
+  const [regleNote, setRegleNote] = useState("");
   const [cles, setCles] = useState(null);
   const [nom, setNom] = useState("");
   const [montre, setMontre] = useState(null);
@@ -40,6 +48,22 @@ export default function Accueil() {
     e.preventDefault();
     if (!nom.trim()) return;
     try { const c = await creerCle(id, nom.trim()); setNom(""); setMontre(c.id); await charger(); recharger().catch(() => {}); } catch { setErreur(true); }
+  }
+  async function changerRegle(r) {
+    const avant = regle ?? ev?.porte_sans_oui ?? "avertir";
+    setRegle(r); setRegleNote("");
+    try {
+      await api.modifierEvenement(id, { porte_sans_oui: r });
+      setRegleNote(t("po.c.enregistre"));
+      recharger().catch(() => {});
+    } catch {
+      // Le choix n'a pas été pris : on remet l'ancien sous les yeux, jamais
+      // un bouton coché qui ment sur la porte.
+      setRegle(avant); setErreur(true);
+    }
+  }
+  async function basculerForcer(c) {
+    try { await modifierCle(id, c.id, !c.peut_forcer); charger(); } catch { setErreur(true); }
   }
   async function reprendre(c) {
     try { await reprendreCle(id, c.id); setMontre(null); charger(); } catch { setErreur(true); }
@@ -53,6 +77,10 @@ export default function Accueil() {
       </div>
       <Bouton variante="contour" icone="qr" vers={chemins.fete(id, "scan")}>{t("ac.scanner")}</Bouton></div>
       {erreur && <p role="alert" className="fe-note">{t("ac.erreur")}</p>}
+      <Carte>
+        <ReglePorte valeur={regle ?? ev?.porte_sans_oui ?? "avertir"} onChange={changerRegle} />
+        {regleNote && <p role="status" className="cv-doux cv-petit">{regleNote}</p>}
+      </Carte>
       <Carte titre={t("ac.cles")}>
         {!cles.length && <p className="cv-doux">{t("ac.vide")}</p>}
         <ul className="cv-liste">
@@ -68,6 +96,12 @@ export default function Accueil() {
                   {!c.liee && <Bouton taille="petit" variante="contour" onClick={() => setMontre(montre === c.id ? null : c.id)}>{montre === c.id ? t("ac.cacher") : t("ac.montrer")}</Bouton>}
                   <Bouton taille="petit" variante="danger" onClick={() => reprendre(c)}>{t("ac.reprendre")}</Bouton>
                 </span>
+              )}
+              {!c.revoquee && (
+                <label className="fe-cle__forcer">
+                  <input type="checkbox" checked={!!c.peut_forcer} onChange={() => basculerForcer(c)} />
+                  <span>{t("po.k.forcer")}<span className="cv-doux cv-petit"> · {t("po.k.forcerAide")}</span></span>
+                </label>
               )}
               {montre === c.id && !c.revoquee && <CodeCle id={id} cle={c} />}
             </li>

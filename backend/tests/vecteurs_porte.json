@@ -1,0 +1,780 @@
+{
+ "decider": [
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "ok",
+    "verdict": "admettre"
+   },
+   "entree": [
+    "present",
+    [
+     "diner"
+    ],
+    "diner",
+    "refuser",
+    false
+   ],
+   "raison": "un oui à son moment entre"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "sans_reponse",
+    "verdict": "avertir"
+   },
+   "entree": [
+    "",
+    [
+     "diner"
+    ],
+    "diner",
+    "avertir",
+    false
+   ],
+   "raison": "sans réponse, avertir"
+  },
+  {
+   "attendu": {
+    "forcable": true,
+    "raison": "sans_reponse",
+    "verdict": "refuser"
+   },
+   "entree": [
+    "",
+    [
+     "diner"
+    ],
+    "diner",
+    "refuser",
+    false
+   ],
+   "raison": "sans réponse, refuser : forçable"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "a_decline",
+    "verdict": "avertir"
+   },
+   "entree": [
+    "absent",
+    [
+     "diner"
+    ],
+    "diner",
+    "avertir",
+    false
+   ],
+   "raison": "a décliné, avertir"
+  },
+  {
+   "attendu": {
+    "forcable": true,
+    "raison": "a_decline",
+    "verdict": "refuser"
+   },
+   "entree": [
+    "absent",
+    [
+     "diner"
+    ],
+    "diner",
+    "refuser",
+    false
+   ],
+   "raison": "a décliné, refuser"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "hors_moment",
+    "verdict": "avertir"
+   },
+   "entree": [
+    "present",
+    [
+     "diner"
+    ],
+    "cere",
+    "avertir",
+    false
+   ],
+   "raison": "hors moment, avertir"
+  },
+  {
+   "attendu": {
+    "forcable": true,
+    "raison": "hors_moment",
+    "verdict": "refuser"
+   },
+   "entree": [
+    "present",
+    [
+     "diner"
+    ],
+    "cere",
+    "refuser",
+    false
+   ],
+   "raison": "hors moment, refuser"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "deja_scanne",
+    "verdict": "refuser"
+   },
+   "entree": [
+    "present",
+    [
+     "diner"
+    ],
+    "diner",
+    "avertir",
+    true
+   ],
+   "raison": "déjà entré : jamais forçable"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "deja_scanne",
+    "verdict": "refuser"
+   },
+   "entree": [
+    "absent",
+    [],
+    "diner",
+    "refuser",
+    true
+   ],
+   "raison": "déjà entré prime sur a décliné"
+  },
+  {
+   "attendu": {
+    "forcable": true,
+    "raison": "a_decline",
+    "verdict": "refuser"
+   },
+   "entree": [
+    "absent",
+    [
+     "diner"
+    ],
+    "cere",
+    "refuser",
+    false
+   ],
+   "raison": "a décliné prime sur hors moment"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "ok",
+    "verdict": "admettre"
+   },
+   "entree": [
+    "present",
+    [],
+    "",
+    "refuser",
+    false
+   ],
+   "raison": "fête sans moment"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "sans_reponse",
+    "verdict": "avertir"
+   },
+   "entree": [
+    "",
+    [],
+    "",
+    "ouvrir",
+    false
+   ],
+   "raison": "règle inconnue : avertir"
+  },
+  {
+   "attendu": {
+    "forcable": false,
+    "raison": "a_decline",
+    "verdict": "avertir"
+   },
+   "entree": [
+    "absent",
+    [],
+    "",
+    "",
+    false
+   ],
+   "raison": "règle vide : avertir"
+  }
+ ],
+ "moment_courant": [
+  {
+   "attendu": "cere",
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "2026-12-12",
+    "2026-12-12 07:00"
+   ],
+   "raison": "tôt le matin : le premier"
+  },
+  {
+   "attendu": "cere",
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "2026-12-12",
+    "2026-12-12 13:00"
+   ],
+   "raison": "une heure avant la cérémonie"
+  },
+  {
+   "attendu": "vin",
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "2026-12-12",
+    "2026-12-12 17:00"
+   ],
+   "raison": "pendant le vin d'honneur"
+  },
+  {
+   "attendu": "diner",
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "2026-12-12",
+    "2026-12-12 18:00"
+   ],
+   "raison": "18 h 00 pile : le dîner"
+  },
+  {
+   "attendu": "diner",
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "2026-12-12",
+    "2026-12-13 01:00"
+   ],
+   "raison": "après minuit : le dernier"
+  },
+  {
+   "attendu": "j1",
+   "entree": [
+    [
+     {
+      "date": "2026-12-12",
+      "groupes": [],
+      "heure": "00:30",
+      "id": "j2",
+      "nom": "Fête",
+      "ordre": 1
+     },
+     {
+      "date": "2026-12-11",
+      "groupes": [],
+      "heure": "10:00",
+      "id": "j1",
+      "nom": "Dot",
+      "ordre": 2
+     }
+    ],
+    "",
+    "2026-12-11 23:00"
+   ],
+   "raison": "plusieurs jours, la veille au soir"
+  },
+  {
+   "attendu": "j2",
+   "entree": [
+    [
+     {
+      "date": "2026-12-12",
+      "groupes": [],
+      "heure": "00:30",
+      "id": "j2",
+      "nom": "Fête",
+      "ordre": 1
+     },
+     {
+      "date": "2026-12-11",
+      "groupes": [],
+      "heure": "10:00",
+      "id": "j1",
+      "nom": "Dot",
+      "ordre": 2
+     }
+    ],
+    "",
+    "2026-12-12 00:00"
+   ],
+   "raison": "plusieurs jours, 00:30 ne déborde pas sur la veille"
+  },
+  {
+   "attendu": "",
+   "entree": [
+    [],
+    "2026-12-12",
+    "2026-12-12 10:00"
+   ],
+   "raison": "sans moment"
+  },
+  {
+   "attendu": "x",
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "",
+      "id": "x",
+      "nom": "X",
+      "ordre": 0
+     }
+    ],
+    "2026-12-12",
+    "2026-12-12 00:00"
+   ],
+   "raison": "heure vide : minuit"
+  }
+ ],
+ "moments_invite": [
+  {
+   "attendu": [
+    "cere",
+    "vin",
+    "diner"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "famille",
+    "",
+    []
+   ],
+   "raison": "le groupe ouvre la cérémonie"
+  },
+  {
+   "attendu": [
+    "vin",
+    "diner"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "amis",
+    "present",
+    []
+   ],
+   "raison": "sans le groupe, pas de cérémonie"
+  },
+  {
+   "attendu": [
+    "vin",
+    "diner"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "",
+    "",
+    []
+   ],
+   "raison": "sans groupe du tout"
+  },
+  {
+   "attendu": [
+    "vin"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "famille",
+    "present",
+    [
+     "vin"
+    ]
+   ],
+   "raison": "les choix d'un oui restreignent"
+  },
+  {
+   "attendu": [
+    "cere",
+    "vin",
+    "diner"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "famille",
+    "absent",
+    [
+     "vin"
+    ]
+   ],
+   "raison": "les choix ne valent que pour un oui"
+  },
+  {
+   "attendu": [
+    "cere",
+    "vin",
+    "diner"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "famille",
+    "present",
+    [
+     "disparu"
+    ]
+   ],
+   "raison": "des choix périmés ne vident rien"
+  },
+  {
+   "attendu": [
+    "diner"
+   ],
+   "entree": [
+    [
+     {
+      "date": "",
+      "groupes": [
+       "famille"
+      ],
+      "heure": "14:00",
+      "id": "cere",
+      "nom": "Cérémonie",
+      "ordre": 1
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "17:30",
+      "id": "vin",
+      "nom": "Vin d'honneur",
+      "ordre": 2
+     },
+     {
+      "date": "",
+      "groupes": [],
+      "heure": "19:00",
+      "id": "diner",
+      "nom": "Dîner",
+      "ordre": 3
+     }
+    ],
+    "amis",
+    "present",
+    [
+     "cere",
+     "diner"
+    ]
+   ],
+   "raison": "un choix hors de ses moments est ignoré"
+  },
+  {
+   "attendu": [],
+   "entree": [
+    [],
+    "famille",
+    "present",
+    []
+   ],
+   "raison": "aucun moment"
+  }
+ ]
+}

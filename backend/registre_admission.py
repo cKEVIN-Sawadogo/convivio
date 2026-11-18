@@ -82,6 +82,10 @@ def relever(session, evenement_id):
             "heure": arrivee.heure_arrivee or "",
             "presents": arrivee.nb_presents or 1,
             "cle_id": arrivee.cle_id or "",
+            # ADR-009 : le moment de l'entrée, le passage forcé et son motif.
+            "moment_id": arrivee.moment_id or "",
+            "force": bool(arrivee.force),
+            "motif": arrivee.motif or "",
         })
     return {"total": len(entrees), "par_mode": par_mode, "entrees": entrees}
 
@@ -124,6 +128,22 @@ def afficher(session, evenement_id):
             print(f"    {e['heure']:<6} {e['code']:<10} {e['nom'][:30]:<32} "
                   f"{e['presents']} pers.")
 
+    # ADR-009 : ce qui est entré HORS des règles posées par l'organisateur.
+    # Forcés, puis admis avec un avertissement (sans « oui », hors moment,
+    # places en trop, décidés hors ligne sur une liste ancienne).
+    forces = [e for e in releve["entrees"] if e["force"]]
+    if forces:
+        print()
+        print(f"  LES {len(forces)} PASSAGE(S) FORCÉ(S)")
+        for e in forces:
+            print(f"    {e['heure']:<6} {e['code']:<10} {e['nom'][:30]:<32} {e['motif']}")
+    averties = [e for e in releve["entrees"] if e["motif"] and not e["force"]]
+    if averties:
+        print()
+        print(f"  LES {len(averties)} ENTRÉE(S) AVEC UN AVERTISSEMENT")
+        for e in averties:
+            print(f"    {e['heure']:<6} {e['code']:<10} {e['nom'][:30]:<32} {e['motif']}")
+
     inconnus = releve["par_mode"].get("", 0)
     if inconnus:
         print(f"\n  ⚠ {inconnus} arrivée(s) sans mode enregistré — antérieures à la")
@@ -135,11 +155,12 @@ def afficher(session, evenement_id):
 
 def afficher_csv(session, evenement_id):
     releve = relever(session, evenement_id)
-    print("code,nom,mode,heure,presents,cle_id")
+    print("code,nom,mode,heure,presents,cle_id,moment_id,force,motif")
     for e in releve["entrees"]:
         nom = e["nom"].replace('"', "'")
         print(f'{e["code"]},"{nom}",{e["mode"]},{e["heure"]},'
-              f'{e["presents"]},{e["cle_id"]}')
+              f'{e["presents"]},{e["cle_id"]},{e["moment_id"]},'
+              f'{int(e["force"])},{e["motif"]}')
 
 
 def main():

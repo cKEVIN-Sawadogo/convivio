@@ -21,6 +21,10 @@ qrcode[pil]>=7.4
 pillow>=13.0.0
 openpyxl>=3.1
 pdfplumber>=0.11
+# Ma propre carte (ADR-010, lot 4) : HEIC, page de PDF, QR déjà présent.
+pillow-heif>=1.8
+pypdfium2>=5.0
+zxing-cpp>=3.0
 fpdf2>=2.8.8   # 2.8.7 : deux avis (SVG <use>, déréférencement d'images)
 requests>=2.33.0
 boto3>=1.34

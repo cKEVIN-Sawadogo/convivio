@@ -19,6 +19,7 @@ import { LANGUES_CARTE, deuxNoms, prenomsDepuis } from "./logique";
 import { PiedEtape } from "./Creation";
 import { LANGUES } from "../../i18n";
 import { EspaceInviteAvec } from "../../invite/EspaceInvite";
+import MaCarte from "./MaCarte";
 import REGISTRE from "../../../../ambiances/ambiances.json" with { type: "json" };
 
 const AMBIANCES = REGISTRE.ambiances;
@@ -117,7 +118,14 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
           {["ornement", "photo"].map((x) => (
             <label key={x} className="cv-case"><input type="radio" name="tete" checked={tete === x} onChange={() => { setTete(x); changer({ tete: x }); }} />{t(`pc.tete.${x}`)}</label>
           ))}
+          {/* « Ma propre carte » ne s'enregistre comme tête qu'une fois la
+              carte importée ET confirmée (D7) : le choix ouvre le panneau. */}
+          <label className="cv-case"><input type="radio" name="tete" checked={tete === "importee"} onChange={() => setTete("importee")} />{t("pc.tete.importee")}</label>
           {tete === "photo" && !photo && !ev.a_photo && <p className="cv-doux cv-petit">{t("pc.tete.photoAbsente")}</p>}
+          {tete === "importee" && (
+            <MaCarte ev={ev} moments={moments} montree={reglages.tete === "importee"}
+              onMontrer={() => changer({ tete: "importee" })} onChange={() => setVersion((v) => v + 1)} />
+          )}
         </Groupe>
 
         <Groupe legende={t("pc.formule")} className="cr-bloc">

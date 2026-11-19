@@ -191,3 +191,22 @@ test("le bandeau « mis à jour » ne paraît que si le serveur signale un chang
   assert.match(b.textContent, /Dîner : nouvelle heure/);
   await avec.fin();
 });
+
+test("carte importée : la carte en tête, rien de répété à l'œil, tout lisible par un lecteur d'écran (D5, D7)", async () => {
+  localStorage.clear();
+  const d = donnees("directe");
+  d.carte.tete = "importee";
+  d.carte.importee = { recto: { url: "/api/public/evenement/e8/carte/recto?v=abc", largeur: 1200, hauteur: 1700 },
+    verso: { url: "/api/public/evenement/e8/carte/verso?v=def", largeur: 1200, hauteur: 1700 } };
+  const p = await page_(d, { jeton: "e8-H1" });
+  const img = p.hote.querySelector(".pg-importee img");
+  assert.ok(img, "la carte importée est en tête");
+  assert.match(img.getAttribute("src"), /\/carte\/recto\?v=abc$/);
+  assert.equal(img.getAttribute("alt"), "Carte d'invitation : Awa & Moussa");
+  const noms = p.hote.querySelector(".pg-noms");
+  assert.ok(noms.closest(".cv-invisible"), "les noms ne sont pas répétés à l'œil, mais restent dans la page");
+  assert.match(p.hote.textContent, /Je serai là/);
+  await cliquer(bouton(p.hote, /Voir le verso/));
+  assert.match(p.hote.querySelector(".pg-importee img").getAttribute("src"), /verso\?v=def$/);
+  await p.fin();
+});

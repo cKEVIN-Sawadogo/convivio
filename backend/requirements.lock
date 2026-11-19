@@ -35,6 +35,18 @@ gunicorn==26.0.0
 openpyxl==3.1.5
 pdfplumber==0.11.9
 pillow==13.0.0
+# « Ma propre carte » (ADR-010, lot 4). Choisies pour leurs roues précompilées
+# (Windows et manylinux, Python 3.11) : aucune bibliothèque système à
+# installer dans l'image.
+#   · pillow-heif : les photos HEIC des iPhone ;
+#   · pypdfium2   : le rendu d'une page de PDF (déjà tiré par pdfplumber,
+#     épinglé ici parce que le code l'appelle directement) ;
+#   · zxing-cpp   : repérer un QR DÉJÀ présent sur une carte importée, en
+#     local, sans service externe — 1,1 Mo, contre ~60 Mo pour OpenCV ;
+#     pyzbar exigerait libzbar dans l'image.
+pillow-heif==1.8.1
+pypdfium2==5.12.1
+zxing-cpp==3.1.1
 psycopg[binary]==3.3.4
 qrcode==8.2
 redis==8.0.0

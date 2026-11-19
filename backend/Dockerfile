@@ -53,6 +53,9 @@ COPY backend/ /app/backend/
 RUN python -c "import os, passe_entree as p; \
 [open(os.path.join(p.POLICES, f), 'rb').close() for f in ('Inter-Regular.ttf', 'Inter-Bold.ttf', 'NotoSansSC-Regular.ttf', 'NotoNaskhArabic-Regular.ttf')]; \
 print('polices du passe ok')"
+# « Ma propre carte » (ADR-010, lot 4) : HEIC, page de PDF, QR déjà présent.
+# Des roues précompilées ; on vérifie à la construction qu'elles se chargent.
+RUN python -c "import pillow_heif, pypdfium2, zxingcpp; print('import de carte ok')"
 
 # Stockage persistant des invitations/photos (monter un volume en prod)
 ENV STORAGE_DIR=/data/storage

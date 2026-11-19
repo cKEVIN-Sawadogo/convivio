@@ -5,10 +5,10 @@
 //   - en direct : les dernières réponses, avec leur mot ;
 //   - pour le traiteur : des ASSIETTES (menus par personne, phase 4) et
 //     les foyers qui signalent une allergie (gardée avec accord).
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../../i18n";
-import { telechargerFichier } from "../../api/client";
+import { carteImportee, telechargerFichier } from "../../api/client";
 import { Avatar, Bouton, Carte, Progression, chemins } from "../../ui";
 import { useAuth } from "../../auth/AuthContext";
 import { aujourdhui, ilYa } from "../../organisateur/temps";
@@ -46,6 +46,14 @@ export default function TableauDeBord() {
   const { compte } = useAuth();
   const { id, ev, resume: r } = useFete();
   const [erreurDl, setErreurDl] = useState(false);
+  // « Ma propre carte » (ADR-010, D7) : si une information confirmée a changé
+  // depuis, l'organisateur est ALERTÉ ici (décision du 2026-11-19 : on
+  // n'écrit pas aux invités, leur page affiche déjà le bandeau).
+  const [perimee, setPerimee] = useState([]);
+  const montree = ev?.carte?.tete === "importee";
+  useEffect(() => {
+    if (montree) carteImportee.lire(id).then((e) => setPerimee(e.perimee || [])).catch(() => {});
+  }, [id, montree]);
   if (!r) return null;
   const rep = r.reponses;
   const prenom = compte?.prenom || "";
@@ -73,6 +81,13 @@ export default function TableauDeBord() {
       </div>
 
       {r.donnees_purgees && <p className="fe-note">{t("tb.purge")}</p>}
+      {perimee.length > 0 && (
+        <div className="fe-note" role="alert">
+          <p>{t("pi.perimee")}</p>
+          <ul>{perimee.map((p, i) => <li key={i}>{p.moment ? `${p.moment} — ` : ""}{t("pi.perimeeLigne", { avant: p.avant || "—", apres: p.apres || "—" })}</li>)}</ul>
+          <p className="cv-petit">{t("pi.perimeeAide")} <Link to={chemins.creation(id, "carte")}>{t("pi.titre")}</Link></p>
+        </div>
+      )}
 
       <Carte titre={t("tb.reponses")} action={limite ? (
         <span className="cv-doux cv-petit">{jl > 0 ? t("tb.limite", { date: limite, n: jl }) : jl === 0 ? t("tb.limiteJour") : t("tb.limitePassee", { date: limite })}</span>

@@ -195,6 +195,20 @@ async function postForm(path, formData) {
   return data;
 }
 
+// « Ma propre carte » (ADR-010, D7) : importer, confirmer, cadrer.
+export function deposerCarteImportee(eventId, face, fichier, page) {
+  const fd = new FormData();
+  fd.append("fichier", fichier);
+  if (page) fd.append("page", String(page));
+  return postForm(`/api/evenements/${eventId}/carte-importee/${face}`, fd);
+}
+export const carteImportee = {
+  lire: (id) => req("GET", `/api/evenements/${id}/carte-importee`),
+  retirer: (id, face) => req("DELETE", `/api/evenements/${id}/carte-importee/${face}`),
+  confirmer: (id) => req("POST", `/api/evenements/${id}/carte-importee/confirmer`, {}),
+  cadrage: (id, cadrage) => req("PUT", `/api/evenements/${id}/carte-importee/cadrage`, { cadrage }),
+};
+
 export function televerserPhoto(eventId, file) {
   const fd = new FormData();
   fd.append("photo", file);

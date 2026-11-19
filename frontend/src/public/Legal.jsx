@@ -74,6 +74,7 @@ function Confidentialite() {
           <ul className="leg-liste">
             {[1, 2, 3].map((n) => <li key={n}>{t(`leg.fil.${n}`)}</li>)}
             <li>{t("leg.fil.4", { regle: v("legal.regle_photos_enfants", "RÈGLE À VALIDER PAR LE JURISTE") })}</li>
+            <li>{t("leg.fil.carte")}</li>
             <li>{t("leg.fil.5", { fournisseur: v("legal.fournisseur_traduction", "FOURNISSEUR ET PAYS À PRÉCISER") })}</li>
             <li>{t("leg.fil.6", { duree: v("legal.duree_album", "DURÉE") })}</li>
           </ul>

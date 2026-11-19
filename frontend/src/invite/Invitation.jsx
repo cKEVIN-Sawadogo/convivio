@@ -21,6 +21,21 @@ import "./page.css";
 
 const stockage = () => { try { return window.localStorage; } catch { return null; } };
 
+function CarteImportee({ faces, alt, t }) {
+  const [face, setFace] = useState("recto");
+  const f = faces[face] || faces.recto;
+  return (
+    <figure className="pg-importee">
+      <img src={`${API_BASE}${f.url}`} alt={alt} width={f.largeur} height={f.hauteur} />
+      {faces.verso && (
+        <button type="button" className="pg-non" onClick={() => setFace(face === "recto" ? "verso" : "recto")}>
+          {t(face === "recto" ? "pi.voirVerso" : "pi.voirRecto")}
+        </button>
+      )}
+    </figure>
+  );
+}
+
 export default function Invitation() {
   const { t, langue } = useT();
   const { donnees, vers, demo, source, jeton, evenementId } = useInvite();
@@ -46,23 +61,32 @@ export default function Invitation() {
   }
 
   const photo = carte.tete === "photo" && !demo;
+  // D5 : avec une carte importée, ni les prénoms ni la phrase ne sont
+  // répétés — la carte en tête, puis les boutons. Le texte réel reste là pour
+  // les lecteurs d'écran (accessibilité : une image ne se lit pas).
+  const importee = carte.tete === "importee" && carte.importee?.recto;
+  const nomsTexte = a && b ? `${a} & ${b}` : ev.titre;
   return (
     <div className="iv pg">
       <div className="iv-haut">
         <Logo trait="or" nom={false} taille={26} titre="Convivio" />
         <ChoixLangue langues={ev.langues} />
       </div>
-      {photo ? (
+      {importee ? (
+        <CarteImportee faces={carte.importee} alt={t("pi.alt", { noms: nomsTexte })} t={t} />
+      ) : photo ? (
         <div className="pg-tete pg-tete--photo"><img src={`${API_BASE}/api/public/evenement/${evenementId}/cover`} alt="" /></div>
       ) : (
         <div className="pg-tete" aria-hidden="true">{carte.ambiance?.ornement || "✦"}</div>
       )}
-      {carte.formule && <p className="pg-formule">{carte.formule}</p>}
-      <h1 className="pg-noms">{noms}</h1>
-      {ev.texte_intro && <p className="pg-phrase">{ev.texte_intro}</p>}
-      <div className="pg-filet" aria-hidden="true" />
-      {ev.date && <p className="pg-date">{dateLongue(ev.date, langue, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>}
-      {ev.ville && <p className="pg-lieu">{ev.ville}</p>}
+      <div className={importee ? "cv-invisible" : undefined}>
+        {carte.formule && <p className="pg-formule">{carte.formule}</p>}
+        <h1 className="pg-noms">{noms}</h1>
+        {ev.texte_intro && <p className="pg-phrase">{ev.texte_intro}</p>}
+        <div className="pg-filet" aria-hidden="true" />
+        {ev.date && <p className="pg-date">{dateLongue(ev.date, langue, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>}
+        {ev.ville && <p className="pg-lieu">{ev.ville}</p>}
+      </div>
       {/* D5 : un bandeau SEULEMENT si une information a changé après que
           l'invitation est partie (backend/mises_a_jour.py). */}
       {(donnees.changements || []).length > 0 && (

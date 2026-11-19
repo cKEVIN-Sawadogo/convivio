@@ -189,6 +189,10 @@ class Evenement(Base):
     # invités ont reçu au premier envoi (JSON), et quand cela a changé depuis.
     infos_envoyees: Mapped[str] = mapped_column(Text, default="", server_default="")
     infos_changees_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+    # « Ma propre carte » (ADR-010, D7 ; migration 0058) : l'état JSON de la
+    # carte importée (faces, avertissements, confirmation, cadrage). Les
+    # octets vivent dans le stockage. Voir carte_importee.py.
+    carte_importee: Mapped[str] = mapped_column(Text, default="", server_default="")
     # Cagnotte (contributions financières des invités)
     cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")

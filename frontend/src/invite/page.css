@@ -103,6 +103,10 @@
 .pg-autour a { min-height: 44px; display: inline-flex; align-items: center; font: 12px var(--police-texte); letter-spacing: 1.5px; text-transform: uppercase; color: var(--pg-encre); opacity: .72; text-decoration: none; }
 .pg-autour a:hover, .pg-autour a:focus-visible { opacity: 1; text-decoration: underline; }
 
+/* La carte importée (D7) : en tête, entière, sans recadrage. */
+.pg-importee { margin: 12px 0 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.pg-importee img { width: 100%; height: auto; max-width: 520px; border-radius: 6px; box-shadow: 0 14px 30px var(--pg-ombre); }
+
 /* Le bandeau « mis à jour » (D5) : sur le papier de l'ambiance (contraste
    encre/papier mesuré par test_ambiances.py). */
 .pg-change { margin: 22px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--pg-papier); color: var(--pg-encre); text-align: start; font: 14px/1.45 var(--police-texte); }

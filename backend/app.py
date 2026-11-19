@@ -854,6 +854,12 @@ def create_app():
         except _ambiances.ReglageInvalide as e:
             db().rollback()
             return jsonify({"erreur": str(e)}), 400
+        if data.get("tete") == "importee":
+            import carte_importee as _ci
+            if not _ci.lire(g.evenement).get("confirmee_le"):
+                db().rollback()
+                return jsonify({"erreur": "Importez puis confirmez votre carte avant de la montrer à vos invités.",
+                                "code": "carte_non_confirmee"}), 409
         if g.evenement.porte_sans_oui != regle_avant:
             # Le changement de règle est une décision sur la porte : il se
             # retrouve au journal, avec l'avant et l'après.
@@ -1076,6 +1082,154 @@ def create_app():
         if data is None:
             return jsonify({"erreur": "Aucune photo"}), 404
         return send_file(_io.BytesIO(data), mimetype="image/jpeg")
+
+
+    # ---------------------------------------------------------------
+    # « Ma propre carte » (ADR-010, D7 ; lot 4) — voir carte_importee.py
+    # ---------------------------------------------------------------
+    def _carte_importee_etat(ev):
+        import carte_importee as _ci
+        import mises_a_jour as _maj
+        import moments as _mo
+        ms = _mo.lister(db(), ev.id)
+        return _ci.etat_organisateur(ev, ms, _maj.instantane(ev, ms))
+
+    @app.get("/api/evenements/<evenement_id>/carte-importee")
+    @sec.tenant_required
+    def carte_importee_lire(evenement_id):
+        return jsonify(_carte_importee_etat(g.evenement))
+
+    @app.post("/api/evenements/<evenement_id>/carte-importee/<face>")
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    @sec.tenant_required
+    def carte_importee_deposer(evenement_id, face):
+        """Importe le recto ou le verso. Réencodé, jamais servi tel quel.
+
+        Remplacer une face annule la confirmation : la nouvelle carte peut
+        dire autre chose, l'organisateur doit la confirmer à nouveau (D7)."""
+        import carte_importee as _ci
+        if face not in _ci.FACES:
+            return jsonify({"erreur": "Face inconnue"}), 404
+        fichier = request.files.get("fichier")
+        if not fichier:
+            return jsonify({"erreur": "Aucun fichier reçu"}), 400
+        octets = fichier.read()
+        try:
+            r = _ci.preparer(octets, request.form.get("page"))
+        except _ci.ImportRefuse as e:
+            return jsonify({"erreur": str(e)}), 400
+        # La modération existante (souvenirs) s'applique aussi à la carte.
+        if config.MODERATION_IMAGES:
+            import moderation_provider
+            prov = moderation_provider.get_moderation_provider()
+            if prov and not prov.verifier(r["jpeg"]).get("ok"):
+                return jsonify({"erreur": "Cette image a été refusée par la modération."}), 400
+        st = storage.get_storage()
+        ev = g.evenement
+        etat = _ci.lire(ev)
+        ancienne = etat.get(face)
+        st.save(_ci.cle(ev.id, face, r["empreinte"]), r["jpeg"], "image/jpeg")
+        if ancienne and ancienne.get("empreinte") != r["empreinte"]:
+            st.delete_prefix(ancienne["cle"])
+        etat[face] = {"cle": _ci.cle(ev.id, face, r["empreinte"]), "largeur": r["largeur"],
+                      "hauteur": r["hauteur"], "empreinte": r["empreinte"]}
+        etat.setdefault("avertissements", {})[face] = r["avertissements"]
+        etat["confirmee_le"] = None
+        etat["infos_confirmees"] = None
+        _ci.ecrire(ev, etat)
+        if (ev.tete or "") == "importee":
+            ev.tete = "ornement"   # pas de carte non confirmée sous les yeux des invités
+        db().commit()
+        return jsonify({**_carte_importee_etat(ev), "pages": r["pages"]})
+
+    @app.delete("/api/evenements/<evenement_id>/carte-importee/<face>")
+    @sec.tenant_required
+    def carte_importee_retirer(evenement_id, face):
+        import carte_importee as _ci
+        if face not in _ci.FACES:
+            return jsonify({"erreur": "Face inconnue"}), 404
+        ev = g.evenement
+        etat = _ci.lire(ev)
+        if etat.get(face):
+            storage.get_storage().delete_prefix(etat[face]["cle"])
+            etat[face] = None
+            (etat.get("avertissements") or {}).pop(face, None)
+        if face == "recto":
+            etat["confirmee_le"] = None
+            etat["infos_confirmees"] = None
+            if (ev.tete or "") == "importee":
+                ev.tete = "ornement"
+        _ci.ecrire(ev, etat)
+        db().commit()
+        return jsonify(_carte_importee_etat(ev))
+
+    @app.post("/api/evenements/<evenement_id>/carte-importee/confirmer")
+    @sec.tenant_required
+    def carte_importee_confirmer(evenement_id):
+        """D7 : « votre carte dit-elle bien … ? ». On garde la date et une
+        COPIE des date/heure/lieux : s'ils changent ensuite, l'organisateur
+        est alerté (carte_importee.perimee)."""
+        import carte_importee as _ci
+        import mises_a_jour as _maj
+        import moments as _mo
+        ev = g.evenement
+        try:
+            _ci.confirmer(ev, _maj.instantane(ev, _mo.lister(db(), ev.id)))
+        except _ci.ImportRefuse as e:
+            return jsonify({"erreur": str(e)}), 400
+        db().commit()
+        return jsonify(_carte_importee_etat(ev))
+
+    @app.put("/api/evenements/<evenement_id>/carte-importee/cadrage")
+    @sec.tenant_required
+    def carte_importee_cadrage(evenement_id):
+        import carte_importee as _ci
+        try:
+            v = max(0, min(100, int((request.get_json(silent=True) or {}).get("cadrage"))))
+        except (TypeError, ValueError):
+            return jsonify({"erreur": "Cadrage invalide"}), 400
+        etat = _ci.lire(g.evenement)
+        etat["cadrage"] = v
+        _ci.ecrire(g.evenement, etat)
+        db().commit()
+        return jsonify(_carte_importee_etat(g.evenement))
+
+    @app.get("/api/public/evenement/<evenement_id>/carte/<face>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def carte_importee_publique(evenement_id, face):
+        """L'image de la carte importée, pour la page de l'invité et WhatsApp.
+
+        PUBLIQUE comme la page elle-même (l'organisateur en est averti à
+        l'import : toute personne qui a le lien la voit). Servie seulement
+        quand elle est la tête CONFIRMÉE de la carte. `noindex` : aucun
+        moteur de recherche n'a à la ranger."""
+        import carte_importee as _ci
+        ev = db().get(Evenement, evenement_id)
+        etat = _ci.lire(ev) if ev else {}
+        if not ev or (ev.tete or "") != "importee" or not etat.get("confirmee_le"):
+            return jsonify({"erreur": "Aucune carte"}), 404
+        st = storage.get_storage()
+        if face == "og":
+            cadrage = etat.get("cadrage", 30)
+            cle_og = _ci.cle_og(ev.id, etat["recto"]["empreinte"], cadrage)
+            donnees = st.read(cle_og)
+            if donnees is None:
+                source = st.read(etat["recto"]["cle"])
+                if source is None:
+                    return jsonify({"erreur": "Aucune carte"}), 404
+                donnees = _ci.recadrer_og(source, cadrage)
+                st.save(cle_og, donnees, "image/jpeg")
+        elif face in _ci.FACES and etat.get(face):
+            donnees = st.read(etat[face]["cle"])
+        else:
+            donnees = None
+        if donnees is None:
+            return jsonify({"erreur": "Aucune carte"}), 404
+        r = send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
+        r.headers["X-Robots-Tag"] = "noindex"
+        # L'adresse porte l'empreinte (?v=) : le contenu d'une adresse ne change pas.
+        r.headers["Cache-Control"] = "public, max-age=86400"
+        return r
 
     # ---------------------------------------------------------------
     # Gabarit personnel — SUPPRIMÉ (ADR-004 §11, étape 4, le 2026-08-11).
@@ -3513,6 +3667,13 @@ def create_app():
     # ---------------------------------------------------------------
     # RSVP en ligne (public : l'invité répond via son lien personnel)
     # ---------------------------------------------------------------
+    def _carte_importee_publique(ev):
+        """Les faces publiques de « Ma propre carte », si elle est confirmée."""
+        import carte_importee as _ci
+        if not _ci.lire(ev).get("confirmee_le"):
+            return None
+        return _ci.public(ev, "")   # chemin relatif : le site préfixe API_BASE
+
     def _page_invite(s, ev, inv, compter):
         """Ce que reçoit la page de l'invité (/api/rsvp) — et, à l'identique,
         l'aperçu de l'organisateur (« Voir comme », ADR-010 D6). Une seule
@@ -3567,7 +3728,8 @@ def create_app():
             "changements": mises_a_jour.changements(ev, moments_page.lister(s, ev.id), inv),
             "carte": _ambiances.carte(
                 ev, inv, inv.langue or ev.langue or "fr",
-                storage.get_storage().exists(f"{ev.id}/photo.jpg")),
+                storage.get_storage().exists(f"{ev.id}/photo.jpg"),
+                importee=_carte_importee_publique(ev)),
             "invite": {
                 "prenom": inv.prenom, "nom": inv.nom, "langue": inv.langue or "",
                 # Le mot laissé en disant non (repris dans la page Absent).
@@ -4396,8 +4558,15 @@ def create_app():
         desc = " · ".join(bouts) or "Vous êtes convié(e). Confirmez votre présence."
         a = lambda t: _html.escape(str(t or ""), quote=True)
         img = ""
+        import carte_importee as _ci
+        etat_ci = _ci.lire(ev)
         photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
-        if photo is not None:
+        if (ev.tete or "") == "importee" and etat_ci.get("confirmee_le") and etat_ci.get("recto"):
+            # La carte importée, recadrée au bandeau choisi ; l'adresse change
+            # avec la carte ET le cadrage (WhatsApp garde une adresse en cache).
+            v = f"{etat_ci['recto']['empreinte']}-{etat_ci.get('cadrage', 30)}"
+            img = (f'<meta property="og:image" content="{base}/api/public/evenement/{evenement_id}/carte/og?v={v}">')
+        elif photo is not None:
             # ADRESSE VERSIONNÉE (ADR-010, lot 3) : WhatsApp garde l'image d'une
             # adresse en cache des jours durant. Une photo remplacée doit
             # changer d'adresse, sinon les invités voient l'ancienne.

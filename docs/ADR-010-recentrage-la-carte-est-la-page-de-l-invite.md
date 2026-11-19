@@ -348,3 +348,71 @@ ambiance (texte/fond, accent/fond, bouton, texte/papier).
 - **Reste non vérifié** : les ouvertures sur un vrai téléphone (fluidité,
   seconde visite directe), l'étape 2 dans un vrai navigateur, l'arabe et le
   chinois à l'œil, la relecture des textes es/pt/ar/zh.
+
+### 2026-11-19 — Lot 4 : décision sur les changements
+
+Christian : après un changement de date, d'heure ou de lieu, **seulement
+alerter l'organisateur** (pas de message proposé aux invités : le bandeau de
+leur page les prévient déjà, et un envoi poserait la question du
+consentement).
+
+### 2026-11-19 — Lot 4 livré (non commité, non déployé)
+
+**Ce qui a été construit** (`backend/carte_importee.py`, migration 0058,
+`orga/creation/MaCarte.jsx`) :
+- **Import** JPG, PNG, WEBP, HEIC (`pillow-heif`), PDF (`pypdfium2`, choix
+  de la page, 20 pages au plus), recto et verso facultatif ; toujours
+  **réencodé** en JPEG neuf (l'EXIF, dont la position GPS, ne passe pas ;
+  l'orientation du téléphone est appliquée) ; 20 Mo au plus ; nom de
+  fichier = empreinte du contenu (une carte remplacée change d'adresse).
+- **Avertissements sans blocage** : image petite (< 1000 px de petit côté),
+  **QR déjà présent** (détecté en local par `zxing-cpp`, 1,1 Mo de roue sans
+  bibliothèque système — OpenCV ~60 Mo, pyzbar exige libzbar) : « il n'ouvre
+  pas l'entrée » ; **moments différents selon les groupes** : conseil d'une
+  carte sans programme.
+- **Visibilité** dite à l'import (toute personne qui a le lien) ; image
+  servie avec `noindex`, seulement si confirmée ; modération existante
+  appliquée à l'import ; purge RGPD avec la liste des invités (déjà : tout
+  `{evenement}/` sauf la galerie) ; clause ajoutée aux conditions (fr, en).
+- **Confirmation (D7)** : « votre carte indique-t-elle bien… ? » ; date et
+  copie des date/heure/lieux gardées ; sans confirmation, la tête
+  « importee » est refusée (409) ; remplacer ou retirer la carte annule la
+  confirmation et rend l'ornement aux invités.
+- **Alerte à l'organisateur** (décision du 2026-11-19) : à l'étape 2 et sur
+  le tableau de bord de la fête, « votre carte importée indique sans doute
+  encore… » avec l'ancienne et la nouvelle valeur. Les invités, eux, ont le
+  bandeau du lot 3.
+- **Page invité (D5)** : la carte en tête (recto, « Voir le verso »), ni les
+  prénoms ni la phrase répétés à l'œil ; le texte reste dans la page pour
+  les lecteurs d'écran ; texte alternatif « Carte d'invitation : … ».
+- **Aperçu WhatsApp** : la carte recadrée en 1200 × 630 à la hauteur choisie
+  (curseur « la bande montrée ») ; l'adresse change avec la carte et le
+  cadrage.
+
+**Vérifié :** suite Python **712 / 712** ; `npm test` **188 / 188** ;
+`npm run build` ; **14 mutations, 14 tombées** (`mutations_lot4.py`) ;
+migration 0058 aller-retour (la descente rend l'ornement aux têtes
+« importee ») ; roues manylinux Python 3.11 des trois bibliothèques
+présentes (vérifié par `pip download`), et leur import est vérifié au build
+de l'image.
+
+**Limites dites :**
+- « Une carte par groupe d'invités » (D7) n'est **pas faite** : l'import
+  conseille une carte sans programme quand les moments diffèrent.
+- Pas de bouton « signaler » sur la carte pour un invité : retrait par
+  l'organisateur, ou sur demande par le formulaire de contact (dit ainsi
+  dans les conditions).
+- La détection de QR ne lit que les QR nets ; un QR très petit ou déformé
+  peut passer sans avertissement (c'est un avertissement, pas un garde-fou :
+  la porte, elle, ne reconnaît que ses propres QR signés).
+- La clause des conditions n'existe qu'en français et en anglais, comme le
+  reste de la page des conditions.
+- Lecture automatique du texte d'une carte importée : hors de ces lots.
+
+**Non vérifié :**
+- la migration 0058 sur **PostgreSQL**, et le **build de l'image** avec les
+  trois nouvelles roues (commandes de fin de lot) ;
+- un vrai HEIC d'iPhone et un vrai PDF Canva (les tests fabriquent les
+  leurs) ;
+- l'import depuis un téléphone (sélecteur de fichiers, HEIC) ;
+- l'aperçu WhatsApp réel avec une carte importée.

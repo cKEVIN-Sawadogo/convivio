@@ -30,7 +30,7 @@ _ICI = os.path.dirname(os.path.abspath(__file__))
 CHEMIN = os.environ.get("AMBIANCES_JSON") or os.path.join(_ICI, "..", "ambiances", "ambiances.json")
 
 LANGUES = ("fr", "en", "es", "pt", "ar", "zh")
-TETES = ("ornement", "photo")
+TETES = ("ornement", "photo", "importee")
 OUVERTURES_REGLAGE = ("auto", "directe")
 FORMULE_MAX = 140
 COULEURS = ("fond", "encre", "accent", "papier", "pli")
@@ -127,13 +127,17 @@ def formule(ev, langue, prenom, nom=""):
     return _PRENOM.sub(qui, modele).strip()
 
 
-def carte(ev, inv, langue, photo_existe):
-    """Le bloc « carte » de /api/rsvp : ce qu'il faut pour dessiner la page."""
+def carte(ev, inv, langue, photo_existe, importee=None):
+    """Le bloc « carte » de /api/rsvp : ce qu'il faut pour dessiner la page.
+    `importee` : les faces publiques de « Ma propre carte » (carte_importee.public)."""
     aid = ambiance_id(ev)
     tete = getattr(ev, "tete", "") or "ornement"
     if tete == "photo" and not photo_existe:
         tete = "ornement"   # la photo retirée ne laisse pas un trou en tête
+    if tete == "importee" and not importee:
+        tete = "ornement"   # carte retirée : idem
     return {
+        "importee": importee if tete == "importee" else None,
         "ambiance": {"id": aid, **{k: AMBIANCES[aid][k] for k in (*COULEURS, "titre", "texte", "ornement")}},
         "tete": tete,
         "formule": formule(ev, langue, inv.prenom, inv.nom),

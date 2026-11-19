@@ -1,0 +1,34 @@
+# Convivio — ce que les moteurs de recherche peuvent parcourir (ADR-010,
+# chantier référencement, 2026-11-19).
+#
+# Les pages publiques sont listées dans le plan du site. Les pages PRIVÉES
+# (l'invitation d'un invité, l'espace d'une fête, le scanner, le compte)
+# portent en plus un en-tête « X-Robots-Tag: noindex » posé par Caddy : un
+# lien d'invité partagé sur WhatsApp ne doit jamais finir dans Google.
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /i/
+Disallow: /e/
+Disallow: /rsvp/
+Disallow: /f/
+Disallow: /creer/
+Disallow: /evenements/
+Disallow: /scan/
+Disallow: /cle/
+Disallow: /compte
+Disallow: /mes-fetes
+Disallow: /console
+Disallow: /admin/
+Disallow: /artisan
+Disallow: /galerie/
+Disallow: /a-ton-tour/
+Disallow: /livraison/
+Disallow: /paiement/
+Disallow: /coulisses/
+Disallow: /connexion
+Disallow: /inscription
+Disallow: /mot-de-passe-oublie
+Disallow: /reinitialiser
+
+Sitemap: https://conviviotech.com/sitemap.xml

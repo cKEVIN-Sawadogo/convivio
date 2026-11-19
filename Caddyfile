@@ -87,7 +87,11 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 	#                     compte, elle, est fermée : `@inscription_fermee`
 	#                     et `@rideau_api` plus bas) ;
 	#   /assets/*         le code des pages invitées ;
-	#   /modeles/*        les vignettes de modèles (frontend/public/modeles) ;
+	#   /robots.txt /sitemap.xml  le référencement ne s'éteint pas avec le site
+	#                     (ADR-010, 2026-11-19) : sous le rideau, les moteurs
+	#                     doivent encore lire ce qu'ils ont le droit d'indexer.
+	#                     (/modeles/*, les vignettes de la galerie, est parti
+	#                     avec elle — ADR-010, lot 2.)
 	#   /e/* /rsvp/*      l'invitation et la réponse ;
 	#   /i/*              l'espace de l'invité de la refonte (ADR-007) : les
 	#                     anciens liens /rsvp/* y mènent, les rappels aussi.
@@ -112,6 +116,14 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 	# lit un premier argument commençant par `/` comme un FILTRE de chemin, pas
 	# comme la destination : la redirection ne s'appliquait qu'à la requête `/`.
 	# D'où le `*` explicite.
+	# LES PAGES PRIVÉES NE S'INDEXENT PAS (ADR-010, référencement). Un lien
+	# d'invité circule sur WhatsApp ; s'il finit dans un moteur de recherche, le
+	# nom des mariés, la date et le lieu y finissent avec lui. robots.txt
+	# demande poliment ; cet en-tête, lui, est respecté même quand un moteur
+	# arrive par un lien. Vérifié par fumee.sh.
+	@prive path /api/* /i/* /e/* /rsvp/* /f/* /creer/* /evenements/* /scan/* /cle/* /compte /mes-fetes /console /admin/* /artisan /artisan/* /galerie/* /a-ton-tour/* /livraison/* /paiement/* /coulisses/* /connexion /connexion/* /inscription /mot-de-passe-oublie /reinitialiser
+	header @prive X-Robots-Tag "noindex, nofollow"
+
 	@coulisses_entree path /coulisses/{$MAINTENANCE_CLE}
 	handle @coulisses_entree {
 		header Set-Cookie "convivio_coulisses={$MAINTENANCE_CLE}; Path=/; Max-Age=2592000; Secure; HttpOnly; SameSite=Lax"
@@ -129,7 +141,7 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 			root /etc/caddy/maintenance
 			try_files /ACTIVE
 		}
-		not path /api/* /assets/* /modeles/* /e/* /rsvp/* /i/* /galerie/* /a-ton-tour/* /livraison/* /scan/* /cle/* /paiement/retour /confidentialite /conditions /.well-known/*
+		not path /api/* /assets/* /robots.txt /sitemap.xml /e/* /rsvp/* /i/* /galerie/* /a-ton-tour/* /livraison/* /scan/* /cle/* /paiement/retour /confidentialite /conditions /.well-known/*
 		not expression `{http.request.cookie.convivio_coulisses} == "{$MAINTENANCE_CLE}" && size("{$MAINTENANCE_CLE}") >= 32`
 	}
 	# L'API reste ouverte, mais personne ne crée de compte sur un site fermé.

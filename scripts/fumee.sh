@@ -308,6 +308,23 @@ case "$TYPE_QR" in
 esac
 
 # --------------------------------------------------------------------------
+titre "Référencement (ADR-010)"
+# --------------------------------------------------------------------------
+# robots.txt et le plan du site doivent répondre MÊME sous le rideau ; une
+# page privée (le lien d'un invité) doit porter noindex. L'en-tête vient de
+# Caddy : aucun test local ne peut le voir.
+for F in robots.txt sitemap.xml; do
+  CODE_F="$($C -o /dev/null -w '%{http_code}' "$BASE/$F" || true)"
+  if [ "$CODE_F" = "200" ]; then vert "/$F servi"; else rouge "/$F : $CODE_F (attendu 200, rideau compris)"; fi
+done
+if contient "Sitemap:" "$BASE/robots.txt"; then vert "robots.txt annonce le plan du site"; else rouge "robots.txt sans ligne Sitemap"; fi
+if $C -D - -o /dev/null "$BASE/i/fumee-code" | grep -qi '^x-robots-tag: noindex'; then
+  vert "une invitation porte noindex"
+else
+  rouge "/i/… sans X-Robots-Tag noindex : un lien d'invité pourrait être indexé"
+fi
+
+# --------------------------------------------------------------------------
 titre "Grille tarifaire"
 # --------------------------------------------------------------------------
 # La page d'accueil lit ses prix ici. Si la route ne répond pas, elle bascule

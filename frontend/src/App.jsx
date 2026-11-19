@@ -1,5 +1,7 @@
 import { lazy, Suspense, useEffect } from "react";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
+import { useT } from "./i18n";
+import { appliquerSeo, seoDe } from "./routes/seo";
 import { VersNouvelleInvite, VersNouvelEspace } from "./orga/Passerelles";
 import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
@@ -89,6 +91,18 @@ function Chargement() {
   );
 }
 
+// Le titre de l'onglet, la description et la consigne aux robots, à chaque
+// page (ADR-010, référencement ; routes/seo.js). Rien n'est affiché.
+function TitrePage() {
+  const { pathname } = useLocation();
+  const { t, langue } = useT();
+  useEffect(() => {
+    const { cle, indexer } = seoDe(pathname);
+    appliquerSeo(document, { titre: t(`seo.${cle}.titre`), description: t(`seo.${cle}.description`), indexer });
+  }, [pathname, langue]); // eslint-disable-line react-hooks/exhaustive-deps
+  return null;
+}
+
 export default function App() {
   // Navigation instantanée : warm-up de tous les chunks à l'inactivité,
   // + préchargement au survol des liens (filet de sécurité).
@@ -98,6 +112,7 @@ export default function App() {
   }, []);
   return (
     <Suspense fallback={<Chargement />}>
+      <TitrePage />
       <Routes>
         {/* Connexion par lien (refonte 1·c). /inscription mène à l'onglet
             « Créer un compte » en gardant l'essai de l'accueil (prénoms, date). */}

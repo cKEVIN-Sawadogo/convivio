@@ -428,3 +428,37 @@ de l'image.
   s'importent dans le conteneur de production : vérifié.
 - **Reste non vérifié** : un vrai HEIC d'iPhone, un vrai PDF Canva, l'import
   depuis un téléphone, l'aperçu WhatsApp d'une carte importée.
+
+### 2026-11-19 — Chantier « référencement » livré (non commité, non déployé)
+
+Christian a ouvert les trois chantiers « hors de ces lots » ; ils se font
+un par un, dans cet ordre : référencement, pilote mesuré, lecture du texte
+d'une carte importée.
+
+**Construit :**
+- `frontend/public/robots.txt` (pages privées en `Disallow`, ligne
+  `Sitemap`) et `sitemap.xml` (15 pages publiques) ; le rideau de Caddy les
+  laisse passer (servis même en maintenance).
+- **`X-Robots-Tag: noindex, nofollow`** posé par Caddy sur toutes les pages
+  privées (`@prive` : `/i/`, `/e/`, `/rsvp/`, `/f/`, `/api/`, `/compte`,
+  `/scan/`…). robots.txt demande ; l'en-tête est respecté même quand un
+  moteur arrive par un lien partagé.
+- **Un titre et une description par page publique**, en six langues
+  (`textes/seo.js`), posés par `TitrePage` (App.jsx) ; les pages privées
+  s'appellent « Convivio » et reçoivent aussi `<meta name="robots"
+  content="noindex">`.
+- `fumee.sh` vérifie en production robots.txt, sitemap.xml et l'en-tête
+  noindex d'une invitation ; le RUNBOOK_OPS décrit la Search Console.
+- Nettoyage du lot 2 : `frontend/public/modeles/` (16 vignettes de la
+  galerie retirée) et son passage dans le rideau.
+
+**Vérifié :** `npm test` 195 / 195 ; `npm run build` (les deux fichiers sont
+dans `dist/`) ; Caddyfile validé par `caddy validate` (image caddy:2-alpine) ;
+**7 mutations, 7 tombées** (page privée dans le plan, tout indexable,
+invitations sans noindex, robots.txt sous le rideau, description gardée,
+titre chinois manquant, API autorisée aux robots).
+
+**Non vérifié / à faire par Christian :** la Search Console (vérification
+DNS, soumission du plan, inspection d'une adresse privée) — RUNBOOK_OPS ;
+l'en-tête réel en production (fumee.sh le dira) ; les traductions es, pt,
+ar, zh des titres à relire.

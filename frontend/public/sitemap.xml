@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Les pages publiques de Convivio (ADR-010, référencement). Tenu à jour
+     avec src/routes/seo.js : tests/seo.test.mjs vérifie que chaque adresse
+     ici est une page publique qui existe, et qu'aucune page privée n'y est. -->
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+  <url><loc>https://conviviotech.com/</loc></url>
+  <url><loc>https://conviviotech.com/fetes/mariage</loc></url>
+  <url><loc>https://conviviotech.com/fetes/bapteme</loc></url>
+  <url><loc>https://conviviotech.com/fetes/anniversaire</loc></url>
+  <url><loc>https://conviviotech.com/fetes/gala</loc></url>
+  <url><loc>https://conviviotech.com/fetes/autres</loc></url>
+  <url><loc>https://conviviotech.com/comment-ca-marche</loc></url>
+  <url><loc>https://conviviotech.com/tarifs</loc></url>
+  <url><loc>https://conviviotech.com/demo</loc></url>
+  <url><loc>https://conviviotech.com/le-fil</loc></url>
+  <url><loc>https://conviviotech.com/artisans</loc></url>
+  <url><loc>https://conviviotech.com/devenir-artisan</loc></url>
+  <url><loc>https://conviviotech.com/aide</loc></url>
+  <url><loc>https://conviviotech.com/confidentialite</loc></url>
+  <url><loc>https://conviviotech.com/conditions</loc></url>
+</urlset>

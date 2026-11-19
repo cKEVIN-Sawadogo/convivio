@@ -338,3 +338,13 @@ ambiance (texte/fond, accent/fond, bouton, texte/papier).
 - l'arabe (RTL) et le chinois sur la page (polices de repli) à l'œil ;
 - les traductions es, pt, ar, zh de `textes/page.js` : à relire par un
   locuteur.
+
+### 2026-11-19 — Lot 3 déployé en production (par Christian, depuis le VPS)
+
+- `deployer.sh` puis `fumee.sh` : **54 réussis, 0 échoué**.
+- **Migration 0057 sur PostgreSQL** : les **17** fêtes portent les valeurs
+  par défaut (`ambiance` vide = celle de leur type, `tete` « ornement »,
+  `ouverture` « auto »).
+- **Reste non vérifié** : les ouvertures sur un vrai téléphone (fluidité,
+  seconde visite directe), l'étape 2 dans un vrai navigateur, l'arabe et le
+  chinois à l'œil, la relecture des textes es/pt/ar/zh.

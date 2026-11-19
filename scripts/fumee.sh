@@ -286,18 +286,25 @@ esac
 # --------------------------------------------------------------------------
 titre "Invitation de démonstration (ADR-006, lot 4·c)"
 # --------------------------------------------------------------------------
-# La page /demo n'a de sens que si sa carte sort vraiment du moteur DANS
-# l'image de production (polices DejaVu) : c'est la seule chose que les
-# tests locaux ne peuvent pas voir.
+# La carte de démonstration rendue par le moteur est partie avec lui le
+# 2026-11-19 (ADR-010) : on vérifie qu'elle ne répond PLUS (un ancien
+# conteneur resté en place la servirait encore) et que le QR de la démo, lui,
+# est toujours là.
 if contient 'Awa & Kofi' "$BASE/api/demo?langue=fr"; then
   vert "contenu de la démo servi"
 else
   rouge "/api/demo ne sert pas l'invitation d'Awa & Kofi"
 fi
-TYPE_CARTE="$($C -o /dev/null -w '%{http_code} %{content_type}' "$BASE/api/demo/carte.png?langue=fr" || true)"
-case "$TYPE_CARTE" in
-  "200 image/png"*) vert "carte de démonstration rendue (PNG)" ;;
-  *) rouge "carte de démonstration : $TYPE_CARTE (attendu 200 image/png)" ;;
+CODE_CARTE="$($C -o /dev/null -w '%{http_code}' "$BASE/api/demo/carte.png?langue=fr" || true)"
+if [ "$CODE_CARTE" = "404" ]; then
+  vert "carte de démonstration du moteur retirée (404)"
+else
+  rouge "/api/demo/carte.png répond $CODE_CARTE (attendu 404 : le moteur est retiré)"
+fi
+TYPE_QR="$($C -o /dev/null -w '%{http_code} %{content_type}' "$BASE/api/demo/qr.png" || true)"
+case "$TYPE_QR" in
+  "200 image/png"*) vert "QR de démonstration servi (PNG)" ;;
+  *) rouge "QR de démonstration : $TYPE_QR (attendu 200 image/png)" ;;
 esac
 
 # --------------------------------------------------------------------------

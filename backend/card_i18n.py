@@ -2,10 +2,10 @@
 Localisation des textes FIXES de la carte d'invitation (le « chrome » : labels,
 phrases par défaut) et des phrases d'introduction par type d'événement.
 
-Rendu image : le moteur (invitations.py) charge une police adaptée à l'alphabet
-— DejaVu (latin), Noto Naskh Arabic (arabe) ou Noto Sans CJK (chinois) — et met
-en forme l'arabe (arabic-reshaper + python-bidi). Les 6 langues sont donc rendues
-nativement sur la carte. Une langue inconnue retombe sur l'anglais.
+Le moteur qui imprimait ces textes sur une image (invitations.py) est parti
+le 2026-11-19 (ADR-010). Ce registre reste : le titre par défaut d'une fête
+(`types_evenement.titre_evenement`, aperçu de partage /api/og) et les phrases
+d'introduction en viennent. Une langue inconnue retombe sur l'anglais.
 """
 
 # Langues prises en charge nativement sur la carte (police dédiée disponible).

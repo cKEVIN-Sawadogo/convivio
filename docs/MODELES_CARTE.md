@@ -1,5 +1,7 @@
 # Les modèles de carte — spécification
 
+> **ARCHIVÉ le 2026-11-19 (ADR-010).** Le studio, le moteur de rendu et les modèles calculés sont retirés ; ce document décrit le code sous l'étiquette git `studio-v1`. Il est gardé pour l'histoire des décisions, pas comme référence du produit.
+
 > Décisions produit prises le 2026-08-07. Ce document dit ce qu'est un modèle,
 > ce qu'il n'est pas, et ce qui arrive quand on en change.
 >

@@ -173,3 +173,25 @@ lot pour les chiffres.
 - **Reste non vérifié** : le scanner sur un vrai téléphone (choix de
   l'entrée, ambre/rouge, passage forcé, hors ligne réel), le passe imprimé
   et scanné en pénombre, la relecture des traductions es/pt/ar/zh.
+
+### 2026-11-19 — Deux défauts du lot 1, trouvés pendant le lot 2
+
+La suite complète du lot 1 avait été interrompue (mémoire du poste) : deux
+tests rouges sont passés inaperçus, et l'un cachait un défaut **en
+production**.
+- **`modifier_evenement` (app.py)** : l'`import journal` local ajouté pour
+  `regle_porte_modifiee` rendait `journal` local à toute la fonction. Un
+  compte non approuvé qui allumait sa cagnotte sans changer la règle de la
+  porte recevait une **erreur 500** et l'admin n'était **pas prévenu** (la
+  cagnotte, elle, était enregistrée — donc reste « en validation » sans
+  qu'on le sache). Vu par `test_cagnottes_console`. Corrigé ; la classe de
+  défaut est gardée par `tests/test_imports_locaux.py` (ADR-010, journal).
+  **À vérifier en production après le correctif** : les demandes de
+  cagnotte faites depuis le 2026-11-18 (`select id, cagnotte_active from
+  evenements e join comptes c on c.id = e.compte_id where e.cagnotte_active
+  and not c.cagnotte_confiance`) — leur admin n'a pas été prévenu.
+- **`test_qr_court`** demandait le QR sans « oui » (403 depuis D1) : le test
+  était faux, pas le code. Corrigé.
+
+Leçon consignée dans CLAUDE.md : une suite interrompue n'est pas une suite
+verte ; on relance par morceaux jusqu'à avoir le chiffre.

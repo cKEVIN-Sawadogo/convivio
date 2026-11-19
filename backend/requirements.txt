@@ -26,5 +26,3 @@ requests>=2.33.0
 boto3>=1.34
 sentry-sdk[flask]>=2.0
 redis>=5.0
-arabic-reshaper>=3.0
-python-bidi>=0.4

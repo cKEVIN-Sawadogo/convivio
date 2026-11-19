@@ -1,0 +1,231 @@
+# ADR-010 — Le recentrage : la carte est la page de l'invité
+
+**Statut : accepté (Christian, 2026-11-17 ; retrait confirmé le 2026-11-19).**
+**Remplace en partie : ADR-004 (studio de cartes), ADR-005 (studio plein
+écran), ADR-008 (une carte, deux supports).** Suit l'ADR-009 (la porte).
+
+## 1. Contexte
+
+Le studio (ADR-004, ADR-005) et son moteur de rendu (service `rendu/`, Node
++ fabric, document de carte en millimètres, modèles calculés) produisaient
+surtout **une image par invité qui portait son QR**. L'ADR-009 a retiré le
+droit d'entrer de l'invitation (D1) : cette image n'a plus d'objet. Deux
+autres constats, de Christian (2026-11-17) : la création n'était pas
+comprise, et les modèles calculés ne suivent pas le goût actuel.
+
+## 2. Décisions (2026-11-17, à consigner, pas à rediscuter)
+
+**D3. On retire le studio ET le moteur de rendu** : studio plein écran et
+éditeur en panneau, service `rendu/`, modèles calculés, `carte_document`,
+`carte_tampon` pour l'invitation, vecteurs, `couvre.js`. Rien n'est perdu :
+étiquette git **`studio-v1`**, posée par Christian avant le retrait.
+
+**D4. La carte, c'est la page de l'invité** (web). Elle se règle à l'étape 2
+de la création (`orga/creation/EtapeCarte.jsx`) avec :
+- une **ambiance** (fiche : couleurs, paire de polices, illustration ou
+  ornement d'en-tête), 5 à 8 ambiances ; OU la **photo du couple** en tête ;
+  OU **« Ma propre carte »** (image importée : Canva, Etsy, graphiste) ;
+- une **formule d'accueil modifiable** (« {prénom}, voici votre invitation »
+  par défaut) : formules proposées SANS GENRE et traduites ; formule libre
+  avec `{prénom}`, saisie PAR LANGUE de la carte ; ou aucune formule ;
+- les prénoms à l'honneur, la phrase d'invitation, la date limite, les
+  moments et lieux, les langues (existant).
+
+**D5. La page invité** (cible : `docs/maquettes/page-invite-prototype.html`) :
+une enveloppe scellée aux initiales (« Pour {prénom} », « Toucher pour
+ouvrir ») qui s'ouvre sur la carte ; puis la tête (illustration / photo /
+carte importée), la formule, les prénoms, la phrase, la date, la ville,
+« Je serai là » / « Je ne pourrai pas venir », et trois liens discrets
+(Programme, Lieux, Cagnotte). **Aucun bloc « infos pratiques »** sous la
+carte. Un **bandeau** n'apparaît que si une information a changé APRÈS
+l'envoi. Avec une carte importée, on ne répète ni les prénoms ni la phrase.
+
+**D6. L'aperçu de l'étape 2 est le vrai composant** de la page invité (mode
+aperçu, « Voir comme : <invité> »), pas une imitation. Les maquettes CSS
+`.c2-tel` et `.c2-papier` disparaissent, avec l'onglet « Papier ».
+
+**D7. La page fait foi pour les informations pratiques** ; une carte importée
+est l'objet d'émotion, sous la responsabilité de l'organisateur, qui
+CONFIRME à l'import que sa carte dit la même chose que Convivio.
+
+### Tranché par Christian le 2026-11-19 (lot 2)
+
+| | Décision | Pourquoi |
+|---|---|---|
+| a | **Les fêtes qui ont une carte du studio** : rien à prévenir, les colonnes partent | comptées en production (§3) : 4 fêtes, toutes des fêtes d'essai de Christian, 1 invité chacune ; aucune commande imprimée |
+| b | **La galerie publique `/modeles` est retirée**, avec ses liens (accueil, pages d'univers, étape 1) | elle montrait des modèles que plus rien n'applique ; les ambiances du lot 3 la remplaceront. `/modeles` redirige vers l'accueil |
+
+## 3. Le comptage en production (2026-11-19, par Christian, sur le VPS)
+
+- `evenements` avec `carte_doc` : **4**, dont **1** à venir (2026-11-22) ;
+  chacune 1 invité ; aucun fichier généré pour celle à venir.
+- `commandes_carton` : **0** ; `print_orders` : **0**.
+- Stockage local (`STORAGE_BACKEND` ≠ s3). Fichiers `recto.png` générés :
+  **119**, répartis sur **13** fêtes, dont 101 pour une seule ; 9 de ces fêtes
+  n'avaient pas de carte du studio (moteur historique). Christian : « ces
+  événements c'est moi qui les ai créés… pas grave de les supprimer ».
+
+## 4. Ce qui a été retiré, ce qui reste
+
+**Retiré** :
+- *Serveur* : `studio.py`, `carte_rendu.py`, `carte_document.py`,
+  `carte_tampon.py`, `modeles.py`, `repartition_modeles.py`,
+  `invitations.py` (le moteur historique), `ornements.py`,
+  `vecteurs_couvre.py`, `vecteurs_personnaliser.py` et leurs tests ; les
+  routes `/api/studio/*`, `/api/evenements/<id>/carte*`,
+  `/api/modeles/vitrine`, `/generer`, `/cartes.zip`,
+  `/invites/<code>/apercu|recto|verso`,
+  `/api/public/evenement/<id>/invite/<code>/apercu`, `/api/demo/carte.png` ;
+  les réglages `URL_RENDU`, `DELAI_RENDU_S`, `STUDIO_PPP_GENERATION`,
+  `STUDIO_LOT_MAX`, `RATE_LIMIT_APERCU` ; le contrôle de la veille
+  « invitations manquantes » ; `arabic-reshaper` et `python-bidi` ; les
+  polices système de l'image (DejaVu, Noto, Noto CJK).
+- *Base* : migration **0056** — `carte_doc`, `carte_maj_le`,
+  `carte_structure`, `carte_habillage` (réversible, colonnes rendues vides).
+- *Registres* : `modeles/`, `ornements/`, `polices/registre.json` et douze
+  polices ; `references_rendu/` (146 images de référence du moteur).
+- *Service* : `rendu/` ; le service `rendu` et le réseau `rendu_net` des deux
+  compose ; le job `rendu` et l'audit npm du rendu en CI ; `rendu` dans
+  `deployer.sh` (qui passe à `up -d --remove-orphans`).
+- *Outils* : `scripts/fumee_carte.py`, `controle_rendu.py`,
+  `mesurer_polices.py`, `mesurer_ornements.py`, `telecharger_polices.*`,
+  `verifier_rendu_fabric.md`, `essai-rendu/`.
+- *Frontend* : `src/studio/`, `pages/Studio.jsx` et sa route, la galerie
+  (`public/Modeles.jsx`, `catalogue.jsx`, `modeles.css`, `textes/modeles.js`),
+  la section « modèles » des quatre pages d'univers, le lien « Modèles » de
+  la navigation, le choix d'un modèle à l'étape 1, le bouton « studio » de
+  l'étape 2, « Les cartes à imprimer » de Télécharger ; l'alias Vite
+  `@moteur-carte` ; la dépendance `fabric` (38 paquets) ; 166 textes par
+  langue (six langues) ; les tests du studio et le banc `tests/editeur/`.
+
+**Gardé** (D3, consigne du lot) : le QR signé (`qr_signing.py`), la carte
+d'entrée (`invite/CarteEntree.jsx`, `rsvp_qr`), le passe imprimable
+(`passe_entree.py`), la porte (ADR-009), la planche d'essai du QR
+(`planche_qr.py`, qui dessine désormais avec **`qr_trace.py`**, extrait de
+`carte_tampon` et prouvé identique au pixel près le jour du retrait),
+`/api/og` (il ne lisait que `photo.jpg`), `polices/` Inter + Noto Sans SC +
+Noto Naskh Arabic, `card_i18n.py` (titre par défaut de `/api/og`, phrases
+d'accueil), `carte_dates.py`, `images_sures.py` (lot 4).
+
+**Promesses de la vitrine** (`vitrine/promesses.js`) : « carte au nom » et
+« cartes multilingues » ne sont plus annoncées livrées (lot 3) ; le carton
+d'honneur non plus (voir §6).
+
+## 5. Les liens déjà envoyés
+
+- Les liens des invités (`/i/…`, `/e/…`, le QR de la carte d'entrée) ne
+  passaient par aucune route retirée : inchangés.
+- `/evenements/<id>/studio` (lien d'un courriel d'organisateur) mène à
+  l'espace de la fête (`VersNouvelEspace`), plus à une page vide.
+- `/modeles` mène à l'accueil. `/creer/fete?modele=…` ouvre la création en
+  ignorant le modèle.
+- Une image `apercu|recto|verso` demandée par une ancienne adresse répond
+  404 : aucun écran ne la chargeait plus (`publicInviteApercuUrl` n'avait
+  aucun appelant).
+
+## 6. Limites et suites (écrites, pas ignorées)
+
+- **Retour arrière** : revenir au code d'avant demande d'abord
+  `alembic downgrade 0055_porte_sans_oui` (le code d'avant lit `carte_doc`),
+  puis l'ancien commit, `build backend frontend rendu`. Les documents de
+  carte ne reviennent pas (sauvegarde de `deployer.sh`).
+- **Les fichiers déjà générés** (119 rectos, avec versos et aperçus) restent
+  dans `/data/storage`, inertes : plus aucune route ne les sert. Christian a
+  accepté leur suppression ; la commande est dans les commandes de fin de
+  lot, à lancer après le déploiement.
+- **Le carton d'honneur** (`carton_honneur.py`, éteint, 0 commande) n'a plus
+  d'image à imprimer. Il n'est plus annoncé ; le retirer ou le refaire autour
+  du passe est **à décider** (hors de ce lot).
+- **La démo** (`/demo`) n'avait plus d'écran pour sa carte ; sa page invité
+  suivra le lot 3.
+- **L'étape 2** garde ses aperçus imités (`.c2-tel`, `.c2-papier`) jusqu'au
+  lot 3 (D6).
+
+## 7. Le plan
+
+- **Lot 3 — L'espace carte et la page invité (D4, D5, D6)** : ambiances en
+  fiches versionnées (JSON + images, variables CSS ; contraste WCAG AA mesuré
+  par test ; noms très longs, arabe RTL, chinois) ; formule d'accueil ;
+  étape 2 refaite autour du VRAI composant, « Voir comme » ; page invité
+  selon la maquette ; bandeau « mis à jour » ; `/api/og` : carte importée,
+  sinon photo, sinon illustration de l'ambiance, adresse versionnée.
+  **À confirmer avant : l'enveloppe à l'ouverture (oui, ou carte directe).**
+- **Lot 4 — « Ma propre carte » (D7)** : import (JPG, PNG, WEBP, HEIC, PDF),
+  réencodage `images_sures.py`, EXIF retiré, QR déjà présent détecté en
+  local, confirmation et copie des informations, alertes de changement,
+  moments différents, avertissement de visibilité, droits, purge, noindex.
+  **À confirmer avant : après un changement, alerter seulement
+  l'organisateur, ou proposer un message aux invités (consentement).**
+- **Hors de ces lots** (à ne pas faire maintenant) : SEO (robots.txt et
+  sitemap servis même en maintenance, noindex des pages privées, titres par
+  page, Search Console) ; pilote de 5 à 10 fêtes avec mesures (passage de
+  l'étape 2, envois, taux de réponse, scans) ; lecture automatique du texte
+  d'une carte importée (plus tard, assistant seulement).
+
+## 8. Le registre des cas
+
+Chaque cas ● d'un lot est un test de ce lot.
+
+| Cas | Lot |
+|---|---|
+| Import : qualité, formats, EXIF, orientation, recto/verso, QR déjà présent, infos personnelles visibles, carte nominative, moments différents par groupe, accessibilité (texte réel sous l'image), droits, contenu choquant, carte remplacée (cache WhatsApp) | 4 |
+| Ambiances : noms longs, RTL, chinois, contraste, cadrage photo | 3 |
+| Changements : date/heure/lieu, moment ajouté/retiré | 3 (bandeau), 4 (carte importée) |
+| Report/annulation (QR invalidés si annulation), invité retiré (lien « invitation retirée », QR révoqué) | 4 |
+| Règle de porte changée | 1 ✓ (ADR-009) |
+| Invité : oui→non, sans réponse, places en trop, capture du QR partagée, sans téléphone, sans réseau | 1 ✓ (ADR-009) |
+| Invité : non→oui après la date limite, lien personnel transféré, foyer | 1 (limite dite, ADR-009 §4) ; à reprendre au lot 3 |
+| Porte : passage forcé, plusieurs moments/jours, mauvaise fête | 1 ✓ (ADR-009) |
+| Aucun lien déjà envoyé ne casse ; rien du studio ne se sert encore | 2 ✓ (ce lot) |
+
+## 9. Journal
+
+### 2026-11-19 — Lot 2 livré (non commité, non déployé)
+
+**Vérifié** :
+- suite Python complète : **655 réussis, 1 échec** au premier passage — le
+  défaut du lot 1 ci-dessous ; après correction, **658 réussis, 0 échec** ;
+- `npm test` : **174 / 174**, trois passages de suite ; `npm run build` ;
+  `npm audit` (complet et `--omit=dev`) : **0 vulnérabilité** ;
+- migration 0056 aller-retour sur SQLite (base d'avant avec une carte, base
+  neuve, descente) ;
+- **14 mutations, 14 tombées** (`mutations_lot2.py`) : `carte` revenue dans
+  l'événement, une route de génération revenue, le contrôle « invitations
+  manquantes » revenu, la carte de la démo revenue, 0056 sans effet ou sans
+  descente, planche ≠ passe, modules non entiers, nom dans le QR du passe,
+  import local qui masque, promesse « carte au nom » livrée, `?modele=`
+  repris, passe retiré de la liste.
+
+**Défauts trouvés en chemin, corrigés :**
+- **En production depuis le lot 1 (registre C, mais un 500)** : un
+  `import journal` local dans `modifier_evenement` rendait `journal` local à
+  toute la fonction. Un compte non approuvé qui allumait sa cagnotte sans
+  toucher à la règle de la porte recevait une erreur 500, et l'admin n'était
+  jamais prévenu (la cagnotte, elle, était enregistrée). `test_cagnottes_console`
+  le voyait ; il était rouge depuis le lot 1, invisible parce que la suite
+  complète de ce lot avait été interrompue (mémoire). Corrigé, et la classe
+  de défaut est gardée par `tests/test_imports_locaux.py` (cinq ré-imports
+  inoffensifs retirés au passage). **Correctif publiable seul** : voir les
+  commandes de fin de lot.
+- `test_qr_court::test_le_qr_a_l_ecran…` demandait le QR sans « oui » : rouge
+  depuis le lot 1, même cause. Il répond « oui » d'abord.
+- **Le banc jsdom** (`tests/ui/banc.mjs`) : trois fichiers de test
+  écrivaient en parallèle le même `.bundle.cjs` — SyntaxError au hasard. Un
+  paquet par processus, effacé après chargement.
+- **Le contrôle de la veille « invitations manquantes »** cherchait
+  `{code}_recto.png` quand la génération écrivait `{code}/recto.png` : toute
+  fête avec des invités était signalée. Parti avec la génération.
+- Les scripts de retouche écrits en Python sous Windows produisaient du CRLF
+  (`.gitattributes` le normalise au commit ; remis en LF dans la copie).
+
+**Non vérifié :**
+- la migration 0056 sur **PostgreSQL** — commandes de fin de lot ;
+- l'image Docker du backend **sans polices système** (le build vérifie les
+  quatre polices du passe ; le passe n'a été produit que sur le poste) ;
+- le conteneur `rendu` orphelin effectivement arrêté par
+  `--remove-orphans` en production ;
+- les pages d'univers et l'étape 1 **dans un vrai navigateur** après le
+  retrait des sections (build et tests seulement) ;
+- les **4 vulnérabilités « haute »** signalées par `npm ci` le 2026-11-17
+  (ADR-009 §4) : non reproduites — l'ancien verrou, audité ce jour, donne 0
+  aussi ; leur origine n'est pas établie (peut-être `rendu/`, parti).

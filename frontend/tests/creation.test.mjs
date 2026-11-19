@@ -40,12 +40,15 @@ test("corps de création : la règle de la porte part avec la fête, « avertir 
   assert.equal(corpsFete(f({ porte: "ouvrir" }), "fr", "").porte_sans_oui, "avertir");
 });
 
-test("depuis l'adresse : essai de l'accueil, galerie des modèles, Autres fêtes", () => {
+test("depuis l'adresse : essai de l'accueil, Autres fêtes ; un ancien ?modele= est ignoré", () => {
   const p = (s) => depuisAdresse(new URLSearchParams(s));
   assert.deepEqual([p("fete=dot").univers, p("fete=dot").autre], ["autre", "dot"]);
   assert.equal(p("fete=licorne").univers, "mariage");
   assert.equal(p("prenoms=Ama%20%26%20Yaw").noms, "Ama & Yaw");
-  assert.equal(p("modele=ample.affiche").modele, "ample.affiche");
+  // La galerie des modèles est partie (ADR-010) : un lien gardé qui porte
+  // encore `?modele=` ouvre la création sans rien en faire.
+  assert.equal("modele" in p("modele=ample.affiche&prenoms=A"), false);
+  assert.equal(p("modele=ample.affiche&prenoms=A").noms, "A");
 });
 
 test("moments proposés selon le genre", () => {

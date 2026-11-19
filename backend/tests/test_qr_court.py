@@ -27,7 +27,7 @@ os.environ.setdefault(
 os.environ.setdefault("APP_SECRET_KEY", "test-secret")
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import carte_tampon as ct          # noqa: E402
+import qr_trace as qt              # noqa: E402
 import qr_signing as qs            # noqa: E402
 import scan_admission as sa        # noqa: E402
 
@@ -154,44 +154,23 @@ def test_le_mode_consigne_suit_la_preuve():
 
 # --- 3. Tout émet le même format --------------------------------------------
 
-def test_les_cartons_du_studio_portent_le_nouveau_format(monkeypatch):
-    import io
-    import carte_document as cd
-    import modeles
-    from PIL import Image
+def test_le_passe_imprime_porte_le_nouveau_format(monkeypatch):
+    """Depuis l'ADR-010, le seul QR imprimé est celui du passe (ADR-009). Les
+    cartons du studio et le moteur historique, qui portaient ce test, sont
+    partis ; la garantie reste : le nom ne voyage pas dans le QR."""
+    import types
+    import qrcode
+    import passe_entree
     capture = []
-    vrai = ct.dessiner_qr
-    monkeypatch.setattr(ct, "dessiner_qr",
-                        lambda charge, *a, **k: capture.append(charge) or vrai(charge, *a, **k))
-    doc = cd.valider(modeles.composer("croix", "or_ivoire"), "ev")
-    fond = io.BytesIO()
-    Image.new("RGB", (int(cd.mm_en_px(105, 100)), int(cd.mm_en_px(148, 100))),
-              "white").save(fond, "PNG")
-    ct.tamponner(fond.getvalue(), doc,
-                 {"code": "a3f91c0d", "nom": "Ouédraogo-Kaboré", "prenom": "Marie"},
-                 CLE, 100)
+    vrai = qrcode.make
+    monkeypatch.setattr(qrcode, "make", lambda charge, *a, **k: capture.append(charge) or vrai(charge, *a, **k))
+    passe_entree.fabriquer(
+        types.SimpleNamespace(cle_hmac=CLE, date_ceremonie=""),
+        types.SimpleNamespace(code="a3f91c0d", nom="Ouédraogo-Kaboré", prenom="Marie",
+                              rsvp_reponse="present"),
+        "Noces", [], "fr")
     assert capture == [qs.charge_invite("a3f91c0d", CLE)]
     assert "Ouédraogo" not in capture[0], "le nom voyage encore dans le QR"
-
-
-def test_le_moteur_historique_porte_le_nouveau_format(monkeypatch):
-    """Les douze événements d'avant le studio génèrent encore par ce moteur.
-
-    Aucun `try/except` ici : la première version en avait un, « on ne teste
-    que la charge ». Il aurait aussi avalé une génération cassée — un test qui
-    ne peut pas voir le moteur tomber ne garde que la moitié de ce qu'il
-    prétend garder. On espionne le vrai dessin du QR, on ne le remplace pas.
-    """
-    import invitations
-    capture = []
-    vrai = invitations._qr_image
-    monkeypatch.setattr(invitations, "_qr_image",
-                        lambda charge, *a, **k: capture.append(charge) or vrai(charge, *a, **k))
-    sorties = invitations.generer_images(
-        {"nom_marie": "A", "nom_mariee": "B", "theme": next(iter(invitations.THEMES))},
-        {"code": "a3f91c0d", "nom": "X", "prenom": "Y"}, CLE)
-    assert sorties.get("recto"), "le moteur historique n'a rien produit"
-    assert capture == [qs.charge_invite("a3f91c0d", CLE)]
 
 
 # --- 4. Le gain annoncé existe ----------------------------------------------
@@ -199,13 +178,13 @@ def test_le_moteur_historique_porte_le_nouveau_format(monkeypatch):
 def test_moitie_moins_de_modules_qu_avant():
     """Ce test porte la raison d'être du changement. S'il tombe, le QR a
     regrossi et la lecture en pénombre est à re-mesurer."""
-    ancien = ct._matrice_qr(qs.encoder_qr(
+    ancien = qt.matrice(qs.encoder_qr(
         {"c": "a3f91c0d", "n": "Ouédraogo-Kaboré", "p": "Marie-Christine", "acc": 3}, CLE))
-    nouveau = ct._matrice_qr(qs.charge_invite("a3f91c0d", CLE))
+    nouveau = qt.matrice(qs.charge_invite("a3f91c0d", CLE))
     assert len(ancien) >= 53
     assert len(nouveau) <= 37
     # Le pire cas : un code importé de 40 caractères, la borne du schéma.
-    assert len(ct._matrice_qr(qs.charge_invite("x" * 40, CLE))) <= 41
+    assert len(qt.matrice(qs.charge_invite("x" * 40, CLE))) <= 41
 
 
 # --- Le parcours entier, par l'API ------------------------------------------
@@ -251,15 +230,21 @@ def test_le_qr_d_un_autre_evenement_reste_refuse(client):
     assert r.get_json()["autorise"] is False
 
 
-def test_le_qr_a_l_ecran_est_celui_du_carton(client, monkeypatch):
+def test_le_qr_a_l_ecran_est_celui_du_passe(client, monkeypatch):
     """L'invité ne doit pas avoir deux QR selon qu'il montre son écran ou son
-    papier. Les deux passent désormais par la même fonction ; on le vérifie
-    sur la route elle-même."""
+    passe imprimé. Les deux passent par la même fonction ; on le vérifie sur
+    la route elle-même.
+
+    Défaut trouvé le 2026-11-19 : ce test demandait le QR SANS « oui ». Depuis
+    l'ADR-009 la route répond 403, et le test était rouge depuis le lot 1 —
+    invisible parce que la suite complète de ce lot avait été interrompue
+    (mémoire). Il répond maintenant « oui » d'abord, comme un vrai invité."""
     import qrcode
     capture = []
     vrai = qrcode.make
     monkeypatch.setattr(qrcode, "make", lambda data, **k: capture.append(data) or vrai(data, **k))
     ev, _, cle = _evenement_avec_invite(client, "qrcourt-ecran@test.com")
+    client.post(f"/api/rsvp/{ev}/a3f91c0d", json={"reponse": "present"})
     r = client.get(f"/api/rsvp/{ev}/a3f91c0d/qr.png")
     assert r.status_code == 200
     assert capture == [qs.charge_invite("a3f91c0d", cle)]

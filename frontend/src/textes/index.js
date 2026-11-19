@@ -22,7 +22,6 @@ import souvenirs from "./souvenirs.js";
 import artisans from "./artisans.js";
 import orga from "./orga.js";
 import univers from "./univers.js";
-import modeles from "./modeles.js";
 import autres from "./autres.js";
 import legal from "./legal.js";
 import aide from "./aide.js";
@@ -32,7 +31,7 @@ import tarifs from "./tarifs.js";
 import admin from "./admin.js";
 import porte from "./porte.js";
 
-export const MODULES = { porte, admin, artisans, souvenirs, fil, jourj, suivi, invite, creation, orga, univers, modeles, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
+export const MODULES = { porte, admin, artisans, souvenirs, fil, jourj, suivi, invite, creation, orga, univers, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

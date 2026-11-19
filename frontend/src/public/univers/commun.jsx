@@ -1,12 +1,11 @@
 // Les briques communes des quatre pages d'univers (REFONTE.md §4 : chaque
 // univers garde SA structure et sa couleur ; seules ces briques se
-// partagent) : la navigation entre univers, la galerie des vrais modèles de
-// l'univers et le carnet d'artisans d'exemple.
+// partagent) : la navigation entre univers et le carnet d'artisans d'exemple.
+// (La galerie des modèles de l'univers est partie avec le moteur, ADR-010.)
 import "./univers.css";
 import { useT } from "../../i18n";
 import { useAuth } from "../../auth/AuthContext";
 import { NavigationPublique, chemins } from "../../ui";
-import { Vignette, useCatalogue } from "../catalogue";
 
 export const UNIVERS = ["mariage", "anniversaire", "bapteme", "gala"];
 
@@ -21,31 +20,6 @@ export function NavUnivers({ actif, ambiance = "ivoire", trait, flamme }) {
     <header className="un-entete">
       <NavigationPublique ambiance={ambiance} actif={actif} liens={liens} connecte={estConnecte} trait={trait} flamme={flamme} />
     </header>
-  );
-}
-
-/**
- * Les modèles réels pensés pour ce type de fête (au plus `nb`), dessinés aux
- * prénoms d'exemple de la page. Un clic commence la carte avec ce modèle.
- */
-export function GalerieUnivers({ type, noms, nb = 6, surtitre }) {
-  const { t } = useT();
-  const modeles = useCatalogue();
-  if (!modeles) return null;
-  const choix = modeles.filter((m) => m.types.includes(type)).slice(0, nb);
-  return (
-    <div className="un-galerie">
-      {choix.map((m, i) => {
-        const n = noms[i % noms.length];
-        return (
-          <a key={m.id} className="un-galerie__item" href={`${chemins.creer()}?fete=${type}&modele=${encodeURIComponent(m.id)}`}
-            aria-label={t("mo.choisir", { nom: `${m.structure_nom}, ${m.habillage_nom}` })}>
-            <Vignette m={m} noms={n} surtitre={surtitre} libelle={t("mo.modele", { nom: m.habillage_nom })} />
-            <span className="un-galerie__nom">{m.habillage_nom}</span>
-          </a>
-        );
-      })}
-    </div>
   );
 }
 

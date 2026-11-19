@@ -18,7 +18,6 @@ backend/storage_design/
 # Node / build
 frontend/node_modules/
 frontend/dist/
-rendu/node_modules/
 # Le motif général, parce que la liste nominative avait déjà un trou :
 # `scripts/essai-rendu/node_modules` (77 Mo) n'y figurait pas et serait parti
 # dans l'historique au premier `git add .`. Une liste de dossiers à ignorer se

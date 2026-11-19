@@ -10,9 +10,9 @@ import "./gala.css";
 import { useState } from "react";
 import { useT } from "../../i18n";
 import { envoyerContact } from "../../api/client";
-import { Bouton, Champ, Icone, PagePublique, chemins } from "../../ui";
+import { Bouton, Champ, Icone, PagePublique } from "../../ui";
 import { valeur } from "../../valeurs";
-import { GalerieUnivers, NavUnivers } from "./commun";
+import { NavUnivers } from "./commun";
 
 function Demo() {
   const { t } = useT();
@@ -134,16 +134,6 @@ export default function Gala() {
               </tbody>
             </table>
           </div>
-        </div>
-      </section>
-
-      <section className="un-section ug-bande-sombre" aria-labelledby="t-modeles-ug">
-        <div className="un-contenu">
-          <div className="un-tete-ligne">
-            <h2 id="t-modeles-ug" className="ug-h2">{t("ug.m.titre")} <em>{t("ug.m.titreEm")}</em></h2>
-            <a href={chemins.modeles()} className="un-lien-seul">{t("um.mod.tous")}</a>
-          </div>
-          <GalerieUnivers type="gala" nb={4} noms={[["Gala annuel"], ["Soirée clients"], ["Lancement · 2027"], ["M. et Mme Tremblay"]]} />
         </div>
       </section>
 

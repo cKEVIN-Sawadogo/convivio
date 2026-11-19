@@ -1,6 +1,7 @@
 # ADR-005 — Le studio plein écran : un espace d'édition complet
 
 **Statut : accepté (Christian, 2026-10-29).**
+**Remplacé (2026-11-19) par l'ADR-010 : le studio plein écran est retiré avec le moteur. Le journal §9 s'arrête là ; le code est sous l'étiquette git `studio-v1`.**
 **Prolonge : ADR-004 (studio de cartes). Corrige : ADR-004 §12.5.**
 
 ## 1. Contexte

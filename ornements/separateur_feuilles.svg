@@ -1,8 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 20" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
-  <path d="M3,10 L37,9.43 L37,10.57 Z" fill="currentColor" stroke="none"/>
-  <path d="M97,10 L63,9.43 L63,10.57 Z" fill="currentColor" stroke="none"/>
-  <path d="M50.00,12.15 Q53.30,6.40 50.00,0.65 Q46.70,6.40 50.00,12.15 Z" stroke-width="0.75"/>
-  <path d="M48.84,13.06 Q45.66,7.86 39.56,8.14 Q42.74,13.34 48.84,13.06 Z" stroke-width="0.75"/>
-  <path d="M51.16,13.06 Q57.26,13.34 60.44,8.14 Q54.34,7.86 51.16,13.06 Z" stroke-width="0.75"/>
-  <circle cx="50" cy="14.4" r="1.15" fill="currentColor" stroke="none"/>
-</svg>

@@ -1,6 +1,7 @@
 # ADR-004 — Studio de cartes (éditeur intégré)
 
 **Statut : accepté (Christian, 2026-08-05).**
+**Remplacé en partie (2026-11-19) : §3 par l'ADR-009 (l'invitation n'est plus un titre d'accès) ; le studio, le moteur de rendu et le document de carte par l'ADR-010 (retirés ; code sous l'étiquette git `studio-v1`).**
 **Remplace : le mode « mon visuel » (`generer_depuis_gabarit`) — supprimé, voir §11.**
 **Dépendance bloquante : ADR-001 (génération asynchrone) devient un pré-requis, plus une option.**
 

@@ -138,27 +138,6 @@ RATE_LIMIT_UPLOAD = os.environ.get("RATE_LIMIT_UPLOAD", "30 per minute")
 # gêne personne et transforme une fuite de jeton en nuisance bornée.
 RATE_LIMIT_CODES = os.environ.get("RATE_LIMIT_CODES", "10 per minute")
 
-# SECU : l'aperçu du studio est l'endpoint le plus cher du produit. Un appel =
-# un rendu Node complet (fabric, polices, images décodées) + un tampon Pillow.
-# Ce n'est pas une lecture, c'est un calcul, et il est déclenché par une seule
-# requête authentifiée. Limite dédiée, calée sur l'usage réel d'un éditeur :
-# on regarde un aperçu, on modifie, on regarde à nouveau — pas dix fois par
-# seconde. Voir ADR-004 §12 : la génération de masse ne passera JAMAIS par là,
-# elle attend le worker.
-#
-# RELEVÉE DE 20 À 60/MIN LE 2026-09-09, avec l'éditeur d'objets (ADR-004
-# §12.5). « On modifie, on regarde à nouveau » décrivait le choix d'un
-# modèle : quelques appels par minute. Un éditeur, c'est un appel par bloc
-# déposé, et 20/min plafonnait à un geste toutes les trois secondes — la
-# limite serait devenue le rythme de travail, ce qui n'est pas ce qu'une
-# limite anti-abus est censée régler.
-#
-# Ce que ça n'ouvre PAS : l'éditeur ne garde jamais plus d'une requête en vol
-# et attend 400 ms après le relâchement. Le débit réel est donc borné par
-# l'aller-retour, pas par la limite ; celle-ci reste le filet contre un
-# client qui bouclerait. Et la route exige un compte propriétaire de
-# l'événement — ce n'est pas une surface anonyme.
-RATE_LIMIT_APERCU = os.environ.get("RATE_LIMIT_APERCU", "60 per minute")
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 # ARCH-02 : en production multi-workers, un stockage mémoire par worker rend
@@ -425,39 +404,10 @@ FRAIS_FIXE = {
 COMMISSION_POURCENT = float(os.environ.get("COMMISSION_POURCENT", "0"))
 
 # --------------------------------------------------------------------------
-# Studio de cartes (ADR-004)
+# Studio de cartes : RETIRÉ le 2026-11-19 (ADR-010). Partent avec lui
+# URL_RENDU, DELAI_RENDU_S, STUDIO_PPP_GENERATION, STUDIO_LOT_MAX et
+# RATE_LIMIT_APERCU. Une variable restée dans un `.env` est sans effet.
 # --------------------------------------------------------------------------
-# Le service de rendu Node. En production il vit sur un reseau `internal` de
-# docker-compose : joignable depuis le backend, et depuis rien d'autre. Il n'a
-# ni acces a la base, ni aux secrets, ni a Internet (ADR-004 §2.1).
-URL_RENDU = os.environ.get("URL_RENDU", "http://rendu:5001")
-
-# Delai d'attente d'un rendu. Genereux a dessein : un A5 a 300 ppp avec des
-# images en base64 n'est pas instantane, et un delai trop court transformerait
-# une carte lente en carte impossible.
-DELAI_RENDU_S = int(os.environ.get("DELAI_RENDU_S", "30"))
-
-# STUDIO_ACTIF a ete RETIRE le 2026-08-24.
-#
-# Le drapeau avait un sens tant que le studio doublait un chemin qui marchait :
-# on pouvait l'eteindre et les organisateurs retombaient sur la configuration
-# historique. Celle-ci a ete supprimee — le studio est le seul chemin vers une
-# carte, et l'eteindre priverait tout le monde de toute configuration.
-#
-# Un interrupteur qui ne peut plus etre actionne sans casser le produit n'est
-# pas un interrupteur, c'est un piege qui attend une nuit d'incident.
-
-# Studio : resolution des invitations REELLES et taille des lots.
-#
-# 260 ppp est celui du moteur historique (1080 x 1530 px pour un A6, soit
-# 261 ppp). Livrer le studio a la resolution de l'apercu aurait degrade le
-# produit d'un tiers sans que personne ne le decide.
-#
-# Six invites par requete : une carte de studio coute DEUX rendus Node plus un
-# tampon Pillow, un ordre de grandeur au-dessus d'une carte Pillow. Le front
-# boucle deja ; il suffit de lui donner un lot a la mesure de ce moteur-ci.
-STUDIO_PPP_GENERATION = int(os.environ.get("STUDIO_PPP_GENERATION", "260"))
-STUDIO_LOT_MAX = int(os.environ.get("STUDIO_LOT_MAX", "6"))
 
 # --------------------------------------------------------------------------
 # Formulaire de contact de la page d'accueil

@@ -32,7 +32,9 @@ export function typeEtGenre(univers, autre) {
 /** Deux prénoms à l'honneur (mariage, fiançailles, dot) ou un intitulé. */
 export const deuxNoms = (univers, autre) => univers === "mariage" || (univers === "autre" && ["fiancailles", "dot"].includes(autre));
 
-/** Le pré-remplissage depuis l'essai de l'accueil ou la galerie des modèles. */
+/** Le pré-remplissage depuis l'essai de l'accueil. (`?modele=` venait de la
+ *  galerie des modèles, partie avec le studio — ADR-010 ; un ancien lien qui
+ *  le porte encore est simplement ignoré.) */
 export function depuisAdresse(params) {
   const fete = params.get("fete") || "";
   const univers = UNIVERS.includes(fete) ? fete : AUTRES.includes(fete) ? "autre" : "mariage";
@@ -40,7 +42,6 @@ export function depuisAdresse(params) {
     univers, autre: AUTRES.includes(fete) ? fete : "",
     noms: params.get("prenoms") || "",
     date: dateDepuis(params.get("date") || "") || "",
-    modele: params.get("modele") || "",
     formule: params.get("formule") || "",
   };
 }

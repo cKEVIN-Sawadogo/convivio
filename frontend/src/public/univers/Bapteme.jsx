@@ -7,7 +7,7 @@
 import "./bapteme.css";
 import { useT } from "../../i18n";
 import { Avatar, Bouton, Lanterne, PagePublique, chemins } from "../../ui";
-import { GalerieUnivers, NavUnivers } from "./commun";
+import { NavUnivers } from "./commun";
 
 const vers = `${chemins.creer()}?fete=bapteme`;
 
@@ -84,16 +84,6 @@ export default function Bapteme() {
             <h2 id="t-loin-ub" className="cv-titre un-h2">{t("ub.loin.titre")} <em>{t("ub.loin.titreEm")}</em></h2>
             <p className="cv-doux">{t("ub.loin.texte")}</p>
           </div>
-        </div>
-      </section>
-
-      <section id="modeles" className="un-section ub-voile" aria-labelledby="t-modeles-ub">
-        <div className="un-contenu">
-          <div className="un-tete-ligne">
-            <h2 id="t-modeles-ub" className="cv-titre un-h2">{t("ub.mod.titre")} <em>{t("ub.mod.titreEm")}</em></h2>
-            <a href={chemins.modeles()} className="un-lien-seul">{t("um.mod.tous")}</a>
-          </div>
-          <GalerieUnivers type="bapteme" nb={4} noms={[["Maëlle"], ["Gabriel"], ["Adam"], ["Sara"]]} />
         </div>
       </section>
 

@@ -48,7 +48,6 @@
 .ub-msg--bleu { background: var(--bapteme-voile); }
 .ub-msg--rose { background: var(--bapteme-rose); }
 
-.ub-voile { background: var(--bapteme-voile); border-radius: 40px; }
 .ub-faq { display: flex; flex-direction: column; gap: 10px; }
 .ub-faq details { background: var(--blanc); border-radius: var(--rayon-bloc); padding: 0 18px; }
 .ub-faq summary { list-style: none; cursor: pointer; min-height: 56px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; font-weight: 500; }

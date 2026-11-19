@@ -72,10 +72,12 @@ def _signature_courte(code: str, cle: str) -> str:
 def charge_invite(code: str, cle: str) -> str:
     """LA charge utile du QR d'un invité. Le seul endroit qui la fabrique.
 
-    Les cartons du studio, ceux du moteur historique, le QR affiché à l'écran
-    de l'invité et les instruments de contrôle passent tous par ici. Ils la
-    reconstruisaient chacun de leur côté jusqu'au 2026-10-28 — quatre copies
-    d'une même règle de registre A, et rien ne les obligeait à rester d'accord.
+    La carte d'entrée à l'écran (`rsvp_qr`), le passe imprimable
+    (`passe_entree.py`) et la planche d'essai passent tous par ici. Les
+    cartons du studio et du moteur historique aussi, jusqu'à leur retrait
+    (ADR-010, 2026-11-19). Chacun la reconstruisait de son côté jusqu'au
+    2026-10-28 — quatre copies d'une même règle de registre A, et rien ne
+    les obligeait à rester d'accord.
     """
     if not isinstance(code, str) or not code:
         raise ValueError("code d'invité vide")

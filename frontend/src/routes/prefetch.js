@@ -50,7 +50,6 @@ export const importeurs = {
   UniversBapteme: () => import("../public/univers/Bapteme"),
   UniversAnniversaire: () => import("../public/univers/Anniversaire"),
   UniversMariage: () => import("../public/univers/Mariage"),
-  Modeles: () => import("../public/Modeles"),
   AutresFetes: () => import("../public/AutresFetes"),
   Legal: () => import("../public/Legal"),
   Aide: () => import("../public/Aide"),
@@ -67,13 +66,11 @@ export const importeurs = {
 
 // 1 bis) Les pages qu'on NE précharge PAS à l'inactivité.
 //
-// Le studio plein écran tire fabric (94 Ko compressés). Le préchargement à
-// l'inactivité tourne pour TOUT visiteur, y compris l'invité qui ouvre son
-// RSVP : il n'a pas à télécharger un moteur de composition qu'il ne verra
-// jamais (ADR-005 §2.1). Ces pages restent préchargées au SURVOL d'un lien,
-// c'est-à-dire seulement chez qui s'apprête à les ouvrir.
+// Le préchargement à l'inactivité tourne pour TOUT visiteur, y compris
+// l'invité qui ouvre son RSVP. Ces pages restent préchargées au SURVOL d'un
+// lien, c'est-à-dire seulement chez qui s'apprête à les ouvrir. (Le studio
+// plein écran et fabric y figuraient jusqu'à l'ADR-010.)
 export const importeursALaDemande = {
-  Studio: () => import("../pages/Studio"),
   // La console d'administration (ADR-006 §2.4) : un seul compte s'en sert,
   // personne d'autre n'a à télécharger son code.
   Console: () => import("../console/Console"),
@@ -99,7 +96,6 @@ const ROUTES = [
   [/^\/e\//, "EventPublic"],
   [/^\/demo/, "Demo"],
   [/^\/scan\//, "ScannerAcces"],
-  [/^\/evenements\/[^/]+\/studio/, "Studio"],
   [/^\/creer\//, "Creation"],
   [/^\/compte/, "Compte"],
   [/^\/console/, "Console"],
@@ -109,7 +105,6 @@ const ROUTES = [
   [/^\/fetes\/bapteme/, "UniversBapteme"],
   [/^\/fetes\/anniversaire/, "UniversAnniversaire"],
   [/^\/fetes\/mariage/, "UniversMariage"],
-  [/^\/modeles/, "Modeles"],
   [/^\/fetes\/autres/, "AutresFetes"],
   [/^\/confidentialite/, "Legal"],
   [/^\/aide/, "Aide"],

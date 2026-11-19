@@ -3,6 +3,13 @@ La planche d'essai du QR — l'instrument du test de pénombre (registre A).
 
     docker compose exec backend python -m planche_qr --evenement <ID>
 
+Depuis l'ADR-010 (2026-11-19), le studio et le moteur de carte sont retirés :
+le QR n'est plus imprimé sur une invitation, il vit sur la carte d'entrée
+(écran) et sur le passe imprimable (`passe_entree.py`, 62 mm). La planche
+reste l'instrument de mesure ; elle dessine avec `qr_trace.py`, repris à
+l'identique de `carte_tampon.dessiner_qr` (prouvé au pixel près le jour du
+retrait). L'historique ci-dessous parle des « cartons » : c'est leur époque.
+
 Pourquoi cet instrument existe
 ------------------------------
 `carte_document.QR_MM_MIN` vaut 20 mm et porte, depuis août, la mention « VALEUR
@@ -50,10 +57,8 @@ import sys
 
 from PIL import Image, ImageDraw, ImageFont
 
-import carte_document as cd
-import carte_tampon as ct
 import qr_signing
-import studio
+import qr_trace as qt
 
 TAILLES_MM = (18, 20, 22, 25)
 A4_MM = (210, 297)
@@ -61,8 +66,9 @@ FOND_SOMBRE = "#10141A"      # « nuit et or » — le cartouche le plus pâle-s
 
 
 def _charge(invite, cle_hmac):
-    """EXACTEMENT la charge de `carte_tampon.tamponner`. Si l'une change sans
-    l'autre, `test_planche_qr` tombe."""
+    """EXACTEMENT la charge du passe imprimable et de la carte d'entrée
+    (ADR-009) : `qr_signing.charge_invite`. Si l'une change sans l'autre,
+    `test_planche_qr` tombe."""
     return qr_signing.charge_invite(invite["code"], cle_hmac)
 
 
@@ -84,9 +90,9 @@ def extremes(invites, cle_hmac):
 
 
 def mesurer(charge, taille_mm, ppp):
-    """Ce que `dessiner_qr` produira VRAIMENT pour cette charge et cette taille."""
-    modules = len(ct._matrice_qr(charge))
-    cote = cd.mm_en_px(taille_mm, ppp)
+    """Ce que `qr_trace.dessiner` produira VRAIMENT pour cette charge et cette taille."""
+    modules = len(qt.matrice(charge))
+    cote = qt.mm_en_px(taille_mm, ppp)
     echelle = max(1, int(cote) // modules)
     return {
         "declare_mm": taille_mm,
@@ -100,23 +106,23 @@ def mesurer(charge, taille_mm, ppp):
 
 def _police(taille_px):
     try:
-        return ImageFont.truetype(studio.POLICE_CODE, taille_px)
+        return ImageFont.truetype(qt.POLICE_CODE, taille_px)
     except Exception:
         return ImageFont.load_default(size=taille_px)
 
 
 def fabriquer(cle_hmac, invites, ppp=None):
     """Renvoie `(octets_pdf, mesures)`. Ne touche à aucune base : testable seul."""
-    ppp = ppp or studio.PPP_GENERATION
+    ppp = ppp or qt.PPP_GENERATION
     court, long_ = extremes(invites, cle_hmac)
-    pale = ct.teinte_pale(FOND_SOMBRE)
+    pale = qt.teinte_pale(FOND_SOMBRE)
     colonnes = [
         ("charge courte · blanc", court, (255, 255, 255), None),
         ("charge longue · blanc", long_, (255, 255, 255), None),
         ("charge longue · cartouche sur carte sombre", long_, pale, FOND_SOMBRE),
     ]
 
-    mm = lambda v: int(round(cd.mm_en_px(v, ppp)))
+    mm = lambda v: int(round(qt.mm_en_px(v, ppp)))
     page = Image.new("RGB", (mm(A4_MM[0]), mm(A4_MM[1])), "white")
     d = ImageDraw.Draw(page)
     titre, petit, mini = _police(mm(4.2)), _police(mm(2.6)), _police(mm(2.1))
@@ -149,7 +155,7 @@ def fabriquer(cle_hmac, invites, ppp=None):
             m = mesurer(charge, taille, ppp)
             m.update({"colonne": libelle, "invite": inv["code"]})
             mesures.append(m)
-            cote = cd.mm_en_px(taille, ppp)
+            cote = qt.mm_en_px(taille, ppp)
             if fond_carte:
                 # Un morceau de carte sombre, le cartouche pâle posé dessus —
                 # la situation de `tamponner` quand le fond ne porte pas le QR.
@@ -161,7 +167,7 @@ def fabriquer(cle_hmac, invites, ppp=None):
                                      col_x[c] + int(cote) + mm(1.5),
                                      y + int(cote) + mm(1.5)],
                                     radius=mm(1), fill=clair)
-            qr = ct.dessiner_qr(charge, cote, clair=clair)
+            qr = qt.dessiner(charge, cote, clair=clair)
             page.paste(qr, (col_x[c], y))
             ty = y + int(cote) + mm(5 if fond_carte else 2)
             d.text((col_x[c], ty),

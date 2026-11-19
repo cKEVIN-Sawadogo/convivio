@@ -41,7 +41,6 @@ const UniversGala = lazy(importeurs.UniversGala);
 const UniversBapteme = lazy(importeurs.UniversBapteme);
 const UniversAnniversaire = lazy(importeurs.UniversAnniversaire);
 const UniversMariage = lazy(importeurs.UniversMariage);
-const Modeles = lazy(importeurs.Modeles);
 const AutresFetes = lazy(importeurs.AutresFetes);
 const Legal = lazy(importeurs.Legal);
 const Aide = lazy(importeurs.Aide);
@@ -52,7 +51,6 @@ const Demo = lazy(importeurs.Demo);
 const ScannerAcces = lazy(importeurs.ScannerAcces);
 const Livraison = lazy(importeurs.Livraison);
 const ATonTour = lazy(importeurs.ATonTour);
-const Studio = lazy(importeursALaDemande.Studio);
 // Aperçu des mises en page : en développement seulement ; absent du paquet de production.
 const Apercu = import.meta.env.DEV ? lazy(() => import("./etats/Apercu")) : null;
 const Console = lazy(importeursALaDemande.Console);
@@ -125,18 +123,8 @@ export default function App() {
         {/* Le trousseau : l'agent arrive ici en scannant le QR tendu. */}
         {/* Les codes déjà montrés mènent toujours à /cle/:id ; l'écran est celui de la refonte (phase 6). */}
         <Route path="/cle/:id" element={<Rejoindre />} />
-        {/* Le studio plein écran (ADR-005) : hors du Layout, la page entière
-            est l'espace de travail. */}
-        <Route
-          path="/evenements/:id/studio"
-          element={
-            <Protected>
-              <Studio />
-            </Protected>
-          }
-        />
-        {/* La console de contrôle (ADR-006 §2.4) : hors du Layout, comme le
-            studio. Réservée aux admins — le serveur en décide. */}
+        {/* La console de contrôle (ADR-006 §2.4) : hors du Layout. Réservée
+            aux admins — le serveur en décide. */}
         <Route
           path="/console"
           element={
@@ -146,7 +134,7 @@ export default function App() {
           }
         />
         {/* L'espace de la fête (ADR-006, lot 6·a) : hors du Layout, il a son
-            propre menu latéral. Les routes fixes (/scanner, /studio, /nouveau)
+            propre menu latéral. Les routes fixes (/scanner, /nouveau)
             l'emportent sur `:section` : React Router classe le statique avant
             le dynamique. */}
         {/* La création en quatre étapes (lot 6·e) : hors du Layout aussi. */}
@@ -175,8 +163,9 @@ export default function App() {
         <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />
         <Route path="/i/:jeton/:section" element={<EspaceInvite />} />
-        {/* L'ancien espace de la fête (lot 6) mène au nouveau (/f/:id). Seule la
-            section « carte » (impression des cartes) reste, faute d'écran neuf. */}
+        {/* L'ancien espace de la fête (lot 6) mène au nouveau (/f/:id). Le
+            studio (/evenements/:id/studio, retiré par l'ADR-010) aussi : un
+            lien gardé dans un courriel ouvre la fête, pas une page vide. */}
         <Route path="/evenements/:id" element={<VersNouvelEspace />} />
         <Route path="/evenements/:id/:section" element={<VersNouvelEspace />} />
         {/* L'accueil public, pour tout le monde (refonte, phase 2). */}
@@ -186,7 +175,9 @@ export default function App() {
         <Route path="/fetes/bapteme" element={<UniversBapteme />} />
         <Route path="/fetes/anniversaire" element={<UniversAnniversaire />} />
         <Route path="/fetes/mariage" element={<UniversMariage />} />
-        <Route path="/modeles" element={<Modeles />} />
+        {/* La galerie des modèles est partie avec le moteur (ADR-010) ; les
+            liens déjà partagés mènent à l'accueil plutôt qu'à une page vide. */}
+        <Route path="/modeles" element={<Navigate to="/" replace />} />
         <Route path="/fetes/autres" element={<AutresFetes />} />
         <Route path="/confidentialite" element={<Legal />} />
         <Route path="/aide" element={<Aide />} />

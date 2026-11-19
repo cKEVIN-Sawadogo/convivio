@@ -1,10 +1,10 @@
 # Frontend React — build puis service statique via nginx
 #
-# CONTEXTE DE CONSTRUCTION : LA RACINE DU DÉPÔT (2026-10-29, ADR-005).
-# Le studio importe `rendu/document-vers-fabric.mjs`, le module que le service
-# de rendu utilise lui-même : il doit être présent au build, à la même place
-# relative qu'en développement (`frontend/` et `rendu/` côte à côte). Le
-# `.dockerignore` qui s'applique est donc celui de la racine.
+# CONTEXTE DE CONSTRUCTION : LA RACINE DU DÉPÔT (2026-10-29).
+# Le site importe `valeurs/valeurs.json` (ADR-007), hors de `frontend/`. Le
+# `.dockerignore` qui s'applique est donc celui de la racine. (Le moteur de
+# carte `rendu/document-vers-fabric.mjs` y était aussi copié jusqu'au
+# 2026-11-19 : parti avec le studio, ADR-010.)
 FROM node:20-alpine AS build
 WORKDIR /app/frontend
 # LE VERROU AVANT L'INSTALLATION, ET `npm ci` — corrigé le 2026-10-28.
@@ -24,16 +24,12 @@ WORKDIR /app/frontend
 # deux est une erreur à corriger, pas à arbitrer en silence au build.
 #
 # `--ignore-scripts` (2026-10-29) : aucun script d'installation ne s'exécute.
-# fabric déclare `canvas` en dépendance OPTIONNELLE (pour tourner sous Node) ;
-# sans ce drapeau, son script télécharge un binaire natif — ou tente de le
-# compiler — pendant le build d'une image qui ne sert que des fichiers
-# statiques. Le navigateur n'en a pas besoin. C'est aussi une porte fermée :
-# un paquet piégé ne peut pas s'exécuter à l'installation.
+# Introduit pour le `canvas` optionnel de fabric (parti avec le studio,
+# ADR-010) ; gardé parce que c'est une porte fermée : un paquet piégé ne
+# peut pas s'exécuter à l'installation.
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/ ./
-# Le moteur partagé, et lui seul (voir vite.config.js).
-COPY rendu/document-vers-fabric.mjs /app/rendu/document-vers-fabric.mjs
 # Les valeurs pas encore décidées (ADR-007), importées par src/valeurs.js.
 COPY valeurs/valeurs.json /app/valeurs/valeurs.json
 # L'API est servie sur la meme origine (nginx relaie /api) -> base vide.

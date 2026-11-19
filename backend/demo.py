@@ -19,16 +19,16 @@ Ce qu'elle garantit (registre A : rien d'improvisé)
    événement réel ne possède : le scanner d'une vraie fête le refuse, comme
    n'importe quelle carte d'une autre fête.
 3. **C'est le vrai produit.** La page est la vraie page invité
-   (pages/EventPublic.jsx, alimentée autrement) ; la carte sort du vrai moteur
-   (`invitations.generer_images`) ; le décompte de la cagnotte passe par le
-   vrai `frais.decompte`. Quand le produit change, la démo change avec lui.
-4. **Coût borné.** La carte est rendue une fois par (langue, date) puis gardée
-   en mémoire : trois langues, une date par jour. Un robot qui la demande en
-   boucle ne fait travailler Pillow que trois fois par jour.
+   (pages/EventPublic.jsx, alimentée autrement) ; le décompte de la cagnotte
+   passe par le vrai `frais.decompte`. Quand le produit change, la démo
+   change avec lui.
+
+La carte de démonstration (`/api/demo/carte.png`, rendue par le moteur
+historique) est partie le 2026-11-19 avec le moteur (ADR-010) : aucun écran
+ne l'affichait plus. La page invité de la démo suivra le lot 3.
 """
 
 import datetime
-import functools
 
 # Une clé qu'aucun événement n'a : `cle_hmac` est tirée au hasard à la
 # création (models.Evenement), jamais choisie. Le scanner vérifie la signature
@@ -217,40 +217,6 @@ def paquet(brute, aujourdhui=None):
 
 def devise(brute):
     return _CONTENU[langue(brute)]["cagnotte"]["devise"]
-
-
-@functools.lru_cache(maxsize=8)
-def _carte(lg, date_iso):
-    import carte_dates
-    import invitations
-    c = _CONTENU[lg]
-    ev = {
-        "type": "mariage", "titre": "Awa & Kofi", "langue": lg,
-        "sous_titre": c["sous_titre"],
-        # Le moteur historique imprime `date_ceremonie` tel quel ; une vraie
-        # fête y porte l'ISO saisi (défaut consigné, ADR-006 journal 4·c).
-        # La démo lui donne la phrase construite par langue.
-        "date_ceremonie": carte_dates.phrase(date_iso, lg),
-        "heure_ceremonie": HEURE_CEREMONIE,
-        "heure_reception": HEURE_RECEPTION,
-        "lieu_ceremonie": c["lieu_ceremonie"],
-        "lieu_reception": c["lieu_reception"],
-        # Le même or profond que la page : le moteur historique pose
-        # l'accent sur le recto nuit ET sur le verso ivoire ; le champagne
-        # y tombait à 1,5:1 (essayé le 2026-11-09, illisible).
-        "couleur_primaire": COULEUR_PRIMAIRE,
-        "couleur_secondaire": COULEUR_SECONDAIRE,
-        "message_verso": c["message"].split("\n")[0],
-        "theme_id": "classique",
-    }
-    invite = {**c["invite"], "code": CODE_DEMO, "accompagnants_max": 1}
-    return invitations.generer_images(ev, invite, CLE_DEMO, paye=True)["apercu"]
-
-
-def carte_png(brute, aujourdhui=None):
-    """La carte d'entrée de Camille (recto et verso), en PNG."""
-    lg = langue(brute)
-    return _carte(lg, date_fete(aujourdhui))
 
 
 def qr_png():

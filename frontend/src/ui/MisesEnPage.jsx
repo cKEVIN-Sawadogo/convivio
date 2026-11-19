@@ -27,13 +27,14 @@ function Evitement() {
 
 /* ================= Public ================= */
 
+// « Modèles » a quitté la navigation avec la galerie (ADR-010).
 const LIENS_NUIT = [
   ["univers", "nav.univers", () => "/#univers"], ["comment", "nav.comment", chemins.comment],
-  ["fil", "nav.fil", chemins.leFil], ["modeles", "nav.modeles", chemins.modeles],
+  ["fil", "nav.fil", chemins.leFil],
   ["artisans", "nav.artisans", chemins.artisans], ["tarifs", "nav.tarifs", chemins.tarifs],
 ];
 const LIENS_IVOIRE = [
-  ["univers", "nav.univers", () => "/#univers"], ["modeles", "nav.modeles", chemins.modeles],
+  ["univers", "nav.univers", () => "/#univers"],
   ["artisans", "nav.artisansCourt", chemins.artisans], ["tarifs", "nav.tarifs", chemins.tarifs],
   ["aide", "nav.aide", chemins.aide],
 ];

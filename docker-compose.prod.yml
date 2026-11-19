@@ -54,11 +54,8 @@ services:
 
   backend:
     build:
-      # Contexte à la racine, comme `rendu` : le backend a besoin de
-      # `polices/`, `ornements/` et `modeles/`, qui sont la source unique
-      # partagée avec le service de rendu. `carte_document` les lit à l'import
-      # et lève si elles manquent — sans elles, le backend ne démarre pas du
-      # tout. Voir backend/Dockerfile.
+      # Contexte à la racine : le backend a besoin de `polices/` (passe
+      # imprimable, planche du QR) et de `valeurs/`. Voir backend/Dockerfile.
       context: .
       dockerfile: backend/Dockerfile
     restart: unless-stopped
@@ -154,16 +151,6 @@ services:
       LIVRAISON_PRO_ACTIF: ${LIVRAISON_PRO_ACTIF:-0}
       LIVRAISON_MAX_PHOTOS: ${LIVRAISON_MAX_PHOTOS:-300}
       LIVRAISON_MAX_UPLOAD: ${LIVRAISON_MAX_UPLOAD:-31457280}
-      # Studio de cartes (ADR-004). Il n'y a plus de drapeau : le studio est le
-      # SEUL chemin vers une carte depuis le 2026-08-24, et l'éteindre
-      # priverait les organisateurs de toute configuration. Un interrupteur
-      # qu'on ne peut plus actionner sans casser le produit n'en est pas un.
-      #
-      # Le nom du service dans ce fichier. Écrit explicitement pour que la
-      # dépendance se voie en lisant le compose, et non seulement en lisant
-      # la valeur par défaut de config.py.
-      URL_RENDU: ${URL_RENDU:-http://rendu:5001}
-      DELAI_RENDU_S: ${DELAI_RENDU_S:-30}
       # --- Limites, à resserrer pendant un incident sans redéployer ---
       MAX_UPLOAD: ${MAX_UPLOAD:-12582912}
       RATE_LIMIT_DEFAUT: ${RATE_LIMIT_DEFAUT:-1200 per hour}
@@ -179,13 +166,6 @@ services:
       # rester un geste conscient, pas une variable qu'on hérite d'un .env.
     volumes:
       - storage_data:/data/storage
-    # Le backend est le SEUL à joindre le service de rendu. `default` doit être
-    # listé explicitement : dès qu'un service déclare ses réseaux, il quitte le
-    # réseau par défaut — et le backend a besoin d'Internet (Stripe, Brevo,
-    # CinetPay, R2).
-    networks:
-      - default
-      - rendu_net
     depends_on:
       db:
         condition: service_healthy
@@ -205,53 +185,14 @@ services:
         --workers 3 --timeout 120 --access-logfile - --error-logfile -
         --capture-output --log-level info
 
-  # Service de rendu des cartes (ADR-004). Il compose la ZONE D'ANNONCE et
-  # rien d'autre : le QR signé est tamponné après, par Pillow, côté backend.
-  #
-  # Tout ce qui suit fait du confinement une contrainte et non une intention.
-  # Ce service est la dépendance la plus large du projet — 68 paquets et un
-  # binaire natif — et c'est la seule raison pour laquelle on l'enferme ainsi.
-  rendu:
-    build:
-      # Contexte à la racine : l'image a besoin de `rendu/` ET de `polices/`,
-      # qui est la source unique partagée avec le backend.
-      context: .
-      dockerfile: rendu/Dockerfile
-    restart: unless-stopped
-    # AUCUN port publié. Joignable seulement depuis le backend, par le réseau
-    # interne de compose. Il n'a rien à dire à Internet, et réciproquement.
-    expose:
-      - "5001"
-    # Réseau `rendu_net`, déclaré `internal` en bas de fichier : aucune route
-    # vers l'extérieur. Un service de rendu qui pourrait aller chercher une
-    # image serait un service dont on ne contrôle plus les requêtes sortantes
-    # (SSRF). Les images lui arrivent en base64, par le backend.
-    #
-    # ⚠ L'isolement tient à CETTE ligne. Ajouter `rendu` au réseau par défaut
-    # « pour déboguer » lui rendrait Internet, et la garantie tomberait sans
-    # qu'aucun test ne le dise.
-    networks:
-      - rendu_net
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    # Un document pathologique ne doit pas emporter la machine avec lui :
-    # 300 rendus par événement passent par ce conteneur.
-    mem_limit: 768m
-    pids_limit: 256
-    environment:
-      PORT: "5001"
-      DOSSIER_POLICES: /app/polices
-      MAX_OCTETS: "8388608"
-      DELAI_MS: "20000"
+  # Le service de rendu des cartes (`rendu/`, Node + fabric, réseau interne
+  # `rendu_net`) vivait ici jusqu'au 2026-11-19 : retiré avec le studio
+  # (ADR-010). Sur un serveur déjà monté, son conteneur reste en orphelin
+  # jusqu'à `docker compose up -d --remove-orphans` (deployer.sh le fait).
 
   frontend:
     build:
-      # Racine : le front importe le moteur du rendu (ADR-005, frontend/Dockerfile).
+      # Racine, comme le backend (frontend/Dockerfile).
       context: .
       dockerfile: frontend/Dockerfile
       args:
@@ -282,13 +223,6 @@ services:
       - caddy_config:/config
     depends_on:
       - frontend
-
-networks:
-  # Réseau sans passerelle : les conteneurs qui n'y sont QUE ne peuvent joindre
-  # ni Internet, ni les autres réseaux. C'est ce qui rend le confinement du
-  # service de rendu réel plutôt que déclaratif (ADR-004 §2.1).
-  rendu_net:
-    internal: true
 
 volumes:
   db_data:

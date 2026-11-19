@@ -27,7 +27,6 @@
 .ua-script--corail { color: var(--anniversaire-texte); }
 .ua-nom { font-family: var(--police-titres); font-size: 40px; line-height: 1; }
 
-.ua-modeles { background: var(--sable); }
 .ua-h2-etroit { max-width: 14ch; }
 .ua-quatre { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap: 24px; }
 .ua-fonction { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--filet-fort); padding-top: 18px; }

@@ -42,13 +42,5 @@ requests==2.33.0
 sentry-sdk[flask]==2.61.1
 SQLAlchemy==2.0.50
 
-# Rendu de la carte en arabe. Ces deux paquets ne sont PAS installés dans
-# l'environnement de développement Windows — versions relevées le 2026-08-04
-# depuis une image `python:3.11-slim` propre, la même base que le Dockerfile.
-#
-# ⚠ Conséquence à garder en tête : la suite de tests locale passe SANS eux,
-# donc le chemin de rendu arabe n'est jamais exercé hors Docker. Un test qui
-# ne peut pas échouer localement finira par casser en production sans que
-# personne ne s'en aperçoive avant un client arabophone.
-arabic-reshaper==3.0.1
-python-bidi==0.6.11
+# arabic-reshaper et python-bidi (rendu de la carte en arabe) sont partis le
+# 2026-11-19 avec le moteur historique (ADR-010) : plus rien ne les importe.

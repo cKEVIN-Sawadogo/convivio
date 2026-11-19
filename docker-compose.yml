@@ -42,8 +42,8 @@ services:
 
   backend:
     build:
-      # Contexte à la racine : le backend a besoin de `polices/`,
-      # `ornements/` et `modeles/`. Voir backend/Dockerfile.
+      # Contexte à la racine : le backend a besoin de `polices/` (passe
+      # imprimable) et de `valeurs/`. Voir backend/Dockerfile.
       context: .
       dockerfile: backend/Dockerfile
     environment:
@@ -63,32 +63,13 @@ services:
       S3_REGION: ${S3_REGION:-auto}
       S3_ACCESS_KEY: ${S3_ACCESS_KEY:-}
       S3_SECRET_KEY: ${S3_SECRET_KEY:-}
-      # Le service de rendu. ABSENT DE CE FICHIER JUSQU'AU 2026-09-09 : le
-      # studio est le seul chemin vers une carte depuis §12.4, et en
-      # développement il répondait 503 sur chaque aperçu. On ne pouvait donc
-      # pas voir sa propre carte en local — ni, à plus forte raison, éprouver
-      # l'éditeur d'objets. Un environnement de développement qui ne sait pas
-      # rendre la fonctionnalité centrale du produit n'en est pas un.
-      URL_RENDU: ${URL_RENDU:-http://rendu:5001}
     volumes:
       - storage_data:/data/storage
-    # Le backend est le SEUL à joindre le rendu : il siège sur les deux
-    # réseaux, le rendu sur un seul.
-    networks:
-      - default
-      - rendu_net
     depends_on:
       db:
         condition: service_healthy
       redis:
         condition: service_healthy
-      # `service_started`, et surtout PAS `service_healthy` : le backend ne
-      # doit pas dépendre du rendu pour se lever. Un service de rendu mort
-      # donne des 503 sur le studio, jamais un backend qui refuse de démarrer —
-      # c'est le couplage vérifié en ADR-004 §12.4, et il est devenu critique
-      # depuis que le studio est le seul chemin vers une carte.
-      rendu:
-        condition: service_started
     # Applique les migrations Alembic puis lance gunicorn.
     #
     # FORME LISTE, ET PAS UN REPLI YAML `>`. C'était écrit ainsi :
@@ -118,56 +99,13 @@ services:
         --timeout 120 --access-logfile - --error-logfile - --capture-output
         --log-level info
 
-  # LE SERVICE DE RENDU — mêmes garde-fous qu'en production, et c'est le point.
-  #
-  # Un développement plus permissif que la production apprend des habitudes qui
-  # cassent au déploiement : on éprouve une carte qui charge une image distante
-  # ici, et elle est refusée là-bas. Les cinq règles de l'ADR-004 §2.1
-  # s'appliquent donc à l'identique — réseau interne, système de fichiers en
-  # lecture seule, aucune capacité, mémoire bornée.
-  #
-  # Seule différence assumée : pas de `restart: unless-stopped`. En
-  # développement, un service qui tombe doit rester tombé pour qu'on lise la
-  # raison, pas redémarrer en boucle en effaçant sa propre trace.
-  rendu:
-    build:
-      # Contexte à la racine : l'image a besoin de `rendu/` ET de `polices/`,
-      # la source unique partagée avec le backend. Deux listes de polices
-      # tenues à part dériveraient, et une police autorisée d'un côté mais
-      # absente de l'autre fait retomber fabric sur une autre fonte — en
-      # silence. Le rendu cesserait alors de correspondre à ce qui a été validé.
-      context: .
-      dockerfile: rendu/Dockerfile
-    # Aucun port publié, même en local : le rendu n'a rien à dire au navigateur.
-    expose:
-      - "5001"
-    # ⚠ L'ISOLEMENT TIENT À CETTE LIGNE. `rendu_net` est déclaré `internal` en
-    # bas de fichier : aucune route vers l'extérieur. Un service de rendu
-    # capable d'aller chercher une image est un service dont on ne contrôle
-    # plus les requêtes sortantes (SSRF) — et il mange des documents écrits par
-    # les organisateurs. L'ajouter au réseau par défaut « juste pour déboguer »
-    # lui rendrait Internet, et la garantie tomberait sans qu'aucun test ne le
-    # dise.
-    networks:
-      - rendu_net
-    read_only: true
-    tmpfs:
-      - /tmp:size=64m,mode=1777
-    security_opt:
-      - no-new-privileges:true
-    cap_drop:
-      - ALL
-    mem_limit: 768m
-    pids_limit: 256
-    environment:
-      PORT: "5001"
-      DOSSIER_POLICES: /app/polices
-      MAX_OCTETS: "8388608"
-      DELAI_MS: "20000"
+  # Le service de rendu (`rendu/`, Node + fabric) vivait ici jusqu'au
+  # 2026-11-19 : retiré avec le studio (ADR-010). Son réseau interne
+  # `rendu_net` est parti avec lui.
 
   frontend:
     build:
-      # Racine : le front importe le moteur du rendu (ADR-005, frontend/Dockerfile).
+      # Racine, comme le backend (frontend/Dockerfile).
       context: .
       dockerfile: frontend/Dockerfile
       args:
@@ -176,14 +114,6 @@ services:
       - "8080:80"
     depends_on:
       - backend
-
-networks:
-  default:
-  # `internal: true` = pas de passerelle, donc pas de sortie vers Internet.
-  # C'est une propriété du réseau Docker, pas une règle applicative : elle
-  # tient même si le code du service se met un jour à vouloir sortir.
-  rendu_net:
-    internal: true
 
 volumes:
   db_data:

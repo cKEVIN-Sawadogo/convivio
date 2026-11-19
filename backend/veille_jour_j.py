@@ -97,28 +97,11 @@ def evenements_a_venir(session, aujourd_hui=None, horizon=HORIZON_JOURS):
     return sortie
 
 
-def _invitations_manquantes(session, ev):
-    """Combien d'invités n'ont pas encore d'invitation générée.
-
-    C'est l'anomalie la plus coûteuse et la plus silencieuse : elle ne se voit
-    nulle part avant le jour J, et elle ne se répare qu'avant.
-    """
-    import storage
-    invs = session.scalars(
-        select(Invite).where(Invite.evenement_id == ev.id)).all()
-    if not invs:
-        return 0, 0
-    try:
-        existants = set(storage.get_storage().lister_prefix(f"{ev.id}/"))
-    except Exception:
-        # Stockage indisponible : on ne prétend pas savoir. Mieux vaut
-        # « je n'ai pas pu vérifier » qu'une fausse alerte sur 200 invités.
-        return 0, len(invs)
-    manquantes = sum(
-        1 for i in invs
-        if not any(k.endswith(f"/{i.code}_recto.png") or k.endswith(f"{i.code}_recto.png")
-                   for k in existants))
-    return manquantes, len(invs)
+# `_invitations_manquantes` vivait ici jusqu'au 2026-11-19 : plus aucune image
+# d'invitation n'est générée (ADR-010), il n'y a donc plus rien à compter.
+# Défaut constaté en la retirant : elle cherchait `{code}_recto.png` alors que
+# la génération écrivait `{code}/recto.png` ; toute fête avec des invités
+# était donc signalée « invitations manquantes », fichiers présents ou non.
 
 
 def controler(session, ev):
@@ -137,10 +120,6 @@ def controler(session, ev):
     if nb_invites == 0:
         # Rien d'autre n'a de sens sans liste : on s'arrête là.
         return [{"code": "liste_vide"}]
-
-    manquantes, _ = _invitations_manquantes(session, ev)
-    if manquantes:
-        anomalies.append({"code": "invitations_manquantes", "n": manquantes})
 
     # Le code de porte : c'est le dernier moment où le changer coûte zéro.
     if pin_porte.est_faible(ev.pin_orga):

@@ -45,26 +45,15 @@ jobs:
         # `npm ci` et non `npm install` : `install` peut MODIFIER le lockfile
         # et installer des versions que personne n'a revues. `ci` echoue si le
         # lockfile ne correspond pas au manifeste — c'est tout l'interet.
-        # `--ignore-scripts` : comme l'image (frontend/Dockerfile) — le
-        # `canvas` optionnel de fabric n'a rien à compiler pour un navigateur.
+        # `--ignore-scripts` : comme l'image (frontend/Dockerfile) — aucun
+        # script d'installation n'a été relu.
         run: |
           npm ci --ignore-scripts
           npm test
           npm run build
 
-  # L'assemblage de scène partagé par le serveur et le navigateur (ADR-005).
-  # Ce test ne charge ni fabric ni Cairo : aucune installation n'est requise,
-  # et c'est voulu — il doit tourner partout où le module partagé est lu.
-  rendu:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: "20"
-      - name: Assemblage de scene (sans fabric)
-        working-directory: rendu
-        run: node --test test-assemblage.mjs
+  # Le job `rendu` (assemblage de scène du service de rendu) est parti le
+  # 2026-11-19 avec le service (ADR-010).
 
   securite:
     runs-on: ubuntu-latest
@@ -107,10 +96,3 @@ jobs:
         # La severite d'une base d'avis n'est pas la severite POUR CE PRODUIT.
         run: npm audit --omit=dev
 
-      - name: Audit des dependances npm (service de rendu)
-        working-directory: rendu
-        # ADR-004 §2.1, regle 5 : « audit du lundi etendu au service de rendu ».
-        # Il etait ecrit et n'etait pas fait. Le service tourne avec un binaire
-        # natif (Cairo) et 68 paquets ; c'est la dependance la plus large du
-        # projet, et la seule qui rende des images pour des inconnus.
-        run: npm audit --omit=dev

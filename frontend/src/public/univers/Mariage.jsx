@@ -4,7 +4,7 @@
 // un carnet d'adresses. L'or foncé et l'ivoire.
 import { useT } from "../../i18n";
 import { Bouton, Lanterne, PagePublique, chemins } from "../../ui";
-import { Carnet, GalerieUnivers, NavUnivers } from "./commun";
+import { Carnet, NavUnivers } from "./commun";
 
 const vers = `${chemins.creer()}?fete=mariage`;
 
@@ -90,16 +90,6 @@ export default function Mariage() {
             <p className="cv-doux">{t("um.plan.texte")}</p>
             <ul className="um-losanges">{[1, 2, 3].map((n) => <li key={n}><span aria-hidden="true">◆</span>{t(`um.plan.${n}`)}</li>)}</ul>
           </div>
-        </div>
-      </section>
-
-      <section id="modeles" className="un-section um-modeles" aria-labelledby="t-modeles-um">
-        <div className="un-contenu">
-          <div className="un-tete-ligne">
-            <h2 id="t-modeles-um" className="cv-titre un-h2">{t("um.mod.titre")} <em>{t("um.mod.titreEm")}</em></h2>
-            <a href={chemins.modeles()} className="un-lien-seul">{t("um.mod.tous")}</a>
-          </div>
-          <GalerieUnivers type="mariage" noms={[["Léa", "Marc"], ["Inès", "Sam"], ["Ama", "Kwame"], ["Claire", "Hugo"], ["Awa", "Kofi"], ["Nina", "Théo"]]} />
         </div>
       </section>
 

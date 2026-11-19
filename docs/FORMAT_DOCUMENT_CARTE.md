@@ -1,5 +1,7 @@
 # Format de document — carte d'invitation (studio, ADR-004)
 
+> **ARCHIVÉ le 2026-11-19 (ADR-010).** Le studio, le moteur de rendu et les modèles calculés sont retirés ; ce document décrit le code sous l'étiquette git `studio-v1`. Il est gardé pour l'histoire des décisions, pas comme référence du produit.
+
 > Le document est **la seule vérité** de la carte. Le navigateur le rend pour
 > l'édition, le serveur le rend pour de bon, une fois par invité. Les deux
 > rendus doivent être identiques : c'est la contrainte qui commande tout ce

@@ -65,7 +65,7 @@ export default function Apercu() {
     case "public-nuit":
       return <PagePublique ambiance="nuit" actif="fil"><div className="cv-conteneur" style={{ padding: "48px 0", display: "flex", flexDirection: "column", gap: 24 }}><Echantillon /></div></PagePublique>;
     case "public-ivoire":
-      return <PagePublique ambiance="ivoire" actif="modeles"><div className="cv-conteneur" style={{ padding: "48px 0", display: "flex", flexDirection: "column", gap: 24 }}><Echantillon /></div></PagePublique>;
+      return <PagePublique ambiance="ivoire" actif="univers"><div className="cv-conteneur" style={{ padding: "48px 0", display: "flex", flexDirection: "column", gap: 24 }}><Echantillon /></div></PagePublique>;
     case "organisateur":
       return <EspaceOrganisateur fete={FETE} actif="tableau" compteurs={{ invites: 248, fil: 2 }}><Echantillon /></EspaceOrganisateur>;
     case "invite":

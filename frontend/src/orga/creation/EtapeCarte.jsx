@@ -2,11 +2,13 @@
 // À gauche les réglages (textes, couleurs, photo, moments et lieux, langues),
 // à droite l'aperçu en direct : sur téléphone, ce que verra un invité ; sur
 // papier, la carte. Tout s'enregistre au fil de la frappe (700 ms).
-// La composition fine de la carte imprimée reste au studio, à un clic.
+// Le bouton « Composer la carte imprimée dans le studio » est parti avec le
+// studio (ADR-010) ; l'étape sera refaite autour de la vraie page invité
+// (lot 3).
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, televerserPhoto } from "../../api/client";
-import { Bouton, Champ, Groupe, Icone } from "../../ui";
+import { Champ, Groupe, Icone } from "../../ui";
 import { dateLongue } from "../dates";
 import { LANGUES_CARTE, PALETTES, deuxNoms, prenomsDepuis } from "./logique";
 import { PiedEtape } from "./Creation";
@@ -123,7 +125,6 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
             ))}
           </div>
         </Groupe>
-        <Bouton vers={`/evenements/${ev.id}/studio`} variante="contour">{t("c2.studio")}</Bouton>
       </aside>
 
       <section aria-labelledby="t-apercu-c2" className="c2-apercu">

@@ -12,7 +12,7 @@ Ce que ces tests protègent
   - la date reste dans le futur (le compte à rebours ne meurt jamais) ;
   - le décompte de la cagnotte est le vrai (la démo ne promet pas un don
     sans frais) ;
-  - la carte n'est rendue qu'une fois par langue et par jour.
+  - la carte de démonstration rendue par le moteur est bien partie (ADR-010).
 """
 
 import datetime
@@ -34,7 +34,6 @@ from app import create_app          # noqa: E402
 import config                       # noqa: E402
 import demo                         # noqa: E402
 import frais                        # noqa: E402
-import invitations                  # noqa: E402
 import qr_signing                   # noqa: E402
 from db import get_session          # noqa: E402
 from models import Contribution, Evenement, Invite   # noqa: E402
@@ -50,13 +49,6 @@ def client():
         yield c
 
 
-@pytest.fixture(autouse=True)
-def cache_vide():
-    demo._carte.cache_clear()
-    yield
-    demo._carte.cache_clear()
-
-
 def _compter():
     s = get_session()
     s.expire_all()
@@ -69,7 +61,7 @@ def test_la_demo_n_ecrit_rien(client):
     for lg in ("fr", "en", "es", "ar"):
         assert client.get(f"/api/demo?langue={lg}").status_code == 200
         assert client.get(f"/api/demo/decompte?langue={lg}&montant=50").status_code == 200
-    assert client.get("/api/demo/carte.png?langue=fr").status_code == 200
+    assert client.get("/api/demo/qr.png").status_code == 200
     assert _compter() == avant
 
 
@@ -97,25 +89,13 @@ def test_la_page_publique_porte_l_heure_de_reception(client):
     assert client.get(f"/api/public/evenement/{ev['id']}").get_json()["heure_reception"] == "19:00"
 
 
-def test_le_qr_de_la_demo_n_ouvre_aucune_porte(monkeypatch):
-    vu = {}
-    vrai = invitations.generer_images
-
-    def espion(ev, invite, cle, **kw):
-        vu["cle"], vu["code"] = cle, invite["code"]
-        return vrai(ev, invite, cle, **kw)
-
-    monkeypatch.setattr(invitations, "generer_images", espion)
-    png = demo.carte_png("fr")
-    assert png[:8] == b"\x89PNG\r\n\x1a\n"
-    # La carte est signée avec la clé de démo…
-    assert vu["cle"] == demo.CLE_DEMO
-    # …qui ne peut être celle d'aucune fête (64 hexadécimaux tirés au hasard)…
+def test_la_cle_de_demo_n_ouvre_aucune_porte():
+    """La clé de démo ne peut être celle d'aucune fête (64 hexadécimaux tirés
+    au hasard), et le décodeur du scanner refuse sa charge pour une vraie
+    fête, même si un invité de cette fête s'appelait « DEMO »."""
     assert not re.fullmatch(r"[0-9a-f]{64}", demo.CLE_DEMO)
     assert re.fullmatch(r"[0-9a-f]{64}", config.cle_hmac_nouvelle())
-    # …et le décodeur du scanner refuse sa charge pour une vraie fête, même
-    # si un invité de cette fête s'appelait « DEMO ».
-    charge = qr_signing.charge_invite(vu["code"], vu["cle"])
+    charge = qr_signing.charge_invite(demo.CODE_DEMO, demo.CLE_DEMO)
     assert qr_signing.decoder_qr(charge, config.cle_hmac_nouvelle())["valide"] is False
 
 
@@ -141,14 +121,12 @@ def test_le_decompte_est_le_vrai(client):
     assert "minimum" in client.get("/api/demo/decompte?langue=fr&montant=1").get_json()
 
 
-def test_la_carte_n_est_rendue_qu_une_fois_par_langue(monkeypatch):
-    appels = []
-    monkeypatch.setattr(invitations, "generer_images",
-                        lambda *a, **k: appels.append(1) or {"apercu": b"x"})
-    for _ in range(5):
-        demo.carte_png("fr")
-        demo.carte_png("de")   # → anglais
-    assert len(appels) == 2
+def test_la_carte_rendue_par_le_moteur_est_partie(client):
+    """ADR-010 : plus de moteur, plus de carte de démonstration en image.
+    Une route qui répondrait encore servirait une carte d'un produit qui
+    n'existe plus."""
+    assert client.get("/api/demo/carte.png?langue=fr").status_code == 404
+    assert not hasattr(demo, "carte_png")
 
 
 def test_contenu_complet_dans_chaque_langue():
@@ -162,8 +140,9 @@ def test_contenu_complet_dans_chaque_langue():
 
 
 def test_les_phrases_d_accueil_francaises_portent_leurs_accents():
-    # Défaut vu en rendant la carte de démonstration : « Vous etes convie a »
-    # s'imprimait sur chaque carte française du moteur historique.
+    # Défaut vu en rendant la carte de démonstration (2026-11-09) : « Vous
+    # etes convie a » s'imprimait sur chaque carte française du moteur
+    # historique. Le moteur est parti ; les phrases servent encore la page.
     import card_i18n
     import types_evenement
     phrases = list(card_i18n.INTRO["fr"].values()) + [card_i18n._DEFAUT_INTRO["fr"]]

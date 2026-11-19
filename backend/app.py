@@ -38,13 +38,6 @@ import mailer
 import notif_i18n
 import pin_porte
 import fuseaux
-# Studio de cartes (ADR-004). `carte_document` n'est importe que pour ses
-# BORNES (format minimal et maximal) : les routes valident les parametres
-# d'URL contre la meme source que le validateur, et non contre des nombres
-# recopies -- deux copies d'une borne finissent toujours par diverger.
-import carte_document as cd
-import carte_rendu
-import studio
 import images_sures
 
 
@@ -846,7 +839,13 @@ def create_app():
         if g.evenement.porte_sans_oui != regle_avant:
             # Le changement de règle est une décision sur la porte : il se
             # retrouve au journal, avec l'avant et l'après.
-            import journal
+            #
+            # PAS d'`import journal` ici (défaut du lot 1, trouvé le
+            # 2026-11-19) : un import local fait de `journal` une variable
+            # LOCALE de toute la fonction, et la note « cagnotte_demandee »
+            # plus bas levait UnboundLocalError (500, admin jamais prévenu)
+            # dès que la règle ne changeait pas. Le module est importé en
+            # tête de fichier. Gardé par test_cagnottes_console.
             journal.noter(db(), "regle_porte_modifiee", g.compte, commit=False, details={
                 "evenement": g.evenement.id, "avant": regle_avant,
                 "apres": g.evenement.porte_sans_oui})
@@ -863,9 +862,7 @@ def create_app():
         # traiter en silence.
         if "gabarit_config" in data:
             return jsonify({"erreur": (
-                "Le mode « mon visuel » n'existe plus. Composez votre carte "
-                "dans le studio — il donne un fichier qu'un imprimeur accepte "
-                "sans en redemander un autre.")}), 410
+                "Le mode « mon visuel » n'existe plus.")}), 410
         # Questions RSVP personnalisées : on normalise et on stocke en JSON.
         if "questions_rsvp" in data:
             g.evenement.questions_rsvp = json.dumps(
@@ -1074,333 +1071,14 @@ def create_app():
     # Les octets déjà déposés sous `{evenement}/gabarit/` sont emportés par la
     # purge RGPD (§11.1 étape 5, voir purge_rgpd.py), pas par un script à part.
     # ---------------------------------------------------------------
-    # Studio de cartes (ADR-004)
+    # Studio de cartes — RETIRÉ le 2026-11-19 (ADR-010, D3).
     #
-    # La frontiere du studio. Tout ce qui suit obeit a trois regles :
-    #
-    #   1. RIEN n'est enregistre qui ne soit passe par carte_document.valider.
-    #      Le document arrive d'un navigateur. Le bloc d'acces porte le QR qui
-    #      ouvre la porte : la garantie vit ici, pas dans l'interface.
-    #   2. Un AVERTISSEMENT n'est pas un refus. Ce qui casse la porte est
-    #      refuse (registre A) ; ce qui abime l'impression est signale et
-    #      l'organisateur tranche (registre B). C'est sa carte.
-    #   3. AUCUNE generation de masse. Un appel = un rendu. Trois cents rendus
-    #      Node ne tiennent pas dans une requete HTTP -- ADR-004 §12, la file
-    #      d'attente et le worker sont un prealable, pas une optimisation.
-    #
-    # L'interrupteur STUDIO_ACTIF ferme l'ensemble tant que le service de
-    # rendu n'a pas fait ses preuves en production.
-    # ---------------------------------------------------------------
-    def _studio_ouvert():
-        """503 tant que le studio est eteint. Les routes le disent en clair :
-        un 404 laisserait croire a un bug de l'interface."""
-        if not studio.actif():
-            return jsonify({
-                "erreur": "Le studio de cartes n'est pas encore ouvert.",
-                "studio_actif": False,
-            }), 503
-        return None
-
-    @app.get("/api/studio/palette")
-    @sec.auth_required
-    def studio_palette():
-        """Polices, ornements, marqueurs, planchers, formats et limites.
-
-        Sous authentification bien qu'aucune donnee ne soit personnelle : la
-        reponse est calculee (mesure de polices) et sert d'outil d'edition, pas
-        de vitrine.
-        """
-        ferme = _studio_ouvert()
-        return ferme or jsonify(studio.palette())
-
-    @app.get("/api/studio/polices/<fichier>")
-    def studio_police(fichier):
-        """Un fichier de police du registre, pour `FontFace` (ADR-005).
-
-        PUBLIQUE, et il le faut : `FontFace` charge par une requête que le
-        navigateur émet lui-même, sans en-tête `Authorization`. Rien n'y est
-        personnel — ce sont des polices sous licence libre (OFL), déjà
-        nommées dans le registre versionné. Liste blanche stricte : seuls les
-        fichiers déclarés sortent.
-        """
-        chemin = studio.chemin_police(fichier)
-        if not chemin:
-            return jsonify({"erreur": "Police inconnue"}), 404
-        reponse = send_file(chemin, mimetype="font/ttf")
-        # Un jour, pas un an : le nom du fichier ne porte pas d'empreinte, et
-        # une police mise à jour doit atteindre les navigateurs sans attendre.
-        reponse.headers["Cache-Control"] = "public, max-age=86400"
-        return reponse
-
-    @app.get("/api/modeles/vitrine")
-    def modeles_vitrine():
-        """PUBLIC : la galerie de la page Modèles (refonte). Lecture seule, sans
-        donnée personnelle ; le catalogue ne change qu'au déploiement."""
-        import modeles as _modeles
-        r = jsonify({"modeles": _modeles.vitrine()})
-        r.headers["Cache-Control"] = "public, max-age=3600"
-        return r
-
-    @app.get("/api/studio/modeles")
-    @sec.auth_required
-    def studio_modeles():
-        """Le catalogue. `type` ordonne, il n'interdit pas ; le format retire.
-
-        Le format est un filtre REEL et non cosmetique : le plancher du QR ne
-        retrecit pas avec la carte, si bien qu'un habillage a cadre etroit
-        cesse d'etre disponible en petit format. Mieux vaut ne pas le proposer
-        que le retirer apres coup.
-        """
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        format_mm = None
-        largeur, hauteur = request.args.get("largeur_mm"), request.args.get("hauteur_mm")
-        if largeur or hauteur:
-            try:
-                format_mm = (float(largeur), float(hauteur))
-            except (TypeError, ValueError):
-                return jsonify({"erreur": "largeur_mm et hauteur_mm doivent etre des nombres"}), 400
-            if not all(cd.FORMAT_MM_MIN <= v <= cd.FORMAT_MM_MAX for v in format_mm):
-                return jsonify({"erreur": (
-                    f"Format hors bornes ({cd.FORMAT_MM_MIN:g} a "
-                    f"{cd.FORMAT_MM_MAX:g} mm de cote).")}), 400
-        modeles_ = studio.catalogue(request.args.get("type") or None, format_mm)
-        return jsonify({"modeles": modeles_, "total": len(modeles_)})
-
-    @app.get("/api/evenements/<evenement_id>/carte")
-    @sec.tenant_required
-    def studio_lire_carte(evenement_id):
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        etat = studio.etat(g.evenement)
-        if etat is None:
-            return jsonify({"erreur": "Aucune carte composee"}), 404
-        return jsonify(etat)
-
-    @app.put("/api/evenements/<evenement_id>/carte")
-    @sec.tenant_required
-    def studio_enregistrer_carte(evenement_id):
-        """Enregistre le document. `maj_le` est la garde de concurrence.
-
-        Le client renvoie le `maj_le` qu'il a recu en chargeant. Perime -> 409,
-        et il recharge. Sans cette garde, deux onglets ouverts sur le meme
-        studio se marchent dessus en silence : le second enregistrement gagne,
-        le premier disparait, et personne ne l'apprend.
-        """
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        corps = request.get_json(silent=True) or {}
-        document = corps.get("document")
-        if document is None:
-            return jsonify({"erreur": "Champ « document » manquant"}), 400
-        try:
-            etat = studio.enregistrer(db(), g.evenement, document,
-                                      maj_le_attendu=corps.get("maj_le"))
-        except studio.Conflit as e:
-            return jsonify({"erreur": str(e), "conflit": True}), 409
-        except studio.Refus as e:
-            return jsonify({"erreur": str(e)}), 400
-        return jsonify(etat)
-
-    @app.post("/api/evenements/<evenement_id>/carte/depuis-modele")
-    @sec.tenant_required
-    def studio_depuis_modele(evenement_id):
-        """Part d'un modele du catalogue. REMPLACE la carte en cours.
-
-        Geste destructeur : il exige `remplacer: true` quand une carte existe
-        deja. La charte veut qu'une action destructrice previenne avant ou se
-        defasse apres ; celle-ci ne se defait pas, elle previent donc.
-        """
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        corps = request.get_json(silent=True) or {}
-        if g.evenement.carte_doc and not corps.get("remplacer"):
-            return jsonify({
-                "erreur": ("Une carte existe deja pour cet evenement. Partir "
-                           "d'un modele l'effacera : renvoyez « remplacer: true » "
-                           "pour confirmer."),
-                "confirmation_requise": True,
-            }), 409
-        format_mm = None
-        if corps.get("largeur_mm") or corps.get("hauteur_mm"):
-            try:
-                format_mm = (float(corps["largeur_mm"]), float(corps["hauteur_mm"]))
-            except (KeyError, TypeError, ValueError):
-                return jsonify({"erreur": "largeur_mm et hauteur_mm doivent etre fournis ensemble"}), 400
-        try:
-            etat = studio.depuis_modele(db(), g.evenement, corps.get("modele"),
-                                        format_mm=format_mm)
-        except studio.Refus as e:
-            return jsonify({"erreur": str(e)}), 400
-        return jsonify(etat)
-
-    @app.post("/api/evenements/<evenement_id>/carte/format")
-    @sec.tenant_required
-    def studio_changer_format(evenement_id):
-        """Transpose la carte vers un autre format, ou refuse en l'expliquant.
-
-        `adapter_format` revalide : une carte paysage ne devient pas une carte
-        portrait en changeant deux nombres, elle devient une autre carte.
-        """
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        corps = request.get_json(silent=True) or {}
-        try:
-            largeur, hauteur = float(corps["largeur_mm"]), float(corps["hauteur_mm"])
-        except (KeyError, TypeError, ValueError):
-            return jsonify({"erreur": "largeur_mm et hauteur_mm sont obligatoires"}), 400
-        try:
-            etat = studio.changer_format(db(), g.evenement, largeur, hauteur)
-        except studio.Refus as e:
-            return jsonify({"erreur": str(e)}), 400
-        return jsonify(etat)
-
-    @app.post("/api/evenements/<evenement_id>/carte/images")
-    @limiter.limit(config.RATE_LIMIT_UPLOAD)
-    @sec.tenant_required
-    def studio_deposer_image(evenement_id):
-        """Dépose une photo pour un emplacement de la carte. Renvoie sa clé.
-
-        NE TOUCHE PAS AU DOCUMENT. L'éditeur pose la clé dans sa copie de
-        travail, et l'enregistrement repasse par `valider` et la garde
-        `maj_le`. Une route qui écrirait le document ici contournerait l'une
-        et l'autre. Voir `studio.deposer_image`.
-        """
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        fichier = request.files.get("image")
-        if not fichier:
-            return jsonify({"erreur": "Aucune image reçue"}), 400
-        try:
-            return jsonify(studio.deposer_image(g.evenement, fichier.stream))
-        except studio.Refus as e:
-            return jsonify({"erreur": str(e)}), 400
-
-    @app.get("/api/evenements/<evenement_id>/carte/images/<nom>")
-    @sec.tenant_required
-    def studio_lire_image(evenement_id, nom):
-        """Une image déposée pour la carte, pour le rendu navigateur (ADR-005).
-
-        Le nom doit avoir EXACTEMENT la forme qu'écrit `deposer_image` —
-        32 caractères hexadécimaux, `.jpg`. Tout le reste est refusé avant
-        d'atteindre le stockage : pas de traversée de chemin à surveiller
-        quand le nom ne peut contenir ni `/` ni `.` superflu. Et la clé est
-        reconstruite avec l'identifiant de CET événement, vérifié par
-        `tenant_required` : on ne lit jamais l'image d'un autre organisateur.
-        """
-        import re as _re
-        if not _re.fullmatch(r"[0-9a-f]{32}\.jpg", nom or ""):
-            return jsonify({"erreur": "Image introuvable"}), 404
-        donnees = storage.get_storage().read(f"{evenement_id}/carte/{nom}")
-        if donnees is None:
-            return jsonify({"erreur": "Image introuvable"}), 404
-        reponse = send_file(_io.BytesIO(donnees), mimetype="image/jpeg")
-        # Le contenu ne change jamais : le nom EST son empreinte.
-        reponse.headers["Cache-Control"] = "private, max-age=31536000, immutable"
-        return reponse
-
-    @app.delete("/api/evenements/<evenement_id>/carte")
-    @sec.tenant_required
-    def studio_supprimer_carte(evenement_id):
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        if request.args.get("confirmer") != "1":
-            return jsonify({
-                "erreur": "Suppression definitive : rappelez avec ?confirmer=1.",
-                "confirmation_requise": True,
-            }), 409
-        return jsonify({"supprimee": studio.supprimer(db(), g.evenement)})
-
-    @app.post("/api/evenements/<evenement_id>/carte/apercu")
-    @limiter.limit(config.RATE_LIMIT_APERCU)
-    @sec.tenant_required
-    def studio_apercu(evenement_id):
-        """Rend UNE carte et la renvoie en PNG.
-
-        Sans `code`, on rend le SPECIMEN -- un nom compose long, pas « Jean
-        Dupont ». L'organisateur doit voir le cas difficile pendant qu'il
-        compose, pas le decouvrir sur trois cents cartes imprimees.
-
-        L'en-tete `X-Ajustements` porte ce que l'ajustement du texte a du
-        faire : retrecir, replier, ou COUPER. Le troisieme perd de
-        l'information et ne se voit dans aucun code de retour 200 -- « Awa
-        Ouedraogo » sorti « Awa… », patronyme disparu, tous les controles au
-        vert. Un apercu qui se tait sur ce point est un apercu qui ment.
-        """
-        ferme = _studio_ouvert()
-        if ferme:
-            return ferme
-        corps = request.get_json(silent=True) or {}
-        face = corps.get("face")
-        if face is not None and face not in ("recto", "verso"):
-            return jsonify({"erreur": "Face invalide"}), 400
-
-        invite = None
-        code = (corps.get("code") or "").strip()
-        if code:
-            inv = db().scalar(select(Invite).where(
-                Invite.evenement_id == evenement_id, Invite.code == code))
-            if not inv:
-                return jsonify({"erreur": "Invite introuvable"}), 404
-            invite = inv.to_dict()
-
-        # Le document EN COURS D'ÉDITION, pas celui qui est en base.
-        #
-        # Sans ce chemin, l'éditeur devrait enregistrer avant de montrer :
-        # une écriture par déplacement de bloc, et plus aucune annulation
-        # possible. Il est validé par la même fonction que l'enregistrement —
-        # un aperçu plus permissif que la sauvegarde apprendrait un geste qui
-        # ne marche pas, et l'organisateur ne l'apprendrait qu'à la fin.
-        brut = corps.get("document")
-        if brut is not None and not isinstance(brut, dict):
-            return jsonify({"erreur": "Document invalide"}), 400
-
-        rapport = []
-        avertissements = []
-        try:
-            faces = studio.apercu(g.evenement, invite=invite, face=face,
-                                  ppp=corps.get("ppp", studio.PPP_APERCU),
-                                  rapport=rapport, brut=brut,
-                                  avertissements=avertissements)
-        except studio.Refus as e:
-            return jsonify({"erreur": str(e)}), 400
-        except carte_rendu.RenduImpossible as e:
-            # Le detail part aux journaux, pas a l'organisateur : il contient
-            # des chemins de stockage et l'adresse interne du service.
-            logging.getLogger(__name__).warning("apercu studio impossible : %s", e)
-            return jsonify({"erreur": (
-                "L'apercu n'a pas pu etre produit. Le service de rendu ne "
-                "repond pas ou la carte contient une image illisible.")}), 503
-
-        nom = face or ("recto" if "recto" in faces else next(iter(faces)))
-        reponse = send_file(_io.BytesIO(faces[nom]), mimetype="image/png")
-        # Une reponse PNG ne porte pas de JSON : ce que l'apercu a CONSTATE
-        # voyage donc en en-tetes. Ils doivent etre declares exposes, sinon le
-        # navigateur les cache au code JavaScript et l'editeur croit qu'il n'y
-        # avait rien a dire.
-        exposes = []
-        entete = studio.entete_rapport(rapport)
-        if entete:
-            reponse.headers["X-Ajustements"] = entete
-            exposes.append("X-Ajustements")
-        if avertissements:
-            # Registre B : ce qui n'empeche pas d'enregistrer mais abimera
-            # l'impression. On les remonte PENDANT qu'on compose ; les
-            # decouvrir apres coup ne sert plus a rien.
-            reponse.headers["X-Avertissements"] = studio.entete_avertissements(
-                avertissements)
-            exposes.append("X-Avertissements")
-        if exposes:
-            reponse.headers["Access-Control-Expose-Headers"] = ", ".join(exposes)
-        return reponse
-
+    # Les routes /api/studio/* et /api/evenements/<id>/carte* vivaient ici,
+    # avec /api/modeles/vitrine (la galerie publique). Elles servaient l'image
+    # par invité qui portait le QR ; l'invitation n'étant plus un titre
+    # d'accès (ADR-009), cette image n'a plus d'objet, et la carte devient la
+    # page de l'invité (lot 3). Le code entier reste sous l'étiquette git
+    # `studio-v1`. Une route retirée répond 404, comme toute adresse inconnue.
     # ---------------------------------------------------------------
     # Import de liste d'invites (Excel / CSV / PDF) avec confirmation
     # ---------------------------------------------------------------
@@ -1864,7 +1542,6 @@ def create_app():
     def liste_attente_inscrire():
         import liste_attente as la
         from models import InscriptionAttente
-        from sqlalchemy.exc import IntegrityError
         try:
             email = la.valider(request.form)
         except la.InscriptionIgnoree:
@@ -2255,11 +1932,8 @@ def create_app():
     # /api/evenements/<id>/apercu-design (apercu live du theme). Elles ne
     # servaient qu'a DesignPanel, remplace par le studio.
     #
-    # LE MOTEUR, LUI, RESTE. `invitations.generer_images` produit encore les
-    # cartes des evenements qui n'ont pas de carte de studio : ils continuent
-    # de generer exactement ce qu'ils ont. On leur retire le reglage, pas leurs
-    # invitations — un organisateur dont la fete est samedi ne doit pas
-    # decouvrir un lundi qu'il ne peut plus rien envoyer.
+    # Le moteur historique (`invitations.generer_images`) est parti à son tour
+    # le 2026-11-19 (ADR-010) : plus aucune image de carte n'est générée.
 
     # ---------------------------------------------------------------
     # QR : verification (le jour J, par le scanner)
@@ -3380,206 +3054,10 @@ def create_app():
             "Content-Disposition": f'attachment; filename="rapport_{evenement_id}.pdf"'})
 
     # ---------------------------------------------------------------
-    # Generation des invitations (recto/verso + QR signe par evenement)
-    # ---------------------------------------------------------------
-    @app.post("/api/evenements/<evenement_id>/generer")
-    @sec.tenant_required
-    def generer_invitations(evenement_id):
-        import invitations
-        s = db()
-
-        # QUEL MOTEUR — et il se déduit, il ne se choisit pas.
-        #
-        # L'événement a une carte de studio → c'est CELLE-LÀ qui part, parce
-        # que c'est celle que l'organisateur a validée. Sinon, le moteur
-        # historique, exactement comme avant.
-        #
-        # Il n'y a pas de repli silencieux d'un moteur sur l'autre : rendre
-        # autre chose que ce qui a été validé est la faute que tout l'ADR-004
-        # existe pour empêcher. Quand le studio ne peut pas rendre, on le dit
-        # et on s'arrête.
-        par_studio = bool(g.evenement.carte_doc)
-        if par_studio and not studio.actif():
-            return jsonify({"erreur": (
-                "Cet événement a une carte composée dans le studio, et le "
-                "studio est fermé. On préfère ne rien générer plutôt que "
-                "d'envoyer une carte différente de celle que vous avez "
-                "validée."), "studio_actif": False}), 503
-
-        # LA CARTE INCOMPLÈTE S'ARRÊTE AVANT LA BOUCLE, pas dedans.
-        #
-        # Un emplacement de photo vide ne dépend d'aucun invité : il manque
-        # pour tous, ou pour personne. Le vérifier au premier rendu donnerait
-        # un refus après avoir écrit des fichiers pour les précédents — un
-        # échec à moitié fait, qu'il faudrait ensuite nettoyer.
-        #
-        # 409 et non 400 : la requête est bien formée, c'est l'ÉTAT de la carte
-        # qui l'empêche. La distinction compte pour le front, qui doit
-        # proposer d'ouvrir le studio plutôt que d'afficher « requête
-        # invalide ».
-        if par_studio:
-            manques = cd.emplacements_vides(studio.lire(g.evenement))
-            if manques:
-                return jsonify({
-                    "erreur": (
-                        f"Cette carte attend encore {len(manques)} photo(s). "
-                        "Ouvrez le studio, déposez-les dans les emplacements "
-                        "en pointillés, puis relancez la génération."),
-                    "emplacements_vides": manques,
-                }), 409
-
-        # Génération PAR LOTS : on traite une tranche d'invités par requête pour
-        # éviter qu'un gros événement dépasse le délai d'un proxy (erreur 504).
-        # Le front rappelle l'endpoint avec un offset croissant jusqu'à `fini`.
-        try:
-            offset = max(0, int(request.args.get("offset", 0)))
-        except (TypeError, ValueError):
-            offset = 0
-        total = s.scalar(select(func.count()).select_from(Invite)
-                         .where(Invite.evenement_id == evenement_id)) or 0
-        if total == 0:
-            return jsonify({"erreur": "Aucun invite a generer"}), 400
-        q = (select(Invite).where(Invite.evenement_id == evenement_id)
-             .order_by(Invite.id))
-        # Si `limite` est fourni → génération PAR LOTS (le front boucle). Sinon
-        # (ancien front, ou appel simple) → on génère TOUT en une fois, pour ne
-        # jamais s'arrêter à un lot partiel.
-        #
-        # ⚠ SAUF PAR LE STUDIO. Là, « tout en une fois » n'est pas une
-        # commodité, c'est un 504 : une carte de studio coûte deux rendus Node
-        # plus un tampon, un ordre de grandeur au-dessus d'une carte Pillow.
-        # Le lot est donc imposé, et l'appelant boucle — c'est ce qui rend la
-        # bascule tenable sans attendre la file d'attente d'ADR-001.
-        limite_param = request.args.get("limite")
-        if limite_param is not None or par_studio:
-            try:
-                limite = max(1, int(limite_param))
-            except (TypeError, ValueError):
-                limite = 12
-            limite = min(studio.LOT_MAX if par_studio else 40, limite)
-            q = q.offset(offset).limit(limite)
-        invs = s.scalars(q).all()
-        # Le plan gratuit (≤25 invités) est pleinement utilisable : aucune
-        # invitation n'est filigranée. La monétisation se fait sur le quota
-        # d'invités (au-delà de 25, il faut un plan payant).
-        paye = True
-        ev_dict = g.evenement.to_dict()
-        ev_dict["id"] = g.evenement.id
-        store = storage.get_storage()
-        photo = store.read(f"{evenement_id}/photo.jpg")  # octets ou None
-
-        genere = 0
-        rapport = []
-        for inv in invs:
-            if par_studio:
-                try:
-                    imgs = studio.generer_pour(g.evenement, inv.to_dict(),
-                                               rapport=rapport)
-                except carte_rendu.RenduImpossible as e:
-                    # On s'arrête sur ce qui est déjà fait plutôt que de tout
-                    # perdre : le front reprendra au même offset. Le détail
-                    # part aux journaux — il porte des chemins de stockage.
-                    logging.getLogger(__name__).warning(
-                        "generation studio impossible (%s) : %s", evenement_id, e)
-                    s.commit()
-                    return jsonify({
-                        "erreur": ("Le service de rendu n'a pas répondu. Les "
-                                   "invitations déjà produites sont conservées ; "
-                                   "relancez pour reprendre où ça s'est arrêté."),
-                        "genere": genere, "offset": offset + genere,
-                        "total": total, "fini": False, "moteur": "studio",
-                    }), 503
-            else:
-                imgs = invitations.generer_images(
-                    ev_dict, inv.to_dict(), g.evenement.cle_hmac, photo_bytes=photo, paye=paye)
-            for nom, data in imgs.items():
-                store.save(f"{evenement_id}/{inv.code}/{nom}.png", data, "image/png")
-            if inv.statut == "en_attente":
-                inv.statut = "genere"
-            genere += 1
-        s.commit()
-        offset_suivant = offset + len(invs)
-        reponse = {
-            "genere": genere,
-            "offset": offset_suivant,
-            "total": total,
-            "fini": offset_suivant >= total,
-            "filigrane": False,
-            # Quel moteur a réellement tourné. Deux moteurs coexistent pendant
-            # la transition ; sans cette ligne, un défaut de rendu se
-            # diagnostique en devinant.
-            "moteur": "studio" if par_studio else "historique",
-        }
-        # LES COUPES. Rétrécir et replier ne coûtent rien ; COUPER perd un
-        # morceau de nom, et c'est le seul défaut qui parte chez un invité sans
-        # que rien ne le signale. En aperçu, l'organisateur regarde. Ici, trois
-        # cents cartes s'écrivent d'un coup et personne ne les ouvre une par une.
-        coupes = studio.coupes(rapport)
-        if coupes:
-            reponse["coupes"] = len(coupes)
-            reponse["coupes_exemples"] = coupes[:3]
-        return jsonify(reponse)
-
-    def _servir_image(evenement_id, code, fichier):
-        data = storage.get_storage().read(f"{evenement_id}/{code}/{fichier}")
-        if data is None:
-            return jsonify({"erreur": "Image non generee"}), 404
-        return send_file(_io.BytesIO(data), mimetype="image/png")
-
-    @app.get("/api/evenements/<evenement_id>/cartes.zip")
-    @sec.tenant_required
-    def cartes_zip(evenement_id):
-        """Les cartes déjà préparées (recto, verso), une paire par invité, en
-        un fichier — pour l'imprimeur ou l'impression maison (retrait 2 :
-        c'était l'ancien onglet « Cartes », sans équivalent dans le nouvel
-        espace). Une carte non préparée n'est pas inventée : elle manque, et
-        `X-Cartes-Manquantes` le dit.
-
-        Écrit dans un fichier temporaire au-delà de 32 Mo : 300 invités font
-        vite plusieurs centaines de mégaoctets, à ne pas garder en mémoire."""
-        import re
-        import tempfile
-        import zipfile
-        s = db()
-        invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)
-                         .order_by(Invite.nom, Invite.prenom)).all()
-        store = storage.get_storage()
-        tmp = tempfile.SpooledTemporaryFile(max_size=32 * 1024 * 1024)
-        manquantes = 0
-        with zipfile.ZipFile(tmp, "w", zipfile.ZIP_STORED) as z:
-            for inv in invs:
-                base = re.sub(r"[^A-Za-z0-9-]+", "-", f"{inv.nom}-{inv.prenom}".strip("-")).strip("-")[:60] or "invite"
-                trouve = False
-                for face in ("recto", "verso"):
-                    try:
-                        donnees = store.read(f"{evenement_id}/{inv.code}/{face}.png")
-                    except Exception:
-                        donnees = None
-                    if donnees:
-                        z.writestr(f"{base}_{inv.code}_{face}.png", donnees)
-                        trouve = True
-                manquantes += 0 if trouve else 1
-        tmp.seek(0)
-        r = send_file(tmp, mimetype="application/zip", as_attachment=True,
-                      download_name=f"cartes_{evenement_id}.zip")
-        r.headers["X-Cartes-Manquantes"] = str(manquantes)
-        return r
-
-    @app.get("/api/evenements/<evenement_id>/invites/<code>/apercu")
-    @sec.tenant_required
-    def img_apercu(evenement_id, code):
-        return _servir_image(evenement_id, code, "apercu.png")
-
-    @app.get("/api/evenements/<evenement_id>/invites/<code>/recto")
-    @sec.tenant_required
-    def img_recto(evenement_id, code):
-        return _servir_image(evenement_id, code, "recto.png")
-
-    @app.get("/api/evenements/<evenement_id>/invites/<code>/verso")
-    @sec.tenant_required
-    def img_verso(evenement_id, code):
-        return _servir_image(evenement_id, code, "verso.png")
-
+    # Génération des invitations (recto/verso + QR) — RETIRÉE le 2026-11-19
+    # (ADR-010). Partent avec elle : /generer, /cartes.zip et les images
+    # /invites/<code>/apercu|recto|verso. Le QR signé ne sort plus que par la
+    # carte d'entrée (rsvp_qr, après un « oui ») et le passe imprimable.
     # ---------------------------------------------------------------
     # Paiement
     # ---------------------------------------------------------------
@@ -4002,7 +3480,7 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>/page-qr")
     @sec.tenant_required
     def page_qr(evenement_id):
-        import io as _io, qrcode
+        import qrcode
         url = f"{config.PUBLIC_BASE_URL}/e/{evenement_id}"
         img = qrcode.make(url)
         buf = _io.BytesIO()
@@ -4689,11 +4167,9 @@ def create_app():
         lots de envoi_courriel.LOT. Chaque envoi réussi est noté comme un
         geste WhatsApp ou SMS ; un échec ne l'est pas et sera retenté."""
         import envoi_courriel
-        import mailer
         import messages_fete
         import suivi_invites
         from datetime import datetime, timezone
-        from html import escape as _html_echap
         from models import EnvoiMessage
         s = db()
         m = _message_ou_404(s, evenement_id, message_id)
@@ -4798,16 +4274,6 @@ def create_app():
         import demo
         return jsonify(demo.paquet(request.args.get("langue")))
 
-    @app.get("/api/demo/carte.png")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def demo_carte():
-        import demo
-        r = send_file(_io.BytesIO(demo.carte_png(request.args.get("langue"))),
-                      mimetype="image/png")
-        # Elle ne change qu'une fois par jour (la date de la fête glisse).
-        r.headers["Cache-Control"] = "public, max-age=3600"
-        return r
-
     @app.get("/api/demo/qr.png")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def demo_qr():
@@ -4837,20 +4303,6 @@ def create_app():
         except ValueError:
             return jsonify({"erreur": "Contribution indisponible"}), 503
         return jsonify({**d, "minimum": mini})
-
-    @app.get("/api/public/evenement/<evenement_id>/invite/<code>/apercu")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def public_invite_apercu(evenement_id, code):
-        """Invitation/QR d'un invité, servie publiquement (capability = connaître le code)."""
-        s = db()
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code))
-        if not inv:
-            return jsonify({"erreur": "Invitation introuvable"}), 404
-        data = storage.get_storage().read(f"{evenement_id}/{code}/apercu.png")
-        if data is None:
-            return jsonify({"erreur": "Invitation pas encore générée"}), 404
-        return send_file(_io.BytesIO(data), mimetype="image/png")
 
     @app.get("/api/public/evenement/<evenement_id>/cover")
     @limiter.limit(config.RATE_LIMIT_SCAN)

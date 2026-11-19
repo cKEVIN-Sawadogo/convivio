@@ -275,7 +275,6 @@ def _echec_apres_encaissement(s, commande, erreur):
         log.error("ADMIN_EMAIL non configure : personne ne sera prevenu.")
         return
     try:
-        import mailer
         mailer.get_mailer().envoyer(
             config.ADMIN_EMAIL,
             "Convivio — livre payé mais NON envoyé à l'imprimeur",

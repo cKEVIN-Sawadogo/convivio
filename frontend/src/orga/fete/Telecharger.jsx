@@ -5,7 +5,7 @@
 // avec Souvenirs (phase 8) ; leur prix et leur imprimeur restent à choisir.
 import { useState } from "react";
 import { useT } from "../../i18n";
-import { api, telechargerFichier } from "../../api/client";
+import { telechargerFichier } from "../../api/client";
 import { Bouton, Carte, chemins } from "../../ui";
 import { useFete } from "./EspaceFete";
 
@@ -15,46 +15,10 @@ const LISTES = {
   tout: (id) => [`/api/evenements/${id}/export-invites.csv`, `invites_${id}.csv`],
 };
 
-// LES CARTES À IMPRIMER (retrait 2) : l'ancien onglet « Cartes » était le
-// seul à préparer la carte de chaque invité (recto, verso, QR signé) pour
-// l'imprimeur. Le serveur prépare par lots de 12 ; on boucle jusqu'à `fini`
-// en montrant où on en est, puis on télécharge le tout en un fichier.
-// Une erreur du moteur s'affiche telle quelle et on s'arrête : ne jamais
-// livrer une carte autre que celle qui a été validée (ADR-004).
-function CartesImprimer({ id }) {
-  const { t } = useT();
-  const [etat, setEtat] = useState(null); // null | { fait, total } | "pret"
-  const [erreur, setErreur] = useState("");
-  async function preparer() {
-    setErreur("");
-    let offset = 0;
-    setEtat({ fait: 0, total: 0 });
-    try {
-      for (;;) {
-        const r = await api.genererInvitations(id, offset, 12);
-        offset = r.offset;
-        setEtat({ fait: Math.min(r.offset, r.total), total: r.total });
-        if (r.fini) break;
-      }
-      setEtat("pret");
-    } catch (x) { setEtat(null); setErreur(x.message || t("dl.erreur")); }
-  }
-  const enCours = etat && etat !== "pret";
-  return (
-    <Carte titre={t("dl.cartes")}>
-      <p className="cv-doux cv-petit">{t("dl.cartesAide")}</p>
-      {enCours && <p role="status" className="cv-petit">{etat.total ? t("dl.cartesEnCours", { n: etat.fait, total: etat.total }) : t("dl.cartesDebut")}</p>}
-      {etat === "pret" && <p role="status" className="cv-petit">{t("dl.cartesPretes")}</p>}
-      <div className="fe-boutons">
-        <Bouton variante="contour" onClick={preparer} disabled={!!enCours}>{t("dl.cartesPreparer")}</Bouton>
-        <Bouton variante="prune" disabled={!!enCours}
-          onClick={() => { setErreur(""); telechargerFichier(`/api/evenements/${id}/cartes.zip`, `cartes_${id}.zip`).catch(() => setErreur(t("dl.erreur"))); }}>{t("dl.cartesTelecharger")}</Bouton>
-      </div>
-      {erreur && <p role="alert" className="cv-petit">{erreur}</p>}
-    </Carte>
-  );
-}
-
+// « Les cartes à imprimer » (préparer les cartes de chaque invité, puis
+// cartes.zip) sont parties le 2026-11-19 avec le moteur (ADR-010) : la carte
+// devient la page de l'invité, et le seul papier qui reste est le passe
+// d'entrée, imprimé invité par invité depuis la liste (ADR-009).
 export default function Telecharger() {
   const { t } = useT();
   const { id } = useFete();
@@ -88,7 +52,6 @@ export default function Telecharger() {
             <p className="cv-doux cv-petit">{t("dl.planAide")}</p>
             <div className="fe-boutons"><Bouton variante="contour" vers={chemins.fete(id, "plan-de-table")}>{t("dl.planOuvrir")}</Bouton></div>
           </Carte>
-          <CartesImprimer id={id} />
           <Carte titre={t("dl.rapport")}>
             <p className="cv-doux cv-petit">{t("dl.rapportAide")}</p>
             <div className="fe-boutons"><Bouton variante="contour" onClick={() => telecharger(`/api/evenements/${id}/rapport.pdf`, `bilan_${id}.pdf`)}>{t("dl.rapportBouton")}</Bouton></div>

@@ -195,38 +195,9 @@ class Evenement(Base):
     # 2026-08-11 (ADR-004 §11, migration 0035). La colonne part avec le code :
     # une colonne que plus rien n'écrit est une invitation à la réutiliser pour
     # autre chose, et c'est ainsi qu'un schéma devient illisible.
-    # Studio de cartes (ADR-004) : le document JSON de la carte de cet
-    # événement. C'est LA vérité — ce qui sera imprimé n'existe nulle part
-    # ailleurs, ni en base ni dans le stockage.
-    #
-    # Colonne et non fichier, pour une raison : le document se modifie au fil
-    # de l'édition, et il doit changer EN MÊME TEMPS que le reste de
-    # l'événement. Un fichier à côté de la transaction se serait désynchronisé
-    # un jour — et le jour où ça arrive, l'organisateur valide une carte et en
-    # reçoit une autre, la faute exacte que l'ADR-004 §2 existe pour empêcher.
-    #
-    # ⚠ ABSENT de `to_dict()`, délibérément. Un document pèse jusqu'à 256 Ko
-    # (carte_document.MAX_OCTETS) et il n'a rien à faire dans la charge utile
-    # d'une liste d'événements. Il se lit par sa propre route.
-    carte_doc: Mapped[str] = mapped_column(Text, default="")
-    # Horodatage du dernier enregistrement. Sert de garde de concurrence :
-    # deux onglets ouverts sur le même studio, et le second écraserait le
-    # premier sans que personne ne le voie. Voir studio.enregistrer.
-    carte_maj_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
-    # D'OÙ la carte est partie. SÉPARÉMENT, et c'est tout l'intérêt : un seul
-    # champ « croix.or_ivoire » dirait que la combinaison plaît sans dire si
-    # c'est la croix ou l'or. Deux champs permettent d'ajouter un habillage
-    # plutôt qu'une structure — c'est-à-dire de faire varier le catalogue sans
-    # en augmenter le coût d'entretien (STRUCTURES_ET_HABILLAGES §8).
-    #
-    # ⚠ PUREMENT INFORMATIF. Aucun rendu ne doit jamais lire ces colonnes. Le
-    # jour où le moteur irait chercher quelque chose dans le modèle d'origine,
-    # la copie cesserait d'être une copie et la garantie de MODELES_CARTE §2
-    # tomberait — « améliorer un modèle ne change aucune carte existante ».
-    # Un test le prouve en rendant deux fois la même carte avec des origines
-    # différentes et en comparant les octets.
-    carte_structure: Mapped[str] = mapped_column(String(40), default="")
-    carte_habillage: Mapped[str] = mapped_column(String(40), default="")
+    # Les colonnes du studio (carte_doc, carte_maj_le, carte_structure,
+    # carte_habillage) sont parties le 2026-11-19 avec le studio (ADR-010,
+    # migration 0056). Le document de carte vit sous l'étiquette `studio-v1`.
     # « Aux couleurs des tiens » (aso-ebi) : identité visuelle par groupe.
     # JSON {cote: {couleur, pagne, limite}}. Aucune donnée personnelle —
     # une couleur de tissu n'en est pas une. Voir cotes.py.
@@ -312,17 +283,6 @@ class Evenement(Base):
             "cagnotte_titre": self.cagnotte_titre,
             "cagnotte_message": self.cagnotte_message,
             "cagnotte_objectif": float(self.cagnotte_objectif or 0),
-            # Studio (ADR-004) : l'EXISTENCE de la carte, jamais son contenu.
-            # Le tableau de bord a besoin de savoir s'il faut afficher
-            # « composer ma carte » ou « reprendre ma carte » ; il n'a pas
-            # besoin des 200 objets qui la composent.
-            "carte": {"existe": bool(self.carte_doc),
-                      "maj_le": self.carte_maj_le.isoformat() if self.carte_maj_le else None,
-                      # D'où elle est partie, si elle est partie d'un modèle.
-                      # Une carte composée à la main n'a pas d'origine, et le
-                      # dire vaut mieux que d'en inventer une.
-                      "structure": self.carte_structure or None,
-                      "habillage": self.carte_habillage or None},
             "cotes": _charger_json(self.cotes_config, {}),
             "plan": self.plan,
             "devise": self.devise or "XOF",

@@ -1,11 +1,12 @@
 // ÉTAPE 1 — LA FÊTE (maquette Creation-1-fete).
 // Le genre, les prénoms (ou le nom de la fête), la date, la ville, le nombre
-// d'invités à peu près, les moments de la journée et un style pour commencer.
+// d'invités à peu près, les moments de la journée. (Le « style pour
+// commencer » — un modèle de la galerie — est parti avec le studio,
+// ADR-010 ; les ambiances du lot 3 le remplaceront à l'étape 2.)
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
 import { api } from "../../api/client";
-import { AlerteFormulaire, Champ, Groupe, Icone, chemins } from "../../ui";
-import { Vignette, useCatalogue } from "../../public/catalogue";
+import { AlerteFormulaire, Champ, Groupe, Icone } from "../../ui";
 import { AUTRES, FOURCHETTES, UNIVERS, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, momentsProposes } from "./logique";
 import { PiedEtape } from "./Creation";
 import ReglePorte from "../ReglePorte";
@@ -28,7 +29,7 @@ function etatInitial(ev, params, t) {
   const univers = ev.genre ? "autre" : (UNIVERS.includes(ev.type) ? ev.type : "autre");
   return {
     univers, autre: ev.genre || "", noms: [ev.nom_marie, ev.nom_mariee].filter(Boolean).join(" & ") || ev.titre || "",
-    date: ev.date_ceremonie || "", ville: ev.ville || "", modele: "",
+    date: ev.date_ceremonie || "", ville: ev.ville || "",
     combien: (FOURCHETTES.find((q) => q.valeur === ev.invites_prevus) || {}).cle || "", moments: null,
     porte: ev.porte_sans_oui || "avertir",
   };
@@ -41,7 +42,6 @@ export default function EtapeFete({ ev, params, onCree, onEnregistrer, onSuivant
   const [general, setGeneral] = useState("");
   const [encours, setEncours] = useState(false);
   const [nouveau, setNouveau] = useState(null);
-  const catalogue = useCatalogue();
   const maj = (k) => (e) => setF((x) => ({ ...x, [k]: e.target.value }));
 
   // Une fête existante : ses moments viennent du serveur.
@@ -80,7 +80,6 @@ export default function EtapeFete({ ev, params, onCree, onEnregistrer, onSuivant
       } else {
         const cree = await api.creerEvenement(corps);
         await api.remplacerMoments(cree.id, moments);
-        if (f.modele) { try { await api.carteDepuisModele(cree.id, f.modele, false); } catch { /* le studio reprendra */ } }
         onCree(cree);
       }
     } catch (e) {
@@ -91,8 +90,6 @@ export default function EtapeFete({ ev, params, onCree, onEnregistrer, onSuivant
   };
 
   const deux = deuxNoms(f.univers, f.autre);
-  const modeles = (catalogue || []).filter((m) => m.types.includes(UNIVERS.includes(f.univers) ? f.univers : "anniversaire")).slice(0, 5);
-  const nomsVignette = (f.noms || "Awa & Kofi").split(/\s*&\s*/).slice(0, 2);
   const listeErreurs = Object.fromEntries(Object.entries(erreurs).map(([k, v]) => [`c1-${k}`, { libelle: t(v) }]));
 
   return (
@@ -151,24 +148,6 @@ export default function EtapeFete({ ev, params, onCree, onEnregistrer, onSuivant
       {/* ADR-009 : la carte d'entrée suit le « oui » ; ce choix dit quoi
           faire de qui se présente sans. */}
       <ReglePorte valeur={f.porte} onChange={(porte) => setF((x) => ({ ...x, porte }))} />
-
-      {!ev && modeles.length > 0 && (
-        <section aria-labelledby="t-modele-c1" className="cr-section">
-          <div className="cr-section__tete">
-            <h2 id="t-modele-c1" className="cv-titre--section">{t("c1.style")}</h2>
-            <a href={chemins.modeles()} className="cr-lien">{t("c1.voirModeles")}</a>
-          </div>
-          <div className="cr-styles">
-            {modeles.map((m) => (
-              <button key={m.id} type="button" aria-pressed={f.modele === m.id} className="cr-style"
-                onClick={() => setF((x) => ({ ...x, modele: x.modele === m.id ? "" : m.id }))}>
-                <Vignette m={m} noms={nomsVignette} libelle="" />
-                <span className="cr-style__nom">{m.habillage_nom}</span>
-              </button>
-            ))}
-          </div>
-        </section>
-      )}
 
       <PiedEtape n={1} libelle={t("cr.continuer.carte")} onSuivant={continuer} desactive={encours} />
     </>

@@ -144,39 +144,8 @@ export const api = {
   // Invités
   listerInvites: (id) => req("GET", `/api/evenements/${id}/invites`),
   ajouterInvite: (id, p) => req("POST", `/api/evenements/${id}/invites`, p),
-  // Génération des invitations
-  genererInvitations: (id, offset = 0, limite = 12) =>
-    req("POST", `/api/evenements/${id}/generer?offset=${offset}&limite=${limite}`),
-  // Studio de cartes (ADR-004). Toutes ces routes répondent 503 tant que
-  // STUDIO_ACTIF n'est pas allumé côté serveur — l'interface doit le lire et
-  // se taire, pas afficher une erreur.
-  studioModeles: (type, format) => {
-    const q = new URLSearchParams();
-    if (type) q.set("type", type);
-    if (format) { q.set("largeur_mm", format[0]); q.set("hauteur_mm", format[1]); }
-    return req("GET", `/api/studio/modeles${q.toString() ? "?" + q : ""}`);
-  },
-  studioPalette: () => req("GET", "/api/studio/palette"),
-  carteLire: (id) => req("GET", `/api/evenements/${id}/carte`),
-  carteDepuisModele: (id, modele, remplacer = false) =>
-    req("POST", `/api/evenements/${id}/carte/depuis-modele`, { modele, remplacer }),
-  carteFormat: (id, largeur_mm, hauteur_mm) =>
-    req("POST", `/api/evenements/${id}/carte/format`, { largeur_mm, hauteur_mm }),
-  carteSupprimer: (id) => req("DELETE", `/api/evenements/${id}/carte?confirmer=1`),
-  // `maj_le` est l'horodatage que l'éditeur croit avoir en main. Périmé, le
-  // serveur répond 409 plutôt que d'écraser : deux onglets ouverts sur la même
-  // carte, c'est un cas normal, pas une bizarrerie — et l'un des deux ne doit
-  // pas effacer le travail de l'autre en silence.
-  // Dépose une photo pour un emplacement. Renvoie `{cle, largeur_px,
-  // hauteur_px}` et NE TOUCHE PAS au document : l'éditeur pose la clé dans sa
-  // copie de travail, et l'enregistrement repasse par la garde `maj_le`.
-  carteImage: (id, fichier) => {
-    const f = new FormData();
-    f.append("image", fichier);
-    return postForm(`/api/evenements/${id}/carte/images`, f);
-  },
-  carteEnregistrer: (id, document, maj_le) =>
-    req("PUT", `/api/evenements/${id}/carte`, { document, maj_le }),
+  // La génération des invitations et le studio de cartes (ADR-004) sont
+  // partis le 2026-11-19 (ADR-010) avec leurs routes.
   // Stats & paiement
   statistiques: (id) => req("GET", `/api/evenements/${id}/statistiques`),
   // ADR-006, lot 6·a : la première page de l'espace de la fête (backend/tableau_bord.py).
@@ -211,49 +180,6 @@ export function envoyerContact(message) {
 // seul appelant — les pages ne parlent pas à cette route directement.
 export function lireTarifs() {
   return reqPublic("GET", "/api/tarifs");
-}
-
-// L'aperçu du studio : un POST qui rend une IMAGE, pas du JSON.
-//
-// Et il rapporte `X-Ajustements` — ce que l'ajustement du texte a dû faire pour
-// que tout tienne : rétrécir, replier, ou COUPER. Le troisième perd un morceau
-// de nom et ne se voit dans aucun code 200 : « Awa Ouédraogo » sorti « Awa… ».
-// Un aperçu qui se tait là-dessus est un aperçu qui ment, d'où cette fonction
-// à part plutôt que `fetchImageObjectURL`.
-export async function carteApercu(eventId, corps = {}) {
-  const headers = { "Content-Type": "application/json" };
-  if (_token) headers["Authorization"] = `Bearer ${_token}`;
-  const res = await fetch(`${BASE}/api/evenements/${eventId}/carte/apercu`, {
-    method: "POST", headers, body: JSON.stringify(corps),
-  });
-  if (!res.ok) {
-    const d = await res.json().catch(() => ({}));
-    throw new Error(d.erreur || `Aperçu indisponible (${res.status})`);
-  }
-  return {
-    url: URL.createObjectURL(await res.blob()),
-    ajustements: _enTete(res, "X-Ajustements"),
-    // Registre B : ce qui s'enregistre mais s'imprimera mal. L'éditeur le
-    // montre PENDANT qu'on compose ; après coup, ça ne sert plus à rien.
-    avertissements: _enTete(res, "X-Avertissements"),
-  };
-}
-
-// Les deux en-têtes voyagent en JSON encodé en base64, et pour une raison :
-// un en-tête HTTP est du latin-1 sans retour à la ligne. Ces messages portent
-// des accents et décrivent un document que l'organisateur a écrit — posés en
-// clair, le premier accent casse et un `\r\n` découperait la réponse en deux.
-function _enTete(res, nom) {
-  const brut = res.headers.get(nom);
-  if (!brut) return [];
-  try {
-    // `atob` rend du latin-1 : sans ce détour, « rétrécir » revient en
-    // « rÃ©trÃ©cir ». C'est le décodage UTF-8 qui manque.
-    const octets = Uint8Array.from(atob(brut), (c) => c.charCodeAt(0));
-    return JSON.parse(new TextDecoder().decode(octets));
-  } catch {
-    return [];   // illisible : on n'en fait rien, on ne casse pas l'aperçu
-  }
 }
 
 // --- Envois multipart (photo, import de fichier) ---
@@ -392,7 +318,7 @@ export function scanConfirmer(eventId, code, heure, token, presents = 1, qr, por
 
 // `listerThemes` et `paletteAuto` vivaient ici : le catalogue des thèmes et la
 // palette déduite de la photo, pour DesignPanel. Retirées le 2026-08-24 avec la
-// configuration historique — le studio est le seul chemin vers une carte.
+// configuration historique.
 export function listerTypes() {
   return req("GET", "/api/types");
 }
@@ -456,9 +382,6 @@ export async function telechargerRapportPdf(eventId) {
 // --- Page publique de l'événement (vitrine partageable) ---
 export function publicEvenement(eventId) {
   return req("GET", `/api/public/evenement/${eventId}`);
-}
-export function publicInviteApercuUrl(eventId, code) {
-  return `${BASE}/api/public/evenement/${eventId}/invite/${encodeURIComponent(code)}/apercu`;
 }
 
 
@@ -653,9 +576,6 @@ export function demoDecompte(langue, montant) {
 }
 export function demoQrUrl() {
   return `${BASE}/api/demo/qr.png`;
-}
-export function demoCarteUrl(langue) {
-  return `${BASE}/api/demo/carte.png?langue=${encodeURIComponent(langue || "")}`;
 }
 
 // --- Cagnotte ---

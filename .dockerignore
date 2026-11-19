@@ -2,9 +2,10 @@
 #
 # Pourquoi ce fichier existe (2026-08-11)
 # ----------------------------------------
-# Deux images se construisent désormais depuis la racine : `rendu/` (qui a
-# besoin de `polices/` et `ornements/`) et `backend/` (qui a besoin en plus de
-# `modeles/`). Docker ne lit le `.dockerignore` qu'à la racine du CONTEXTE :
+# Les images se construisent depuis la racine : `backend/` (qui a besoin de
+# `polices/` et `valeurs/`) et `frontend/` (qui a besoin de `valeurs/`) ; le
+# service `rendu/` aussi, jusqu'à son retrait (ADR-010, 2026-11-19). Docker ne
+# lit le `.dockerignore` qu'à la racine du CONTEXTE :
 # `backend/.dockerignore` a donc cessé de s'appliquer le jour où le contexte du
 # backend est remonté d'un cran.
 #
@@ -39,7 +40,7 @@ data/
 frontend/.env
 frontend/.env.*
 frontend/dist/
-frontend/tests/editeur/*.bundle.cjs
+frontend/tests/ui/.bundle*.cjs
 
 # Dépendances installées dans l'image (npm ci / pip install)
 **/node_modules/

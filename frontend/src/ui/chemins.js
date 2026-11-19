@@ -30,7 +30,6 @@ const avec = (base, section) => (section ? `${base}/${section}` : base);
 export const chemins = {
   accueil: () => "/",
   univers: (u) => `/fetes/${u}`,
-  modeles: () => "/modeles",
   tarifs: () => "/tarifs",
   comment: () => "/comment-ca-marche",
   leFil: () => "/le-fil",

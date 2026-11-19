@@ -3,7 +3,7 @@ La planche d'essai du QR doit dire la vérité sur ce que le produit imprime.
 
 Un instrument de mesure qui s'écarte de ce qu'il mesure est pire que pas
 d'instrument : il donne confiance. Ces tests attachent la planche au code qui
-fabrique les vrais cartons — si l'un bouge sans l'autre, ils tombent.
+fabrique le vrai QR imprimé (le passe, ADR-009) — si l'un bouge sans l'autre, ils tombent.
 """
 
 import io
@@ -17,11 +17,8 @@ from PIL import Image, ImageOps
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-import carte_document as cd       # noqa: E402
-import carte_tampon as ct         # noqa: E402
-import modeles                    # noqa: E402
 import planche_qr as pq           # noqa: E402
-import studio                     # noqa: E402
+import qr_trace as qt             # noqa: E402
 
 CLE = secrets.token_hex(32)
 COURT = {"code": "G0001", "nom": "BA", "prenom": "Awa", "accompagnants_max": 0}
@@ -29,37 +26,35 @@ LONG = {"code": "G0002", "nom": "Ouédraogo-Kaboré", "prenom": "Marie-Christine
         "accompagnants_max": 3}
 
 
-def test_la_charge_est_exactement_celle_des_cartons(monkeypatch):
+def test_la_charge_est_exactement_celle_du_passe(monkeypatch):
     """LE test de ce fichier.
 
-    On fait tamponner une vraie carte et on intercepte ce que `tamponner`
-    confie à `dessiner_qr`. La planche doit produire la même chaîne, octet pour
-    octet. Sinon on éprouverait en pénombre un QR que personne ne recevra.
+    Depuis l'ADR-010, le QR imprimé est celui du passe (`passe_entree.py`).
+    On fabrique un vrai passe et on intercepte ce qu'il confie à `qrcode`.
+    La planche doit produire la même chaîne, octet pour octet. Sinon on
+    éprouverait en pénombre un QR que personne ne recevra.
     """
+    import types
+    import qrcode
+    import passe_entree
     capture = []
-    vrai = ct.dessiner_qr
-    monkeypatch.setattr(ct, "dessiner_qr",
-                        lambda charge, *a, **k: capture.append(charge) or vrai(charge, *a, **k))
-
-    doc = cd.valider(modeles.composer("croix", "or_ivoire"), "ev-essai")
-    ppp = 100
-    larg = int(cd.mm_en_px(doc["format"]["largeur"], ppp))
-    haut = int(cd.mm_en_px(doc["format"]["hauteur"], ppp))
-    fond = io.BytesIO()
-    Image.new("RGB", (larg, haut), "white").save(fond, "PNG")
-    ct.tamponner(fond.getvalue(), doc, LONG, CLE, ppp)
-
-    assert capture, "tamponner n'a dessiné aucun QR"
+    vrai = qrcode.make
+    monkeypatch.setattr(qrcode, "make", lambda charge, *a, **k: capture.append(charge) or vrai(charge, *a, **k))
+    ev = types.SimpleNamespace(cle_hmac=CLE, date_ceremonie="2026-12-05")
+    inv = types.SimpleNamespace(code=LONG["code"], prenom=LONG["prenom"], nom=LONG["nom"],
+                                rsvp_reponse="present")
+    passe_entree.fabriquer(ev, inv, "Awa & Kofi", [], "fr")
+    assert capture, "le passe n'a dessiné aucun QR"
     assert capture[0] == pq._charge(LONG, CLE)
 
 
 def test_la_taille_reelle_annoncee_est_celle_qui_est_dessinee():
     """« réel 16,7 mm » sous un QR doit être vrai, au pixel près."""
-    ppp = studio.PPP_GENERATION
+    ppp = qt.PPP_GENERATION
     charge = pq._charge(LONG, CLE)
     for taille in pq.TAILLES_MM:
         m = pq.mesurer(charge, taille, ppp)
-        img = ct.dessiner_qr(charge, cd.mm_en_px(taille, ppp))
+        img = qt.dessiner(charge, qt.mm_en_px(taille, ppp))
         # Le QR est centré dans un carré blanc : on mesure ce qui n'est pas
         # blanc. La zone de silence (4 modules) est blanche, on la rajoute.
         boite = ImageOps.invert(img.convert("L")).getbbox()
@@ -79,7 +74,7 @@ def test_le_module_imprime_a_20_mm():
     Si ce test tombe, le QR a regrossi : la lecture en pénombre est à
     re-mesurer avec `planche_qr`, pas seulement ce test à corriger.
     """
-    ppp = studio.PPP_GENERATION
+    ppp = qt.PPP_GENERATION
     auto = pq.mesurer(pq._charge({"code": "a3f91c0d"}, CLE), 20, ppp)
     pire = pq.mesurer(pq._charge({"code": "x" * 40}, CLE), 20, ppp)
     assert auto["module_mm"] >= 0.48, auto

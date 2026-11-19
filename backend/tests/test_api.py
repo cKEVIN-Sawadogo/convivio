@@ -947,7 +947,7 @@ def test_le_mode_mon_visuel_n_existe_plus(client):
     r = client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
                      json={"gabarit_config": {"actif": False}})
     assert r.status_code == 410
-    assert "studio" in r.get_json()["erreur"].lower()
+    assert "n'existe plus" in r.get_json()["erreur"]
 
     # Les routes de dépôt et de lecture n'existent plus du tout.
     buf = _io.BytesIO()
@@ -963,39 +963,34 @@ def test_le_mode_mon_visuel_n_existe_plus(client):
     detail = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)).get_json()
     assert "gabarit" not in detail
 
-    # Le moteur historique, lui, marche exactement comme avant : c'est la
-    # moitié qu'on oublie de vérifier en supprimant quelque chose.
+
+
+def test_la_generation_des_cartes_est_partie(client):
+    """ADR-010 : le studio ET le moteur sont retirés. Plus aucune image
+    d'invitation ne se génère ni ne se sert ; le QR signé ne sort plus que par
+    la carte d'entrée, après un « oui » (ADR-009). Une de ces routes revenue
+    servirait un QR à qui n'a pas répondu."""
+    j = _inscrire(client, "generation-partie@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "Lawani", "prenom": "Awa", "code": "GP1"})
-    r = client.post(f"/api/evenements/{ev['id']}/generer", headers=_auth(j))
-    assert r.status_code == 200 and r.get_json()["genere"] == 1
-    assert r.get_json()["moteur"] == "historique"
-
-    img = client.get(f"/api/evenements/{ev['id']}/invites/GP1/apercu", headers=_auth(j))
-    assert img.status_code == 200 and img.get_data()[:4] == b"\x89PNG"
-    # L'invité accède à SON invitation publiquement via son code.
-    pub = client.get(f"/api/public/evenement/{ev['id']}/invite/GP1/apercu")
-    assert pub.status_code == 200 and pub.get_data()[:4] == b"\x89PNG"
-    assert client.get(f"/api/public/evenement/{ev['id']}/invite/INCONNU/apercu").status_code == 404
-
-
-def test_cartes_zip_donne_les_cartes_preparees_et_dit_celles_qui_manquent(client):
-    """Retrait 2 : l'impression des cartes passe par Télécharger. Une carte
-    non préparée n'est jamais inventée : elle manque, et l'en-tête le dit."""
-    import io
-    import zipfile
-    j = _inscrire(client, "cartes-zip@test.com")
-    ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
-    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j), json={"nom": "Lawani", "prenom": "Awa", "code": "CZ1"})
-    client.post(f"/api/evenements/{ev['id']}/generer", headers=_auth(j))
-    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j), json={"nom": "Diallo", "prenom": "Fatou", "code": "CZ2"})
-    r = client.get(f"/api/evenements/{ev['id']}/cartes.zip", headers=_auth(j))
-    assert r.status_code == 200 and r.headers["X-Cartes-Manquantes"] == "1"
-    noms = zipfile.ZipFile(io.BytesIO(r.get_data())).namelist()
-    assert "Lawani-Awa_CZ1_recto.png" in noms and not any("CZ2" in n for n in noms)
-    autre = _inscrire(client, "cartes-zip-autre@test.com")
-    assert client.get(f"/api/evenements/{ev['id']}/cartes.zip", headers=_auth(autre)).status_code in (403, 404)
-    assert client.get(f"/api/evenements/{ev['id']}/cartes.zip").status_code == 401
+    e = ev["id"]
+    for methode, url in [
+        ("post", f"/api/evenements/{e}/generer"),
+        ("get", f"/api/evenements/{e}/cartes.zip"),
+        ("get", f"/api/evenements/{e}/invites/GP1/apercu"),
+        ("get", f"/api/evenements/{e}/invites/GP1/recto"),
+        ("get", f"/api/evenements/{e}/invites/GP1/verso"),
+        ("get", f"/api/public/evenement/{e}/invite/GP1/apercu"),
+        ("get", f"/api/evenements/{e}/carte"),
+        ("post", f"/api/evenements/{e}/carte/apercu"),
+        ("get", "/api/studio/palette"),
+        ("get", "/api/studio/modeles"),
+        ("get", "/api/modeles/vitrine"),
+    ]:
+        assert getattr(client, methode)(url, headers=_auth(j)).status_code == 404, url
+    detail = client.get(f"/api/evenements/{e}", headers=_auth(j)).get_json()
+    assert "carte" not in detail
 
 
 def test_export_compte(client):
@@ -1336,8 +1331,7 @@ def test_place_scellee_avant_le_jour_j(client):
 
 
 def test_pass_qr_identique_a_la_carte(client):
-    """Le QR plein écran est le MÊME que celui de la carte imprimée."""
-    import invitations  # noqa: F401  (garantit que le module se charge)
+    """Le QR plein écran porte une charge que la porte accepte."""
     j = _inscrire(client, "pass-qr@test.com")
     ev = client.post("/api/evenements", headers=_auth(j),
                      json={"date_ceremonie": _dans(0)}).get_json()
@@ -2069,12 +2063,12 @@ def test_prevol_evenement_sain_ne_recoit_rien(client, monkeypatch):
     objet.pin_orga = "8305"
     objet.quota_invites = 150      # payée : rien à signaler sur le quota
     s.commit()
-    # Aucun invité -> « liste_vide » est une anomalie légitime : on en ajoute un
-    # et on neutralise la vérification de stockage (pas de fichiers en test).
+    # Aucun invité -> « liste_vide » est une anomalie légitime : on en ajoute un.
+    # Aucune image n'est générée depuis l'ADR-010 : une fête saine sans
+    # fichier d'invitation ne doit rien signaler (l'ancien contrôle signalait
+    # « invitations manquantes » à toutes les fêtes).
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "S", "code": "PS9"})
-    monkeypatch.setattr(veille_jour_j, "_invitations_manquantes",
-                        lambda s_, e_: (0, 1))
 
     assert veille_jour_j.controler(s, s.get(Evenement, ev["id"])) == []
     veille_jour_j.executer(s, aujourd_hui=date.today())

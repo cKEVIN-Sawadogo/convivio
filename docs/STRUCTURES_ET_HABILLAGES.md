@@ -1,5 +1,7 @@
 # Structures et habillages — comment huit compositions en font trente
 
+> **ARCHIVÉ le 2026-11-19 (ADR-010).** Le studio, le moteur de rendu et les modèles calculés sont retirés ; ce document décrit le code sous l'étiquette git `studio-v1`. Il est gardé pour l'histoire des décisions, pas comme référence du produit.
+
 > Décision produit du 2026-08-08, en application de l'ADR-004 §9 (« trente
 > modèles perçus pour huit structures maintenues »).
 >

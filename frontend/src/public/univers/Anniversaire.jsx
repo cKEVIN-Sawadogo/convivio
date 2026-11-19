@@ -5,7 +5,7 @@
 import "./anniversaire.css";
 import { useT } from "../../i18n";
 import { Bouton, Lanterne, PagePublique, chemins } from "../../ui";
-import { GalerieUnivers, NavUnivers } from "./commun";
+import { NavUnivers } from "./commun";
 
 const vers = `${chemins.creer()}?fete=anniversaire`;
 
@@ -23,7 +23,6 @@ export default function Anniversaire() {
             <p className="pub-chapeau">{t("ua.chapeau")}</p>
             <div className="ua-boutons">
               <Bouton vers={vers} className="ua-bouton">{t("ua.creer")}</Bouton>
-              <Bouton vers={chemins.modeles()} variante="contour">{t("ua.voirModeles")}</Bouton>
             </div>
             <p className="cv-doux cv-petit">{t("ua.surprise")}</p>
           </div>
@@ -37,17 +36,6 @@ export default function Anniversaire() {
               <span className="ua-script ua-script--corail">{t("ua.c2.ans")}</span><span className="ua-petit ua-petit--encre">{t("ua.c2.date")}</span>
             </div>
           </div>
-        </div>
-      </section>
-
-      <section id="modeles" className="un-section ua-modeles" aria-labelledby="t-modeles-ua">
-        <div className="un-contenu">
-          <div className="un-colonne">
-            <p className="cv-surtitre ua-surtitre">{t("ua.mod.surtitre")}</p>
-            <h2 id="t-modeles-ua" className="cv-titre un-h2">{t("ua.mod.titre")} <em>{t("ua.mod.titreEm")}</em></h2>
-            <a href={chemins.modeles()} className="un-lien-seul">{t("um.mod.tous")}</a>
-          </div>
-          <GalerieUnivers type="anniversaire" noms={[["40"], ["Léo, 7 ans"], ["Soirée des 60 ans"], ["Mama Rose · 80"], ["Nos 25 ans"], ["Inès, 18"]]} />
         </div>
       </section>
 

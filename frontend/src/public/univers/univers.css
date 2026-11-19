@@ -14,9 +14,6 @@
 .cv-page .un-lien-seul { display: inline-flex; align-items: center; min-height: var(--zone-tactile); font-weight: 500; font-size: 14px; }
 .un-legende { font-family: var(--police-titres); font-size: 22px; }
 
-.un-galerie { display: flex; gap: 22px; overflow-x: auto; padding-bottom: 12px; scroll-snap-type: x mandatory; }
-.cv-page .un-galerie__item { flex: 0 0 200px; display: flex; flex-direction: column; gap: 8px; text-decoration: none; color: var(--texte); scroll-snap-align: start; }
-.un-galerie__nom { font-size: 13px; color: var(--texte-doux); }
 
 .un-carnet { list-style: none; margin: 0; padding: 0; border-top: 1px solid var(--filet); }
 .un-carnet li { border-bottom: 1px solid var(--filet); }
@@ -78,7 +75,6 @@
 .um-losanges { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; font-size: 14px; }
 .um-losanges li { display: flex; gap: 10px; }
 .um-losanges span { color: var(--trait-or); }
-.um-modeles { background: var(--sable); }
 .um-fin { background: var(--nuit-2); color: var(--creme); position: relative; overflow: hidden; padding-top: 140px; }
 .um-fin__titre { font-size: clamp(36px, 5vw, 60px); }
 

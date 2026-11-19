@@ -29,7 +29,10 @@ const MAISONS = {
   OngletInfos: [["orga/fete/Reglages.jsx", ["api.modifierEvenement("]]],
   OngletInvites: [["orga/fete/Invites.jsx", ["modifierInvite(", "supprimerInvite(", "noterReponse(", "changerGroupe(", "export-invites.csv", "noterEnvoi("]],
     ["orga/creation/EtapeInvites.jsx", ["api.ajouterInvite(", "importerApercu(", "importerConfirmer("]]],
-  InvitationsTab: [["orga/fete/Telecharger.jsx", ["genererInvitations(", "cartes.zip"]]],
+  // « InvitationsTab » préparait les cartes à imprimer (recto, verso, QR).
+  // Le moteur est parti (ADR-010) : le seul papier qui reste est le passe
+  // d'entrée, imprimé invité par invité depuis la liste (ADR-009).
+  InvitationsTab: [["orga/fete/Invites.jsx", ["passe.pdf"]]],
   OngletPaiement: [["orga/creation/Paiement.jsx", ["api.payer("]]],
   OngletStats: [["orga/fete/Telecharger.jsx", ["rapport.pdf"]]],
   OngletRsvp: [["orga/fete/Messages.jsx", ["lienWhatsApp(", "lienSms(", "apiMessages.envoi(", "apiMessages.apercu("]],

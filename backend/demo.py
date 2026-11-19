@@ -212,7 +212,20 @@ def paquet(brute, aujourdhui=None):
         # La table n'est révélée qu'après « Je serai là », comme en vrai.
         "table": c["table"],
         "cagnotte": cagnotte_publique(lg),
+        # La page invité de la démo prend la VRAIE carte (ADR-010, lot 3) :
+        # l'ambiance et l'ouverture d'un mariage, la formule rendue par
+        # ambiances.py — pas une imitation.
+        "carte": _carte_demo(lg, c["invite"]),
     }
+
+
+def _carte_demo(lg, invite):
+    import types
+    import ambiances
+    ev = types.SimpleNamespace(type="mariage", genre="", ambiance="", tete="ornement",
+                               formule="", ouverture="auto")
+    inv = types.SimpleNamespace(prenom=invite.get("prenom", ""), nom=invite.get("nom", ""))
+    return ambiances.carte(ev, inv, lg, photo_existe=False)
 
 
 def devise(brute):

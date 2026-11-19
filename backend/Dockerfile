@@ -39,6 +39,9 @@ RUN pip install --no-cache-dir -r requirements.lock
 # Les sources partagees AVANT le code applicatif : elles changent bien moins
 # souvent, donc le cache de couches tient plus longtemps.
 COPY polices   /app/polices
+# Les ambiances de la page invité (ADR-010, lot 3) : backend/ambiances.py
+# les lit en ../ambiances, le site aussi.
+COPY ambiances /app/ambiances
 # Les valeurs pas encore décidées (ADR-007) : backend/valeurs.py les lit en ../valeurs.
 COPY valeurs   /app/valeurs
 

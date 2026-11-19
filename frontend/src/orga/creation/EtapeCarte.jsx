@@ -1,36 +1,53 @@
-// ÉTAPE 2 — LA CARTE (maquette Creation-2-carte).
-// À gauche les réglages (textes, couleurs, photo, moments et lieux, langues),
-// à droite l'aperçu en direct : sur téléphone, ce que verra un invité ; sur
-// papier, la carte. Tout s'enregistre au fil de la frappe (700 ms).
-// Le bouton « Composer la carte imprimée dans le studio » est parti avec le
-// studio (ADR-010) ; l'étape sera refaite autour de la vraie page invité
-// (lot 3).
+// ÉTAPE 2 — LA CARTE, c'est la page de l'invité (ADR-010, D4 et D6).
+//
+// À gauche les réglages : les textes, l'AMBIANCE (une fiche de couleurs et de
+// polices, ambiances/ambiances.json), la tête (ornement ou photo), la FORMULE
+// d'accueil (proposée, libre par langue, ou aucune), l'OUVERTURE (celle de
+// la fête, ou la carte directement), les moments et lieux, les langues.
+// À droite, l'aperçu est la VRAIE page de l'invité (EspaceInviteAvec), nourrie
+// par /api/evenements/<id>/apercu-invite — la réponse exacte que recevrait
+// l'invité choisi dans « Voir comme », ou un invité d'exemple. Plus
+// d'imitation CSS du téléphone ni de la carte papier (D6).
+//
+// Tout s'enregistre au fil de la frappe (700 ms) ; l'aperçu se recharge
+// après chaque enregistrement.
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../../i18n";
 import { api, televerserPhoto } from "../../api/client";
 import { Champ, Groupe, Icone } from "../../ui";
-import { dateLongue } from "../dates";
-import { LANGUES_CARTE, PALETTES, deuxNoms, prenomsDepuis } from "./logique";
+import { LANGUES_CARTE, deuxNoms, prenomsDepuis } from "./logique";
 import { PiedEtape } from "./Creation";
 import { LANGUES } from "../../i18n";
+import { EspaceInviteAvec } from "../../invite/EspaceInvite";
+import REGISTRE from "../../../../ambiances/ambiances.json" with { type: "json" };
+
+const AMBIANCES = REGISTRE.ambiances;
+const FORMULES = Object.fromEntries(Object.entries(REGISTRE.formules).filter(([k]) => !k.startsWith("_")));
 
 export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
   const { t, langue } = useT();
   const deux = deuxNoms(ev.genre ? "autre" : ev.type, ev.genre);
+  const reglages = ev.carte || {};
   const [noms, setNoms] = useState(deux ? [ev.nom_marie, ev.nom_mariee].filter(Boolean).join(" & ") : ev.titre || "");
   const [phrase, setPhrase] = useState(ev.texte_intro || "");
   const [limite, setLimite] = useState(ev.date_limite_reponse || "");
   const [langues, setLangues] = useState(ev.langues || [ev.langue || "fr"]);
   const [moments, setMoments] = useState([]);
-  const [format, setFormat] = useState("telephone");
   const [photo, setPhoto] = useState("");
+  const [ambiance, setAmbiance] = useState(reglages.ambiance_effective || "");
+  const [tete, setTete] = useState(reglages.tete || "ornement");
+  const [formule, setFormule] = useState(reglages.formule || { mode: "proposee", cle: "voici" });
+  const [ouverture, setOuverture] = useState(reglages.ouverture || "auto");
+  const [voirComme, setVoirComme] = useState("");
+  const [invites, setInvites] = useState([]);
+  const [version, setVersion] = useState(0);
   const minuterie = useRef(null);
   const enAttente = useRef({});
   const momentsAttente = useRef(null);
 
   useEffect(() => { api.lireMoments(ev.id).then((r) => setMoments(r.moments)); }, [ev.id]);
 
-  // Regroupe les frappes et n'envoie que ce qui a changé.
+  // Regroupe les frappes et n'envoie que ce qui a changé ; puis l'aperçu se recharge.
   const vider = async () => {
     const champs = enAttente.current;
     enAttente.current = {};
@@ -39,43 +56,40 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
       const m = momentsAttente.current; momentsAttente.current = null;
       try { await api.remplacerMoments(ev.id, m); } catch { /* idem */ }
     }
+    setVersion((v) => v + 1);
   };
   const planifier = () => { clearTimeout(minuterie.current); minuterie.current = setTimeout(vider, 700); };
   useEffect(() => () => { clearTimeout(minuterie.current); vider(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const changer = (champs) => { Object.assign(enAttente.current, champs); planifier(); };
 
-  const changerNoms = (v) => {
-    setNoms(v);
-    changer(deux ? prenomsDepuis(v) : { titre: v });
-  };
+  const changerNoms = (v) => { setNoms(v); changer(deux ? prenomsDepuis(v) : { titre: v }); };
   const changerMoment = (id, k, v) => {
     const liste = moments.map((m) => (m.id === id ? { ...m, [k]: v } : m));
-    setMoments(liste);
-    momentsAttente.current = liste;
-    planifier();
+    setMoments(liste); momentsAttente.current = liste; planifier();
   };
   const basculerLangue = (l) => {
     const liste = langues.includes(l) ? langues.filter((x) => x !== l) : [...langues, l];
     if (!liste.length) return;
-    setLangues(liste);
-    changer({ langues: liste });
-  };
-  const palette = Object.entries(PALETTES).find(([, [p, s]]) => p === ev.couleur_primaire && s === ev.couleur_secondaire)?.[0] || "";
-  const [teinte, setTeinte] = useState(palette);
-  const choisirTeinte = (cle) => {
-    setTeinte(cle);
-    const [p, s] = PALETTES[cle];
-    changer({ couleur_primaire: p, couleur_secondaire: s });
+    setLangues(liste); changer({ langues: liste });
   };
   const deposer = async (e) => {
     const fichier = e.target.files?.[0];
     if (!fichier) return;
-    try { await televerserPhoto(ev.id, fichier); setPhoto(fichier.name); } catch (err) { setPhoto(err.message); }
+    try { await televerserPhoto(ev.id, fichier); setPhoto(fichier.name); setVersion((v) => v + 1); } catch (err) { setPhoto(err.message); }
   };
+  const choisirFormule = (f) => {
+    setFormule(f);
+    // Une formule libre vide n'est pas encore une formule : on attend un mot.
+    if (f.mode !== "libre" || Object.values(f.textes || {}).some((x) => x.trim())) changer({ formule: f });
+  };
+  const textesLibres = formule.mode === "libre" ? formule.textes || {} : {};
 
-  const [premier] = moments;
-  const [a, b] = deux ? noms.split(/\s*&\s*/) : [noms];
-  const [couleurP, couleurS] = teinte ? PALETTES[teinte] : [ev.couleur_primaire, ev.couleur_secondaire];
+  // La page d'aperçu : la vraie, avec une source qui lit l'aperçu du serveur.
+  const source = useRef(null);
+  if (!source.current) source.current = { apercu: true, repondre: async () => ({ ok: true }), benir: async () => ({ ok: true }), contribuer: async () => ({ demo: true }) };
+  source.current.info = () => api.apercuInvite(ev.id, voirComme).then((d) => { setInvites(d.invites || []); return d; });
+  const nomOuverture = reglages.ouverture_fete || "directe";
+  const nomLangue = (l) => (LANGUES.find((x) => x.code === l) || {}).nom || l;
 
   return (
     <div className="c2">
@@ -86,16 +100,51 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
           <Champ label={t("c2.phrase")} multiligne rows={2} value={phrase} onChange={(e) => { setPhrase(e.target.value); changer({ texte_intro: e.target.value }); }} />
           <Champ label={t("c2.delai")} type="date" value={limite} onChange={(e) => { setLimite(e.target.value); changer({ date_limite_reponse: e.target.value }); }} />
         </section>
-        <Groupe legende={t("c2.couleurs")} className="cr-bloc">
-          <div className="c2-teintes">
-            {Object.entries(PALETTES).map(([cle, [p, s]]) => (
-              <label key={cle} className="c2-teinte">
-                <input type="radio" name="teinte" checked={teinte === cle} onChange={() => choisirTeinte(cle)} aria-label={t(`c2.p.${cle}`)} />
-                <span aria-hidden="true" style={{ "--m-fond": s, "--m-filet": p }} />
+
+        <Groupe legende={t("pc.ambiance")} className="cr-bloc">
+          <div className="c2-ambiances">
+            {Object.entries(AMBIANCES).map(([id, a]) => (
+              <label key={id} className="c2-ambiance">
+                <input type="radio" name="ambiance" checked={ambiance === id} onChange={() => { setAmbiance(id); changer({ ambiance: id }); }} />
+                <span className="c2-ambiance__nuancier" aria-hidden="true" style={{ "--m-fond": a.fond, "--m-encre": a.encre, "--m-filet": a.accent }}>{a.ornement}</span>
+                <span className="c2-ambiance__nom">{a.nom[langue] || a.nom.en}</span>
               </label>
             ))}
           </div>
         </Groupe>
+
+        <Groupe legende={t("pc.tete")} className="cr-bloc">
+          {["ornement", "photo"].map((x) => (
+            <label key={x} className="cv-case"><input type="radio" name="tete" checked={tete === x} onChange={() => { setTete(x); changer({ tete: x }); }} />{t(`pc.tete.${x}`)}</label>
+          ))}
+          {tete === "photo" && !photo && !ev.a_photo && <p className="cv-doux cv-petit">{t("pc.tete.photoAbsente")}</p>}
+        </Groupe>
+
+        <Groupe legende={t("pc.formule")} className="cr-bloc">
+          {Object.entries(FORMULES).map(([cle, f]) => (
+            <label key={cle} className="cv-case"><input type="radio" name="formule" checked={formule.mode === "proposee" && formule.cle === cle}
+              onChange={() => choisirFormule({ mode: "proposee", cle })} />{(f[langue] || f.fr).replace("{prenom}", "Mariam")}</label>
+          ))}
+          <label className="cv-case"><input type="radio" name="formule" checked={formule.mode === "libre"} onChange={() => choisirFormule({ mode: "libre", textes: textesLibres })} />{t("pc.formule.libre")}</label>
+          {formule.mode === "libre" && (
+            <div className="c2-libre">
+              <p className="cv-doux cv-petit">{t("pc.formule.libreAide")}</p>
+              {langues.map((l) => (
+                <Champ key={l} label={t("pc.formule.langue", { langue: nomLangue(l) })} maxLength={140} dir={l === "ar" ? "rtl" : undefined}
+                  value={textesLibres[l] || ""} onChange={(e) => choisirFormule({ mode: "libre", textes: { ...textesLibres, [l]: e.target.value } })} />
+              ))}
+            </div>
+          )}
+          <label className="cv-case"><input type="radio" name="formule" checked={formule.mode === "aucune"} onChange={() => choisirFormule({ mode: "aucune" })} />{t("pc.formule.aucune")}</label>
+        </Groupe>
+
+        <Groupe legende={t("pc.ouverture")} className="cr-bloc">
+          <label className="cv-case"><input type="radio" name="ouverture" checked={ouverture === "auto"} onChange={() => { setOuverture("auto"); changer({ ouverture: "auto" }); }} />
+            {t("pc.ouverture.auto", { nom: t(`pc.ouv.${nomOuverture}`) })}</label>
+          <label className="cv-case"><input type="radio" name="ouverture" checked={ouverture === "directe"} onChange={() => { setOuverture("directe"); changer({ ouverture: "directe" }); }} />{t("pc.ouverture.directe")}</label>
+          <p className="cv-doux cv-petit">{t("pc.ouverture.aide")}</p>
+        </Groupe>
+
         <section aria-labelledby="t-photo-c2" className="cr-bloc">
           <h2 id="t-photo-c2" className="cv-titre--section">{t("c2.photo")}</h2>
           <label className="c2-photo">
@@ -121,7 +170,7 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
         <Groupe legende={t("c2.langues")} className="cr-bloc">
           <div className="cr-puces">
             {LANGUES_CARTE.map((l) => (
-              <label key={l} className="cr-puce"><input type="checkbox" checked={langues.includes(l)} onChange={() => basculerLangue(l)} />{(LANGUES.find((x) => x.code === l) || {}).nom}</label>
+              <label key={l} className="cr-puce"><input type="checkbox" checked={langues.includes(l)} onChange={() => basculerLangue(l)} />{nomLangue(l)}</label>
             ))}
           </div>
         </Groupe>
@@ -129,40 +178,25 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
 
       <section aria-labelledby="t-apercu-c2" className="c2-apercu">
         <div className="c2-apercu__tete">
-          <h2 id="t-apercu-c2" className="cv-titre--section">{t("c2.apercu", { prenom: "Mariam" })}</h2>
-          <div role="group" aria-label={t("c2.format")} className="c2-format">
-            {["telephone", "papier"].map((x) => <button key={x} type="button" aria-pressed={format === x} onClick={() => setFormat(x)}>{t(`c2.${x}`)}</button>)}
-          </div>
+          <h2 id="t-apercu-c2" className="cv-titre--section">{t("pc.apercu")}</h2>
+          <label className="c2-voir">
+            <span className="cv-doux cv-petit">{t("pc.voirComme")}</span>
+            <select value={voirComme} onChange={(e) => { setVoirComme(e.target.value); setVersion((v) => v + 1); }} className="cv-saisie">
+              <option value="">{t("pc.exemple")}</option>
+              {invites.map((i) => <option key={i.code} value={i.code}>{[i.prenom, i.nom].filter(Boolean).join(" ") || i.code}</option>)}
+            </select>
+          </label>
+          <button type="button" className="cr-lien" onClick={() => setVersion((v) => v + 1)}>{t("pc.rejouer")}</button>
         </div>
-        {format === "telephone" ? (
-          <div role="img" aria-label={t("c2.apercuImage")} className="c2-tel">
-            <div className="c2-tel__ecran" style={{ "--m-filet": couleurP }}>
-              <span className="c2-tel__lanterne" aria-hidden="true" />
-              <span className="c2-tel__petit">{t("c2.invitee", { prenom: "Mariam" })}</span>
-              <span className="c2-tel__noms">{a}{b && <> <em>&amp;</em> {b}</>}</span>
-              <span className="c2-tel__phrase">{phrase}</span>
-              <span className="c2-tel__infos">
-                <span><span className="c2-tel__petit">{t("c2.quand")}</span>{dateLongue(ev.date_ceremonie, langue, { weekday: "short", day: "numeric", month: "long", year: "numeric" })}</span>
-                <span><span className="c2-tel__petit">{t("c2.ou")}</span>{premier?.lieu || ev.ville}</span>
-              </span>
-              <span className="c2-tel__oui">{t("c2.serai")}</span>
-              <span className="c2-tel__non">{t("c2.pourrai")}</span>
-            </div>
-          </div>
-        ) : (
-          <div role="img" aria-label={t("c2.apercuPapier")} className="c2-papier" style={{ "--m-fond": couleurS, "--m-filet": couleurP }}>
-            <span className="c2-tel__petit">{phrase}</span>
-            <span className="c2-tel__noms">{a}{b && <> <em>&amp;</em> {b}</>}</span>
-            <span className="c2-papier__trait" />
-            <span className="c2-tel__petit">{dateLongue(ev.date_ceremonie, langue)}</span>
-            <span className="c2-papier__lieu">{premier?.lieu || ev.ville}</span>
-          </div>
-        )}
-        <p className="cv-doux cv-petit">{t("c2.chacun")}</p>
+        {/* Le cadre est le bloc conteneur des éléments « fixed » de la page
+            (l'ouverture couvre l'écran de l'INVITÉ, pas celui de l'organisateur). */}
+        <div className="c2-cadre">
+          <EspaceInviteAvec key={`${version}-${voirComme}`} jeton={`${ev.id}-${voirComme || "exemple"}`} section="" source={source.current} />
+        </div>
+        <p className="cv-doux cv-petit">{t("pc.apercuAide")}</p>
       </section>
 
       <PiedEtape n={2} onRetour={onRetour} libelle={t("cr.continuer.invites")} onSuivant={async () => { clearTimeout(minuterie.current); await vider(); onSuivant(); }} />
     </div>
   );
 }
-

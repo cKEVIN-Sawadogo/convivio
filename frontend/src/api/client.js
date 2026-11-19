@@ -144,6 +144,9 @@ export const api = {
   // Invités
   listerInvites: (id) => req("GET", `/api/evenements/${id}/invites`),
   ajouterInvite: (id, p) => req("POST", `/api/evenements/${id}/invites`, p),
+  // « Voir comme » (ADR-010, D6) : la réponse exacte que recevrait cet invité,
+  // ou un invité d'exemple tant que la liste est vide.
+  apercuInvite: (id, code) => req("GET", `/api/evenements/${id}/apercu-invite${code ? `?code=${encodeURIComponent(code)}` : ""}`),
   // La génération des invitations et le studio de cartes (ADR-004) sont
   // partis le 2026-11-19 (ADR-010) avec leurs routes.
   // Stats & paiement

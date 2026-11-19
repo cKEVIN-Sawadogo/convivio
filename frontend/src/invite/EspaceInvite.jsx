@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import { EspaceInvite as Mise, chemins, lireJeton } from "../ui";
 import { Chargement, Introuvable } from "../etats/Etats";
 import { SOURCE_API } from "./source";
+import { chargerPolice, stylesAmbiance } from "./ambiance";
 import Invitation from "./Invitation";
 import Reponse from "./Reponse";
 import Absent from "./Absent";
@@ -54,6 +55,11 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
     }).catch(() => setErreur(true));
   }, [jeton]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // L'ambiance de la fête habille tout l'espace de l'invité (ADR-010, D4).
+  const amb = donnees?.carte?.ambiance;
+  useEffect(() => { if (amb) { chargerPolice(amb.titre); chargerPolice(amb.texte); } }, [amb?.titre, amb?.texte]); // eslint-disable-line react-hooks/exhaustive-deps
+  const { sombre, style } = stylesAmbiance(amb);
+
   if (erreur || !j) return <Introuvable />;
   const Ecran = SECTIONS[section];
   if (!Ecran) return <Introuvable />;
@@ -62,7 +68,8 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
   const valeur = { ...j, jeton: demo ? "demo" : jeton, source, donnees, recharger, demo: Boolean(demo), vers };
   return (
     <Ctx.Provider value={valeur}>
-      <Mise jeton={valeur.jeton} actif={ACTIF[section] || "carte"} onglets={!demo && !source.apercu} sections={ONGLETS_FAITS} langue={langue}>
+      <Mise jeton={valeur.jeton} actif={ACTIF[section] || "carte"} onglets={!demo && !source.apercu} sections={ONGLETS_FAITS} langue={langue}
+        ambiance={sombre ? "nuit" : "ivoire"} style={style}>
         {source.apercu && <p className="iv-apercu" role="status">{t("tb.apercu")}</p>}
         {donnees ? <Ecran /> : <Chargement quoi="" blocs={2} />}
       </Mise>

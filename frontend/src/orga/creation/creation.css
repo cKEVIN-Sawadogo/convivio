@@ -56,12 +56,6 @@
 /* Étape 2 */
 .c2 { display: grid; grid-template-columns: minmax(0, 420px) minmax(0, 1fr); gap: 32px; align-items: start; }
 .c2-reglages { display: flex; flex-direction: column; gap: 16px; }
-.c2-teintes { display: flex; gap: 12px; flex-wrap: wrap; }
-.c2-teinte { position: relative; cursor: pointer; }
-.c2-teinte input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-.c2-teinte span { display: block; width: 44px; height: 44px; border-radius: 50%; background: linear-gradient(135deg, var(--m-fond) 50%, var(--m-filet) 50%); border: 1px solid var(--filet-fort); }
-.c2-teinte input:checked + span { outline: 2px solid var(--or-fonce); outline-offset: 3px; }
-.c2-teinte input:focus-visible + span { outline: 2px solid var(--focus); outline-offset: 3px; }
 .c2-photo { display: flex; gap: 14px; align-items: center; padding: 16px; border: 1px dashed var(--filet-fort); border-radius: var(--rayon-bloc); cursor: pointer; min-height: var(--zone-tactile); }
 .c2-photo > span { display: flex; flex-direction: column; }
 .c2-photo__titre { font-weight: 500; }
@@ -72,28 +66,24 @@
 .c2-moments__champs { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 8px; }
 .c2-apercu { position: sticky; top: 90px; display: flex; flex-direction: column; gap: 14px; align-items: center; }
 .c2-apercu__tete { width: 100%; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
-.c2-format { display: inline-flex; background: var(--sable); border-radius: var(--rayon-pilule); padding: 4px; }
-.c2-format button { border: 0; background: transparent; border-radius: var(--rayon-pilule); padding: 8px 16px; min-height: var(--zone-tactile); font: inherit; cursor: pointer; color: var(--texte); }
-.c2-format button[aria-pressed="true"] { background: var(--prune); color: var(--ivoire); }
-.c2-tel { width: 300px; max-width: 100%; border-radius: 38px; padding: 10px; background: var(--prune); box-shadow: 0 30px 60px rgba(28, 20, 36, 0.2); }
-.c2-tel__ecran {
-  position: relative; border-radius: 28px; min-height: 540px; padding: 70px 22px 26px; text-align: center; color: var(--creme);
-  background: var(--nuit-ciel), var(--nuit-0); display: flex; flex-direction: column; align-items: center; gap: 12px;
-}
-.c2-tel__lanterne { position: absolute; top: 26px; width: 18px; height: 24px; border-radius: 50% / 46%; background: radial-gradient(circle at 50% 38%, var(--flamme-or-1), var(--flamme-or-2) 45%, var(--flamme-or-3)); box-shadow: 0 0 30px 8px rgba(233, 199, 123, 0.35); }
-.c2-tel__petit { font-size: 10px; letter-spacing: 0.2em; text-transform: uppercase; color: var(--or); }
-.c2-tel__noms { font-family: var(--police-titres); font-size: 40px; line-height: 1; overflow-wrap: anywhere; }
-.c2-tel__noms em { color: var(--m-filet, var(--or)); }
-.c2-tel__phrase { font-size: 13px; color: var(--creme-douce); }
-.c2-tel__infos { width: 100%; display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 8px 0; }
-.c2-tel__infos > span { display: flex; flex-direction: column; gap: 2px; background: rgba(255, 255, 255, 0.06); border-radius: 12px; padding: 10px; font-size: 13px; }
-.c2-tel__oui { width: 100%; padding: 12px; border-radius: var(--rayon-pilule); background: var(--or-bouton); color: var(--encre-sur-or); font-weight: 500; font-size: 14px; }
-.c2-tel__non { width: 100%; padding: 12px; border-radius: var(--rayon-pilule); border: 1px solid var(--filet-fort); font-size: 14px; }
-.c2-papier { width: 320px; max-width: 100%; aspect-ratio: 5 / 7; background: var(--m-fond); color: var(--m-filet); border: 10px solid var(--papier-bord); box-shadow: 0 30px 60px rgba(28, 20, 36, 0.16); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 26px; text-align: center; }
-.c2-papier .c2-tel__petit { color: var(--m-filet); }
-.c2-papier .c2-tel__noms em { color: var(--m-filet); }
-.c2-papier__trait { width: 50px; height: 1px; background: var(--m-filet); }
-.c2-papier__lieu { font-family: var(--police-titres); font-style: italic; }
+.c2-voir { display: flex; align-items: center; gap: 8px; }
+/* Les ambiances : un nuancier par fiche, ses vraies couleurs (valeurs de
+   ambiances.json passées en variables, pas des couleurs d'interface). */
+.c2-ambiances { display: grid; gap: 10px; grid-template-columns: repeat(auto-fill, minmax(min(100%, 96px), 1fr)); }
+.c2-ambiance { position: relative; display: flex; flex-direction: column; align-items: center; gap: 6px; cursor: pointer; }
+.c2-ambiance input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
+.c2-ambiance__nuancier { width: 100%; aspect-ratio: 4 / 3; border-radius: var(--rayon-bloc); background: var(--m-fond); color: var(--m-filet);
+  display: flex; align-items: center; justify-content: center; font: 26px var(--police-titres); border: 1px solid var(--filet); }
+.c2-ambiance__nom { font-size: 12px; text-align: center; }
+.c2-ambiance input:checked + .c2-ambiance__nuancier { outline: 2px solid var(--or-fonce); outline-offset: 3px; }
+.c2-ambiance input:focus-visible + .c2-ambiance__nuancier { outline: 2px solid var(--focus); outline-offset: 3px; }
+.c2-libre { display: flex; flex-direction: column; gap: 8px; padding-left: 28px; }
+/* Le cadre de l'aperçu : la vraie page invité, à la taille d'un téléphone.
+   `transform` en fait le bloc conteneur des « position: fixed » de la page
+   (l'ouverture couvre le téléphone, pas l'écran de l'organisateur). */
+.c2-cadre { width: 380px; max-width: 100%; height: 720px; max-height: 80vh; overflow: auto; border-radius: 32px; border: 10px solid var(--prune);
+  transform: translateZ(0); overscroll-behavior: contain; }
+.c2-cadre .cv-page { min-height: 100%; }
 
 /* Étape 3 */
 .c3-actions { display: flex; gap: 10px; flex-wrap: wrap; }

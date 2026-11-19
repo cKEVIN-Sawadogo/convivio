@@ -32,6 +32,8 @@ RUN npm ci --ignore-scripts --no-audit --no-fund
 COPY frontend/ ./
 # Les valeurs pas encore décidées (ADR-007), importées par src/valeurs.js.
 COPY valeurs/valeurs.json /app/valeurs/valeurs.json
+# Les ambiances de la page invité (ADR-010, lot 3), importées par src/invite/ambiances.js.
+COPY ambiances/ambiances.json /app/ambiances/ambiances.json
 # L'API est servie sur la meme origine (nginx relaie /api) -> base vide.
 # Les chemins du client commencent deja par /api, donc VITE_API_URL doit etre vide.
 ARG VITE_API_URL=

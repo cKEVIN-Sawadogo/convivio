@@ -35,6 +35,8 @@ export function creerSourceDemo(paquet, { decompte, qrUrl }) {
         // Comme le vrai serveur : la place est promise, révélée le jour J.
         table: null, table_scellee: reponse.reponse === "present" } : {}),
     },
+    // La carte (ADR-010, lot 3) : calculée par le serveur, comme en vrai.
+    carte: paquet.carte,
     refonte: {
       moments: [], moments_choisis: [],
       accompagnants: reponse?.accompagnants || [], menus: reponse?.menus || [],

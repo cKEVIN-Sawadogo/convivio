@@ -990,7 +990,9 @@ def test_la_generation_des_cartes_est_partie(client):
     ]:
         assert getattr(client, methode)(url, headers=_auth(j)).status_code == 404, url
     detail = client.get(f"/api/evenements/{e}", headers=_auth(j)).get_json()
-    assert "carte" not in detail
+    # « carte » est revenue au lot 3 avec un autre sens (les réglages de la
+    # page invité) : aucun champ du studio ne doit y reparaître.
+    assert not {"existe", "maj_le", "structure", "habillage"} & set(detail.get("carte") or {})
 
 
 def test_export_compte(client):

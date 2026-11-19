@@ -91,6 +91,13 @@
   /* La cinquième lanterne de l'accueil (rose), sans univers propre. */
   --flamme-rose-1: #fff0f3; --flamme-rose-2: #e58a9d; --flamme-rose-3: #a6485c;
   --flamme-vert-1: #e6fff2; --flamme-vert-2: #6fd3a0; --flamme-vert-3: #2f8a5e;
+  /* La page de l'invité (ADR-010, lot 3) : l'ambiance de la fête remplace ces
+     valeurs à l'exécution (invite/ambiance.js) ; celles-ci sont la nuit de
+     Convivio, pour une page sans ambiance. Ombres et reflets en transparence
+     sur des couleurs de la palette (nuit, crème, gris doux). */
+  --pg-fond: var(--nuit-0); --pg-encre: var(--creme); --pg-accent: var(--or); --pg-papier: var(--nuit-1); --pg-pli: var(--gris-doux);
+  --pg-ombre: rgba(13, 10, 18, 0.28); --pg-ombre-forte: rgba(13, 10, 18, 0.4);
+  --pg-reflet: rgba(246, 241, 234, 0.18); --pg-fumee: rgba(90, 77, 99, 0.5);
   /* L'hommage (Autres fêtes) : un ton à part, gris et sobre. */
   --hommage-fond: #e9e5df;
   --hommage-papier: #f6f4f0;

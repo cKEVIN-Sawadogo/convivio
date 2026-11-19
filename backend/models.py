@@ -11,6 +11,7 @@ a un compte. Aucune requete ne doit lire de donnees sans filtrer par
 le compte authentifie (voir security.tenant_required).
 """
 
+import ambiances as _ambiances
 import json
 import uuid
 from datetime import datetime, timezone
@@ -177,6 +178,17 @@ class Evenement(Base):
     # (migration 0055) : c'est le comportement d'avant, plus un avertissement.
     porte_sans_oui: Mapped[str] = mapped_column(String(10), default="avertir",
                                                 server_default="avertir")
+    # La carte, c'est la page de l'invité (ADR-010, D4 ; migration 0057). Voir
+    # ambiances.py : ambiance (vide = celle du type), tête (ornement | photo),
+    # formule d'accueil (JSON), ouverture (auto | directe).
+    ambiance: Mapped[str] = mapped_column(String(32), default="", server_default="")
+    tete: Mapped[str] = mapped_column(String(12), default="ornement", server_default="ornement")
+    formule: Mapped[str] = mapped_column(Text, default="", server_default="")
+    ouverture: Mapped[str] = mapped_column(String(10), default="auto", server_default="auto")
+    # Le bandeau « mis à jour » (ADR-010, D5 ; mises_a_jour.py) : ce que les
+    # invités ont reçu au premier envoi (JSON), et quand cela a changé depuis.
+    infos_envoyees: Mapped[str] = mapped_column(Text, default="", server_default="")
+    infos_changees_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
     # Cagnotte (contributions financières des invités)
     cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")
@@ -279,6 +291,7 @@ class Evenement(Base):
             "galerie_active": bool(self.galerie_active) if self.galerie_active is not None else True,
             "fil_validation": self.fil_validation is not False,
             "porte_sans_oui": self.porte_sans_oui or "avertir",
+            "carte": _ambiances.reglages(self),
             "cagnotte_active": bool(self.cagnotte_active),
             "cagnotte_titre": self.cagnotte_titre,
             "cagnotte_message": self.cagnotte_message,

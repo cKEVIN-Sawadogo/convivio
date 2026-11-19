@@ -87,3 +87,13 @@ test("les cinq couleurs de carte de la maquette, en hexadécimal", () => {
   assert.deepEqual(Object.keys(PALETTES), ["or_nuit", "ivoire_or", "emeraude", "terracotta", "bleu_nuit"]);
   for (const [p, s] of Object.values(PALETTES)) { assert.match(p, /^#[0-9A-F]{6}$/i); assert.match(s, /^#[0-9A-F]{6}$/i); }
 });
+
+test("l'aperçu de l'étape 2 est la vraie page invité, plus une imitation (ADR-010, D6)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("../src/orga/creation/EtapeCarte.jsx", import.meta.url), "utf8");
+  assert.match(src, /<EspaceInviteAvec\b/);
+  assert.match(src, /api\.apercuInvite\(/);
+  for (const imitation of ["c2-tel", "c2-papier", "c2-format"]) assert.ok(!src.includes(imitation), `${imitation} est revenu`);
+  const css = readFileSync(new URL("../src/orga/creation/creation.css", import.meta.url), "utf8");
+  assert.ok(!/\.c2-(tel|papier)\b/.test(css));
+});

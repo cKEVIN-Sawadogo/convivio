@@ -39,6 +39,7 @@ import notif_i18n
 import pin_porte
 import fuseaux
 import images_sures
+import ambiances as _ambiances
 
 
 def create_app():
@@ -749,7 +750,13 @@ def create_app():
             refus = _exiger("plusieurs_jours")
             if refus:
                 return refus
-        return jsonify({"moments": _moments.remplacer(db(), g.evenement, liste)})
+        import mises_a_jour as _maj
+        infos_avant = _maj.instantane(g.evenement, _moments.lister(db(), g.evenement.id))
+        sortie = _moments.remplacer(db(), g.evenement, liste)
+        _maj.noter_modification(g.evenement, infos_avant,
+                                _maj.instantane(g.evenement, _moments.lister(db(), g.evenement.id)))
+        db().commit()
+        return jsonify({"moments": sortie})
 
     @app.post("/api/evenements/<evenement_id>/envoi/courriels")
     @sec.tenant_required
@@ -776,6 +783,9 @@ def create_app():
     @sec.tenant_required
     def modifier_evenement(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
+        import mises_a_jour as _maj
+        import moments as _moments_maj
+        infos_avant = _maj.instantane(g.evenement, _moments_maj.lister(db(), g.evenement.id))
         cagnotte_avant = bool(g.evenement.cagnotte_active)
         # Code de porte : on refuse les codes triviaux AVANT l'événement, avec
         # un message qui explique pourquoi (un refus incompris se contourne).
@@ -836,6 +846,14 @@ def create_app():
                      "fil_validation", "porte_sans_oui"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
+        # La carte (ADR-010, D4) : ambiance, tête, formule, ouverture. Validées
+        # par ambiances.py ; un réglage inconnu est refusé, jamais ignoré.
+        try:
+            for champ, valeur in _ambiances.valider(data).items():
+                setattr(g.evenement, champ, valeur)
+        except _ambiances.ReglageInvalide as e:
+            db().rollback()
+            return jsonify({"erreur": str(e)}), 400
         if g.evenement.porte_sans_oui != regle_avant:
             # Le changement de règle est une décision sur la porte : il se
             # retrouve au journal, avec l'avant et l'après.
@@ -867,6 +885,10 @@ def create_app():
         if "questions_rsvp" in data:
             g.evenement.questions_rsvp = json.dumps(
                 _normaliser_questions(data["questions_rsvp"]), ensure_ascii=False)
+        # Une date, une heure, un lieu changés APRÈS l'envoi : la page des
+        # invités le dira (bandeau, ADR-010 D5).
+        _maj.noter_modification(g.evenement, infos_avant,
+                                _maj.instantane(g.evenement, _moments_maj.lister(db(), g.evenement.id)))
         db().commit()
         if demande_cagnotte:
             journal.noter(db(), "cagnotte_demandee", g.compte,
@@ -3491,17 +3513,14 @@ def create_app():
     # ---------------------------------------------------------------
     # RSVP en ligne (public : l'invité répond via son lien personnel)
     # ---------------------------------------------------------------
-    @app.get("/api/rsvp/<evenement_id>/<code>")
-    @limiter.limit(config.RATE_LIMIT_SCAN)
-    def rsvp_info(evenement_id, code):
+    def _page_invite(s, ev, inv, compter):
+        """Ce que reçoit la page de l'invité (/api/rsvp) — et, à l'identique,
+        l'aperçu de l'organisateur (« Voir comme », ADR-010 D6). Une seule
+        construction : l'aperçu ne peut pas montrer autre chose que la page."""
         import genres
+        import mises_a_jour
+        import moments as moments_page
         import reponse_invite
-        s = db()
-        ev = s.get(Evenement, evenement_id)
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
-        if not ev or not inv:
-            return jsonify({"erreur": "Invitation introuvable"}), 404
         evd = ev.to_dict()
         tbl = s.get(Table, inv.table_id) if inv.table_id else None
         # L'invité ouvre SON lien : on le compte (ADR-006, lot 6·b). Ce GET
@@ -3510,13 +3529,13 @@ def create_app():
         import suivi_invites
         # `?apercu=1` : l'organisateur regarde la carte « comme un invité » ;
         # ce n'est pas une ouverture de l'invité (refonte, phase 5).
-        if not request.args.get("apercu") and suivi_invites.noter_ouverture(inv):
+        if compter and suivi_invites.noter_ouverture(inv):
             s.commit()
         # Pass vivant (E8) : la même URL, un contenu qui change de phase.
         import pass_vivant
         ph = pass_vivant.phase(ev.date_ceremonie, ev.fuseau)
         devoilee = pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
-        return jsonify({
+        return {
             "phase": ph,
             "evenement": {
                 "type": ev.type,
@@ -3542,6 +3561,13 @@ def create_app():
                 "couleur_primaire": ev.couleur_primaire or "",
             },
             "refonte": reponse_invite.infos(s, ev, inv),
+            # La page de l'invité (ADR-010, D4/D5) : ambiance, tête, formule
+            # déjà rendue pour CET invité dans SA langue, ouverture.
+            # Ce qui a changé depuis que CET invité a reçu son invitation.
+            "changements": mises_a_jour.changements(ev, moments_page.lister(s, ev.id), inv),
+            "carte": _ambiances.carte(
+                ev, inv, inv.langue or ev.langue or "fr",
+                storage.get_storage().exists(f"{ev.id}/photo.jpg")),
             "invite": {
                 "prenom": inv.prenom, "nom": inv.nom, "langue": inv.langue or "",
                 # Le mot laissé en disant non (repris dans la page Absent).
@@ -3556,7 +3582,47 @@ def create_app():
                 "table": (tbl.nom if tbl else None) if devoilee else None,
                 "table_scellee": bool(tbl) and not devoilee,
             },
-        })
+        }
+
+    @app.get("/api/rsvp/<evenement_id>/<code>")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def rsvp_info(evenement_id, code):
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        inv = s.scalar(select(Invite).where(
+            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        if not ev or not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        return jsonify(_page_invite(s, ev, inv, compter=not request.args.get("apercu")))
+
+    @app.get("/api/evenements/<evenement_id>/apercu-invite")
+    @sec.tenant_required
+    def apercu_invite(evenement_id):
+        """« Voir comme » (ADR-010, D6) : l'étape 2 montre la VRAIE page invité.
+
+        Avec `?code=`, la réponse exacte que recevrait cet invité (sans compter
+        d'ouverture). Sans code — l'étape 2 vient avant la liste —, un invité
+        d'exemple (« Mariam »), jamais enregistré : objet construit en mémoire,
+        hors de la session. La liste des invités accompagne la réponse pour le
+        choix « Voir comme ».
+        """
+        s = db()
+        ev = g.evenement
+        code = (request.args.get("code") or "").strip()
+        if code:
+            inv = s.scalar(select(Invite).where(Invite.evenement_id == ev.id, Invite.code == code))
+            if not inv:
+                return jsonify({"erreur": "Invité introuvable"}), 404
+        else:
+            inv = Invite(evenement_id=ev.id, code="exemple", prenom="Mariam", nom="",
+                         langue="", accompagnants="[]", rsvp_extra="{}", cote="")
+        corps = _page_invite(s, ev, inv, compter=False)
+        if not code:
+            s.expunge(inv) if inv in s else None
+        corps["invites"] = [{"code": i.code, "prenom": i.prenom or "", "nom": i.nom or ""}
+                            for i in s.scalars(select(Invite).where(Invite.evenement_id == ev.id)
+                                               .order_by(Invite.nom, Invite.prenom).limit(300))]
+        return jsonify(corps)
 
     @app.get("/api/rsvp/<evenement_id>/<code>/qr.png")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -4330,8 +4396,17 @@ def create_app():
         desc = " · ".join(bouts) or "Vous êtes convié(e). Confirmez votre présence."
         a = lambda t: _html.escape(str(t or ""), quote=True)
         img = ""
-        if storage.get_storage().read(f"{evenement_id}/photo.jpg") is not None:
-            img = (f'<meta property="og:image" content="{base}/api/public/evenement/{evenement_id}/cover">')
+        photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
+        if photo is not None:
+            # ADRESSE VERSIONNÉE (ADR-010, lot 3) : WhatsApp garde l'image d'une
+            # adresse en cache des jours durant. Une photo remplacée doit
+            # changer d'adresse, sinon les invités voient l'ancienne.
+            import hashlib
+            v = hashlib.sha256(photo).hexdigest()[:12]
+            img = (f'<meta property="og:image" content="{base}/api/public/evenement/{evenement_id}/cover?v={v}">')
+        # Sans photo : pas d'image (carte « summary »). L'illustration de
+        # l'ambiance attendra que les ambiances aient de vraies illustrations
+        # (aujourd'hui un ornement typographique) — limite dite, ADR-010.
         carte = "summary_large_image" if img else "summary"
         page = (
             f'<!doctype html><html lang="fr"><head><meta charset="utf-8">'

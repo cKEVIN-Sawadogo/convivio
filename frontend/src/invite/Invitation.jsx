@@ -1,71 +1,106 @@
-// L'INVITATION REÇUE (maquette Invitation) : le prénom de l'invité, les
-// hôtes, la phrase, quand et où (le premier de SES moments), répondre, et
-// autour de la fête (programme, souvenirs, cagnotte ; le fil viendra en
-// phase 7).
+// L'INVITATION REÇUE — la carte, c'est la page de l'invité (ADR-010, D5 ;
+// cible : docs/maquettes/page-invite-prototype.html).
+//
+// D'abord l'OUVERTURE de la fête (enveloppe, bougie, voile…), à la première
+// visite seulement ; puis la carte : la tête (ornement de l'ambiance ou photo),
+// la formule d'accueil déjà rendue par le serveur pour CET invité, les noms,
+// la phrase, la date, la ville, répondre, et trois liens discrets.
+// AUCUN bloc d'infos pratiques sous la carte (D5) : le programme et les lieux
+// ont leur page.
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { useT } from "../i18n";
-import { Bouton, Icone, Lanterne, Logo, chemins } from "../ui";
+import { API_BASE } from "../api/client";
+import { Bouton, Logo, chemins } from "../ui";
 import { useInvite } from "./EspaceInvite";
-import { ChoixLangue, dateCourteInvite, heureLisible, hotes, itineraire, jourMois } from "./commun";
+import { ChoixLangue, heureLisible, jourMois } from "./commun";
+import { dateLongue } from "../orga/dates";
+import Ouverture from "./Ouverture";
+import { dejaOuverte, initiales, noterOuverte } from "./ambiance";
+import "./page.css";
+
+const stockage = () => { try { return window.localStorage; } catch { return null; } };
 
 export default function Invitation() {
   const { t, langue } = useT();
-  const { donnees, vers, demo, source } = useInvite();
-  const { evenement: ev, invite: inv, refonte: r = {} } = donnees;
-  const premier = (r.moments || [])[0];
-  const lieu = premier?.lieu || ev.lieu_ceremonie || "";
-  const heure = premier?.heure || ev.heure;
+  const { donnees, vers, demo, source, jeton, evenementId } = useInvite();
+  const { evenement: ev, invite: inv, carte = {}, phase } = donnees;
   const a = ev.nom_marie, b = ev.nom_mariee;
   const repondu = inv.rsvp_reponse;
+  const ouvertureFete = carte.ouverture || "directe";
+  // En aperçu (« Voir comme »), l'organisateur revoit l'ouverture à chaque
+  // fois et rien n'est noté : ce n'est pas la visite de l'invité.
+  const [ouverte, setOuverte] = useState(
+    () => ouvertureFete === "directe" || (!source.apercu && !demo && dejaOuverte(jeton, stockage())));
+  const finir = () => {
+    if (!source.apercu && !demo) noterOuverte(jeton, stockage());
+    setOuverte(true);
+  };
 
+  const noms = a && b ? <>{a}<em>&amp;</em>{b}</> : ev.titre;
+  if (!ouverte) {
+    return (
+      <Ouverture type={ouvertureFete} prenom={inv.prenom} sceau={initiales(a, b, ev.titre)}
+        nom={a && b ? `${a} & ${b}` : ev.titre} onOuverte={finir} />
+    );
+  }
+
+  const photo = carte.tete === "photo" && !demo;
   return (
-    <div className="iv">
+    <div className="iv pg">
       <div className="iv-haut">
         <Logo trait="or" nom={false} taille={26} titre="Convivio" />
         <ChoixLangue langues={ev.langues} />
       </div>
-      <div className="iv-carte">
-        <Lanterne couleur="or" x="calc(50% - 9px)" y="0" largeur={18} halo={40} />
-        <p className="iv-petit">{inv.prenom ? t("iv.invite", { prenom: inv.prenom }) : t("iv.inviteSans")}</p>
-        <h1 className="iv-noms">{a && b ? <>{a} <em>&amp;</em> {b}</> : ev.titre}</h1>
-        {ev.texte_intro && <p className="iv-phrase">{ev.texte_intro}</p>}
-      </div>
-      <div className="iv-infos">
-        <div>
-          <span className="iv-petit">{t("iv.quand")}</span>
-          <span>{dateCourteInvite(ev.date, langue)}</span>
-          {heure && <span className="cv-doux cv-petit">{t("iv.a", { moment: premier?.nom || "", heure: heureLisible(heure, langue) }).trim()}</span>}
+      {photo ? (
+        <div className="pg-tete pg-tete--photo"><img src={`${API_BASE}/api/public/evenement/${evenementId}/cover`} alt="" /></div>
+      ) : (
+        <div className="pg-tete" aria-hidden="true">{carte.ambiance?.ornement || "✦"}</div>
+      )}
+      {carte.formule && <p className="pg-formule">{carte.formule}</p>}
+      <h1 className="pg-noms">{noms}</h1>
+      {ev.texte_intro && <p className="pg-phrase">{ev.texte_intro}</p>}
+      <div className="pg-filet" aria-hidden="true" />
+      {ev.date && <p className="pg-date">{dateLongue(ev.date, langue, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>}
+      {ev.ville && <p className="pg-lieu">{ev.ville}</p>}
+      {/* D5 : un bandeau SEULEMENT si une information a changé après que
+          l'invitation est partie (backend/mises_a_jour.py). */}
+      {(donnees.changements || []).length > 0 && (
+        <div className="pg-change" role="status">
+          <p className="pg-change__titre">{t("pg.maj")}</p>
+          <ul>
+            {donnees.changements.map((c, i) => {
+              const valeur = /date/.test(c.champ) ? dateLongue(c.apres, langue, { weekday: "long", day: "numeric", month: "long" })
+                : /heure/.test(c.champ) ? heureLisible(c.apres, langue) : c.apres;
+              return <li key={i}>{t(`pg.maj.${c.champ}`, { valeur, moment: c.moment || "" })}</li>;
+            })}
+          </ul>
         </div>
-        <div>
-          <span className="iv-petit">{t("iv.ou")}</span>
-          <span>{lieu || ev.ville}</span>
-          {(lieu || ev.ville) && <a href={itineraire(lieu || ev.ville)} target="_blank" rel="noopener noreferrer" className="cv-petit">{[ev.ville, t("iv.itineraire")].filter(Boolean).join(" · ")}</a>}
-        </div>
-      </div>
-      <div className="iv-repondre">
+      )}
+
+      <div className="pg-repondre">
         {repondu ? (
           <>
             <p>{repondu === "present" ? t("iv.dejaOui") : t("iv.dejaNon")}</p>
             {repondu === "present" && <Bouton vers={vers("entree")} large>{t("iv.voirCarte")}</Bouton>}
-            <Bouton vers={vers(repondu === "present" ? "reponse" : "absent")} variante="contour" large>{t("iv.modifier")}</Bouton>
+            <Link className="pg-non" to={vers(repondu === "present" ? "reponse" : "absent")}>{t("iv.modifier")}</Link>
           </>
         ) : (
           <>
-            <p>{t("iv.question")} {ev.date_limite && t("iv.repondreAvant", { date: jourMois(ev.date_limite, langue) })}</p>
+            {ev.date_limite && <p className="cv-doux cv-petit">{t("iv.repondreAvant", { date: jourMois(ev.date_limite, langue) })}</p>}
             <Bouton vers={vers("reponse")} large>{t("iv.oui")}</Bouton>
-            <Bouton vers={vers("absent")} variante="contour" large>{t("iv.non")}</Bouton>
+            <Link className="pg-non" to={vers("absent")}>{t("iv.non")}</Link>
           </>
         )}
       </div>
-      <nav aria-label={t("iv.autour")} className="iv-autour">
-        {!demo && !source.apercu && <Link to={vers("fil")}><Icone nom="photo" taille={22} />{t("iv.fil")}</Link>}
-        <Link to={vers("programme")}><Icone nom="agenda" taille={22} />{t("iv.programme")}</Link>
-        {ev.galerie_active && ev.souvenirs !== false && !demo && !source.apercu && <Link to={vers("souvenirs")}><Icone nom="appareil" taille={22} />{t("iv.souvenirs")}</Link>}
-        {ev.cagnotte_active && <Link to={vers("cagnotte")}><Icone nom="cadeau" taille={22} />{t("iv.cagnotte")}</Link>}
+
+      <nav aria-label={t("pg.autour")} className="pg-autour">
+        <Link to={vers("programme")}>{t("pg.programme")}</Link>
+        <Link to={`${vers("programme")}#lieux`}>{t("pg.lieux")}</Link>
+        {ev.cagnotte_active && <Link to={vers("cagnotte")}>{t("pg.cagnotte")}</Link>}
+        {phase === "apres" && ev.galerie_active && ev.souvenirs !== false && !demo && !source.apercu && <Link to={vers("souvenirs")}>{t("pg.souvenirs")}</Link>}
       </nav>
       <p className="iv-cree cv-doux cv-petit">{t("iv.cree")} <Link to={chemins.accueil()}>{t("iv.creeLien")}</Link></p>
     </div>
   );
 }
-
-export { hotes };

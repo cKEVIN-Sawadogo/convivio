@@ -42,6 +42,17 @@ def noter_envoi(inv, canal, maintenant=None):
         raise ValueError("canal inconnu")
     inv.envoyee_par = canal
     inv.envoyee_le = maintenant or datetime.datetime.now(datetime.timezone.utc)
+    # Le premier envoi fige ce que les invités ont reçu (date, heures, lieux) :
+    # le bandeau « mis à jour » de la page invité s'y compare (mises_a_jour.py).
+    from sqlalchemy.orm import object_session
+    s = object_session(inv)
+    if s is not None:
+        import mises_a_jour
+        import moments as _moments
+        from models import Evenement
+        ev = s.get(Evenement, inv.evenement_id)
+        if ev is not None:
+            mises_a_jour.noter_premier_envoi(ev, _moments.lister(s, ev.id))
 
 
 def noter_reponse(inv, reponse, nb=0, maintenant=None):

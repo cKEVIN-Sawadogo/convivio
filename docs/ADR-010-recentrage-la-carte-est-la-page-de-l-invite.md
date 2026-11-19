@@ -246,3 +246,95 @@ Chaque cas ● d'un lot est un test de ce lot.
   été supprimé ; commandes corrigées données) ; la requête des cagnottes
   activées depuis le 2026-11-18 sans que l'admin soit prévenu ; les pages
   d'univers et l'étape 1 dans un vrai navigateur.
+- **Suite, le même jour** : réseau `rendu_net` retiré, images de carte
+  supprimées, requête des cagnottes passée et traitée — confirmé par
+  Christian (« les trois points sont faits »), chiffres non transmis.
+
+### 2026-11-19 — Lot 3 : décision sur l'ouverture
+
+Christian : l'enveloppe est retenue **pour le mariage** ; chaque type de
+fête aura **sa propre animation d'ouverture**, à définir. Proposition
+soumise sous forme de prototype avant tout code, **validée telle quelle par
+Christian le même jour** (« excellente proposition, on se lance ») :
+
+| Fête | Ouverture |
+|---|---|
+| mariage, fiançailles | l'enveloppe scellée aux initiales |
+| anniversaire | la bougie qu'on souffle |
+| baptême, naissance, prénatal | le voile qui se soulève |
+| gala, concert, conférence | le rideau de scène |
+| dot | le pagne qui se déplie (motif géométrique générique) |
+| diplôme | le parchemin dénoué |
+| hommage | aucune : une lumière, puis la carte, sans geste |
+| retraite, réunion, association, autre | la carte directement (fondu) |
+
+Règles communes : un seul geste (toucher, Entrée) ; « Passer » toujours
+visible ; moins de deux secondes ; aucun son ; jouée à la première visite
+seulement ; fondu simple si `prefers-reduced-motion` ; l'organisateur peut
+choisir « la carte directement ».
+
+### 2026-11-19 — Lot 3 livré (non commité, non déployé)
+
+**Ce qui a été construit :**
+- **`ambiances/ambiances.json`** (racine, lu par le serveur ET le site) :
+  7 ambiances (couleurs, paire de polices Google Fonts, ornement), l'ambiance
+  par défaut de chaque type et genre, les ouvertures validées, 3 formules
+  d'accueil sans genre en 6 langues. **`backend/ambiances.py`** : la
+  formule est RENDUE par le serveur pour chaque invité, dans sa langue (une
+  seule écriture de la règle).
+- **Migration 0057** : `evenements.ambiance`, `tete`, `formule`, `ouverture`,
+  `infos_envoyees`, `infos_changees_le`. PATCH validé (réglage inconnu →
+  400, rien d'écrit).
+- **La page invité** (`invite/Invitation.jsx`, `Ouverture.jsx`, `page.css`,
+  `ambiance.js`) : l'ouverture de la fête à la première visite (vrai
+  bouton, « Passer », mouvement réduit), puis la carte selon la maquette ;
+  plus de bloc d'infos pratiques ; trois liens (Programme, Lieux, Cagnotte ;
+  Souvenirs après la fête). L'ambiance habille **tout** l'espace invité
+  (claire → ivoire, sombre → nuit, puis ses couleurs et polices).
+- **Le bandeau « mis à jour »** (`mises_a_jour.py`) : instantané au premier
+  envoi ; un changement de date, d'heure ou de lieu APRÈS l'envoi s'affiche
+  à l'invité qui l'a reçu avant ; pas à celui prévenu après.
+- **L'étape 2** : ambiance, tête, formule (proposée / libre par langue /
+  aucune), ouverture ; l'aperçu est la **vraie page** (`EspaceInviteAvec`)
+  nourrie par `GET /apercu-invite` — la réponse exacte de `/api/rsvp` pour
+  l'invité choisi (« Voir comme »), ou un invité d'exemple jamais
+  enregistré. `.c2-tel`, `.c2-papier` et l'onglet « Papier » sont partis.
+- **`/api/og`** : l'image de partage porte `?v=<empreinte de la photo>`
+  (WhatsApp garde une adresse en cache).
+- La démo (`/demo`) reçoit la vraie carte calculée par le serveur.
+
+**Vérifié :** suite Python **694 / 694** ; `npm test` **187 / 187** ;
+`npm run build` ; **17 mutations, 17 tombées** (`mutations_lot3.py`) ;
+migration 0057 aller-retour sur SQLite ; contraste AA mesuré pour chaque
+ambiance (texte/fond, accent/fond, bouton, texte/papier).
+
+**Défauts trouvés en chemin :**
+- Le test de purge (`test_api.py`) parcourt toute la base de test : une
+  fête datée par un autre fichier tombait dans sa fenêtre. Les fêtes des
+  tests de la page sont datées de 2031.
+- Remplacer les moments recopie l'heure du premier moment sur la fête : le
+  bandeau la comptait deux fois. Une fête à moments compare ses moments ; au
+  niveau de la fête, la date seule.
+- Le heredoc Bash a encore changé `\n` en saut de ligne (script de
+  mutations) — piège connu, réécrit avec l'outil d'écriture.
+
+**Limites dites :**
+- L'**illustration d'ambiance** est un ornement typographique ; `/api/og`
+  sans photo n'a donc pas d'image (carte « summary »). De vraies
+  illustrations (fichiers versionnés) restent à dessiner.
+- Les **noms d'ambiance** n'existent qu'en français et en anglais (repli
+  anglais pour es, pt, ar, zh) ; les formules et les textes de la page sont
+  en six langues.
+- Le bandeau compare au **premier** envoi de la fête, pas à ce que chaque
+  invité a reçu entre deux changements.
+- Le pagne de la dot est un motif géométrique générique (choisi, dit).
+
+**Non vérifié :**
+- la migration 0057 sur **PostgreSQL** (commandes de fin de lot) ;
+- les ouvertures sur un **vrai téléphone** (Android d'entrée de gamme, iOS) :
+  fluidité, `transform` 3D de l'enveloppe et du pagne, mouvement réduit ;
+- l'aperçu de l'étape 2 **dans un vrai navigateur** (le cadre qui contient
+  l'ouverture `position: fixed`) ;
+- l'arabe (RTL) et le chinois sur la page (polices de repli) à l'œil ;
+- les traductions es, pt, ar, zh de `textes/page.js` : à relire par un
+  locuteur.

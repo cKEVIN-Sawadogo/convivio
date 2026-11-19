@@ -26,7 +26,7 @@ export default function Programme() {
       {n > 0 ? <p className="cv-doux">{t(n === 1 ? "pr.convie.un" : "pr.convie", { n })}</p> : <p className="cv-doux">{t("pr.vide")}</p>}
 
       {n > 0 && (
-        <ol className="iv-frise">
+        <ol className="iv-frise" id="lieux">
           {moments.map((m, i) => (
             <li key={m.id}>
               {m.heure && <span className="iv-frise__heure">{heureLisible(m.heure, langue)}</span>}

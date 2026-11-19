@@ -1,0 +1,77 @@
+{
+  "_lisez_moi": "Les ambiances de la page invité (ADR-010, D4). Une fiche = des couleurs, une paire de polices (Google Fonts), un ornement d'en-tête. Lu par backend/ambiances.py (validation, contraste mesuré par test) et par le site (frontend/src/invite/ambiances.js). Ajouter une ambiance : une entrée ici, puis `python -m pytest tests/test_ambiances.py`. Couleurs : fond (la page), encre (le texte), accent (filets, formule, bouton), papier (surfaces, enveloppe), pli (ombres du papier). Le bouton « Je serai là » écrit `fond` sur `accent`.",
+  "version": 1,
+  "ambiances": {
+    "minuit_champagne": {
+      "nom": {"fr": "Minuit et champagne", "en": "Midnight and champagne"},
+      "fond": "#15101B", "encre": "#F4E8CF", "accent": "#D6B06A", "papier": "#251C2C", "pli": "#3A2F40",
+      "titre": "Cormorant Garamond", "texte": "Outfit", "ornement": "✦"
+    },
+    "jardin": {
+      "nom": {"fr": "Jardin", "en": "Garden"},
+      "fond": "#FBF7F0", "encre": "#2B2118", "accent": "#9C3C58", "papier": "#F2E8DC", "pli": "#D8C7B2",
+      "titre": "Cormorant Garamond", "texte": "Outfit", "ornement": "❦"
+    },
+    "sarcelle_nuit": {
+      "nom": {"fr": "Sarcelle de nuit", "en": "Night teal"},
+      "fond": "#0F2C31", "encre": "#E9F2EF", "accent": "#9FD0C4", "papier": "#173B41", "pli": "#2A5157",
+      "titre": "Marcellus", "texte": "Outfit", "ornement": "◆"
+    },
+    "prune_olive": {
+      "nom": {"fr": "Prune et olive", "en": "Plum and olive"},
+      "fond": "#34192A", "encre": "#F4E6EA", "accent": "#C3C88E", "papier": "#46243A", "pli": "#5C3A4E",
+      "titre": "Playfair Display", "texte": "Outfit", "ornement": "✧"
+    },
+    "blanc_nuage": {
+      "nom": {"fr": "Blanc nuage", "en": "Cloud white"},
+      "fond": "#F5F3EF", "encre": "#1D1D1D", "accent": "#1D1D1D", "papier": "#EBE7E0", "pli": "#CFC9BF",
+      "titre": "Marcellus", "texte": "Outfit", "ornement": "—"
+    },
+    "ciel": {
+      "nom": {"fr": "Ciel", "en": "Sky"},
+      "fond": "#F3F6F8", "encre": "#1F2A33", "accent": "#3D6483", "papier": "#DFE8EF", "pli": "#C7D5E0",
+      "titre": "Cormorant Garamond", "texte": "Outfit", "ornement": "❀"
+    },
+    "indigo_ocre": {
+      "nom": {"fr": "Indigo et ocre", "en": "Indigo and ochre"},
+      "fond": "#1C1A3A", "encre": "#F6EEDD", "accent": "#E0A33A", "papier": "#2F6D5E", "pli": "#203F6B",
+      "titre": "Playfair Display", "texte": "Outfit", "ornement": "◈"
+    }
+  },
+  "par_defaut": {
+    "mariage": "minuit_champagne", "anniversaire": "jardin", "bapteme": "ciel", "gala": "sarcelle_nuit",
+    "conference": "blanc_nuage", "concert": "sarcelle_nuit",
+    "fiancailles": "jardin", "dot": "indigo_ocre", "diplome": "prune_olive", "prenatal": "ciel",
+    "retraite": "jardin", "reunion": "jardin", "association": "blanc_nuage", "hommage": "blanc_nuage",
+    "autre": "jardin"
+  },
+  "ouvertures": {
+    "_lisez_moi": "L'animation d'ouverture par fête (validée par Christian le 2026-11-19, ADR-010 §9). Le genre prime sur le type : un hommage est rangé sous « conference » mais ne lève pas de rideau.",
+    "mariage": "enveloppe", "fiancailles": "enveloppe",
+    "anniversaire": "bougie",
+    "bapteme": "voile", "prenatal": "voile",
+    "gala": "rideau", "concert": "rideau", "conference": "rideau",
+    "dot": "pagne",
+    "diplome": "parchemin",
+    "hommage": "lumiere",
+    "retraite": "directe", "reunion": "directe", "association": "directe", "autre": "directe"
+  },
+  "formules": {
+    "_lisez_moi": "Les formules d'accueil proposées. SANS GENRE (on ne sait pas si l'invité est « cher » ou « chère »), dans les six langues. {prenom} est remplacé par le prénom de l'invité.",
+    "voici": {
+      "fr": "{prenom}, voici votre invitation", "en": "{prenom}, here is your invitation",
+      "es": "{prenom}, aquí tiene su invitación", "pt": "{prenom}, aqui está o seu convite",
+      "ar": "{prenom}، هذه دعوتك", "zh": "{prenom}，这是您的邀请函"
+    },
+    "affection": {
+      "fr": "Pour {prenom}, avec toute notre affection", "en": "For {prenom}, with all our love",
+      "es": "Para {prenom}, con todo nuestro cariño", "pt": "Para {prenom}, com todo o nosso carinho",
+      "ar": "إلى {prenom}، مع كل محبتنا", "zh": "致{prenom}，满怀我们的爱"
+    },
+    "presence": {
+      "fr": "{prenom}, votre présence nous ferait tant plaisir", "en": "{prenom}, it would mean so much to have you with us",
+      "es": "{prenom}, su presencia nos haría muy felices", "pt": "{prenom}, a sua presença deixar-nos-ia muito felizes",
+      "ar": "{prenom}، حضورك يسعدنا كثيرًا", "zh": "{prenom}，期待您的光临"
+    }
+  }
+}

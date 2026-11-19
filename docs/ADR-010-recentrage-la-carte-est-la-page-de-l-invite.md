@@ -229,3 +229,20 @@ Chaque cas ● d'un lot est un test de ce lot.
 - les **4 vulnérabilités « haute »** signalées par `npm ci` le 2026-11-17
   (ADR-009 §4) : non reproduites — l'ancien verrou, audité ce jour, donne 0
   aussi ; leur origine n'est pas établie (peut-être `rendu/`, parti).
+
+### 2026-11-19 — Déployé en production (par Christian, depuis le VPS)
+
+- `deployer.sh` puis `fumee.sh` : **54 réussis, 0 échoué**, dont « carte de
+  démonstration du moteur retirée (404) » et « QR de démonstration servi ».
+- **Migration 0056 sur PostgreSQL** : `\d evenements` ne porte plus aucune
+  colonne `carte_`.
+- **Conteneur `rendu`** : arrêté (`--remove-orphans`), absent de `docker ps`.
+  Le réseau `convivio_rendu_net` restait : `docker network rm` donné, non
+  confirmé à l'écriture de ces lignes.
+- Le correctif de la cagnotte (import local de `journal`) est en production
+  avec ce déploiement.
+- **Reste à faire / non vérifié** : la suppression des images de carte
+  générées (première commande fausse : parenthèses non échappées, rien n'a
+  été supprimé ; commandes corrigées données) ; la requête des cagnottes
+  activées depuis le 2026-11-18 sans que l'admin soit prévenu ; les pages
+  d'univers et l'étape 1 dans un vrai navigateur.

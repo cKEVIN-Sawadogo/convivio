@@ -416,3 +416,15 @@ de l'image.
   leurs) ;
 - l'import depuis un téléphone (sélecteur de fichiers, HEIC) ;
 - l'aperçu WhatsApp réel avec une carte importée.
+
+### 2026-11-19 — Lot 4 déployé (par Christian, depuis le VPS)
+
+- `fumee.sh` : toutes les vérifications affichées sont vertes (la ligne de
+  total n'a pas été transmise), dont la démo, l'aperçu de création, les
+  en-têtes de sécurité et la carte du moteur retirée (404).
+- **Migration 0058 sur PostgreSQL** : vérifiée — 17 fêtes, 17 sans carte
+  importée (colonne présente, vide).
+- **Les trois bibliothèques** (`pillow-heif`, `pypdfium2`, `zxing-cpp`)
+  s'importent dans le conteneur de production : vérifié.
+- **Reste non vérifié** : un vrai HEIC d'iPhone, un vrai PDF Canva, l'import
+  depuis un téléphone, l'aperçu WhatsApp d'une carte importée.

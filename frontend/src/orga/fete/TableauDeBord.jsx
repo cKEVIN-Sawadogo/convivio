@@ -77,7 +77,7 @@ export default function TableauDeBord() {
           <p className="cv-doux cv-petit">{aujourdhui(langue)}</p>
           <h1 className="cv-titre cv-titre--1 fe-h1">{prenom ? t("tb.bonjour", { prenom }) : t("tb.bonjourSans")} <em>{accroche}</em></h1>
         </div>
-        {r.apercu_code && <Bouton vers={`${chemins.invite(`${id}-${encodeURIComponent(r.apercu_code)}`)}?apercu=1`} variante="contour">{t("orga.voirCarte")}</Bouton>}
+        {r.apercu_jeton && <Bouton vers={`${chemins.invite(r.apercu_jeton)}?apercu=1`} variante="contour">{t("orga.voirCarte")}</Bouton>}
       </div>
 
       {r.donnees_purgees && <p className="fe-note">{t("tb.purge")}</p>}

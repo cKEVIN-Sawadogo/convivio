@@ -402,6 +402,10 @@ export async function telechargerRapportPdf(eventId) {
 export function publicEvenement(eventId) {
   return req("GET", `/api/public/evenement/${eventId}`);
 }
+// Taper son code (audit H1) : le serveur rend le lien SIGNÉ, ou 404 / 429.
+export function entrerParCode(eventId, code) {
+  return reqPublic("POST", `/api/public/evenement/${encodeURIComponent(eventId)}/entrer`, { code });
+}
 
 
 // Mur de Souvenirs P2 : livre photo souvenir (organisateur).

@@ -70,7 +70,7 @@ export default function EspaceFete() {
 
   const fete = ev && {
     id, titre: titreFete(ev), sousTitre: sousTitreFete(ev, langue),
-    jetonApercu: resume?.apercu_code ? `${jetonInvite(id, resume.apercu_code)}?apercu=1` : null,
+    jetonApercu: resume?.apercu_jeton ? `${resume.apercu_jeton}?apercu=1` : null,
   };
   return (
     <Ctx.Provider value={{ id, ev, resume, recharger }}>

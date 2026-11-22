@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app          # noqa: E402
 import tableau_bord                 # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 MDP = "un-mot-de-passe-solide"
 T0 = datetime.datetime(2027, 4, 1, 12, tzinfo=datetime.timezone.utc)
@@ -149,7 +150,7 @@ def test_route_et_isolation(client):
         {"id": "m", "label": "Menu", "type": "choix", "options": ["Yassa", "Risotto"]}]})
     client.post(f"/api/evenements/{e['id']}/invites", headers=h,
                 json={"nom": "Koné", "prenom": "Mariam", "code": "MK1", "accompagnants_max": 1})
-    client.post(f"/api/rsvp/{e['id']}/MK1",
+    client.post(f"/api/rsvp/{e['id']}/{_signe(e['id'], 'MK1')}",
                 json={"reponse": "present", "nb": 1, "message": "Hâte !", "extra": {"m": "Yassa"}})
     r = client.get(f"/api/evenements/{e['id']}/tableau-de-bord", headers=h)
     assert r.status_code == 200

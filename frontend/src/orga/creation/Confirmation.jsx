@@ -70,7 +70,7 @@ export default function Confirmation({ ev }) {
       <div className="ok-boutons">
         <Bouton vers={chemins.fete(ev.id)} variante="prune">{t("ok.tableau")}</Bouton>
         {canaux && canaux.whatsapp > 0 && <Bouton vers={chemins.fete(ev.id, "invites")} variante="contour">{t("ok.invites")}</Bouton>}
-        {premier && <Bouton href={chemins.invite(jetonInvite(ev.id, premier.code))} variante="contour" target="_blank" rel="noopener noreferrer">{t("ok.voir")}</Bouton>}
+        {premier && <Bouton href={chemins.invite(premier.jeton)} variante="contour" target="_blank" rel="noopener noreferrer">{t("ok.voir")}</Bouton>}
       </div>
     </div>
   );

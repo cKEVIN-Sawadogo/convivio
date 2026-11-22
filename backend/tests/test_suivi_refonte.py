@@ -14,6 +14,7 @@ os.environ["APP_SECRET_KEY"] = "test-secret"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 QUESTIONS = [{"id": "menu", "label": "Votre menu", "type": "choix", "options": ["Yassa", "Poisson"]}]
 
@@ -43,10 +44,10 @@ def _fete(c):
 
 def test_le_traiteur_compte_des_assiettes_et_les_allergies(c):
     h, ev, a, b = _fete(c)
-    c.post(f"/api/rsvp/{ev['id']}/{a['code']}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], a['code'])}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
                                                       "menus": ["Yassa", "Poisson"], "allergies": "arachides", "allergies_accord": True})
     # Une réponse d'avant la refonte (menu du foyer, sans `_menus`) compte pour une assiette.
-    c.post(f"/api/rsvp/{ev['id']}/{b['code']}", json={"reponse": "present", "nb": 0, "extra": {"menu": "Yassa"}})
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], b['code'])}", json={"reponse": "present", "nb": 0, "extra": {"menu": "Yassa"}})
     d = c.get(f"/api/evenements/{ev['id']}/tableau-de-bord", headers=h).get_json()
     menu = d["traiteur"][0]
     assert {o["option"]: o["n"] for o in menu["options"]} == {"Yassa": 2, "Poisson": 1}
@@ -56,9 +57,9 @@ def test_le_traiteur_compte_des_assiettes_et_les_allergies(c):
 
 def test_la_liste_du_traiteur_une_ligne_par_personne(c):
     h, ev, a, b = _fete(c)
-    c.post(f"/api/rsvp/{ev['id']}/{a['code']}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], a['code'])}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
                                                       "menus": ["Yassa", "Poisson"], "allergies": "arachides", "allergies_accord": True})
-    c.post(f"/api/rsvp/{ev['id']}/{b['code']}", json={"reponse": "absent"})
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], b['code'])}", json={"reponse": "absent"})
     r = c.get(f"/api/evenements/{ev['id']}/export-traiteur.csv", headers=h)
     assert r.status_code == 200
     lignes = r.get_data(as_text=True).strip().splitlines()
@@ -71,10 +72,10 @@ def test_la_liste_du_traiteur_une_ligne_par_personne(c):
 
 def test_l_apercu_de_l_organisateur_ne_compte_pas_une_ouverture(c):
     h, ev, a, _ = _fete(c)
-    c.get(f"/api/rsvp/{ev['id']}/{a['code']}?apercu=1")
+    c.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], a['code'])}?apercu=1")
     lst = c.get(f"/api/evenements/{ev['id']}/invites", headers=h).get_json()
     assert next(i for i in lst if i["id"] == a["id"]).get("ouverte_nb", 0) == 0
-    c.get(f"/api/rsvp/{ev['id']}/{a['code']}")
+    c.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], a['code'])}")
     lst = c.get(f"/api/evenements/{ev['id']}/invites", headers=h).get_json()
     assert next(i for i in lst if i["id"] == a["id"])["ouverte_nb"] == 1
 
@@ -91,7 +92,7 @@ def test_relance_par_courriel_seulement_les_sans_reponse_avec_courriel(c, monkey
     h, ev, a, b = _fete(c)
     c.patch(f"/api/evenements/{ev['id']}/invites/{a['id']}", headers=h, json={"courriel": "mariam@exemple.ca"})
     d = c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Okafor", "courriel": "daniel@exemple.ca"}).get_json()
-    c.post(f"/api/rsvp/{ev['id']}/{d['code']}", json={"reponse": "present"})
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], d['code'])}", json={"reponse": "present"})
     r = c.post(f"/api/evenements/{ev['id']}/relances/courriel", headers=h, json={"ids": [a["id"], b["id"], d["id"]]}).get_json()
     # Mariam : relancée. Tonton : pas de courriel. Daniel : a déjà répondu.
     assert r == {"envoyes": 1, "echecs": 0, "ignores": 2}
@@ -106,7 +107,7 @@ def test_relance_par_courriel_seulement_les_sans_reponse_avec_courriel(c, monkey
 
 def test_le_plan_de_table_se_lit_personne_par_personne(c):
     h, ev, a, _ = _fete(c)
-    c.post(f"/api/rsvp/{ev['id']}/{a['code']}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], a['code'])}", json={"reponse": "present", "nb": 1, "accompagnants": ["Ibrahim"],
                                                       "menus": ["Yassa", "Poisson"], "allergies": "arachides", "allergies_accord": True})
     d = c.get(f"/api/evenements/{ev['id']}/tables", headers=h).get_json()
     m = next(i for i in d["non_places"] if i["id"] == a["id"])
@@ -152,8 +153,8 @@ def test_les_destinataires_disent_qui_a_un_courriel(c):
 def test_la_liste_de_l_accueil_sans_contact(c):
     h, ev, a, b = _fete(c)
     c.patch(f"/api/evenements/{ev['id']}/invites/{a['id']}", headers=h, json={"telephone": "+15145550101", "courriel": "m@exemple.ca"})
-    c.post(f"/api/rsvp/{ev['id']}/{a['code']}", json={"reponse": "present", "nb": 1})
-    c.post(f"/api/rsvp/{ev['id']}/{b['code']}", json={"reponse": "absent"})
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], a['code'])}", json={"reponse": "present", "nb": 1})
+    c.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], b['code'])}", json={"reponse": "absent"})
     r = c.get(f"/api/evenements/{ev['id']}/export-accueil.csv", headers=h)
     texte = r.get_data(as_text=True)
     lignes = texte.strip().splitlines()

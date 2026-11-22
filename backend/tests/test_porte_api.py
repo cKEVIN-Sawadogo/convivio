@@ -18,6 +18,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
 import qr_signing  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 _n = [0]
 
@@ -64,7 +65,7 @@ def _invite(client, j, ev, code, reponse=None, cote="", moments=None, acc=0):
         corps = {"reponse": reponse}
         if moments is not None:
             corps["moments"] = moments
-        r = client.post(f"/api/rsvp/{ev['id']}/{code}", json=corps)
+        r = client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], code)}", json=corps)
         assert r.status_code == 200, r.get_json()
 
 
@@ -100,11 +101,11 @@ def test_le_qr_n_est_servi_qu_apres_un_oui(client):
     _invite(client, j, ev, "SANS")
     _invite(client, j, ev, "NON", "absent")
     _invite(client, j, ev, "OUI", "present")
-    r = client.get(f"/api/rsvp/{ev['id']}/SANS/qr.png")
+    r = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'SANS')}/qr.png")
     assert r.status_code == 403 and r.get_json()["raison"] == "sans_reponse"
     assert r.headers["Cache-Control"] == "no-store"
-    assert client.get(f"/api/rsvp/{ev['id']}/NON/qr.png").get_json()["raison"] == "a_decline"
-    assert client.get(f"/api/rsvp/{ev['id']}/OUI/qr.png").status_code == 200
+    assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'NON')}/qr.png").get_json()["raison"] == "a_decline"
+    assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'OUI')}/qr.png").status_code == 200
 
 
 def test_oui_puis_non_apres_avoir_garde_le_qr_c_est_la_porte_qui_tranche(client):
@@ -113,8 +114,8 @@ def test_oui_puis_non_apres_avoir_garde_le_qr_c_est_la_porte_qui_tranche(client)
     j, ev = _fete(client, regle="refuser")
     _invite(client, j, ev, "VOLTE", "present")
     qr = _qr(client, j, ev, "VOLTE")
-    assert client.get(f"/api/rsvp/{ev['id']}/VOLTE/qr.png").status_code == 200
-    client.post(f"/api/rsvp/{ev['id']}/VOLTE", json={"reponse": "absent"})
+    assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'VOLTE')}/qr.png").status_code == 200
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'VOLTE')}", json={"reponse": "absent"})
     v = _verifier(client, ev, _jeton_pin(client, ev), qr)
     assert (v["autorise"], v["verdict"], v["raison"]) == (False, "refuser", "a_decline")
     assert v["invite"]["prenom"] == "VOLTE"   # l'agent sait qui est devant lui

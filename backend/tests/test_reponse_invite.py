@@ -16,6 +16,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
 import reponse_invite  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 MOMENTS = [
     {"nom": "Cérémonie civile", "heure": "13:00", "lieu": "Hôtel de ville", "groupes": ["famille"]},
@@ -52,7 +53,7 @@ def _fete(c, cote="famille", accompagnants_max=2):
 
 
 def _url(ev, inv):
-    return f"/api/rsvp/{ev['id']}/{inv['code']}"
+    return f"/api/rsvp/{ev['id']}/{_signe(ev['id'], inv['code'])}"
 
 
 def test_l_invite_ne_voit_que_ses_moments_et_tous_sont_choisis_par_defaut(c):

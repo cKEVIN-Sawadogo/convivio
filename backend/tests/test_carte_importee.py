@@ -19,6 +19,7 @@ import tempfile
 
 import pytest
 from PIL import Image
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 os.environ.setdefault("APP_ENV", "test")
 os.environ.setdefault("DATABASE_URL", "sqlite:///" + tempfile.NamedTemporaryFile(suffix=".db", delete=False).name)
@@ -160,7 +161,7 @@ def test_sans_confirmation_les_invites_ne_la_voient_pas(client):
     assert client.get(f"/api/public/evenement/{e}/carte/recto").status_code == 404
     assert client.post(f"/api/evenements/{e}/carte-importee/confirmer", headers=h).status_code == 200
     assert client.patch(f"/api/evenements/{e}", headers=h, json={"tete": "importee"}).status_code == 200
-    c = client.get(f"/api/rsvp/{e}/AW1").get_json()["carte"]
+    c = client.get(f"/api/rsvp/{e}/{_signe(e, 'AW1')}").get_json()["carte"]
     assert c["tete"] == "importee"
     url = c["importee"]["recto"]["url"]
     assert re.fullmatch(rf"/api/public/evenement/{e}/carte/recto\?v=[0-9a-f]{{16}}", url)
@@ -176,7 +177,7 @@ def test_remplacer_la_carte_annule_la_confirmation(client):
     client.patch(f"/api/evenements/{e}", headers=h, json={"tete": "importee"})
     r = _deposer(client, e, h, _image(couleur=(20, 60, 90))).get_json()
     assert r["confirmee_le"] is None
-    assert client.get(f"/api/rsvp/{e}/AW1").get_json()["carte"]["tete"] == "ornement"
+    assert client.get(f"/api/rsvp/{e}/{_signe(e, 'AW1')}").get_json()["carte"]["tete"] == "ornement"
 
 
 def test_l_organisateur_est_alerte_quand_une_info_confirmee_change(client):
@@ -229,7 +230,7 @@ def test_retirer_le_recto_rend_l_ornement(client):
     client.post(f"/api/evenements/{e}/carte-importee/confirmer", headers=h)
     client.patch(f"/api/evenements/{e}", headers=h, json={"tete": "importee"})
     assert client.delete(f"/api/evenements/{e}/carte-importee/recto", headers=h).status_code == 200
-    assert client.get(f"/api/rsvp/{e}/AW1").get_json()["carte"]["tete"] == "ornement"
+    assert client.get(f"/api/rsvp/{e}/{_signe(e, 'AW1')}").get_json()["carte"]["tete"] == "ornement"
 
 
 def test_la_purge_rgpd_emporte_la_carte(client):

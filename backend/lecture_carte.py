@@ -30,7 +30,9 @@ import unicodedata
 from datetime import date
 
 TESSERACT = "tesseract"
-DELAI_S = 25
+# 12 s par face (audit M2) : une carte se lit en 2 à 5 s ; au-delà, elle ne
+# sera pas mieux lue, et le worker est rendu.
+DELAI_S = 12
 LANGUES_TESS = {"fr": "fra", "en": "eng", "es": "spa", "pt": "por", "ar": "ara", "zh": "chi_sim"}
 
 MOIS = {

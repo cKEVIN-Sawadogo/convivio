@@ -33,6 +33,7 @@ import journal                      # noqa: E402
 import purge_rgpd                   # noqa: E402
 from db import get_session          # noqa: E402
 from models import Compte, EntreeJournal   # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 RACINE = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 MDP = "un-mot-de-passe-solide"

@@ -42,8 +42,9 @@ RELANCE = {
 
 
 def lien_invite(ev, inv):
-    from urllib.parse import quote
-    return f"{config.PUBLIC_BASE_URL}/i/{ev.id}-{quote(inv.code, safe='')}"
+    # Signé (audit de sécurité H1, liens_invite.py) : le code seul se devinait.
+    import liens_invite
+    return liens_invite.url(ev, inv.code)
 
 
 def message(ev, inv, relance=False):

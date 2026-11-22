@@ -35,6 +35,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app          # noqa: E402
 import messages_fete                # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 MDP = "un-mot-de-passe-solide"
 
@@ -60,7 +61,7 @@ def _fete(client, h, langue="fr"):
                                              ("Nadia", "Amis", "")]):
         client.post(f"/api/evenements/{eid}/invites", headers=h,
                     json={"nom": "N", "prenom": prenom, "code": f"C{k}", "cote": cote, "telephone": tel})
-    client.post(f"/api/rsvp/{eid}/C0", json={"reponse": "present"})
+    client.post(f"/api/rsvp/{eid}/{_signe(eid, 'C0')}", json={"reponse": "present"})
     return eid
 
 

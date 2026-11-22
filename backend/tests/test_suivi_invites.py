@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app          # noqa: E402
 import suivi_invites                # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 MDP = "un-mot-de-passe-solide"
 T0 = datetime.datetime(2027, 4, 1, 12, tzinfo=datetime.timezone.utc)
@@ -104,8 +105,8 @@ def test_relance_dans_la_langue_de_la_fete():
 def test_routes_ouverture_envoi_reponse(client):
     h = _compte(client)
     eid, inv = _fete(client, h)
-    client.get(f"/api/rsvp/{eid}/MK1")
-    client.get(f"/api/rsvp/{eid}/MK1")         # rechargement : ne compte pas
+    client.get(f"/api/rsvp/{eid}/{_signe(eid, 'MK1')}")
+    client.get(f"/api/rsvp/{eid}/{_signe(eid, 'MK1')}")         # rechargement : ne compte pas
     r = client.post(f"/api/evenements/{eid}/invites/{inv['id']}/envoi", headers=h, json={"canal": "sms"})
     assert r.status_code == 200
     assert client.post(f"/api/evenements/{eid}/invites/{inv['id']}/envoi", headers=h,
@@ -117,7 +118,7 @@ def test_routes_ouverture_envoi_reponse(client):
     assert d["ouverte_nb"] == 1 and d["ouverte_le"].endswith("+00:00")
     assert d["envoyee_par"] == "sms" and d["reponse_par"] == "organisateur"
     # L'invité qui répond lui-même reprend la main.
-    client.post(f"/api/rsvp/{eid}/MK1", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{eid}/{_signe(eid, 'MK1')}", json={"reponse": "absent"})
     assert client.get(f"/api/evenements/{eid}/invites", headers=h).get_json()[0]["reponse_par"] == "invite"
 
 

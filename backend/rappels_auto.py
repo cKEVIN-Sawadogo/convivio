@@ -148,7 +148,8 @@ def message(ev, inv, type_, compte=None):
     langue = langue if langue in ("fr", "en") else "en"
     t = TEXTES[variante(ev, type_, compte)][langue]
     titre = titre_affiche(ev) or "Convivio"
-    lien = f"{config.PUBLIC_BASE_URL}/i/{ev.id}-{quote(inv.code, safe='')}" + (f"/{t['section']}" if t["section"] else "")
+    import liens_invite   # signé (audit de sécurité H1)
+    lien = liens_invite.url(ev, inv.code, t["section"] or "")
     sujet = t["sujet"].format(titre=titre)
     paragraphes = [BONJOUR[langue].format(prenom=(inv.prenom or inv.nom or "").strip()), t["corps"].format(titre=titre)]
     pied = PIED[langue].format(titre=titre)

@@ -52,7 +52,7 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo, incruste =
       // En aperçu, l'organisateur garde SA langue : changer celle de tout le
       // site sous ses pieds le suivrait jusque dans son espace.
       if (voulue && voulue !== langue && !source.apercu && !sessionStorage.getItem("convivio.langue-choisie")) setLangue(voulue);
-    }).catch(() => setErreur(true));
+    }).catch((x) => setErreur(x?.code === "lien_a_renouveler" ? "lien" : true));
   }, [jeton]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // L'ambiance de la fête habille tout l'espace de l'invité (ADR-010, D4).
@@ -60,6 +60,18 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo, incruste =
   useEffect(() => { if (amb) { chargerPolice(amb.titre); chargerPolice(amb.texte); } }, [amb?.titre, amb?.texte]); // eslint-disable-line react-hooks/exhaustive-deps
   const { sombre, style } = stylesAmbiance(amb);
 
+  // Un ancien lien sans signature, d'un code trop court (audit H1) : on dit
+  // quoi faire plutôt que « page introuvable ».
+  if (erreur === "lien") {
+    return (
+      <Mise jeton="" actif="carte" onglets={false} langue={langue}>
+        <div className="iv pg-lien-ancien" role="alert">
+          <h1 className="iv-titre">{t("pg.lien.titre")}</h1>
+          <p>{t("pg.lien.texte")}</p>
+        </div>
+      </Mise>
+    );
+  }
   if (erreur || !j) return <Introuvable />;
   const Ecran = SECTIONS[section];
   if (!Ecran) return <Introuvable />;

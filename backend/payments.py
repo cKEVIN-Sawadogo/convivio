@@ -59,9 +59,17 @@ class CinetPayProvider(PaymentProvider):
         payload = {"apikey": self.api_key, "site_id": self.site_id, "transaction_id": ref}
         resp = requests.post(f"{self.base_url}/payment/check", json=payload, timeout=20)
         data = resp.json()
-        statut_cinetpay = (data.get("data") or {}).get("status", "")
+        d = data.get("data") or {}
+        statut_cinetpay = d.get("status", "")
         mapping = {"ACCEPTED": "reussi", "REFUSED": "echoue", "PENDING": "en_attente"}
-        return {"statut": mapping.get(statut_cinetpay, "en_attente"), "brut": data}
+        # Le MONTANT et la DEVISE réellement payés (audit de sécurité M5) :
+        # « accepté » ne suffit pas, un paiement de 100 F ne règle pas 25 000 F.
+        try:
+            montant = float(d["amount"]) if d.get("amount") not in (None, "") else None
+        except (TypeError, ValueError):
+            montant = None
+        return {"statut": mapping.get(statut_cinetpay, "en_attente"), "brut": data,
+                "montant": montant, "devise": (d.get("currency") or "").upper() or None}
 
 
 class StripeProvider(PaymentProvider):
@@ -138,6 +146,32 @@ class FakeProvider(PaymentProvider):
 
     def verifier_paiement(self, ref):
         return {"statut": "reussi", "brut": {"fake": True}}
+
+
+# Devises sans centimes chez Stripe (amount_total y est en unités, pas en centimes).
+DEVISES_SANS_CENTIMES = {"XOF", "XAF", "JPY", "KRW", "BIF", "CLP", "DJF", "GNF", "KMF", "MGA", "PYG", "RWF", "UGX", "VND", "VUV"}
+
+
+def montant_stripe(amount_total, devise):
+    """`amount_total` de Stripe → le montant dans la devise."""
+    if amount_total is None:
+        return None
+    return float(amount_total) if (devise or "").upper() in DEVISES_SANS_CENTIMES else float(amount_total) / 100
+
+
+def montant_conforme(attendu, devise_attendue, verif):
+    """Le paiement confirmé couvre-t-il ce qui était demandé ? (audit M5)
+
+    Le montant reçu doit être au moins celui demandé (à un demi-centime près),
+    dans la même devise. Un prestataire qui ne dit pas le montant ne confirme
+    rien — sauf le faux prestataire des tests, jamais en production."""
+    recu = verif.get("montant")
+    if recu is None:
+        return bool((verif.get("brut") or {}).get("fake")) and config.ENV != "production"
+    devise = verif.get("devise")
+    if devise and devise_attendue and devise.upper() != str(devise_attendue).upper():
+        return False
+    return round(float(recu), 2) + 0.005 >= round(float(attendu or 0), 2)
 
 
 def get_provider(devise: str = None) -> PaymentProvider:

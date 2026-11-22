@@ -27,6 +27,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import ambiances as a          # noqa: E402
 import genres                  # noqa: E402
 import types_evenement         # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 AA = 4.5
 
@@ -172,7 +173,7 @@ def _fete(client, email, **corps):
 
 def test_la_page_invite_recoit_sa_carte(client):
     e, h = _fete(client, "carte-defaut@test.com")
-    c = client.get(f"/api/rsvp/{e}/MA1").get_json()["carte"]
+    c = client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}").get_json()["carte"]
     assert c["ambiance"]["id"] == "minuit_champagne" and c["ambiance"]["fond"] == "#15101B"
     assert c["formule"] == "Mariam, voici votre invitation"
     assert c["ouverture"] == "enveloppe" and c["tete"] == "ornement"
@@ -185,7 +186,7 @@ def test_l_organisateur_regle_sa_carte(client):
         "formule": {"mode": "proposee", "cle": "affection"}})
     assert r.status_code == 200
     assert r.get_json()["carte"]["ambiance"] == "ciel"
-    c = client.get(f"/api/rsvp/{e}/MA1").get_json()["carte"]
+    c = client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}").get_json()["carte"]
     assert c["ambiance"]["id"] == "ciel" and c["ouverture"] == "directe"
     assert c["formule"] == "Pour Mariam, avec toute notre affection"
     # « photo » sans photo déposée : l'ornement, pas un trou.
@@ -204,7 +205,7 @@ def test_un_reglage_inconnu_est_refuse_et_rien_n_est_ecrit(client):
 
 def test_l_apercu_d_un_invite_est_exactement_sa_page(client):
     e, h = _fete(client, "apercu-exact@test.com")
-    page = client.get(f"/api/rsvp/{e}/MA1?apercu=1").get_json()
+    page = client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}?apercu=1").get_json()
     apercu = client.get(f"/api/evenements/{e}/apercu-invite?code=MA1", headers=h).get_json()
     assert apercu.pop("invites") == [{"code": "MA1", "prenom": "Mariam", "nom": "Ouédraogo"}]
     assert apercu == page
@@ -261,18 +262,18 @@ def test_le_bandeau_ne_parait_que_si_l_info_change_apres_l_envoi(client):
     inv = client.get(f"/api/evenements/{e}/invites", headers=h).get_json()[0]
     # Avant tout envoi : changer n'est pas un « changement » pour l'invité.
     client.patch(f"/api/evenements/{e}", headers=h, json={"lieu_ceremonie": "Mairie du 4e"})
-    assert client.get(f"/api/rsvp/{e}/MA1").get_json()["changements"] == []
+    assert client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}").get_json()["changements"] == []
     # L'invitation part, puis la date change : le bandeau le dit.
     assert client.post(f"/api/evenements/{e}/invites/{inv['id']}/envoi", headers=h, json={"canal": "whatsapp"}).status_code == 200
-    assert client.get(f"/api/rsvp/{e}/MA1").get_json()["changements"] == []
+    assert client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}").get_json()["changements"] == []
     client.patch(f"/api/evenements/{e}", headers=h, json={"date_ceremonie": "2031-06-19"})
-    ch = client.get(f"/api/rsvp/{e}/MA1").get_json()["changements"]
+    ch = client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}").get_json()["changements"]
     assert ch == [{"champ": "date_ceremonie", "apres": "2031-06-19"}]
     # Un invité prévenu APRÈS le changement a reçu la bonne date : rien.
     client.post(f"/api/evenements/{e}/invites", headers=h, json={"nom": "Ba", "prenom": "Awa", "code": "AW2"})
     awa = [i for i in client.get(f"/api/evenements/{e}/invites", headers=h).get_json() if i["code"] == "AW2"][0]
     client.post(f"/api/evenements/{e}/invites/{awa['id']}/envoi", headers=h, json={"canal": "whatsapp"})
-    assert client.get(f"/api/rsvp/{e}/AW2").get_json()["changements"] == []
+    assert client.get(f"/api/rsvp/{e}/{_signe(e, 'AW2')}").get_json()["changements"] == []
 
 
 def test_un_moment_deplace_apres_l_envoi(client):
@@ -282,5 +283,5 @@ def test_un_moment_deplace_apres_l_envoi(client):
     assert client.post(f"/api/evenements/{e}/invites/{inv['id']}/envoi", headers=h, json={"canal": "whatsapp"}).status_code == 200
     m = client.get(f"/api/evenements/{e}/moments", headers=h).get_json()["moments"][0]
     client.put(f"/api/evenements/{e}/moments", headers=h, json={"moments": [{**m, "heure": "21:00"}]})
-    ch = client.get(f"/api/rsvp/{e}/MA1").get_json()["changements"]
+    ch = client.get(f"/api/rsvp/{e}/{_signe(e, 'MA1')}").get_json()["changements"]
     assert ch == [{"champ": "heure", "moment": "Dîner", "apres": "21:00"}]

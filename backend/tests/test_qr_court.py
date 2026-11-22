@@ -30,6 +30,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import qr_trace as qt              # noqa: E402
 import qr_signing as qs            # noqa: E402
 import scan_admission as sa        # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 CLE = "cle-hmac-de-test-evenement-1"
 AUTRE_CLE = "cle-hmac-d-un-autre-evenement"
@@ -244,8 +245,8 @@ def test_le_qr_a_l_ecran_est_celui_du_passe(client, monkeypatch):
     vrai = qrcode.make
     monkeypatch.setattr(qrcode, "make", lambda data, **k: capture.append(data) or vrai(data, **k))
     ev, _, cle = _evenement_avec_invite(client, "qrcourt-ecran@test.com")
-    client.post(f"/api/rsvp/{ev}/a3f91c0d", json={"reponse": "present"})
-    r = client.get(f"/api/rsvp/{ev}/a3f91c0d/qr.png")
+    client.post(f"/api/rsvp/{ev}/{_signe(ev, 'a3f91c0d')}", json={"reponse": "present"})
+    r = client.get(f"/api/rsvp/{ev}/{_signe(ev, 'a3f91c0d')}/qr.png")
     assert r.status_code == 200
     assert capture == [qs.charge_invite("a3f91c0d", cle)]
 

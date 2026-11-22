@@ -29,6 +29,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app          # noqa: E402
 import plan_table                   # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 MDP = "un-mot-de-passe-solide"
 
@@ -138,7 +139,7 @@ def test_routes_lot_placement_et_isolation(client):
     for k, cote in enumerate(["Amis", "Amis", "Famille"]):
         client.post(f"/api/evenements/{eid}/invites", headers=h,
                     json={"nom": f"N{k}", "code": f"C{k}", "cote": cote, "accompagnants_max": 1})
-        client.post(f"/api/rsvp/{eid}/C{k}", json={"reponse": "present", "nb": 1})
+        client.post(f"/api/rsvp/{eid}/{_signe(eid, f'C{k}')}", json={"reponse": "present", "nb": 1})
     autre = _compte(client)
     assert client.post(f"/api/evenements/{eid}/tables/placer-auto", headers=autre).status_code in (403, 404)
     r = client.post(f"/api/evenements/{eid}/tables/placer-auto", headers=h).get_json()

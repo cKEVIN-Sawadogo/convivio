@@ -132,3 +132,21 @@ def test_tesseract_lit_vraiment_une_carte():
     img.save(b, "JPEG")
     trouve = lc.extraire(lc.lire_texte(b.getvalue(), ["fr"]), 2031)
     assert "2031-06-14" in trouve["dates"] and "15:30" in trouve["heures"]
+
+
+def test_la_lecture_est_limitee_par_fete(client, monkeypatch):
+    """Audit M2 : 10 lectures par heure et par fête ; la 11e est refusée."""
+    from tests.test_auth_robuste import _limiteur
+    e, h = _fete_avec_carte(client, "lecture-limite@test.com")
+    monkeypatch.setattr(lc, "lire_texte", lambda octets, langues: CARTE)
+    lim = _limiteur(client.application)
+    lim.enabled = True
+    lim.reset()
+    try:
+        codes = []
+        for i in range(11):
+            codes.append(client.post(f"/api/evenements/{e}/carte-importee/lire", headers={**h, "X-Forwarded-For": f"10.0.0.{i}"}).status_code)
+    finally:
+        lim.reset()
+        lim.enabled = False
+    assert 429 in codes, codes

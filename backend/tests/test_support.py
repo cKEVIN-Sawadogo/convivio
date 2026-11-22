@@ -16,6 +16,7 @@ os.environ["APP_SECRET_KEY"] = "test-secret"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 
 @pytest.fixture()
@@ -167,7 +168,7 @@ def test_les_gestes_de_l_equipe_sont_au_journal_du_compte_concerne(c):
     inv = c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Mensah", "prenom": "Kwame"}).get_json()
     autre = c.get(f"/api/evenements/{ev['id']}/invites", headers=h).get_json()
     autre = [x for x in (autre if isinstance(autre, list) else autre.get("invites", [])) if x["prenom"] == "Mariam"][0]
-    ja, jb = f"{ev['id']}-{autre['code']}", f"{ev['id']}-{inv['code']}"
+    ja, jb = _jeton(ev['id'], autre['code']), _jeton(ev['id'], inv['code'])
     c.patch(f"/api/evenements/{ev['id']}", headers=h, json={"fil_validation": False})
     pub = c.post(f"/api/fil/{ja}/publications", data={"texte": "x", "photos": (_photo(), "p.png")},
                  content_type="multipart/form-data").get_json()

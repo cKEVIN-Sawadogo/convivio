@@ -21,6 +21,7 @@ sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
 import droits  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 
 @pytest.fixture()
@@ -168,15 +169,15 @@ def test_essentiel_sans_mur_de_souvenirs(c):
     h = _compte(c)
     ev, _ = _fete(c, h)
     _payer(c, h, ev["id"], "essentiel")
-    assert c.get(f"/api/rsvp/{ev['id']}/KO1").get_json()["evenement"]["souvenirs"] is False
-    _refus(c.post(f"/api/fil/{ev['id']}-KO1/souvenirs"), "souvenirs", "signature")
+    assert c.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'KO1')}").get_json()["evenement"]["souvenirs"] is False
+    _refus(c.post(f"/api/fil/{_jeton(ev['id'], 'KO1')}/souvenirs"), "souvenirs", "signature")
 
 
 def test_signature_ouvre_les_souvenirs_a_l_invite(c):
     h = _compte(c)
     ev, _ = _fete(c, h)
     _payer(c, h, ev["id"], "signature")
-    assert c.get(f"/api/rsvp/{ev['id']}/KO1").get_json()["evenement"]["souvenirs"] is True
+    assert c.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'KO1')}").get_json()["evenement"]["souvenirs"] is True
 
 
 # --- Le paiement ne vend pas une formule trop petite pour la carte -------------------

@@ -108,8 +108,8 @@ export default function FilHotes() {
           <h1 className="cv-titre cv-titre--1 fe-h1">{t("fm.titre")}</h1>
           <p className="cv-doux fe-resume">{t("fm.sous")}</p>
         </div>
-        {resume?.apercu_code
-          ? <Bouton variante="contour" vers={`${chemins.invite(`${id}-${encodeURIComponent(resume.apercu_code)}`, "fil")}`}>{t("fm.voirInvite")}</Bouton>
+        {resume?.apercu_jeton
+          ? <Bouton variante="contour" vers={chemins.invite(resume.apercu_jeton, "fil")}>{t("fm.voirInvite")}</Bouton>
           : <span className="cv-doux cv-petit">{t("fm.aucunInvite")}</span>}
       </div>
       <p role="status" className="cv-petit fe-etat">{etat}</p>

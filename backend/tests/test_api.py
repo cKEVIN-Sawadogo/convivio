@@ -27,6 +27,7 @@ from app import create_app  # noqa: E402
 import qr_signing  # noqa: E402
 import config  # noqa: E402
 from sqlalchemy import select  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 
 @pytest.fixture()
@@ -302,15 +303,15 @@ def test_rsvp_flux(client):
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "Diallo", "prenom": "Awa", "code": "RS1", "accompagnants_max": 2})
     # Page publique accessible sans jeton
-    info = client.get(f"/api/rsvp/{ev['id']}/RS1").get_json()
+    info = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'RS1')}").get_json()
     assert info["invite"]["prenom"] == "Awa"
     # Réponse présent
-    client.post(f"/api/rsvp/{ev['id']}/RS1", json={"reponse": "present", "nb": 2})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'RS1')}", json={"reponse": "present", "nb": 2})
     invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
     assert invs[0]["statut"] == "confirme"
     assert invs[0]["rsvp_nb"] == 2
     # Modèle A : l'invité ne peut pas dépasser l'allocation (max 2) → plafonné.
-    client.post(f"/api/rsvp/{ev['id']}/RS1", json={"reponse": "present", "nb": 9})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'RS1')}", json={"reponse": "present", "nb": 9})
     invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
     assert invs[0]["rsvp_nb"] == 2
 
@@ -351,7 +352,7 @@ def test_stats_rsvp(client):
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "B", "code": "SX1", "accompagnants_max": 3})
-    client.post(f"/api/rsvp/{ev['id']}/SX1", json={"reponse": "present", "nb": 3})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'SX1')}", json={"reponse": "present", "nb": 3})
     st = client.get(f"/api/evenements/{ev['id']}/statistiques", headers=_auth(j)).get_json()
     assert st["confirmes"] == 1
     assert st["personnes_attendues"] == 4  # 1 invité + 3 accompagnants
@@ -372,7 +373,7 @@ def _deposer_souvenir(client, jeton, evenement_id, photo):
         code = _uuid.uuid4().hex[:8].upper()
         client.post(f"/api/evenements/{evenement_id}/invites", headers=_auth(jeton), json={"nom": "Photographe", "code": code})
     client.patch(f"/api/evenements/{evenement_id}", headers=_auth(jeton), json={"fil_validation": False})
-    return client.post(f"/api/fil/{evenement_id}-{code}/souvenirs", data={"photos": (photo, "p.png")},
+    return client.post(f"/api/fil/{_jeton(evenement_id, code)}/souvenirs", data={"photos": (photo, "p.png")},
                        content_type="multipart/form-data")
 
 
@@ -393,7 +394,7 @@ def test_purge_rgpd(client):
                      json={"date_ceremonie": hier}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "Zon", "prenom": "Awa", "code": "PU1"})
-    client.post(f"/api/rsvp/{ev['id']}/PU1", json={"reponse": "present", "nb": 0})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PU1')}", json={"reponse": "present", "nb": 0})
     # Une photo dans la galerie.
     _deposer_souvenir(client, j, ev['id'], _photo_test())
 
@@ -762,12 +763,12 @@ def test_questions_rsvp_et_extra(client):
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "T", "code": "Q1"})
     # Les questions sont exposées sur la page RSVP publique
-    info = client.get(f"/api/rsvp/{ev['id']}/Q1").get_json()
+    info = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'Q1')}").get_json()
     qs = info["evenement"]["questions_rsvp"]
     assert len(qs) == 2 and qs[0]["options"] == ["Viande", "Poisson"]
     qid = qs[0]["id"]
     # L'invité répond avec une réponse extra ; seule une réponse à une question connue est gardée
-    client.post(f"/api/rsvp/{ev['id']}/Q1", json={
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'Q1')}", json={
         "reponse": "present", "nb": 0, "extra": {qid: "Poisson", "inconnu": "x"}})
     invs = client.get(f"/api/evenements/{ev['id']}/invites", headers=_auth(j)).get_json()
     assert invs[0]["rsvp_extra"] == {qid: "Poisson"}
@@ -780,7 +781,7 @@ def test_relances(client):
                 json={"nom": "SansRep", "code": "R1", "telephone": "+22670000000"})
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "AReponse", "code": "R2"})
-    client.post(f"/api/rsvp/{ev['id']}/R2", json={"reponse": "present", "nb": 0})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'R2')}", json={"reponse": "present", "nb": 0})
     d = client.get(f"/api/evenements/{ev['id']}/relances", headers=_auth(j)).get_json()
     assert d["sans_reponse"] == 1
     assert d["invites"][0]["code"] == "R1"
@@ -911,8 +912,13 @@ def test_stripe_webhook_simule(client):
                     json={"donateur": "Léa", "montant": 2500})
     ref = r.get_json()["ref"]
     # Sans secret configuré (test), le webhook Stripe accepte la simulation.
+    # Le montant réellement payé (audit M5) : celui de la contribution, frais compris.
+    from db import get_session
+    from models import Contribution
+    paye = float(get_session().query(Contribution).filter_by(ref_externe=ref).one().montant)
     evt = {"type": "checkout.session.completed",
-           "data": {"object": {"client_reference_id": ref, "payment_status": "paid"}}}
+           "data": {"object": {"client_reference_id": ref, "payment_status": "paid",
+                               "amount_total": round(paye * 100), "currency": "cad"}}}
     w = client.post("/api/paiement/stripe-webhook", json=evt)
     assert w.status_code == 200
     # CHANGEMENT DE SEMANTIQUE (2026-08-01) : par defaut le donateur couvre les
@@ -1140,7 +1146,7 @@ def test_porte_ne_voit_pas_le_telephone_ni_les_messages(client):
                       "telephone": "+22670000000"})
     questions = client.get(f"/api/evenements/{ev['id']}", headers=_auth(j)) \
         .get_json()["questions_rsvp"]
-    client.post(f"/api/rsvp/{ev['id']}/PT1",
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PT1')}",
                 json={"reponse": "present", "message": "Bravo !",
                       "extra": {questions[0]["id"]: "arachide"}})
 
@@ -1229,7 +1235,7 @@ def test_carnet_ne_recopie_que_le_strict_necessaire(client):
     j = _inscrire(client, "carnet-pauvre@test.com")
     mariage = _evenement_passe(client, j, ["B1"], ["B1"])
     # L'invité a laissé un message RSVP et a été placé à une table.
-    client.post(f"/api/rsvp/{mariage['id']}/B1",
+    client.post(f"/api/rsvp/{mariage['id']}/{_signe(mariage['id'], 'B1')}",
                 json={"reponse": "present", "message": "Félicitations !"})
     bapteme = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
 
@@ -1291,14 +1297,14 @@ def test_pass_phases(client):
                          json={"date_ceremonie": _dans(jours)}).get_json()
         client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                     json={"nom": "X", "code": f"PH{jours}"})
-        d = client.get(f"/api/rsvp/{ev['id']}/PH{jours}").get_json()
+        d = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], f'PH{jours}')}").get_json()
         assert d["phase"] == attendu, f"J{jours:+} devrait être « {attendu} »"
 
     # Sans date : repli sur « avant » — on ne fait jamais disparaître le RSVP.
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "X", "code": "PHNULL"})
-    assert client.get(f"/api/rsvp/{ev['id']}/PHNULL").get_json()["phase"] == "avant"
+    assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PHNULL')}").get_json()["phase"] == "avant"
 
 
 def test_place_scellee_avant_le_jour_j(client):
@@ -1314,20 +1320,20 @@ def test_place_scellee_avant_le_jour_j(client):
                 headers=_auth(j), json={"table_id": tbl["id"]})
 
     # Avant : on sait qu'une place existe, pas laquelle.
-    d = client.get(f"/api/rsvp/{ev['id']}/PL1").get_json()
+    d = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PL1')}").get_json()
     assert d["invite"]["table"] is None
     assert d["invite"]["table_scellee"] is True
     # Le RSVP ne doit pas être une porte dérobée vers le nom de la table.
-    r = client.post(f"/api/rsvp/{ev['id']}/PL1", json={"reponse": "present"}).get_json()
+    r = client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PL1')}", json={"reponse": "present"}).get_json()
     assert r["table"] is None and r["table_scellee"] is True
     # Le nom n'apparaît nulle part dans la réponse brute.
-    brut = client.get(f"/api/rsvp/{ev['id']}/PL1").get_data(as_text=True)
+    brut = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PL1')}").get_data(as_text=True)
     assert "Cousins de Bobo" not in brut
 
     # Le jour J : elle s'ouvre.
     client.patch(f"/api/evenements/{ev['id']}", headers=_auth(j),
                  json={"date_ceremonie": _dans(0)})
-    d = client.get(f"/api/rsvp/{ev['id']}/PL1").get_json()
+    d = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'PL1')}").get_json()
     assert d["invite"]["table"] == "Cousins de Bobo"
     assert d["invite"]["table_scellee"] is False
 
@@ -1342,8 +1348,8 @@ def test_pass_qr_identique_a_la_carte(client):
                       "accompagnants_max": 2})
     # ADR-009 : le QR suit le « oui » (le refus sans réponse est testé dans
     # test_porte_api.py).
-    client.post(f"/api/rsvp/{ev['id']}/QR1", json={"reponse": "present"})
-    r = client.get(f"/api/rsvp/{ev['id']}/QR1/qr.png")
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'QR1')}", json={"reponse": "present"})
+    r = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'QR1')}/qr.png")
     assert r.status_code == 200
     assert r.headers["Content-Type"] == "image/png"
     assert r.get_data()[:8] == b"\x89PNG\r\n\x1a\n"
@@ -1353,7 +1359,7 @@ def test_pass_qr_identique_a_la_carte(client):
         {"c": "QR1", "n": "Traore", "p": "Awa", "acc": 2}, cle)
     assert qr_signing.decoder_qr(charge, cle)["valide"] is True
     # Code inconnu -> 404, jamais une image vide.
-    assert client.get(f"/api/rsvp/{ev['id']}/INCONNU/qr.png").status_code == 404
+    assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'INCONNU')}/qr.png").status_code == 404
 # La parole des absents (benedictions.py) — le « non » devient une porte
 # ---------------------------------------------------------------------------
 def test_benediction_flux_complet(client):
@@ -1363,11 +1369,11 @@ def test_benediction_flux_complet(client):
                 json={"nom": "Sawadogo", "prenom": "Mariam", "code": "BN1"})
 
     # L'invité décline : la réponse annonce que la porte est ouverte.
-    r = client.post(f"/api/rsvp/{ev['id']}/BN1", json={"reponse": "absent"}).get_json()
+    r = client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN1')}", json={"reponse": "absent"}).get_json()
     assert r["peut_benir"] is True
 
     # Il laisse ses mots.
-    r = client.post(f"/api/rsvp/{ev['id']}/BN1/benediction",
+    r = client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN1')}/benediction",
                     json={"texte": "Que Dieu bénisse votre union."})
     assert r.status_code == 200
 
@@ -1385,8 +1391,8 @@ def test_benediction_ne_change_pas_la_reponse_rsvp(client):
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "X", "code": "BN2"})
-    client.post(f"/api/rsvp/{ev['id']}/BN2", json={"reponse": "absent"})
-    client.post(f"/api/rsvp/{ev['id']}/BN2/benediction", json={"texte": "Bonheur."})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN2')}", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN2')}/benediction", json={"texte": "Bonheur."})
     inv = client.get(f"/api/evenements/{ev['id']}/invites",
                      headers=_auth(j)).get_json()[0]
     assert inv["rsvp_reponse"] == "absent" and inv["statut"] == "decline"
@@ -1398,8 +1404,8 @@ def test_benediction_masquer_sans_effacer(client):
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                       json={"nom": "Y", "code": "BN3"}).get_json()
-    client.post(f"/api/rsvp/{ev['id']}/BN3", json={"reponse": "absent"})
-    client.post(f"/api/rsvp/{ev['id']}/BN3/benediction", json={"texte": "Un mot."})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN3')}", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN3')}/benediction", json={"texte": "Un mot."})
 
     client.post(f"/api/evenements/{ev['id']}/benedictions/{inv['id']}/masquer",
                 headers=_auth(j), json={"masquee": True})
@@ -1413,7 +1419,7 @@ def test_benediction_masquer_sans_effacer(client):
     assert benedictions.lister(get_session(), ev["id"], publiques_seulement=True) == []
 
     # L'invité qui réécrit reprend la parole : son mot est démasqué.
-    client.post(f"/api/rsvp/{ev['id']}/BN3/benediction", json={"texte": "Un autre mot."})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN3')}/benediction", json={"texte": "Un autre mot."})
     b = client.get(f"/api/evenements/{ev['id']}/benedictions",
                    headers=_auth(j)).get_json()["benedictions"][0]
     assert b["masquee"] is False
@@ -1425,8 +1431,8 @@ def test_benediction_dans_export_csv(client):
     ev = client.post("/api/evenements", headers=_auth(j), json={}).get_json()
     client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                 json={"nom": "Z", "code": "BN4"})
-    client.post(f"/api/rsvp/{ev['id']}/BN4", json={"reponse": "absent"})
-    client.post(f"/api/rsvp/{ev['id']}/BN4/benediction",
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN4')}", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN4')}/benediction",
                 json={"texte": "Longue vie a vous deux."})
     csv = client.get(f"/api/evenements/{ev['id']}/export-invites.csv",
                      headers=_auth(j)).get_data(as_text=True)
@@ -1439,8 +1445,8 @@ def test_benediction_isolation_multitenant(client):
     ev = client.post("/api/evenements", headers=_auth(ja), json={}).get_json()
     inv = client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(ja),
                       json={"nom": "W", "code": "BN5"}).get_json()
-    client.post(f"/api/rsvp/{ev['id']}/BN5", json={"reponse": "absent"})
-    client.post(f"/api/rsvp/{ev['id']}/BN5/benediction", json={"texte": "secret"})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN5')}", json={"reponse": "absent"})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'BN5')}/benediction", json={"texte": "secret"})
     assert client.get(f"/api/evenements/{ev['id']}/benedictions",
                       headers=_auth(jb)).status_code == 404
     assert client.post(f"/api/evenements/{ev['id']}/benedictions/{inv['id']}/masquer",
@@ -2198,7 +2204,7 @@ def test_livraison_diffuse_a_ceux_qui_sont_venus(client, monkeypatch):
         client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j),
                     json={"nom": f"N{code}", "code": code, "telephone": "+1514"})
     # LV1 a dit oui mais n'est pas venu ; LV2 et LV3 ont franchi la porte.
-    client.post(f"/api/rsvp/{ev['id']}/LV1", json={"reponse": "present"})
+    client.post(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'LV1')}", json={"reponse": "present"})
     for code in ("LV2", "LV3"):
         client.post(f"/api/evenements/{ev['id']}/confirmer-arrivee",
                     headers=_auth(j), json={"code": code})
@@ -2207,7 +2213,8 @@ def test_livraison_diffuse_a_ceux_qui_sont_venus(client, monkeypatch):
     assert [x["nom"] for x in d] == ["NLV2", "NLV3"]
     # Chacun par SON lien — celui de l'invitation — ouvert sur les Souvenirs
     # (retrait 2 : plus l'ancienne adresse /rsvp/…, qui ne fait que rediriger).
-    assert [x["lien"].rsplit("/i/", 1)[1] for x in d] == [f"{ev['id']}-LV2/souvenirs", f"{ev['id']}-LV3/souvenirs"]
+    # SIGNÉ depuis l'audit de sécurité H1 : le code seul se devinait.
+    assert [x["lien"].rsplit("/i/", 1)[1] for x in d] == [f"{_jeton(ev['id'], 'LV2')}/souvenirs", f"{_jeton(ev['id'], 'LV3')}/souvenirs"]
 
     # Le chiffre qui donne son sens au geste, côté organisateur ET côté pro.
     etat = client.get(f"/api/evenements/{ev['id']}/livraisons",

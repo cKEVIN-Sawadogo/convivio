@@ -138,6 +138,19 @@ RATE_LIMIT_UPLOAD = os.environ.get("RATE_LIMIT_UPLOAD", "30 per minute")
 # gêne personne et transforme une fuite de jeton en nuisance bornée.
 RATE_LIMIT_CODES = os.environ.get("RATE_LIMIT_CODES", "10 per minute")
 
+# Les liens d'invités SIGNÉS (audit de sécurité du 2026-11-22, H1 ;
+# liens_invite.py). Jusqu'à cette date, un ancien lien sans signature ouvre
+# encore — seulement pour un code automatique (fort). Vide = plus jamais.
+LIENS_NON_SIGNES_JUSQU_AU = os.environ.get("LIENS_NON_SIGNES_JUSQU_AU", "2027-03-31")
+# Taper son code sur la page publique d'une fête : par adresse, et par fête
+# (un essai distribué sur beaucoup d'adresses bute sur la seconde).
+RATE_LIMIT_ENTRER = os.environ.get("RATE_LIMIT_ENTRER", "10 per hour")
+RATE_LIMIT_ENTRER_FETE = os.environ.get("RATE_LIMIT_ENTRER_FETE", "100 per hour")
+# La lecture des cartes (Tesseract) occupe un worker (audit M2).
+RATE_LIMIT_LECTURE = os.environ.get("RATE_LIMIT_LECTURE", "5 per minute")
+RATE_LIMIT_LECTURE_FETE = os.environ.get("RATE_LIMIT_LECTURE_FETE", "10 per hour")
+RATE_LIMIT_LECTURE_TOUS = os.environ.get("RATE_LIMIT_LECTURE_TOUS", "60 per hour")
+
 # Stockage partagé des compteurs de rate limiting (Redis en prod multi-workers).
 RATE_LIMIT_STORAGE_URI = os.environ.get("RATE_LIMIT_STORAGE_URI", "")
 # ARCH-02 : en production multi-workers, un stockage mémoire par worker rend

@@ -16,6 +16,7 @@ os.environ["APP_SECRET_KEY"] = "test-secret"
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 from app import create_app  # noqa: E402
+from tests.liens import jeton as _jeton, signe as _signe  # noqa: E402,F401
 
 
 @pytest.fixture()
@@ -45,7 +46,7 @@ def _fete(c):
                                                      "date_ceremonie": (date.today() + timedelta(days=30)).isoformat()}).get_json()
     a = c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Koné", "prenom": "Mariam"}).get_json()
     b = c.post(f"/api/evenements/{ev['id']}/invites", headers=h, json={"nom": "Mensah", "prenom": "Kwame"}).get_json()
-    return h, ev, f"{ev['id']}-{a['code']}", f"{ev['id']}-{b['code']}"
+    return h, ev, _jeton(ev['id'], a['code']), _jeton(ev['id'], b['code'])
 
 
 def test_le_fil_ne_s_ouvre_qu_avec_un_lien_d_invite(c):

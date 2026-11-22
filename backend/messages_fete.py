@@ -21,6 +21,7 @@ import datetime
 import json
 
 import carte_dates
+import liens_invite
 
 # Les champs qu'un message peut contenir. Notés entre accolades, en ASCII :
 # le texte est écrit dans la langue de la fête, mais les champs doivent se
@@ -145,7 +146,8 @@ def rendre(texte, ev, inv, base_url):
     valeurs = {
         "prenom": (inv.prenom or inv.nom or "").strip(),
         # Le lien de la refonte (/i/<jeton>) ; les anciens /e/ redirigent.
-        "lien": f"{base_url}/i/{ev.id}-{quote(inv.code, safe='')}",
+        # Signé (audit de sécurité H1) : le code seul se devinait.
+        "lien": f"{base_url}/i/{liens_invite.jeton(ev, inv.code)}",
         "date_limite": carte_dates.phrase(ev.date_limite_reponse, lg) if ev.date_limite_reponse else "",
         "date": carte_dates.phrase(ev.date_ceremonie, lg) if ev.date_ceremonie else "",
         "lieu": ev.lieu_reception or ev.lieu_ceremonie or "",

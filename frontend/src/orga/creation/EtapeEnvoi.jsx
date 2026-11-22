@@ -64,7 +64,7 @@ export default function EtapeEnvoi({ ev, params, onEnregistrer, onRetour }) {
             <div><span className="c4-chiffre">{canaux.whatsapp}</span><span className="cv-doux cv-petit">{t("c4.whatsapp")}</span></div>
             {canaux.aucun > 0 && <div><span className="c4-chiffre">{canaux.aucun}</span><span className="cv-doux cv-petit">{t("c4.sansContact")}</span></div>}
           </div>
-          {premier && <a href={chemins.invite(jetonInvite(ev.id, premier.code))} target="_blank" rel="noopener noreferrer" className="cr-lien">{t("c4.essai")}</a>}
+          {premier && <a href={chemins.invite(premier.jeton)} target="_blank" rel="noopener noreferrer" className="cr-lien">{t("c4.essai")}</a>}
         </section>
         <Groupe legende={t("c4.quand")} className="cr-bloc">
           <Case type="radio" name="quand" defaultChecked libelle={t("c4.maintenant")} />

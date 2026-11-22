@@ -8,7 +8,7 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { useT } from "../i18n";
-import { publicEvenement } from "../api/client";
+import { entrerParCode, publicEvenement } from "../api/client";
 import { Bouton, Champ, PagePublique, chemins, jetonInvite } from "../ui";
 import { formaterDateFete } from "../utils/dateFete";
 import { Introuvable } from "../etats/Etats";
@@ -22,10 +22,16 @@ export default function EntreeFete() {
   const [code, setCode] = useState("");
   useEffect(() => { publicEvenement(id).then(setEv).catch(() => setEv(null)); }, [id]);
   if (ev === null) return <Introuvable />;
-  function entrer(e) {
+  const [erreur, setErreur] = useState("");
+  // Le code tapé ne fabrique plus le lien ici : le serveur le vérifie (limité
+  // par adresse et par fête) et rend le lien SIGNÉ (audit de sécurité H1).
+  async function entrer(e) {
     e.preventDefault();
     const c = code.trim();
-    if (c) naviguer(chemins.invite(jetonInvite(id, c)));
+    if (!c) return;
+    setErreur("");
+    try { naviguer(chemins.invite((await entrerParCode(id, c)).jeton)); }
+    catch (x) { setErreur(x.statut === 429 ? t("pg.entree.trop") : t("pg.entree.inconnu")); }
   }
   return (
     <PagePublique>
@@ -41,6 +47,7 @@ export default function EntreeFete() {
           <Champ label={t("ef.code")} aide={t("ef.codeAide")} value={code} onChange={(e) => setCode(e.target.value)} autoComplete="off" autoCapitalize="characters" maxLength={40} />
           <Bouton type="submit" disabled={!code.trim()}>{t("ef.entrer")}</Bouton>
         </form>
+        {erreur && <p role="alert" className="cv-petit">{erreur}</p>}
       </section>
     </PagePublique>
   );

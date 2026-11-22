@@ -194,6 +194,9 @@ def diffusion(session, evenement_id):
     if not venus:
         return []
 
+    import liens_invite
+    from models import Evenement
+    ev = session.get(Evenement, evenement_id)
     invs = session.scalars(
         select(Invite).where(Invite.evenement_id == evenement_id)
         .order_by(Invite.nom, Invite.prenom)).all()
@@ -203,7 +206,8 @@ def diffusion(session, evenement_id):
         # Le même lien que l'invitation, ouvert directement sur les
         # Souvenirs. (Jusqu'au 2026-11-12 : l'ancienne adresse /rsvp/…, qui
         # ne fait plus que rediriger vers l'espace de l'invité ; retrait 2.)
-        "lien": f"{config.PUBLIC_BASE_URL}/i/{evenement_id}-{i.code}/souvenirs",
+        # Signé (audit de sécurité H1, liens_invite.py).
+        "lien": liens_invite.url(ev, i.code, "souvenirs"),
     } for i in invs if i.id in venus]
 
 

@@ -54,9 +54,14 @@ def invite_par_jeton(s, jeton):
     i = jeton.find("-")
     if i < 1:
         return None, None
-    eid, code = jeton[:i], unquote(jeton[i + 1:])
+    eid, brut = jeton[:i], unquote(jeton[i + 1:])
     ev = s.get(Evenement, eid)
-    if not ev or not code:
+    if not ev or not brut:
+        return None, None
+    # Le même contrôle que la page de l'invité (audit de sécurité H1).
+    import liens_invite
+    code, raison = liens_invite.verifier(ev, brut)
+    if raison:
         return None, None
     inv = s.scalar(select(Invite).where(Invite.evenement_id == eid, Invite.code == code))
     return (ev, inv) if inv else (None, None)

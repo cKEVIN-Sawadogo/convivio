@@ -234,6 +234,11 @@ def create_app():
         mdp = _texte(data, "mot_de_passe")
         if not email or len(mdp) < 8:
             return jsonify({"erreur": "Une adresse e-mail valide et un mot de passe d'au moins 8 caractères sont requis"}), 400
+        # Les mots de passe les plus employés (audit de sécurité F1).
+        import mots_de_passe
+        refus = mots_de_passe.motif(mdp, email)
+        if refus:
+            return jsonify({"erreur": mots_de_passe.MESSAGES[refus], "champ": "mot_de_passe"}), 400
         s = db()
         if s.scalar(select(Compte).where(Compte.email == email)):
             return jsonify({"erreur": "Un compte existe déjà avec cette adresse e-mail"}), 409
@@ -324,8 +329,10 @@ def create_app():
         data = _corps_json()
         jeton = _texte(data, "token")
         mdp = _texte(data, "mot_de_passe")
-        if len(mdp) < 8:
-            return jsonify({"erreur": "Mot de passe trop court (8+ caractères)"}), 400
+        import mots_de_passe   # audit de sécurité F1
+        refus = mots_de_passe.motif(mdp)
+        if refus:
+            return jsonify({"erreur": mots_de_passe.MESSAGES[refus]}), 400
         compte_id = sec.lire_jeton_reset(jeton)
         if not compte_id:
             return jsonify({"erreur": "Lien invalide ou expiré"}), 400
@@ -923,7 +930,10 @@ def create_app():
     def lister_invites(evenement_id):
         s = db()
         invs = s.scalars(select(Invite).where(Invite.evenement_id == evenement_id)).all()
-        return jsonify([i.to_dict() for i in invs])
+        # Le lien SIGNÉ de chaque invité (audit H1) : l'organisateur le copie
+        # ou l'ouvre ; il ne le reconstruit jamais avec le code seul.
+        import liens_invite
+        return jsonify([{**i.to_dict(), "jeton": liens_invite.jeton(g.evenement, i.code)} for i in invs])
 
     @app.post("/api/evenements/<evenement_id>/invites")
     @sec.tenant_required
@@ -1195,7 +1205,12 @@ def create_app():
         return jsonify(_carte_importee_etat(g.evenement))
 
     @app.post("/api/evenements/<evenement_id>/carte-importee/lire")
-    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    # Audit de sécurité M2 : une lecture occupe un worker plusieurs secondes,
+    # et la production en a trois. Limites propres : par fête, et pour tout
+    # le serveur (un plafond que même mille adresses ne franchissent pas).
+    @limiter.limit(config.RATE_LIMIT_LECTURE)
+    @limiter.limit(config.RATE_LIMIT_LECTURE_FETE, key_func=lambda: f"lire:{request.view_args.get('evenement_id', '')}")
+    @limiter.limit(config.RATE_LIMIT_LECTURE_TOUS, key_func=lambda: "lire:tous")
     @sec.tenant_required
     def carte_importee_lire_texte(evenement_id):
         """L'ASSISTANT de lecture (lecture_carte.py) : ce que dit la carte,
@@ -2307,6 +2322,9 @@ def create_app():
         # « Voir la carte comme un invité » : le premier invité de la liste.
         premier = min(invs, key=lambda i: (i.nom or "", i.prenom or ""), default=None)
         resume["apercu_code"] = premier.code if premier else None
+        # Le lien SIGNÉ de cet invité (audit H1) : « Voir la carte » l'ouvre.
+        import liens_invite
+        resume["apercu_jeton"] = liens_invite.jeton(g.evenement, premier.code) if premier else None
         return jsonify(resume)
 
     @app.get("/api/evenements/<evenement_id>/export-invites.csv")
@@ -3376,6 +3394,9 @@ def create_app():
                 if commande.statut != "brouillon":
                     return jsonify({"recu": True, "statut": commande.statut, "deja_traite": True})
                 verif = payments.get_provider(commande.devise).verifier_paiement(ref)
+                if verif["statut"] == "reussi" and not payments.montant_conforme(commande.montant, commande.devise, verif):
+                    app.logger.error("Montant non conforme (livre) ref=%s : reçu %s %s", ref, verif.get("montant"), verif.get("devise"))
+                    return jsonify({"recu": True, "statut": "montant_incorrect"})
                 if verif["statut"] == "reussi":
                     import livre_photo
                     livre_photo.appliquer_paiement_livre(s, commande)
@@ -3386,6 +3407,11 @@ def create_app():
             return jsonify({"recu": True, "statut": "reussi", "deja_traite": True})
         provider = payments.get_provider(p.devise)
         verif = provider.verifier_paiement(ref)
+        if verif["statut"] == "reussi" and not payments.montant_conforme(p.montant, p.devise, verif):
+            # Audit M5 : « accepté » pour un montant moindre ne débloque rien.
+            app.logger.error("Montant non conforme ref=%s : attendu %s %s, reçu %s %s",
+                             ref, p.montant, p.devise, verif.get("montant"), verif.get("devise"))
+            verif = {**verif, "statut": "montant_incorrect"}
         if verif["statut"] == "reussi":
             _appliquer_paiement_reussi(s, p)
         else:
@@ -3454,22 +3480,37 @@ def create_app():
 
         ref = session.get("client_reference_id") or meta.get("ref")
         paye = session.get("payment_status") == "paid"
+        # Audit M5 : le montant de la session, comparé à ce qui était demandé.
+        verif_stripe = {"montant": payments.montant_stripe(session.get("amount_total"), session.get("currency")),
+                        "devise": (session.get("currency") or "").upper() or None}
         if not ref:
             return jsonify({"erreur": "Référence manquante"}), 400
+
+        def couvre(objet):
+            """Payé ET pour le bon montant (audit M5). Un montant moindre est
+            noté et ne débloque rien."""
+            if not paye:
+                return False
+            if payments.montant_conforme(objet.montant, objet.devise, verif_stripe):
+                return True
+            app.logger.error("Montant Stripe non conforme ref=%s : attendu %s %s, reçu %s %s",
+                             ref, objet.montant, objet.devise, verif_stripe["montant"], verif_stripe["devise"])
+            return False
+
         p = s.scalar(select(Paiement).where(Paiement.ref_externe == ref))
         if p:
             if p.statut == "reussi":
                 return jsonify({"recu": True, "deja_traite": True})
-            if paye:
+            if couvre(p):
                 _appliquer_paiement_reussi(s, p)
             else:
-                p.statut = "echoue"; s.commit()
+                p.statut = "montant_incorrect" if paye else "echoue"; s.commit()
             return jsonify({"recu": True, "statut": p.statut})
         c = s.scalar(select(Contribution).where(Contribution.ref_externe == ref))
         if c:
             if c.statut == "reussi":
                 return jsonify({"recu": True, "deja_traite": True})
-            c.statut = "reussi" if paye else "echoue"
+            c.statut = "reussi" if couvre(c) else ("montant_incorrect" if paye else "echoue")
             s.commit()
             return jsonify({"recu": True, "statut": c.statut})
         # Livre photo (Mur de Souvenirs Phase 2) : la session Checkout signée
@@ -3478,7 +3519,7 @@ def create_app():
         if commande:
             if commande.statut != "brouillon":
                 return jsonify({"recu": True, "statut": commande.statut, "deja_traite": True})
-            if paye:
+            if couvre(commande):
                 import livre_photo
                 livre_photo.appliquer_paiement_livre(s, commande)
             return jsonify({"recu": True, "statut": commande.statut})
@@ -3704,6 +3745,19 @@ def create_app():
     # ---------------------------------------------------------------
     # RSVP en ligne (public : l'invité répond via son lien personnel)
     # ---------------------------------------------------------------
+    def _invite_du_lien(s, ev, brut):
+        """L'invité d'un LIEN personnel (liens_invite.py, audit H1) :
+        (invité, None) si le lien est bon, (None, raison) sinon. Un lien sans
+        signature n'ouvre que pour un code fort, pendant la fenêtre de
+        transition ; tout le reste demande un nouveau lien."""
+        if not ev:
+            return None, None
+        import liens_invite
+        code, raison = liens_invite.verifier(ev, brut)
+        if raison:
+            return None, raison
+        return s.scalar(select(Invite).where(Invite.evenement_id == ev.id, Invite.code == code)), None
+
     def _carte_importee_publique(ev):
         """Les faces publiques de « Ma propre carte », si elle est confirmée."""
         import carte_importee as _ci
@@ -3788,10 +3842,12 @@ def create_app():
     def rsvp_info(evenement_id, code):
         s = db()
         ev = s.get(Evenement, evenement_id)
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        inv, raison_lien = _invite_du_lien(s, ev, code)
         if not ev or not inv:
-            return jsonify({"erreur": "Invitation introuvable"}), 404
+            # « lien_a_renouveler » : un ancien lien sans signature ; la page
+            # demande à l'invité de redemander son lien (rien d'autre n'est dit).
+            return jsonify({"erreur": "Invitation introuvable",
+                            "code": raison_lien if raison_lien == "lien_a_renouveler" else ""}), 404
         return jsonify(_page_invite(s, ev, inv, compter=not request.args.get("apercu")))
 
     @app.get("/api/evenements/<evenement_id>/apercu-invite")
@@ -3845,8 +3901,7 @@ def create_app():
         import qrcode
         s = db()
         ev = s.get(Evenement, evenement_id)
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        inv, raison_lien = _invite_du_lien(s, ev, code)
         if not ev or not inv:
             return jsonify({"erreur": "Invitation introuvable"}), 404
         if inv.rsvp_reponse != "present":
@@ -3881,8 +3936,7 @@ def create_app():
             return jsonify({"erreur": "Réponse invalide"}), 400
         s = db()
         ev = s.get(Evenement, evenement_id)
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        inv, raison_lien = _invite_du_lien(s, ev, code)
         if not ev or not inv:
             return jsonify({"erreur": "Invitation introuvable"}), 404
         inv.rsvp_reponse = reponse
@@ -3962,8 +4016,7 @@ def create_app():
         import benedictions
         s = db()
         ev = s.get(Evenement, evenement_id)
-        inv = s.scalar(select(Invite).where(
-            Invite.evenement_id == evenement_id, Invite.code == code)) if ev else None
+        inv, raison_lien = _invite_du_lien(s, ev, code)
         if not ev or not inv:
             return jsonify({"erreur": "Invitation introuvable"}), 404
         data = request.get_json(force=True, silent=True) or {}
@@ -4569,6 +4622,25 @@ def create_app():
             return jsonify({"erreur": "Contribution indisponible"}), 503
         return jsonify({**d, "minimum": mini})
 
+    @app.post("/api/public/evenement/<evenement_id>/entrer")
+    @limiter.limit(config.RATE_LIMIT_ENTRER)
+    @limiter.limit(config.RATE_LIMIT_ENTRER_FETE, key_func=lambda: f"entrer:{request.view_args.get('evenement_id', '')}")
+    def entrer_par_code(evenement_id):
+        """Taper son code sur la page publique d'une fête (/e/<id>). Rend le
+        lien SIGNÉ de l'invité. C'était un chemin pour deviner les codes
+        (audit H1) : limité par adresse ET par fête, et une réponse identique
+        pour une fête inconnue et un code inconnu."""
+        import liens_invite
+        s = db()
+        ev = s.get(Evenement, evenement_id)
+        code = ((request.get_json(silent=True) or {}).get("code") or "").strip()
+        inv = None
+        if ev and code:
+            inv, _ = _invite_a_la_porte(s, evenement_id, code)
+        if not inv:
+            return jsonify({"erreur": "Code inconnu"}), 404
+        return jsonify({"jeton": liens_invite.jeton(ev, inv.code)})
+
     @app.get("/api/public/evenement/<evenement_id>/cover")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def public_cover(evenement_id):
@@ -4853,6 +4925,10 @@ def _webhook_contribution(s, c, ref):
     if c.statut == "reussi":
         return jsonify({"recu": True, "statut": "reussi", "deja_traite": True})
     verif = payments.get_provider(c.devise).verifier_paiement(ref)
+    if verif["statut"] == "reussi" and not payments.montant_conforme(c.montant, c.devise, verif):
+        logging.getLogger(__name__).error("Montant non conforme (cagnotte) ref=%s : attendu %s, reçu %s %s",
+                                          ref, c.montant, verif.get("montant"), verif.get("devise"))
+        verif = {**verif, "statut": "montant_incorrect"}
     c.statut = verif["statut"]
     s.commit()
     if verif["statut"] == "reussi":

@@ -494,3 +494,42 @@ l'organisateur se recueille hors du produit (RUNBOOK_OPS).
 
 **Non vérifié :** la migration 0059 sur PostgreSQL ; la vue « Pilote » dans
 un vrai navigateur (pas de test d'écran pour la console).
+
+### 2026-11-22 — Chantier « lecture d'une carte importée » livré (non commité, non déployé)
+
+**Construit :** `backend/lecture_carte.py` et la route
+`POST /api/evenements/<id>/carte-importee/lire`. Tesseract lit la carte
+(recto et verso) **sur le serveur**, dans les langues de la fête plus
+l'anglais ; le texte lu est analysé (dates en français, anglais, espagnol,
+portugais et en chiffres ; heures « 15h30 », « 19 heures », « 3:30 pm » ;
+lignes de lieu par mots-clés) puis **comparé** à ce que sait Convivio (date,
+heures des moments, lieux). Dans « Ma propre carte » : « Lire ma carte et
+comparer » affiche, par ligne, « la carte dit la même chose », « la carte dit
+…, Convivio dit … » ou « rien trouvé (à vérifier à l'œil) ». Seule action
+offerte : « Reprendre la date de la carte », d'un geste de l'organisateur.
+
+**Ce qu'il garantit :** la carte ne quitte pas Convivio ; **le texte lu
+n'est pas enregistré** ; rien n'est rempli sans geste (test et mutation) ;
+Tesseract absent → 503, la confirmation reste possible à la main.
+Image Docker : `tesseract-ocr` et les six langues (fra, eng, spa, por, ara,
+chi_sim), vérifiées au build (`tesseract --list-langs`).
+
+**Défauts trouvés en écrivant :** « juin 2031 » lu aussi comme « 20 juin » ;
+« 3:30 pm » lu 3 h 30 ; « 3 hôtels » aurait été 3 h. Corrigés, chacun gardé
+par un test.
+
+**Vérifié :** suite Python **724 réussis, 1 sauté** (la lecture réelle, sans
+Tesseract sur le poste) ; **lecture réelle dans un conteneur Debian**
+(`python:3.11-slim` + Tesseract, comme l'image) : cartes d'essai française,
+anglaise et espagnole — date, heures et lieu retrouvés ; `npm test` 198 / 198 ;
+build ; **6 mutations, 6 tombées**.
+
+**Limites dites :** écritures manuscrites et polices très ornées mal lues ;
+dates en toutes lettres non comprises ; l'arabe et le chinois sont LUS par
+Tesseract mais leurs dates ne sont pas encore analysées (formats propres à
+ces langues) ; les lieux sont repérés par mots-clés (« Mairie », « Église »,
+« Salle »…), un lieu sans mot-clé passe.
+
+**Non vérifié :** une vraie carte Canva ou manuscrite ; le temps de lecture
+sur le VPS (quelques secondes par face attendues) ; le build réel de l'image
+avec Tesseract (commandes de fin de chantier).

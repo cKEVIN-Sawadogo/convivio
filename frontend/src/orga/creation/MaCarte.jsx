@@ -10,7 +10,7 @@
 // Christian du 2026-11-19 : alerter l'organisateur seulement).
 import { useEffect, useState } from "react";
 import { useT } from "../../i18n";
-import { carteImportee, deposerCarteImportee } from "../../api/client";
+import { api, carteImportee, deposerCarteImportee } from "../../api/client";
 import { Bouton } from "../../ui";
 import { dateLongue } from "../dates";
 
@@ -39,6 +39,16 @@ export default function MaCarte({ ev, moments, montree, onMontrer, onChange }) {
   };
   const retirer = async (face) => { try { maj(await carteImportee.retirer(ev.id, face)); } catch (x) { setErreur(x.message); } };
   const confirmer = async () => { try { maj(await carteImportee.confirmer(ev.id)); } catch (x) { setErreur(x.message); } };
+  // L'assistant de lecture (lecture_carte.py) : il PROPOSE. La seule action
+  // offerte est de reprendre la date lue, d'un geste de l'organisateur.
+  const [lecture, setLecture] = useState(null);
+  const lire = async () => {
+    setErreur(""); setLecture({ encours: true });
+    try { setLecture(await carteImportee.lireTexte(ev.id)); } catch (x) { setLecture(null); setErreur(x.message); }
+  };
+  const reprendreDate = async (d) => {
+    try { await api.modifierEvenement(ev.id, { date_ceremonie: d }); setLecture(null); onChange?.(); } catch (x) { setErreur(x.message); }
+  };
   const cadrer = async (v) => { try { maj(await carteImportee.cadrage(ev.id, v)); } catch { /* le curseur reste où il est */ } };
 
   if (!etat) return null;
@@ -73,6 +83,31 @@ export default function MaCarte({ ev, moments, montree, onMontrer, onChange }) {
       ))}
       {etat.moments_par_groupe && etat.recto && <p className="c2-macarte__avert" role="status">{t("pi.av.groupes")}</p>}
       {erreur && <p role="alert" className="cv-petit">{erreur}</p>}
+
+      {etat.recto && (
+        <div className="c2-macarte__lecture">
+          <button type="button" className="cr-lien" onClick={lire} disabled={lecture?.encours}>
+            {lecture?.encours ? t("pi.lire.encours") : t("pi.lire")}
+          </button>
+          <p className="cv-doux cv-petit">{t("pi.lire.aide")}</p>
+          {lecture?.comparaison && (
+            <ul className="c2-macarte__comparaison" role="status">
+              {lecture.comparaison.map((c) => (
+                <li key={c.champ} data-accord={c.accord === null ? "rien" : String(c.accord)}>
+                  <strong>{t(`pi.lire.${c.champ}`)}</strong>{" "}
+                  {c.accord === null ? t("pi.lire.rien")
+                    : c.accord ? t("pi.lire.accord")
+                    : t("pi.lire.ecart", { carte: (Array.isArray(c.carte) ? c.carte : [c.carte]).join(", ") || "—",
+                        convivio: (Array.isArray(c.convivio) ? c.convivio : [c.convivio]).join(", ") || "—" })}
+                  {c.champ === "date" && c.accord === false && c.carte.length === 1 && (
+                    <> <button type="button" className="cr-lien" onClick={() => reprendreDate(c.carte[0])}>{t("pi.lire.reprendre")}</button></>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      )}
 
       {etat.recto && !etat.confirmee_le && (
         <div className="c2-macarte__confirmer">

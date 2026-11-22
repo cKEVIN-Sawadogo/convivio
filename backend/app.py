@@ -1194,6 +1194,41 @@ def create_app():
         db().commit()
         return jsonify(_carte_importee_etat(g.evenement))
 
+    @app.post("/api/evenements/<evenement_id>/carte-importee/lire")
+    @limiter.limit(config.RATE_LIMIT_UPLOAD)
+    @sec.tenant_required
+    def carte_importee_lire_texte(evenement_id):
+        """L'ASSISTANT de lecture (lecture_carte.py) : ce que dit la carte,
+        en regard de ce que sait Convivio. Il propose, l'organisateur décide ;
+        le texte lu n'est pas enregistré. 503 si Tesseract est absent : la
+        confirmation reste possible à la main."""
+        import carte_importee as _ci
+        import lecture_carte as _lc
+        import moments as _mo
+        ev = g.evenement
+        etat = _ci.lire(ev)
+        if not etat.get("recto"):
+            return jsonify({"erreur": "Importez d'abord votre carte."}), 400
+        st = storage.get_storage()
+        langues = [l for l in (ev.langues or ev.langue or "fr").split(",") if l] or ["fr"]
+        textes = []
+        try:
+            for face in _ci.FACES:
+                if etat.get(face):
+                    octets = st.read(etat[face]["cle"])
+                    if octets:
+                        textes.append(_lc.lire_texte(octets, langues))
+        except _lc.LectureImpossible as e:
+            return jsonify({"erreur": str(e), "disponible": False}), 503
+        texte = "\n".join(textes)
+        try:
+            annee = int((ev.date_ceremonie or "")[:4])
+        except ValueError:
+            annee = None
+        trouve = _lc.extraire(texte, annee)
+        return jsonify({"disponible": True, "texte": texte, "trouve": trouve,
+                        "comparaison": _lc.comparer(ev, _mo.lister(db(), ev.id), trouve)})
+
     @app.get("/api/public/evenement/<evenement_id>/carte/<face>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def carte_importee_publique(evenement_id, face):

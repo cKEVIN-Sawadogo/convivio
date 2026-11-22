@@ -207,6 +207,8 @@ export const carteImportee = {
   retirer: (id, face) => req("DELETE", `/api/evenements/${id}/carte-importee/${face}`),
   confirmer: (id) => req("POST", `/api/evenements/${id}/carte-importee/confirmer`, {}),
   cadrage: (id, cadrage) => req("PUT", `/api/evenements/${id}/carte-importee/cadrage`, { cadrage }),
+  // L'assistant de lecture (Tesseract, sur le serveur) : il propose, rien n'est rempli.
+  lireTexte: (id) => req("POST", `/api/evenements/${id}/carte-importee/lire`, {}),
 };
 
 export function televerserPhoto(eventId, file) {

@@ -16,7 +16,12 @@ FROM python:3.11-slim
 # Dependances systeme : libs Pillow/pdfplumber. Les polices systeme (DejaVu,
 # Noto, Noto CJK) servaient au moteur historique des invitations, retire le
 # 2026-11-19 (ADR-010) ; le passe imprimable a ses propres fichiers (polices/).
+# Tesseract (ADR-010, lecture des cartes importées, décision de Christian du
+# 2026-11-19) : la carte se lit SUR le serveur, elle ne part chez personne.
+# Les six langues de Convivio (environ 15 Mo de données de langue).
 RUN apt-get update && apt-get install -y --no-install-recommends \
+        tesseract-ocr tesseract-ocr-fra tesseract-ocr-eng tesseract-ocr-spa \
+        tesseract-ocr-por tesseract-ocr-ara tesseract-ocr-chi-sim \
         libjpeg62-turbo \
         zlib1g \
         libfreetype6 \
@@ -56,6 +61,7 @@ print('polices du passe ok')"
 # « Ma propre carte » (ADR-010, lot 4) : HEIC, page de PDF, QR déjà présent.
 # Des roues précompilées ; on vérifie à la construction qu'elles se chargent.
 RUN python -c "import pillow_heif, pypdfium2, zxingcpp; print('import de carte ok')"
+RUN tesseract --list-langs 2>&1 | grep -q chi_sim && echo "tesseract et ses langues ok"
 
 # Stockage persistant des invitations/photos (monter un volume en prod)
 ENV STORAGE_DIR=/data/storage

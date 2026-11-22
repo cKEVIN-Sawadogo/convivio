@@ -36,6 +36,8 @@ ACTIONS = {
     "lien_connexion_refuse": "Lien de connexion refusé (expiré, déjà utilisé ou inconnu)",
     "connexion_google": "Lien de connexion délivré par Google",
     "connexion_google_refusee": "Retour de Google refusé (state, jeton ou courriel non vérifié)",
+    "pilote_entree": "Fête ajoutée au pilote mesuré (ADR-010)",
+    "pilote_sortie": "Fête retirée du pilote mesuré (ADR-010)",
     "passage_force": "Passage forcé à la porte (règle sans « oui » ou moment)",
     "regle_porte_modifiee": "Règle de la porte modifiée (avertir / refuser)",
     "inscription": "Inscription",

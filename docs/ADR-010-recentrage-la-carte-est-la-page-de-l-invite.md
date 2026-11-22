@@ -462,3 +462,35 @@ titre chinois manquant, API autorisée aux robots).
 DNS, soumission du plan, inspection d'une adresse privée) — RUNBOOK_OPS ;
 l'en-tête réel en production (fumee.sh le dira) ; les traductions es, pt,
 ar, zh des titres à relire.
+
+### 2026-11-19 — Référencement déployé ; décision pour la lecture des cartes
+
+- `deployer.sh` puis `fumee.sh` : **58 réussis, 0 échoué**, dont la nouvelle
+  section : robots.txt et sitemap.xml servis sous le rideau, robots.txt
+  annonce le plan, une invitation porte `noindex`.
+- **Décision de Christian** pour le chantier « lecture du texte d'une carte
+  importée » : **Tesseract, sur notre serveur** (la carte ne quitte jamais
+  Convivio ; image plus lourde, lecture moyenne des écritures manuscrites).
+  Un assistant seulement : il propose, l'organisateur décide.
+
+### 2026-11-21 — Chantier « pilote mesuré » livré (non commité, non déployé)
+
+**Construit :** `backend/pilote.py` et la vue « Pilote » de la console
+(`frontend/src/console/Pilote.jsx`). Pour chaque fête du pilote : passage de
+l'étape 2 et choix de carte (ambiance, tête, formule, ouverture) ; invitations
+envoyées, ouvertes ; réponses (oui, non), **taux de réponse rapporté aux
+invitations parties**, délai médian envoi → réponse ; entrées scannées,
+passages forcés, entrées hors ligne ; un total sur l'ensemble. Une fête entre
+ou sort du pilote depuis la console (recherche par adresse du compte ou
+identifiant), chaque geste au journal (`pilote_entree`, `pilote_sortie`).
+Migration 0059 (`evenements.pilote`, faux pour toutes les fêtes existantes).
+
+**Des comptes, aucun nom** : le pilote mesure le produit, pas les invités
+(test dédié). Réservé à l'administrateur (404 pour les autres). L'accord de
+l'organisateur se recueille hors du produit (RUNBOOK_OPS).
+
+**Vérifié :** suite Python **717 / 717** ; `npm test` 195 / 195 ;
+`npm run build` ; migration 0059 aller-retour ; **5 mutations, 5 tombées**.
+
+**Non vérifié :** la migration 0059 sur PostgreSQL ; la vue « Pilote » dans
+un vrai navigateur (pas de test d'écran pour la console).

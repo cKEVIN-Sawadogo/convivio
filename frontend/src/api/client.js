@@ -636,4 +636,9 @@ export const apiConsole = {
     _fetchJson("POST", `/api/console/evenements/${encodeURIComponent(evenementId)}/versements`, v),
   bloquerVersements: (evenementId, bloque, motif) =>
     _fetchJson("POST", `/api/console/evenements/${encodeURIComponent(evenementId)}/blocage`, { bloque, motif }),
+  // Le pilote mesuré (ADR-010, backend/pilote.py)
+  pilote: () => _fetchJson("GET", "/api/console/pilote"),
+  chercherPilote: (q) => _fetchJson("GET", `/api/console/pilote/chercher${_qs({ q })}`),
+  changerPilote: (evenementId, pilote) =>
+    _fetchJson("POST", `/api/console/evenements/${encodeURIComponent(evenementId)}/pilote`, { pilote }),
 };

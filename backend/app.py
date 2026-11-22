@@ -1652,6 +1652,8 @@ def create_app():
     # ---------------------------------------------------------------
     import console
     console.installer(app, db, limiter)
+    import pilote as _pilote
+    _pilote.installer(app, db)
 
     def _prevenir_admin_cagnotte(compte, ev):
         """Un courriel à l'admin : une cagnotte attend son approbation.

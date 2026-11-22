@@ -193,6 +193,8 @@ class Evenement(Base):
     # carte importée (faces, avertissements, confirmation, cadrage). Les
     # octets vivent dans le stockage. Voir carte_importee.py.
     carte_importee: Mapped[str] = mapped_column(Text, default="", server_default="")
+    # Le pilote mesuré (ADR-010 ; pilote.py, migration 0059).
+    pilote: Mapped[bool] = mapped_column(Boolean, default=False, server_default=sa_false())
     # Cagnotte (contributions financières des invités)
     cagnotte_active: Mapped[bool] = mapped_column(Boolean, default=False)
     cagnotte_titre: Mapped[str] = mapped_column(String(120), default="")

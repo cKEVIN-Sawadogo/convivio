@@ -17,6 +17,7 @@ import {
   quandRelatif, initiales, echelleCommune, tonAction, STATUTS, motifValable,
 } from "./format";
 import Cagnottes from "./Cagnottes";
+import Pilote from "./Pilote";
 import Monogramme from "../components/Monogramme";
 import "./console.css";
 
@@ -34,6 +35,7 @@ const I = {
   alerte: <path d="M12 9v4M12 17h.01M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z" />,
   fete: <path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z" />,
   cagnottes: <path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6" />,
+  pilote: <path d="M4 20V10M10 20V4M16 20v-7M22 20H2" />,
 };
 function Icone({ nom }) {
   return (
@@ -412,6 +414,7 @@ const VUES = [
   ["journal", "Journal", "Qui se connecte, d'où, avec quel résultat"],
   ["comptes", "Comptes", "Suspendre, bannir, réactiver"],
   ["cagnottes", "Cagnottes", "Approuver, verser, bloquer"],
+  ["pilote", "Pilote", "Les fêtes suivies avant l'ouverture (ADR-010)"],
 ];
 
 export default function Console() {
@@ -537,6 +540,7 @@ export default function Console() {
         {vue === "journal" && <Journal />}
         {vue === "comptes" && <Comptes moiId={compte?.id} />}
         {vue === "cagnottes" && <Cagnottes onChange={charger} />}
+        {vue === "pilote" && <Pilote />}
       </main>
     </div>
   );

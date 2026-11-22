@@ -146,7 +146,12 @@ export default function Legal() {
                 et plein de « [RÈGLE À VALIDER PAR LE JURISTE] », ne se montre
                 qu'avec ?brouillon=1, pour la relecture du juriste. */}
             {onglet === "confidentialite" && (params.get("brouillon") === "1" ? <Confidentialite /> : (
-              <div className="leg-corps leg-corps--seul"><PolitiqueEnVigueur /></div>
+              <div className="leg-corps leg-corps--seul">
+                {/* Audit visuel (2026-11-22) : l'onglet n'avait pas de titre de
+                    page (h1), contrairement à « Conditions ». */}
+                <h1 className="cv-titre pub-h1">{t("leg.pol.titre")}</h1>
+                <PolitiqueEnVigueur />
+              </div>
             ))}
             {onglet === "conditions" && (
               <div className="leg-corps leg-corps--seul">

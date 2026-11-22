@@ -57,4 +57,4 @@
 }
 
 @media (max-width: 900px) { .ug-grille { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
-@media (max-width: 600px) { .ug-grille { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 900px) { .ug-grille { grid-template-columns: minmax(0, 1fr); } }

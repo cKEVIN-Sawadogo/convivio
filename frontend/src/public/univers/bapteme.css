@@ -62,7 +62,7 @@
 
 .ub-fin { max-width: 1240px; margin: 0 auto; position: relative; overflow: hidden; border-radius: 40px; padding: 120px 24px 72px; display: flex; flex-direction: column; align-items: center; gap: 22px; text-align: center; background: linear-gradient(120deg, var(--bapteme-voile), var(--bapteme-rose)); }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .ub-chemin { grid-template-columns: minmax(0, 1fr); }
   .ub-pointilles { display: none; }
 }

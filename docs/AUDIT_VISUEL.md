@@ -63,3 +63,47 @@ aucune cible visible sous 24 px (les deux restantes étaient des champs masqués
 **Reste à faire** (non commencé) : ramener les 13 points de rupture à trois ;
 vérifier l'ordre de lecture, l'arabe (RTL), le zoom à 200 % et le thème sombre
 du système ; un vrai téléphone (iPhone et Android d'entrée de gamme).
+
+## 2026-11-22 — Le chantier terminé
+
+**Points de rupture : trois.** 560 px (téléphone), 900 px (tablette, petit
+portable), 1200 px (écran large), écrits dans `ui/jetons.css`. Les 18 valeurs
+d'avant (380 à 1180 px) ont été montées au point supérieur : une règle de
+petit écran s'applique un peu plus largement, jamais moins.
+`tests/responsive.test.mjs` refuse toute autre valeur (mutation : une
+`max-width: 700px` ajoutée fait tomber le test), interdit le zoom bloqué
+(`user-scalable=no`), et exige la règle de base des images.
+
+**Images** : il n'y avait AUCUNE règle de base qui retienne une image dans
+son conteneur (point de la liste de contrôle). `img, video { max-width: 100%;
+height: auto; }` dans `ui/convivio.css`.
+
+**L'outil mesure désormais aussi** : 560, 640 (un écran de 1280 px zoomé à
+200 %, WCAG 1.4.4) et 900 px ; l'arabe (droite à gauche) sur 7 pages ; le
+thème sombre du système ; l'ordre de lecture (titres, zones de la page).
+
+**Trouvé par ces nouvelles mesures, corrigé :**
+- l'étape 2 de la création n'avait pas de titre de page (h1), et l'aperçu y
+  insérait une seconde zone principale (`main`) : l'aperçu est désormais
+  « incrusté » (un simple bloc) ;
+- l'onglet « Confidentialité » n'avait pas de titre de page ;
+- **défaut du lot 4** : la clause « Ma propre carte » avait été écrite dans
+  le BROUILLON de la page légale (`?brouillon=1`), invisible des visiteurs.
+  Elle est maintenant dans les conditions en vigueur, article 5 (fr, en).
+
+**Mesure finale** (326 mesures : 26 pages × 10 largeurs, plus l'arabe, le
+sombre et la lecture) : **0 erreur, 0 défilement horizontal, 0 cible sous
+24 px, 0 violation WCAG A/AA**. Une remarque de bonne pratique reste, hors
+norme : le lien « Aller au contenu » de la démo est hors des zones de la
+page — c'est la place d'un lien d'évitement ; gardé.
+
+`npm test` 198 / 198 ; `npm run build`.
+
+**Ce que l'outil ne peut pas faire : le vrai téléphone.** À faire par
+Christian, sur un iPhone et un Android d'entrée de gamme :
+1. la page d'un invité de test : l'ouverture (fluide ?), « Passer », la
+   carte, « Je serai là », la carte d'entrée ;
+2. la même page avec le téléphone en arabe ;
+3. la création d'une fête jusqu'à l'étape 2, l'aperçu « Voir comme » ;
+4. le scanner : ouvrir, scanner un QR, chercher un nom ;
+5. agrandir le texte du téléphone au maximum : rien ne doit se couvrir.

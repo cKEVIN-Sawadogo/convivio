@@ -58,6 +58,14 @@ export default function ConditionsEnVigueur() {
           leur affichage dans le cadre du service. Vous garantissez détenir les droits sur les
           visuels que vous importez.
         </p>
+        <p>
+          Une carte d'invitation importée (« Ma propre carte ») reste sous votre responsabilité :
+          vous déclarez en détenir les droits (création, polices, illustrations achetées) et
+          qu'elle ne porte pas atteinte aux droits d'autrui. Elle est visible par toute personne
+          qui a le lien d'un invité, n'est pas indexée par les moteurs de recherche, peut être
+          retirée à tout moment par vous, ou à la demande de quiconque s'estime lésé (formulaire
+          de contact), et est effacée avec la liste des invités.
+        </p>
 
         <h2 className="leg-h2">6. Disponibilité et responsabilité</h2>
         <p>
@@ -135,6 +143,13 @@ export default function ConditionsEnVigueur() {
         content you upload (photos, visuals, texts, lists) remains your property; you grant us a
         limited license, strictly necessary to host and display it within the service. You warrant
         that you hold the rights to the visuals you upload.
+      </p>
+      <p>
+        An imported invitation card ("My own card") remains your responsibility: you declare that
+        you hold the rights to it (design, fonts, purchased artwork) and that it does not infringe
+        anyone else's rights. It is visible to anyone with a guest's link, is not indexed by search
+        engines, can be removed at any time by you, or at the request of anyone who considers
+        themselves harmed (contact form), and is deleted together with the guest list.
       </p>
 
       <h2 className="leg-h2">6. Availability and liability</h2>

@@ -1,3 +1,11 @@
+/* LES POINTS DE RUPTURE (audit visuel, 2026-11-22) — trois, pas un de plus :
+ *   560 px   téléphone            (max-width: 560px)  | au-delà : min-width: 561px
+ *   900 px   tablette, petit portable (max-width: 900px)  | min-width: 901px
+ *   1200 px  écran large          (max-width: 1200px) | min-width: 1201px
+ * Une variable CSS ne peut pas servir dans @media : la liste vit ici, et
+ * tests/responsive.test.mjs refuse toute autre valeur. Les 18 valeurs
+ * d'avant ont été montées au point supérieur (une règle de petit écran
+ * s'applique un peu plus largement, jamais moins). */
 /* LES JETONS DE LA REFONTE (ADR-007 ; REFONTE.md §4).
  *
  * C'est la SEULE source des couleurs, des polices et des rayons de la

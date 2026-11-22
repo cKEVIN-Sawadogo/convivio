@@ -45,7 +45,7 @@
 .cv-page a.cv-bouton.ua-bouton-corail { background: var(--anniversaire); color: var(--anniversaire-nuit); }
 .cv-page a.cv-bouton.ua-bouton-corail:hover { background: var(--anniversaire-papier); color: var(--anniversaire-nuit); }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .ua-cartes { min-height: 320px; }
   .ua-carte { width: 180px; }
   .ua-carte--claire { left: auto; right: 0; }

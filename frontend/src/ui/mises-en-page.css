@@ -31,7 +31,7 @@
   display: none; width: 44px; height: 44px; border-radius: 12px; border: 1px solid var(--filet-fort);
   background: transparent; color: var(--texte); align-items: center; justify-content: center; cursor: pointer;
 }
-@media (max-width: 1080px) {
+@media (max-width: 1200px) {
   .cv-nav__burger { display: inline-flex; }
   .cv-nav__tiroir { display: none; width: 100%; flex-direction: column; align-items: stretch; gap: 10px; padding-bottom: 12px; }
   .cv-nav__tiroir--ouvert { display: flex; }
@@ -89,7 +89,7 @@
 .cv-entete-mobile { display: none; }
 .cv-onglets-bas { display: none; }
 
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   .cv-espace { display: block; }
   .cv-laterale--orga { display: none; }
   .cv-laterale--artisan, .cv-laterale--admin { position: static; min-height: 0; max-height: none; padding: 16px; gap: 14px; }
@@ -114,7 +114,7 @@
 .cv-onglets-bas--nuit { display: flex; background: rgba(13, 10, 18, 0.96); border-top: 1px solid var(--filet); padding: 4px 6px max(14px, env(safe-area-inset-bottom)); }
 .cv-page .cv-onglets-bas--nuit a { color: rgba(246, 241, 234, 0.7); }
 .cv-page .cv-onglets-bas--nuit a[aria-current="page"] { color: var(--or); }
-@media (max-width: 899px) {
+@media (max-width: 900px) {
   .cv-onglets-bas--ivoire {
     display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); position: fixed; left: 0; right: 0; bottom: 0; z-index: 50;
     background: var(--blanc); border-top: 1px solid var(--filet); padding: 8px 10px max(22px, env(safe-area-inset-bottom));
@@ -127,7 +127,7 @@
 .cv-invite__colonne { max-width: 480px; margin: 0 auto; min-height: 100vh; display: flex; flex-direction: column; }
 .cv-invite__contenu { flex: 1; padding: 18px 18px 28px; display: flex; flex-direction: column; gap: 16px; }
 .cv-invite .cv-onglets-bas { position: sticky; bottom: 0; z-index: 40; }
-@media (min-width: 481px) {
+@media (min-width: 561px) {
   .cv-invite__colonne { border-inline: 1px solid var(--filet); }
 }
 
@@ -165,7 +165,7 @@
 .cv-page .cv-compte-menu__liste a { color: var(--prune); }
 .cv-compte-menu__liste a:hover, .cv-compte-menu__liste button:hover { background: var(--sable); }
 .cv-compte__contenu { max-width: 1240px; margin: 0 auto; padding: 40px max(16px, 3vw) 120px; display: flex; flex-direction: column; gap: 28px; }
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .cv-compte__etat { display: none; }
   .cv-compte__libelle { font-size: 14px; padding-left: 10px; }
   .cv-compte__contenu { padding-top: 24px; }

@@ -78,7 +78,7 @@
 .um-fin { background: var(--nuit-2); color: var(--creme); position: relative; overflow: hidden; padding-top: 140px; }
 .um-fin__titre { font-size: clamp(36px, 5vw, 60px); }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .cv-page .un-carnet a { grid-template-columns: minmax(0, 1fr); gap: 2px; }
   .um-salle__tables span { width: 48px; height: 48px; }
 }

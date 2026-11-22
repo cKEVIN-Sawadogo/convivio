@@ -20,7 +20,7 @@
 .cx-lien-inline { min-height: var(--zone-tactile); padding: 0; font-size: 14px; font-weight: 400; }
 .cx-envoye { display: flex; flex-direction: column; gap: 16px; }
 
-@media (max-width: 720px) {
+@media (max-width: 900px) {
   .cx-nuit { min-height: 220px; padding: 28px 18px; }
   .cx-nuit__phrase { font-size: 30px; }
   .cx-formulaire { padding: 28px 16px 48px; }

@@ -48,7 +48,7 @@
 .lf-garantie__titre { font-size: 24px; }
 .lf-fin { background: radial-gradient(60% 80% at 50% 100%, rgba(233, 199, 123, 0.16), rgba(233, 199, 123, 0) 70%), var(--nuit-0); }
 
-@media (max-width: 600px) {
+@media (max-width: 900px) {
   .lf-collage { padding: 0; min-height: 320px; }
   .lf-photos { height: 320px; }
   .lf-bulle { max-width: 200px; }

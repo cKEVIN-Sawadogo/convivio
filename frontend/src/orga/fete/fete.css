@@ -33,7 +33,7 @@
 .fe-traiteur__chiffres dd { margin: 0; font-family: var(--police-titres); font-size: 34px; }
 .fe-traiteur__allergies dt, .fe-traiteur__allergies dd { color: var(--or); }
 
-@media (max-width: 640px) {
+@media (max-width: 900px) {
   .fe-comptes { grid-template-columns: 1fr; }
   .fe-traiteur { padding: 20px; }
 }
@@ -93,7 +93,7 @@
 .fe-confirmer p { margin: 0; }
 
 /* Sur téléphone, chaque invité devient une carte (Mobile-invites). */
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .fe-tableau { border: 0; background: none; }
   .fe-tableau thead tr { display: flex; align-items: center; }
   .fe-tableau thead th { border: 0; padding: 0; }
@@ -163,7 +163,7 @@
 .fe-retirer { display: grid; place-items: center; width: var(--zone-tactile); height: var(--zone-tactile); margin-right: -12px; border: 0; background: none; color: var(--texte-doux); cursor: pointer; }
 .fe-impression { display: none; }
 
-@media (max-width: 1100px) {
+@media (max-width: 1200px) {
   .fe-plan { grid-template-columns: 1fr; }
 }
 @media print {
@@ -211,8 +211,8 @@
   background: var(--prune); color: var(--texte);
 }
 .fe-tel__noms { font-family: var(--police-titres); font-size: 20px; }
-@media (max-width: 1180px) { .fe-message { grid-template-columns: 1fr; } .fe-tel { max-width: 300px; } }
-@media (max-width: 860px) { .fe-messages { grid-template-columns: 1fr; } }
+@media (max-width: 1200px) { .fe-message { grid-template-columns: 1fr; } .fe-tel { max-width: 300px; } }
+@media (max-width: 900px) { .fe-messages { grid-template-columns: 1fr; } }
 
 /* ---------- Réglages, Télécharger ---------- */
 .fe-colonnes { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: 24px; align-items: start; }
@@ -238,7 +238,7 @@
 
 /* ---------- Le fil (hôtes) ---------- */
 .fe-colonnes--fil { grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); }
-@media (max-width: 980px) { .fe-colonnes--fil { grid-template-columns: 1fr; } }
+@media (max-width: 1200px) { .fe-colonnes--fil { grid-template-columns: 1fr; } }
 .fe-fil__pub { display: flex; flex-direction: column; gap: 10px; }
 .fe-fil__pub--signalee { border-color: var(--erreur-bord); }
 .fe-fil__tete { display: flex; align-items: center; gap: 10px; }

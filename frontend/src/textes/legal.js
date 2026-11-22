@@ -3,6 +3,7 @@
 // valeurs/valeurs.json par des variables {x}.
 export default {
   fr: {
+    "leg.pol.titre": "Politique de confidentialité",
     "leg.onglets": "Documents",
     "leg.confidentialite": "Confidentialité",
     "leg.conditions": "Conditions",
@@ -82,6 +83,7 @@ export default {
     "leg.tem.aucun": "aucun témoin",
   },
   en: {
+    "leg.pol.titre": "Privacy policy",
     "leg.onglets": "Documents",
     "leg.confidentialite": "Privacy",
     "leg.conditions": "Terms",

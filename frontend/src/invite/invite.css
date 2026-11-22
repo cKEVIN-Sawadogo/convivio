@@ -148,7 +148,7 @@ legend.iv-sur + * { clear: left; }
 .iv-decompte__total dt, .iv-decompte__total dd { color: var(--texte); font-weight: 700; }
 .iv-decompte__total dd { color: var(--or); }
 
-@media (max-width: 380px) {
+@media (max-width: 560px) {
   .iv-infos { grid-template-columns: 1fr; }
   .iv-paliers { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

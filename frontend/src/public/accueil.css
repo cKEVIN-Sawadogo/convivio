@@ -1,7 +1,7 @@
 /* L'accueil (public/Accueil.jsx ; maquettes Main et Accueil-telephone). */
 
 .acc-tel { display: none; }
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .acc-ordi, .acc-ordi-bloc, .acc-ordi-flex, .acc-ordi-grille { display: none !important; }
   .acc-tel { display: inline; }
   .cv-bouton.acc-tel { display: inline-flex; }
@@ -162,7 +162,7 @@
 }
 
 /* ---------- Téléphone ---------- */
-@media (max-width: 700px) {
+@media (max-width: 900px) {
   .acc-ouverture { padding-bottom: 60px; }
   .acc-ouverture__texte { padding-top: 110px; gap: 18px; }
   .acc-h1 { font-size: 54px; }

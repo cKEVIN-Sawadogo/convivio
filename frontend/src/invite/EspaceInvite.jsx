@@ -37,7 +37,7 @@ const SECTIONS = { "": Invitation, reponse: Reponse, absent: Absent, entree: Car
 const ONGLETS_FAITS = ["carte", "fil", "discussion", "invites", "moi"];
 const ACTIF = { fil: "fil", publier: "fil", salons: "discussion", invites: "invites", moi: "moi" };
 
-export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
+export function EspaceInviteAvec({ jeton, section = "", source, demo, incruste = false }) {
   const { t, setLangue, langue } = useT();
   const j = demo ? { evenementId: demo.id, code: demo.code } : lireJeton(jeton);
   const [donnees, setDonnees] = useState(null);
@@ -69,7 +69,7 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo }) {
   return (
     <Ctx.Provider value={valeur}>
       <Mise jeton={valeur.jeton} actif={ACTIF[section] || "carte"} onglets={!demo && !source.apercu} sections={ONGLETS_FAITS} langue={langue}
-        ambiance={sombre ? "nuit" : "ivoire"} style={style}>
+        ambiance={sombre ? "nuit" : "ivoire"} style={style} incruste={incruste}>
         {source.apercu && <p className="iv-apercu" role="status">{t("tb.apercu")}</p>}
         {donnees ? <Ecran /> : <Chargement quoi="" blocs={2} />}
       </Mise>

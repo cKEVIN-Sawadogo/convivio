@@ -94,6 +94,9 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
 
   return (
     <div className="c2">
+      {/* Le titre de l'étape (audit visuel, 2026-11-22 : la page n'avait pas de
+          h1) — pour la lecture ; la barre des étapes le dit déjà à l'œil. */}
+      <h1 className="cv-invisible">{t("cr.e.carte")}</h1>
       <aside aria-label={t("c2.reglages")} className="c2-reglages">
         <section aria-labelledby="t-textes-c2" className="cr-bloc">
           <h2 id="t-textes-c2" className="cv-titre--section">{t("c2.textes")}</h2>
@@ -199,7 +202,7 @@ export default function EtapeCarte({ ev, onEnregistrer, onRetour, onSuivant }) {
         {/* Le cadre est le bloc conteneur des éléments « fixed » de la page
             (l'ouverture couvre l'écran de l'INVITÉ, pas celui de l'organisateur). */}
         <div className="c2-cadre">
-          <EspaceInviteAvec key={`${version}-${voirComme}`} jeton={`${ev.id}-${voirComme || "exemple"}`} section="" source={source.current} />
+          <EspaceInviteAvec key={`${version}-${voirComme}`} jeton={`${ev.id}-${voirComme || "exemple"}`} section="" source={source.current} incruste />
         </div>
         <p className="cv-doux cv-petit">{t("pc.apercuAide")}</p>
       </section>

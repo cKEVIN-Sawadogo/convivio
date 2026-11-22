@@ -20,7 +20,7 @@
 .leg-en-vigueur { border-top: 1px solid var(--filet); padding-top: 24px; display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
 .cv-page .leg-lien-seul { display: inline-flex; align-items: center; min-height: var(--zone-tactile); font-weight: 500; }
 
-@media (max-width: 860px) {
+@media (max-width: 900px) {
   .leg-grille { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .leg-sommaire { position: static; flex-direction: row; flex-wrap: wrap; gap: 4px 14px; }
 }

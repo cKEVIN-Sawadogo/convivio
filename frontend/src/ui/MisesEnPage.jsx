@@ -231,16 +231,19 @@ const ONGLETS_INVITE = [
  */
 // `ambiance` / `style` : la page de l'invité prend l'ambiance de SA fête (ADR-010, D4 ;
 // invite/ambiance.js). Par défaut, la nuit de Convivio.
-export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, filActif = true, sections, children, langue, suffixe = "", ambiance = "nuit", style }) {
+// `incruste` : la page est montrée DANS une autre (l'aperçu de l'étape 2) ; elle
+// n'y est pas la zone principale — un second <main> brouillerait la lecture.
+export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, filActif = true, sections, children, langue, suffixe = "", ambiance = "nuit", style, incruste = false }) {
   const { t } = useT();
   // `sections` : les onglets dont l'écran existe déjà (refonte, phase 7, par étapes).
   const items = (filActif ? ONGLETS_INVITE : ONGLETS_INVITE.filter((o) => o.cle === "carte"))
     .filter((o) => !sections || sections.includes(o.cle));
   return (
     <div className="cv-page cv-invite" data-ambiance={ambiance} lang={langue} style={style}>
-      <Evitement />
+      {!incruste && <Evitement />}
       <div className="cv-invite__colonne">
-        <main id="contenu" tabIndex={-1} className="cv-invite__contenu">{children}</main>
+        {incruste ? <div className="cv-invite__contenu">{children}</div>
+          : <main id="contenu" tabIndex={-1} className="cv-invite__contenu">{children}</main>}
         {onglets && items.length > 1 && (
           <nav aria-label={t("invite.menu")} className={`cv-onglets-bas${ambiance === "nuit" ? " cv-onglets-bas--nuit" : ""}`}>
             {items.map((o) => (

@@ -13,7 +13,7 @@
 .ar-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 160px), 1fr)); gap: 12px; }
 .ar-envoye { padding: 18px; border-radius: var(--rayon-carte); background: var(--surface-douce); }
 .ar-recherche { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 14px; align-items: end; padding: 18px; border-radius: var(--rayon-bloc); background: var(--fond); color: var(--texte); }
-@media (max-width: 720px) { .ar-recherche { grid-template-columns: 1fr; } }
+@media (max-width: 900px) { .ar-recherche { grid-template-columns: 1fr; } }
 .ar-lien { color: var(--lien); min-height: var(--zone-tactile); display: inline-flex; align-items: center; align-self: flex-start; }
 .ar-liste { display: flex; flex-direction: column; gap: 14px; }
 .ar-carte { display: flex; gap: 18px; align-items: flex-start; }

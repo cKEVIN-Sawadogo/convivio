@@ -29,7 +29,9 @@ const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
 const SITE = process.env.SITE || "http://localhost:4173";
 const API = process.env.API || "http://localhost:5000";
 const CHROME = process.env.CHROME;
-const LARGEURS = [320, 375, 414, 768, 1024, 1440, 1920];
+// 560, 900 : les points de rupture (jetons.css). 640 : un écran de 1280 px
+// zoomé à 200 % (WCAG 1.4.4) ; 320 couvre la refusion à 400 % (1.4.10).
+const LARGEURS = [320, 375, 414, 560, 640, 768, 900, 1024, 1440, 1920];
 const AXE_A = new Set([375, 1440]);
 
 async function appel(methode, chemin, corps, jeton) {
@@ -108,7 +110,7 @@ function mesurer() {
     if (!visible(e) && !etiquette) continue;
     const r = (etiquette || e).getBoundingClientRect();
     // Un champ masqué à dessein (1 px, `cv-invisible`) n'est pas une cible : son étiquette l'est.
-    if (e.getBoundingClientRect().width * e.getBoundingClientRect().height <= 1 && !etiquette) continue;
+    if (r.width * r.height <= 1) continue;
     // Un lien DANS une phrase est exempté par WCAG 2.5.8 (« inline ») ; on le compte à part.
     const enLigne = e.tagName === "A" && getComputedStyle(e).display === "inline";
     const libelle = `${sel(e)} « ${(e.textContent || e.getAttribute("aria-label") || "").trim().slice(0, 30)} » ${Math.round(r.width)}×${Math.round(r.height)}`;
@@ -162,6 +164,51 @@ async function main() {
     }
     process.stdout.write(".");
   }
+  // LES VARIANTES (2026-11-22) : l'arabe (droite à gauche), le thème sombre du
+  // système, et l'ordre de lecture (titres, zones) que les règles WCAG d'axe
+  // ne couvrent pas — règles « best-practice » ciblées.
+  const LECTURE = ["heading-order", "page-has-heading-one", "landmark-one-main", "region", "landmark-unique"];
+  const variantes = [];
+  const ar = new Set(["accueil", "tarifs", "demo", "invite-ouverture", "invite-carte", "invite-programme", "connexion"]);
+  for (const [nom, chemin, opt = {}] of pages(p)) {
+    for (const v of [
+      ...(ar.has(nom) ? [{ variante: "arabe", largeur: 375, langue: "ar" }, { variante: "arabe", largeur: 1440, langue: "ar" }] : []),
+      { variante: "sombre", largeur: 375, sombre: true },
+      { variante: "lecture", largeur: 1440, regles: LECTURE },
+    ]) {
+      const ctx = await navigateur.newContext({ viewport: { width: v.largeur, height: 900 }, colorScheme: v.sombre ? "dark" : "light", locale: v.langue === "ar" ? "ar" : "fr-FR" });
+      const page = await ctx.newPage();
+      await page.addInitScript(({ jeton, compte, ouvrir, cle, langue }) => {
+        try {
+          localStorage.setItem("convivio.langue", langue);
+          sessionStorage.setItem("convivio.langue-choisie", "1");
+          if (jeton) { localStorage.setItem("jeton", jeton); localStorage.setItem("compte", JSON.stringify(compte)); }
+          if (!ouvrir) localStorage.setItem(cle, "1");
+        } catch { /* rien */ }
+      }, { jeton: opt.connecte ? p.jeton : null, compte: p.compte, ouvrir: !!opt.ouverture, cle: `convivio.ouverte.${p.ev}-AUDIT1`, langue: v.langue || "fr" });
+      const ligne = { page: nom, chemin, largeur: v.largeur, variante: v.variante };
+      try {
+        await page.goto(`${SITE}${chemin}`, { waitUntil: "networkidle", timeout: 30000 });
+        await page.waitForTimeout(400);
+        Object.assign(ligne, await page.evaluate(mesurer));
+        ligne.dir = await page.evaluate(() => document.documentElement.dir || getComputedStyle(document.body).direction);
+        await page.addScriptTag({ content: AXE });
+        ligne.axe = await page.evaluate(async (regles) => {
+          const options = regles ? { runOnly: { type: "rule", values: regles } }
+            : { runOnly: { type: "tag", values: ["wcag2a", "wcag2aa", "wcag21a", "wcag21aa", "wcag22aa"] } };
+          const r = await window.axe.run(document, options);
+          return r.violations.map((x) => ({ id: x.id, impact: x.impact, aide: x.help, n: x.nodes.length,
+            exemples: x.nodes.slice(0, 3).map((n) => `${n.target.join(" ")}${n.any?.[0]?.message ? ` — ${n.any[0].message}` : ""}`) }));
+        }, v.regles || null);
+      } catch (e) {
+        ligne.erreur = String(e.message || e).slice(0, 200);
+      }
+      variantes.push(ligne);
+      await ctx.close();
+    }
+    process.stdout.write("+");
+  }
+  resultats.push(...variantes);
   await navigateur.close();
   const sortie = process.argv[2] || "audit-visuel.json";
   writeFileSync(sortie, JSON.stringify(resultats, null, 2));

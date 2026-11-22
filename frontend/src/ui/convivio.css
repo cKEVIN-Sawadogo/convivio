@@ -18,6 +18,11 @@
 }
 [data-ambiance="nuit"].cv-page { background: var(--nuit-ciel), var(--nuit-0); background-attachment: fixed; }
 .cv-page *, .cv-page *::before, .cv-page *::after { box-sizing: border-box; }
+/* Audit visuel (2026-11-22) : aucune règle de base ne retenait les images dans
+   leur conteneur. Une image plus large que l'écran ne fait plus défiler la
+   page ; celles qui fixent leur propre taille (avatar, QR) gardent la leur,
+   leur règle étant plus précise. */
+img, video { max-width: 100%; height: auto; }
 .cv-page a { color: var(--lien); }
 .cv-page a:hover { color: var(--lien-survol); }
 .cv-page :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }

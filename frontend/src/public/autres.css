@@ -38,7 +38,7 @@
 .af-faire-part__trait { width: 40px; height: 1px; background: var(--filet-fort); }
 .af-blanc { padding-top: 40px; padding-bottom: 96px; }
 
-@media (max-width: 760px) {
+@media (max-width: 900px) {
   .cv-page .af-ligne { grid-template-columns: 28px minmax(0, 1fr); gap: 6px 14px; padding: 18px 4px; }
   .af-desc { grid-column: 2; }
   .af-commencer { grid-column: 2; }

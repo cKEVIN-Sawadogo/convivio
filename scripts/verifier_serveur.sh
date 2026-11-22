@@ -46,7 +46,11 @@ EN_ATTENTE=$(apt-get -s upgrade 2>/dev/null | grep -c '^Inst.*security' || true)
 [ -f /var/run/reboot-required ] && rouge "un redémarrage est demandé (noyau mis à jour)" "planifier un redémarrage hors jour de fête" || vert "aucun redémarrage en attente"
 
 titre "Ports à l'écoute (hors Docker interne)"
-EXPOSES=$(ss -tlnH 2>/dev/null | awk '{print $4}' | grep -vE '127\.0\.0\.1|\[::1\]' | sed 's/.*://' | sort -un | tr '\n' ' ')
+# Toute la boucle locale 127.0.0.0/8 est écartée, pas seulement 127.0.0.1 :
+# le 2026-11-22, le premier passage sur le VPS a signalé « 53 » à tort —
+# c'était le résolveur de systemd-resolved, sur 127.0.0.53 et 127.0.0.54,
+# injoignable du dehors.
+EXPOSES=$(ss -tlnH 2>/dev/null | awk '{print $4}' | grep -vE '^127\.|^\[::1\]|%lo:' | sed 's/.*://' | sort -un | tr '\n' ' ')
 echo "      à l'écoute : $EXPOSES"
 INATTENDUS=$(echo "$EXPOSES" | tr ' ' '\n' | grep -vE '^(22|80|443)?$' | tr '\n' ' ')
 [ -z "$INATTENDUS" ] && vert "rien d'autre que 22, 80, 443 n'écoute dehors" || rouge "ports exposés en plus : $INATTENDUS" "vérifier docker-compose.prod.yml (seul caddy publie des ports)"

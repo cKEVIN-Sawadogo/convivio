@@ -24,14 +24,31 @@ echo "Dump testé     : $DUMP ($(du -h "$DUMP" | cut -f1))"
 
 # --- 1. Base : restauration dans un PostgreSQL jetable ---
 docker rm -f "$CONTENEUR" >/dev/null 2>&1 || true
+# Le conteneur jetable part TOUJOURS, même si une étape échoue (set -e).
+trap 'docker rm -f "$CONTENEUR" >/dev/null 2>&1 || true' EXIT
 docker run -d --name "$CONTENEUR" -e POSTGRES_PASSWORD=test \
   -e POSTGRES_USER=convivio -e POSTGRES_DB=convivio postgres:16-alpine >/dev/null
 
+# Défaut corrigé le 2026-11-22 (premier essai sur le VPS : « database
+# "convivio" does not exist »). Au premier démarrage, l'image lance un
+# serveur PROVISOIRE, sur le socket seulement, le temps de créer la base,
+# puis redémarre. `pg_isready` sans -h interrogeait ce socket : « prêt »
+# avant que la base existe. On attend donc le vrai serveur, en TCP (le
+# provisoire n'écoute pas), ET une requête sur la base elle-même.
 echo -n "Attente du PostgreSQL jetable"
-for i in $(seq 1 30); do
-  docker exec "$CONTENEUR" pg_isready -U convivio >/dev/null 2>&1 && break
+PRET=""
+for i in $(seq 1 60); do
+  if docker exec "$CONTENEUR" pg_isready -h 127.0.0.1 -U convivio -d convivio >/dev/null 2>&1      && docker exec "$CONTENEUR" psql -h 127.0.0.1 -U convivio -d convivio -tAc 'SELECT 1' >/dev/null 2>&1; then
+    PRET=1; break
+  fi
   echo -n "."; sleep 1
-done; echo " prêt."
+done
+if [ -z "$PRET" ]; then
+  echo " ÉCHEC : le PostgreSQL jetable n'a pas démarré en 60 s." >&2
+  docker logs --tail 20 "$CONTENEUR" >&2
+  exit 1
+fi
+echo " prêt."
 
 gunzip -c "$DUMP" | docker exec -i "$CONTENEUR" psql -q -U convivio convivio >/dev/null
 
@@ -41,8 +58,6 @@ VERIF="$(docker exec "$CONTENEUR" psql -t -A -U convivio convivio -c \
           (SELECT count(*) FROM invites) || ' invites, ' ||
           (SELECT count(*) FROM arrivees) || ' arrivees'")"
 NB_COMPTES="$(docker exec "$CONTENEUR" psql -t -A -U convivio convivio -c 'SELECT count(*) FROM comptes')"
-
-docker rm -f "$CONTENEUR" >/dev/null
 
 if [ "${NB_COMPTES:-0}" -lt 1 ]; then
   echo "ECHEC : la base restaurée ne contient aucun compte." >&2
@@ -60,4 +75,4 @@ fi
 
 echo
 echo "RESTAURATION TESTEE AVEC SUCCES ($(date '+%Y-%m-%d %H:%M'))."
-echo "Consigner la date dans AUDIT_CONVIVIO.md."
+echo "Consigner la date dans docs/AUDIT_SECURITE.md (§6)."

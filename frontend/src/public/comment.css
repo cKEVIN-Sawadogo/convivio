@@ -7,7 +7,8 @@
 }
 .ccm-deux { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 420px), 1fr)); gap: clamp(32px, 6vw, 72px); align-items: center; }
 .ccm-texte { display: flex; flex-direction: column; gap: 16px; }
-.ccm-numero { font-family: var(--police-titres); font-size: 64px; line-height: 0.9; color: var(--papier-filet); }
+/* Audit visuel : décoratifs, mais 1,4:1 les rendait invisibles. --papier-numero : 3,3:1, la même famille dorée. */
+.ccm-numero { font-family: var(--police-titres); font-size: 64px; line-height: 0.9; color: var(--papier-numero); }
 .ccm-sombre .ccm-numero { color: var(--or-fonce); }
 .ccm-points { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; font-size: 15px; }
 .ccm-points li::before { content: "· "; }

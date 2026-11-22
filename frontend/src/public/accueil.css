@@ -105,7 +105,8 @@
 .acc-vignette--1 { transform: rotate(5deg); width: 92px; }
 .acc-vignette--papier { background: var(--papier); color: var(--prune); }
 .acc-vignette--nuit { background: var(--nuit-2); color: var(--or); border: 1px solid var(--or); }
-.acc-vignette--gris { background: var(--papier-gris); color: var(--bapteme-bleu); font-size: 18px; }
+/* Audit visuel : --bapteme-bleu (3,7:1) → --bapteme-fonce (5,9:1), même famille. */
+.acc-vignette--gris { background: var(--papier-gris); color: var(--bapteme-fonce); font-size: 18px; }
 .acc-univ--anniversaire .acc-vignette--papier { background: var(--anniversaire-papier); color: var(--anniversaire-nuit); font-size: 13px; }
 .acc-univ--anniversaire .acc-vignette--papier b { display: block; font-weight: 400; font-size: 30px; color: var(--anniversaire-chiffre); }
 .acc-univ--anniversaire .acc-vignette--nuit { background: var(--anniversaire-nuit-2); color: var(--anniversaire); border-color: var(--anniversaire); }

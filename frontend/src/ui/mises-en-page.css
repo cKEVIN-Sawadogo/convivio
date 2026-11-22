@@ -47,7 +47,9 @@
 .cv-pied { background: var(--fond); color: var(--texte-doux); border-top: 1px solid var(--filet); padding: 40px max(16px, 4vw); font-size: 14px; }
 .cv-pied__rangee { max-width: 1240px; margin: 0 auto; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 20px; }
 .cv-pied__liens { display: flex; gap: 22px; flex-wrap: wrap; align-items: center; }
-.cv-page .cv-pied a { color: var(--texte-doux); }
+/* Audit visuel (2026-11-21) : 22 px de haut, sous les 24 px de WCAG 2.2
+   (2.5.8). La zone tactile du site (44 px) leur est rendue. */
+.cv-page .cv-pied a { color: var(--texte-doux); display: inline-flex; align-items: center; min-height: var(--zone-tactile); }
 .cv-page .cv-pied a:hover { color: var(--lien-survol); }
 .cv-pied__langues { display: inline-flex; gap: 4px; flex-wrap: wrap; }
 .cv-pied__langues button {
@@ -138,8 +140,13 @@
   display: flex; justify-content: space-between; align-items: center; gap: 16px; padding: 10px max(16px, 3vw); min-height: 70px;
 }
 .cv-compte__gauche, .cv-compte__droite { display: flex; align-items: center; gap: 18px; min-width: 0; }
+/* Audit visuel (2026-11-21) : à 320 px, le libellé de la page poussait le menu
+   du compte 15 px hors de l'écran (défilement horizontal de la création). La
+   gauche cède la place, la droite ne rétrécit jamais, le libellé s'abrège. */
+.cv-compte__gauche { flex: 1 1 auto; }
+.cv-compte__droite { flex: none; }
 .cv-page .cv-compte__logo { color: var(--creme); text-decoration: none; display: inline-flex; min-height: var(--zone-tactile); align-items: center; }
-.cv-compte__libelle { border-left: 1px solid var(--filet-fort); padding-left: 16px; font-size: 16px; white-space: nowrap; }
+.cv-compte__libelle { border-left: 1px solid var(--filet-fort); padding-left: 16px; font-size: 16px; white-space: nowrap; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 .cv-compte__etat { font-size: 13px; color: var(--creme-douce); white-space: nowrap; }
 .cv-page .cv-compte__aide { color: var(--creme-douce); text-decoration: none; font-size: 15px; min-height: var(--zone-tactile); display: inline-flex; align-items: center; }
 .cv-compte-menu { position: relative; }

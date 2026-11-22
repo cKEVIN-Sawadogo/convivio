@@ -27,7 +27,10 @@ function Etapes({ etape, id, accessible }) {
   const nav = useNavigate();
   const i = ETAPES.indexOf(etape);
   return (
-    <nav aria-label={t("cr.etapes")} className="cr-etapes">
+    <nav aria-label={t("cr.etapes")} className="cr-etapes" tabIndex={0}>
+      {/* Audit visuel (2026-11-21) : elle défile à l'horizontale sur un petit
+          écran ; le clavier doit pouvoir y venir (WCAG 2.1.1, règle axe
+          scrollable-region-focusable). */}
       <ol>
         {ETAPES.map((e, n) => {
           const etat = n < i ? "fait" : n === i ? "actif" : "avenir";

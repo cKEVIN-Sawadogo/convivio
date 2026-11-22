@@ -16,7 +16,8 @@
 .cx-fournisseurs { display: flex; flex-direction: column; gap: 10px; }
 .cx-form { display: flex; flex-direction: column; gap: 14px; }
 .cx-aide { font-size: 14px; }
-.cx-lien-inline { min-height: 0; padding: 0; font-size: 14px; font-weight: 400; }
+/* Audit visuel (2026-11-21) : 17 px de haut ; un bouton seul sur sa ligne garde la zone tactile. */
+.cx-lien-inline { min-height: var(--zone-tactile); padding: 0; font-size: 14px; font-weight: 400; }
 .cx-envoye { display: flex; flex-direction: column; gap: 16px; }
 
 @media (max-width: 720px) {

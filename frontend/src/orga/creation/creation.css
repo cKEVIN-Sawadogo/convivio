@@ -3,6 +3,7 @@
 
 .cr .cv-compte__contenu { max-width: 1100px; padding-bottom: 140px; }
 .cr-etapes { background: var(--surface); border-bottom: 1px solid var(--filet); overflow-x: auto; }
+.cr-etapes:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; }
 .cr-etapes ol { list-style: none; margin: 0 auto; padding: 0 max(16px, 3vw); max-width: 1100px; display: grid; grid-template-columns: repeat(4, minmax(140px, 1fr)); }
 .cr-etape button {
   width: 100%; display: flex; align-items: center; gap: 10px; min-height: 62px; padding: 0 4px;

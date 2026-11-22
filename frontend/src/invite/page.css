@@ -10,7 +10,11 @@
 .pg-ouvrir { all: unset; position: relative; z-index: 1; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 20px; padding: 12px; border-radius: 12px; }
 .pg-ouvrir:focus-visible, .pg-passer:focus-visible { outline: 2px solid var(--pg-accent); outline-offset: 4px; }
 .pg-pour { font: italic 28px var(--police-titres); }
-.pg-toucher { font: 12px var(--police-texte); letter-spacing: 3px; text-transform: uppercase; opacity: .7; animation: pg-respire 2.4s ease-in-out infinite; }
+/* Audit visuel (2026-11-21) — défaut du lot 3 : le texte respirait d'une
+   opacité de 0,7 à 0,3, soit 2,5:1 au plus clair. Le texte reste à pleine
+   encre ; c'est un petit trait dessous qui respire. */
+.pg-toucher { font: 12px var(--police-texte); letter-spacing: 3px; text-transform: uppercase; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.pg-toucher::after { content: ""; width: 28px; height: 1px; background: var(--pg-accent); animation: pg-respire 2.4s ease-in-out infinite; }
 .pg-passer { position: absolute; z-index: 2; right: max(18px, env(safe-area-inset-right, 0px)); bottom: calc(18px + env(safe-area-inset-bottom, 0px));
   min-height: 44px; padding: 0 12px; background: none; border: 0; color: var(--pg-encre); opacity: .7; font: 14px var(--police-texte); text-decoration: underline; cursor: pointer; }
 @keyframes pg-respire { 50% { opacity: .3; } }

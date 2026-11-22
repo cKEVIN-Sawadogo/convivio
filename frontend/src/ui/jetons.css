@@ -110,6 +110,8 @@
   --papier: #f8f1e4;
   --papier-bord: #fdf9f1;
   --papier-filet: #e3d3b0;
+  /* Les grands numéros décoratifs (audit visuel, 2026-11-21) : 3:1 au moins. */
+  --papier-numero: #a3834a;
   --trait-or: #c9a24b;
   --nuit-carte: #1f1726;
   --nuit-ciel-haut: #120c1c;
@@ -217,6 +219,9 @@
  * @contraste --blanc sur --succes-bouton 4.5
  * @contraste --anniversaire-texte sur --ivoire 4.5
  * @contraste --bapteme-fonce sur --ivoire 4.5
+ * @contraste --bapteme-fonce sur --papier-gris 4.5
+ * @contraste --papier-numero sur --ivoire 3
+ * @contraste --papier-numero sur --blanc 3
  * @contraste --erreur-bord sur --blanc 3
  * @contraste --erreur sur --nuit-0 4.5
  * @contraste --hommage-encre sur --hommage-fond 4.5

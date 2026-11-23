@@ -37,11 +37,32 @@ test("les variables {x} du français existent dans chaque traduction fournie", (
   }
 });
 
-test("le repli : une langue sans traduction tombe sur l'anglais, le français garde le français", () => {
-  // Le repli vit dans i18n/index.jsx (texteDe) : on vérifie sa règle à la source.
-  const src = readFileSync(new URL("../src/i18n/index.jsx", import.meta.url), "utf8");
-  assert.match(src, /if \(langue !== "fr" && DICTS\.en\[cle\] != null\) return DICTS\.en\[cle\];/);
-  assert.match(src, /\.\.\.d, \.\.\.TEXTES\[l\]/);
+test("le repli : une langue sans traduction tombe sur l'anglais, le français garde le français", async () => {
+  // Testé POUR DE VRAI depuis le 2026-11-23 (paquets par langue) : on charge
+  // l'espagnol et on demande une clé que seul l'anglais traduit.
+  const { chargerLangue, texteDe } = await import("../src/i18n/dictionnaires.js");
+  const { paquet } = await import("../outils/paquets-langues.mjs");
+  const es = paquet("es"), en = paquet("en"), fr = paquet("fr");
+  const cle = Object.keys(en).find((k) => es[k] == null && fr[k] != null && en[k] !== fr[k]);
+  assert.ok(cle, "une clé traduite en anglais mais pas en espagnol");
+  assert.equal(texteDe("es", cle), fr[cle], "tant que l'anglais n'est pas chargé : le français");
+  await chargerLangue("es");
+  assert.equal(texteDe("es", cle), en[cle], "l'espagnol absent tombe sur l'anglais");
+  assert.equal(texteDe("fr", cle), fr[cle], "le français garde le français");
+  assert.equal(texteDe("es", "cle.qui.n.existe.pas"), "cle.qui.n.existe.pas");
+  // Le paquet d'une langue est bien la fusion « ancien dictionnaire + refonte ».
+  const { ANCIENS } = await import("../outils/paquets-langues.mjs");
+  const { TEXTES } = await import("../src/textes/index.js");
+  assert.deepEqual(paquet("pt"), { ...ANCIENS.pt, ...TEXTES.pt });
+});
+
+test("le fichier principal ne contient que le français : les autres langues sont à la demande", () => {
+  const src = readFileSync(new URL("../src/i18n/dictionnaires.js", import.meta.url), "utf8");
+  assert.match(src, /^import fr from "\.\/paquets\/fr\.js";$/m);
+  for (const l of ["en", "es", "pt", "ar", "zh"]) {
+    assert.doesNotMatch(src, new RegExp(`^import .* from "\\./paquets/${l}\\.js"`, "m"), `${l} importé d'office`);
+    assert.match(src, new RegExp(`import\\("\\./paquets/${l}\\.js"\\)`), `${l} à la demande`);
+  }
 });
 
 test("lien d'invité : aller-retour, et les codes avec tirets, espaces ou accents", () => {

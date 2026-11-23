@@ -56,9 +56,7 @@ les pages privées, titres et descriptions par page dans six langues
 
 ## 4. À faire — par ordre de gain
 
-1. **Les textes par langue** : ne charger que la langue du visiteur
-   (≈ −550 Ko). Le plus gros levier de vitesse ; touche l'i18n de tout le
-   site — un lot à part, avec ses tests.
+1. ~~Les textes par langue~~ — **FAIT** (voir §7).
 2. **Les polices** : ne charger l'arabe et le chinois qu'en arabe et en
    chinois ; servir Cormorant et Outfit depuis Convivio, préchargées ; régler
    le « saut » (CLS) qu'elles provoquent.
@@ -92,3 +90,32 @@ validation des données structurées par l'outil de Google (Rich Results
 Test) ; la configuration nginx en production (testée par la logique, pas
 servie) — `fumee.sh` devrait vérifier qu'une page publique renvoie son
 propre titre.
+
+
+## 7. Les textes par langue (2026-11-23) — fait, non commité
+
+- `outils/paquets-langues.mjs` génère un paquet par langue
+  (`src/i18n/paquets/<langue>.js`, NON versionné : `npm run dev`, `build`
+  et `test` le lancent d'abord ; `npm run build` aussi dans Docker). Les
+  sources ne changent pas (`i18n/locales`, `textes/`).
+- `src/i18n/dictionnaires.js` : le français inclus d'office (défaut, repli
+  ultime) ; les cinq autres langues chargées à la demande, avec l'anglais
+  (leur repli). Un visiteur dans une autre langue attend SON paquet : il ne
+  voit jamais le français s'afficher puis changer. `setLangue` charge, puis
+  bascule.
+- Fichier principal : **804 → 400 Ko**. Une page en français ne télécharge
+  aucun autre paquet ; l'anglais pèse 152 Ko, à la demande.
+- Vérifié dans Chromium : français (aucun paquet de plus), passage à
+  l'anglais (le paquet anglais seul), visiteur en arabe (droite à gauche dès
+  le premier affichage, sans français fugace).
+- **Vitesse** (même mesure qu'au §2) : contenu affiché en **2,8 à 3,7 s**
+  (était 4,2 à 5,9 s) — de « mauvais » à « à améliorer ».
+- Tests : la règle de repli est désormais testée POUR DE VRAI (on charge
+  l'espagnol, une clé que seul l'anglais traduit tombe sur l'anglais) au
+  lieu de relire le source ; un test refuse qu'une autre langue que le
+  français redevienne incluse d'office (prouvé en cassant).
+  Frontend 215 tests.
+- **Reste pour « bon » (≤ 2,5 s)** : les polices (l'arabe et le chinois
+  seulement dans ces langues, les autres servies par Convivio), le « saut »
+  de certaines pages (CLS 0,13 à 0,24), le préchargement limité aux pages
+  publiques.

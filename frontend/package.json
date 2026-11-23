@@ -4,10 +4,10 @@
   "version": "0.1.0",
   "type": "module",
   "scripts": {
-    "dev": "vite",
-    "build": "vite build && node outils/pages-seo.mjs dist",
+    "dev": "node outils/paquets-langues.mjs && vite",
+    "build": "node outils/paquets-langues.mjs && vite build && node outils/pages-seo.mjs dist",
     "preview": "vite preview",
-    "test": "node --test"
+    "test": "node outils/paquets-langues.mjs && node --test"
   },
   "dependencies": {
     "@emotion/react": "^11.11.4",

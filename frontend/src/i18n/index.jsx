@@ -9,14 +9,11 @@
 // Ajouter une chaîne = 1 clé dans chaque fichier de ./locales.
 
 import { createContext, useContext, useState, useEffect, useMemo, useCallback } from "react";
-import { fr } from "./locales/fr";
-import { en } from "./locales/en";
-import { es } from "./locales/es";
-import { pt } from "./locales/pt";
-import { ar } from "./locales/ar";
-import { zh } from "./locales/zh";
 import { cleSelonNombre } from "./pluriel.js";
-import { TEXTES } from "../textes/index.js";
+// Les paquets par langue, leur chargement et le repli d'une clé :
+// ./dictionnaires.js (testé tel quel par tests/textes.test.mjs).
+import { CODES, chargerLangue, dictionnaire, langueChargee, texteDe } from "./dictionnaires.js";
+export { chargerLangue, texteDe };
 
 export const LANGUES = [
   { code: "fr", nom: "Français", dir: "ltr" },
@@ -27,23 +24,6 @@ export const LANGUES = [
   { code: "zh", nom: "中文", dir: "ltr" },
 ];
 
-// Les textes de la refonte (src/textes, ADR-007) s'ajoutent aux anciens
-// dictionnaires. tests/textes.test.mjs vérifie qu'aucune clé n'en écrase une
-// autre.
-const DICTS = Object.fromEntries(
-  Object.entries({ fr, en, es, pt, ar, zh }).map(([l, d]) => [l, { ...d, ...TEXTES[l] }]));
-
-// Le repli d'une clé absente : la langue demandée, puis l'anglais (sauf pour
-// le français), puis le français. Les anciens dictionnaires sont complets
-// (locales/parite.test.mjs) ; seules les clés de la refonte peuvent manquer
-// hors du français et de l'anglais (décision 14).
-export function texteDe(langue, cle) {
-  const d = DICTS[langue] || DICTS.fr;
-  if (d[cle] != null) return d[cle];
-  if (langue !== "fr" && DICTS.en[cle] != null) return DICTS.en[cle];
-  return DICTS.fr[cle] != null ? DICTS.fr[cle] : cle;
-}
-
 export function dirDe(code) {
   return (LANGUES.find((l) => l.code === code) || {}).dir || "ltr";
 }
@@ -51,9 +31,9 @@ export function dirDe(code) {
 function detecter() {
   try {
     const sauv = localStorage.getItem("langue");
-    if (sauv && DICTS[sauv]) return sauv;
+    if (sauv && CODES.has(sauv)) return sauv;
     const nav = (navigator.language || "fr").slice(0, 2).toLowerCase();
-    return DICTS[nav] ? nav : "fr";
+    return CODES.has(nav) ? nav : "fr";
   } catch {
     return "fr";
   }
@@ -63,6 +43,15 @@ const I18nCtx = createContext(null);
 
 export function I18nProvider({ children }) {
   const [langue, setLangueState] = useState(detecter);
+  // Un visiteur dans une autre langue que le français : on attend SON paquet
+  // avant d'afficher, plutôt que de montrer le français puis de le changer.
+  const [pret, setPret] = useState(() => langueChargee(langue));
+  useEffect(() => {
+    if (langueChargee(langue)) { setPret(true); return; }
+    let vivant = true;
+    chargerLangue(langue).then(() => { if (vivant) setPret(true); });
+    return () => { vivant = false; };
+  }, [langue]);
   const dir = dirDe(langue);
 
   useEffect(() => {
@@ -72,21 +61,22 @@ export function I18nProvider({ children }) {
   }, [langue, dir]);
 
   const setLangue = useCallback((code) => {
-    if (!DICTS[code]) return;
+    if (!CODES.has(code)) return;
     try { localStorage.setItem("langue", code); } catch { /* ignore */ }
-    setLangueState(code);
+    // Le paquet d'abord, puis la bascule : l'écran ne passe jamais par des clés.
+    chargerLangue(code).then(() => setLangueState(code));
   }, []);
 
   const t = useCallback((cle, vars) => {
-    const d = DICTS[langue] || DICTS.fr;
+    const d = dictionnaire(langue);
     cle = cleSelonNombre(d, cle, vars, langue);
     let s = texteDe(langue, cle);
     if (vars) for (const k in vars) s = s.split(`{${k}}`).join(String(vars[k]));
     return s;
   }, [langue]);
 
-  const value = useMemo(() => ({ langue, setLangue, t, dir }), [langue, setLangue, t, dir]);
-  return <I18nCtx.Provider value={value}>{children}</I18nCtx.Provider>;
+  const value = useMemo(() => ({ langue, setLangue, t, dir }), [langue, setLangue, t, dir, pret]);
+  return <I18nCtx.Provider value={value}>{pret ? children : null}</I18nCtx.Provider>;
 }
 
 export function useT() {

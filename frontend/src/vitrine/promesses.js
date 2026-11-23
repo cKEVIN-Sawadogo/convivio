@@ -54,10 +54,11 @@ export const PROMESSES = {
   vos_donnees: { statut: "livree", preuve: "backend/purge_rgpd.py", cherche: /tout télécharger ou de tout effacer/i },
   invitation_demo: { statut: "livree", preuve: "backend/demo.py", cherche: /invitation de démonstration/i },
   artisans_annuaire: { statut: "livree", preuve: "backend/artisans.py", cherche: /annuaire/i },
+  // Aucune taxe : vendeur non inscrit à la TPS et à la TVQ (2026-11-23).
+  facture_entreprise: { statut: "livree", preuve: "backend/facture.py", cherche: /une facture|raison sociale|votre fondation/i },
 
   // --- À construire (docs/PROMESSES_VITRINE.md §2) ------------------------
-  // Bloquée par des valeurs à décider (raison sociale, adresse, taxes).
-  facture_entreprise: { statut: "a_construire", lot: "V1 (attend legal.raison_sociale, adresse, taxes)", cherche: /une facture|raison sociale|taxes détaillées/i },
+
   mode_surprise: { statut: "a_construire", lot: "V2", cherche: /ne voit rien passer|Surprise ou pas/i },
   hebergement_covoiturage: { statut: "a_construire", lot: "V2", cherche: /covoiturage|hébergement/i },
   parrains_invitent: { statut: "a_construire", lot: "V2", cherche: /accès pour inviter|invite \d+ proches/i },

@@ -6,10 +6,13 @@
 // n'a pas de mot de passe connu). Les factures ne sont pas tenues par
 // Convivio : le prestataire de paiement envoie les reçus ; la maquette en
 // montrait une liste que rien ne remplit, elle n'est pas simulée.
+// Lot V1 de la vitrine (2026-11-23) : la facture existe désormais — une par
+// paiement réussi, au nom de facturation du compte (raison sociale de
+// l'entreprise ou de la fondation), recalculée à la demande (facture.py).
 import { useCallback, useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { useT, LANGUES } from "../i18n";
-import { apiCompte, exporterMesDonnees } from "../api/client";
+import { apiCompte, exporterMesDonnees, telechargerFichier } from "../api/client";
 import { useAuth } from "../auth/AuthContext";
 import { Bouton, Carte, Champ, EspaceCompte, FeuilleBas, chemins } from "../ui";
 import "./fete/fete.css";
@@ -19,14 +22,18 @@ export default function Compte() {
   const navigate = useNavigate();
   const [q, setQ] = useSearchParams();
   const { compte, deconnexion, majCompte } = useAuth();
-  const [f, setF] = useState({ prenom: compte?.prenom || "", nom: compte?.nom || "", langue: compte?.langue || "fr" });
+  const depuis = (c) => ({ prenom: c?.prenom || "", nom: c?.nom || "", langue: c?.langue || "fr",
+    facturation_nom: c?.facturation_nom || "", facturation_adresse: c?.facturation_adresse || "" });
+  const [f, setF] = useState(depuis(compte));
+  const [factures, setFactures] = useState(null);
   const [etat, setEtat] = useState("");
   const [suppression, setSuppression] = useState("");
   const jeton = q.get("supprimer");
   // Stable : la feuille du bas replace le focus quand son `onFermer` change.
   const fermer = useCallback(() => setQ({}), [setQ]);
 
-  useEffect(() => { if (compte) setF({ prenom: compte.prenom || "", nom: compte.nom || "", langue: compte.langue || "fr" }); }, [compte]);
+  useEffect(() => { if (compte) setF(depuis(compte)); }, [compte]);
+  useEffect(() => { apiCompte.factures().then(setFactures).catch(() => setFactures([])); }, []);
 
   async function enregistrer() {
     setEtat("");
@@ -87,6 +94,23 @@ export default function Compte() {
               <div className="fe-boutons"><Bouton variante="contour" vers={chemins.tarifs()}>{t("cp.comparer")}</Bouton></div>
             </Carte>
             <Carte titre={t("cp.factures")}>
+              <Champ label={t("cp.facturationNom")} aide={t("cp.facturationNomAide")} maxLength={160} autoComplete="organization" {...champ("facturation_nom")} />
+              <Champ label={t("cp.facturationAdresse")} multiligne maxLength={400} autoComplete="street-address" {...champ("facturation_adresse")} />
+              <div className="fe-boutons"><Bouton variante="contour" onClick={enregistrer}>{t("cp.enregistrer")}</Bouton></div>
+              {factures && factures.length === 0 && <p className="cv-doux cv-petit">{t("cp.facturesVide")}</p>}
+              {factures && factures.length > 0 && (
+                <ul className="cv-liste">
+                  {factures.map((x) => (
+                    <li key={x.id}>
+                      <span>{x.numero} · {x.date} · {x.montant.toFixed(2)} {x.devise}{x.fete ? ` · ${x.fete}` : ""}</span>
+                      <Bouton variante="lien" icone="telecharger"
+                        onClick={() => telechargerFichier(`/api/compte/factures/${x.id}.pdf`, `facture-${x.numero}.pdf`).catch(() => setEtat(t("cp.erreur")))}>
+                        {t("cp.telechargerFacture")}
+                      </Bouton>
+                    </li>
+                  ))}
+                </ul>
+              )}
               <p className="cv-doux cv-petit">{t("cp.facturesAide")}</p>
             </Carte>
           </div>

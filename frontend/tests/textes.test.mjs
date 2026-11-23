@@ -63,7 +63,7 @@ test("lien d'invité mal formé : refusé sans lever", () => {
 test("valeurs : une valeur vide s'affiche comme son emplacement ; la durée du lien vaut 15 par défaut", async () => {
   const { valeur, ouEmplacement, minutesLienConnexion, VALEURS } = await import("../src/valeurs.js");
   assert.equal(valeur("durees.lien_connexion_minutes"), null);
-  assert.equal(ouEmplacement("legal.adresse_postale", "ADRESSE POSTALE"), "[ADRESSE POSTALE]");
+  assert.equal(ouEmplacement("legal.fournisseur_traduction", "FOURNISSEUR"), "[FOURNISSEUR]");
   assert.equal(valeur("n.existe.pas"), null);
   assert.equal(minutesLienConnexion(), 15);
   // Rien d'inventé : une feuille remplie est soit une valeur reprise de la
@@ -86,6 +86,8 @@ test("valeurs : une valeur vide s'affiche comme son emplacement ; la durée du l
   const DECIDEES = [
     "durees.verification_artisan_jours",   // 2026-11-23 : 3 jours
     "artisans.conditions_et_tarif",        // 2026-11-23 : gratuit un an, aucune commission
+    // 2026-11-23, la facture : le vendeur en nom propre, non inscrit aux taxes.
+    "legal.raison_sociale", "legal.adresse_postale", "legal.numeros_de_taxes", "prix.taxes",
   ];
   assert.deepEqual(feuilles.filter(([k, v]) => v !== null && !REPRISES.includes(k) && !DECIDEES.includes(k)).map(([k]) => k), []);
   assert.ok(VALEURS.legal._repris, "les valeurs reprises sont annoncées dans le fichier");

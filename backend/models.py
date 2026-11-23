@@ -63,6 +63,9 @@ class Compte(Base):
     prenom: Mapped[str] = mapped_column(String(120), default="")
     langue: Mapped[str] = mapped_column(String(5), default="")
     type: Mapped[str] = mapped_column(String(20), default="particulier")  # particulier|agence
+    # La facture au nom de l'entreprise du client (migration 0061, facture.py).
+    facturation_nom: Mapped[str] = mapped_column(String(160), default="")
+    facturation_adresse: Mapped[str] = mapped_column(String(400), default="")
     # Abonnement « Agence » (événements illimités, au niveau du compte)
     abonnement_actif: Mapped[bool] = mapped_column(Boolean, default=False)
     stripe_customer_id: Mapped[str] = mapped_column(String(64), default="")
@@ -104,6 +107,7 @@ class Compte(Base):
         # il ne protège rien — c'est admin_required, côté serveur, qui décide.
         return {"id": self.id, "email": self.email, "nom": self.nom, "prenom": self.prenom or "",
                 "langue": self.langue or "", "type": self.type,
+                "facturation_nom": self.facturation_nom or "", "facturation_adresse": self.facturation_adresse or "",
                 "abonnement_actif": bool(self.abonnement_actif),
                 "role": self.role or "client"}
 

@@ -369,6 +369,8 @@ export const apiCompte = {
   modifier: (champs) => req("PATCH", "/api/compte", champs),
   demanderSuppression: () => req("POST", "/api/compte/suppression"),
   supprimer: (confirmation) => req("DELETE", "/api/compte", confirmation),
+  // La facture de chaque paiement réussi (lot V1, backend/facture.py).
+  factures: () => req("GET", "/api/compte/factures"),
 };
 
 // --- Export CSV (téléchargement authentifié) ---

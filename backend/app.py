@@ -609,8 +609,50 @@ def create_app():
             if langue and langue not in ("fr", "en", "es", "pt", "ar", "zh"):
                 return jsonify({"erreur": "Langue inconnue"}), 400
             g.compte.langue = langue
+        # La facture au nom de l'entreprise (lot V1, facture.py).
+        if "facturation_nom" in data:
+            g.compte.facturation_nom = str(data["facturation_nom"] or "").strip()[:160]
+        if "facturation_adresse" in data:
+            g.compte.facturation_adresse = str(data["facturation_adresse"] or "").strip()[:400]
         db().commit()
         return jsonify(g.compte.to_dict())
+
+    def _paiements_du_compte(s):
+        """Les paiements RÉUSSIS des fêtes de ce compte, les plus récents d'abord."""
+        return s.execute(
+            select(Paiement, Evenement).join(Evenement, Evenement.id == Paiement.evenement_id)
+            .where(Evenement.compte_id == g.compte.id, Paiement.statut == "reussi")
+            .order_by(Paiement.cree_le.desc())).all()
+
+    @app.get("/api/compte/factures")
+    @sec.auth_required
+    def mes_factures():
+        import facture
+        from mes_fetes import titre_affiche
+        return jsonify([{"id": p.id, "numero": facture.numero(p), "date": p.cree_le.date().isoformat() if p.cree_le else "",
+                         "montant": float(p.montant or 0), "devise": p.devise, "plan": p.plan,
+                         "fete": titre_affiche(ev) or ""}
+                        for p, ev in _paiements_du_compte(db())])
+
+    @app.get("/api/compte/factures/<paiement_id>.pdf")
+    @sec.auth_required
+    def ma_facture(paiement_id):
+        """Registre A : la facture d'un paiement réussi d'UNE de ses fêtes ;
+        celle d'un autre compte n'existe pas pour lui (404, pas 403)."""
+        import facture
+        from flask import Response
+        from mes_fetes import titre_affiche
+        trouve = [(p, ev) for p, ev in _paiements_du_compte(db()) if p.id == paiement_id]
+        if not trouve:
+            return jsonify({"erreur": "Facture introuvable"}), 404
+        p, ev = trouve[0]
+        try:
+            c = facture.contenu(p, ev, g.compte, titre_affiche(ev), g.compte.langue or ev.langue or "fr")
+        except facture.FactureIndisponible:
+            return jsonify({"erreur": "Facture indisponible"}), 404
+        return Response(facture.fabriquer(c), mimetype="application/pdf", headers={
+            "Content-Disposition": f'attachment; filename="facture-{c["numero"]}.pdf"',
+            "Cache-Control": "no-store"})
 
     # La suppression du compte se confirme par un lien envoyé au courriel du
     # compte (refonte, phase 5). Depuis la connexion par lien (phase 1), un

@@ -118,11 +118,18 @@ ouvrant la page, avant la bascule.
 - Vérifié en cassant : 13 mutations, 13 tombées (une, « sans fuseau »,
   TENAIT au premier passage : le test passait par hasard d'heure ; renforcé).
 - Suites : backend 764 passés, 1 ignoré ; frontend 200 ; build.
-- **Non fait — bloqué** : la facture au nom de l'entreprise. Une facture
-  exige la raison sociale et l'adresse de Convivio, et ses numéros de taxes
-  (ou la mention de petit fournisseur) — `valeurs.json` : `legal.raison_sociale`,
-  `legal.adresse_postale`, `legal.numeros_de_taxes`, `tarifs.taxes`, tous
-  vides. Rien ne sera inventé : à décider par Christian.
+- **Facture au nom de l'entreprise** (décisions de Christian, 2026-11-23 :
+  vendeur en nom propre « Christian Kevin Sawadogo », NON inscrit à la TPS et
+  à la TVQ, donc aucune taxe perçue — le prix affiché est le prix payé).
+  `facture.py` (PDF A4, recalculé à la demande, numéro stable
+  `CV-<année>-<8 car.>`), migration 0061 (nom et adresse de facturation du
+  compte), `/api/compte/factures` et `/<id>.pdf` (seuls les paiements
+  RÉUSSIS de SES fêtes ; un autre compte reçoit 404). Page Compte : les
+  deux champs et la liste des factures. Vitrine du gala : « avec les taxes
+  détaillées » → « à télécharger après chaque paiement ». 6 mutations,
+  6 tombées. Facture d'exemple regardée : lisible.
+  **Ouvert** : l'adresse du vendeur se réduit au code postal (« G7H 2X3 »,
+  donné tel quel) — elle s'affiche aussi sur la page Confidentialité.
 - **Non vérifié** : l'écran du scanner avec la pastille, vu dans un vrai
   navigateur (seule la logique est testée) ; un rappel d'étape reçu en réel.
 - Note : `vitrine/textes.js` n'est plus affiché par aucune page (ses tests

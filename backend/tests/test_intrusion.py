@@ -115,3 +115,13 @@ def test_injection_dans_les_parametres_sans_effet(banc):
         assert c.get(f"/api/rsvp/{ev_id}/{charge}").status_code == 404
         assert c.post(f"/api/public/evenement/{ev_id}/entrer", json={"code": charge}).status_code == 404
     assert c.get(f"/api/evenements/{ev_id}/invites", headers=proprio).status_code == 200   # la table est intacte
+
+
+def test_l_api_ne_se_garde_pas_en_cache(banc):
+    """ZAP, 2026-11-23 : les réponses de l'API partaient sans Cache-Control.
+    Une donnée privée ne doit être gardée ni par un navigateur partagé ni
+    par un proxy ; une route qui choisit son cache garde le sien."""
+    app, c, proprio, intrus, ev_id, inv_id = banc
+    for url, h in ((f"/api/evenements/{ev_id}/invites", proprio), ("/api/compte", proprio),
+                   (f"/api/rsvp/{ev_id}/INT1", {})):
+        assert c.get(url, headers=h).headers.get("Cache-Control") == "no-store", url

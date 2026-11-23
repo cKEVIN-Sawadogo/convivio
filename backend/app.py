@@ -149,6 +149,13 @@ def create_app():
         resp.headers.setdefault("X-Content-Type-Options", "nosniff")
         resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
         resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        # Les réponses de l'API portent des données privées (page d'un invité,
+        # liste des invités, compte) : rien ne doit les garder, ni un
+        # navigateur partagé ni un proxy. Signalé par ZAP le 2026-11-23
+        # (10015/10049) : elles partaient SANS Cache-Control. Une route qui
+        # choisit son cache (image publique, carte, passe) garde le sien.
+        if request.path.startswith("/api/"):
+            resp.headers.setdefault("Cache-Control", "no-store")
         if config.ENV == "production":
             resp.headers.setdefault("Strict-Transport-Security",
                                     "max-age=31536000; includeSubDomains")

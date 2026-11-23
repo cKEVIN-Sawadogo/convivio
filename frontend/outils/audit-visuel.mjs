@@ -23,6 +23,7 @@
 import { chromium } from "playwright-core";
 import { readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
+import { pathToFileURL } from "node:url";
 
 const require = createRequire(import.meta.url);
 const AXE = readFileSync(require.resolve("axe-core/axe.min.js"), "utf8");
@@ -45,7 +46,7 @@ async function appel(methode, chemin, corps, jeton) {
   return d;
 }
 
-async function preparer() {
+export async function preparer() {
   const email = `audit-${Date.now()}@exemple.test`;
   const ins = await appel("POST", "/api/auth/inscription", { email, mot_de_passe: "motdepasse-audit-123", prenom: "Awa" });
   const j = ins.jeton;
@@ -73,7 +74,7 @@ async function preparer() {
   return { jeton: j, compte: ins.compte, ev: ev.id, lien };
 }
 
-function pages(p) {
+export function pages(p) {
   const invite = `/i/${p.lien}`;
   return [
     ["accueil", "/"], ["mariage", "/fetes/mariage"], ["bapteme", "/fetes/bapteme"],
@@ -157,7 +158,7 @@ async function main() {
           // La carte invité : l'ouverture ne se joue qu'une fois ; on mesure les deux.
           if (!ouvrir) localStorage.setItem(cle, "1");
         } catch { /* rien */ }
-      }, { jeton: opt.connecte ? p.jeton : null, compte: p.compte, ouvrir: !!opt.ouverture, cle: `convivio.ouverte.${p.ev}-AUDIT1` });
+      }, { jeton: opt.connecte ? p.jeton : null, compte: p.compte, ouvrir: !!opt.ouverture, cle: `convivio.ouverte.${p.lien}` });
       const ligne = { page: nom, chemin, largeur };
       try {
         await page.goto(`${SITE}${chemin}`, { waitUntil: "networkidle", timeout: 30000 });
@@ -201,7 +202,7 @@ async function main() {
           if (jeton) { localStorage.setItem("jeton", jeton); localStorage.setItem("compte", JSON.stringify(compte)); }
           if (!ouvrir) localStorage.setItem(cle, "1");
         } catch { /* rien */ }
-      }, { jeton: opt.connecte ? p.jeton : null, compte: p.compte, ouvrir: !!opt.ouverture, cle: `convivio.ouverte.${p.ev}-AUDIT1`, langue: v.langue || "fr" });
+      }, { jeton: opt.connecte ? p.jeton : null, compte: p.compte, ouvrir: !!opt.ouverture, cle: `convivio.ouverte.${p.lien}`, langue: v.langue || "fr" });
       const ligne = { page: nom, chemin, largeur: v.largeur, variante: v.variante };
       try {
         await page.goto(`${SITE}${chemin}`, { waitUntil: "networkidle", timeout: 30000 });
@@ -231,4 +232,8 @@ async function main() {
   console.log(`\n${resultats.length} mesures → ${sortie}`);
 }
 
-main().catch((e) => { console.error(e); process.exit(1); });
+// Lancé directement : l'audit. Importé (audit-acces.mjs) : seulement la
+// préparation de la fête d'audit et la liste des pages, partagées.
+if (import.meta.url === pathToFileURL(process.argv[1]).href) {
+  main().catch((e) => { console.error(e); process.exit(1); });
+}

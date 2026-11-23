@@ -10,9 +10,9 @@
 //     « Faire entrer quand même » si ce porteur le peut, sinon « appelez
 //     l'organisateur » ;
 //   invitation non valide (rouge) ; panne (caméra, HTTPS).
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useT } from "../i18n";
-import { Bouton, FeuilleBas, Icone } from "../ui";
+import { Bouton, FeuilleBas, Icone, useModale } from "../ui";
 import { useScanneur } from "../scan/useScanneur";
 import "./jourj.css";
 
@@ -53,6 +53,12 @@ const RAISONS = { sans_reponse: "po.sansReponse", a_decline: "po.aDecline", hors
 
 function Resultat({ r, onSuivant, onChercher, onLaisser }) {
   const { t } = useT();
+  // Accessibilité (2026-11-23) : le résultat couvre l'écran. Le focus y
+  // entre (sur son premier geste) et les commandes cachées derrière sont
+  // inertes tant qu'il est là — l'agent au clavier ne se perd pas dessous.
+  const panneau = useRef(null);
+  useModale(panneau);
+  useEffect(() => { panneau.current?.querySelector(".jj-resultat__gestes button")?.focus(); }, [r]);
   // L'apparence : vert (entré), ambre (déjà entré, à vérifier), rouge (refus,
   // panne). La règle de la porte (« regle ») est rouge, mais NOMME la personne.
   const etat = { ok: "ok", deja: "deja", alerte: "deja" }[r.etat] || "refus";
@@ -68,9 +74,9 @@ function Resultat({ r, onSuivant, onChercher, onLaisser }) {
     ? t("po.sesMoments", { moments: r.momentsInvite.join(" · ") }) : "";
   const decision = r.etat === "alerte" || r.etat === "regle";
   return (
-    <div className={`jj-resultat jj-resultat--${etat}`} role="alert">
+    <div className={`jj-resultat jj-resultat--${etat}`} role="alertdialog" aria-modal="true" aria-labelledby="jj-resultat-titre" ref={panneau}>
       <span className="jj-resultat__rond" aria-hidden="true"><Icone nom={icone} taille={44} /></span>
-      <p className="jj-resultat__etat">{titre}</p>
+      <p id="jj-resultat-titre" className="jj-resultat__etat">{titre}</p>
       {r.etat !== "erreur" && <p className="jj-resultat__nom">{r.etat === "invalide" ? r.detail : r.nom}</p>}
       {r.etat === "ok" && (
         <dl className="jj-chiffres">
@@ -139,7 +145,7 @@ export default function VueScan({ id, porte, titre, fnCodes, fnPorte, fnVerifier
         <div className="jj-haut">
           <div>
             {porte && <p className="jj-sur">{porte}</p>}
-            <p className="jj-fete">{titre}</p>
+            <h1 className="jj-fete">{titre}</h1>
           </div>
           <span className={`jj-pastille ${s.enLigne ? "" : "jj-pastille--hors"}`}>{s.enLigne ? t("jj.enLigne") : t("jj.horsLigne")}</span>
         </div>

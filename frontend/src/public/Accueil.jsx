@@ -76,12 +76,12 @@ function Ouverture() {
       <nav className="acc-univers-barre" aria-label={t("acc.votreFete")}>
         <span className="acc-univers-barre__titre acc-ordi">{t("acc.votreFete")}</span>
         {UNIVERS.map((u, i) => (
-          <a key={u.cle} href={chemins.univers(u.cle)} className={`acc-pilule${i === 0 ? " acc-pilule--or" : ""}`}>
+          <a key={u.cle} href={chemins.univers(u.cle)} className={`acc-pilule${i === 0 ? " acc-pilule--or" : ""}`} onFocus={enVue}>
             <span aria-hidden="true" className="acc-pilule__flamme" style={{ "--l2": `var(--flamme-${u.couleur}-2)` }} />
             {t(`univ.${u.cle}`)}
           </a>
         ))}
-        <a href={chemins.univers("autres")} className="acc-pilule acc-pilule--nu">{t("acc.etPlus")}</a>
+        <a href={chemins.univers("autres")} className="acc-pilule acc-pilule--nu" onFocus={enVue}>{t("acc.etPlus")}</a>
       </nav>
     </header>
   );
@@ -307,6 +307,11 @@ function DerniereLanterne() {
     </section>
   );
 }
+
+// Sur téléphone, la rangée des fêtes défile de côté : une pastille atteinte au
+// clavier restait À MOITIÉ COUPÉE (le navigateur ne fait pas défiler ce qui
+// est déjà en partie visible). Audit des parcours, 2026-11-23 (WCAG 2.4.11).
+const enVue = (e) => e.currentTarget.scrollIntoView({ block: "nearest", inline: "nearest" });
 
 export default function Accueil() {
   return (

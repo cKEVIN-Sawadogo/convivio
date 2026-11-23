@@ -46,6 +46,9 @@
 .cr-puce--ajout { border-style: dashed; border-color: var(--or-fonce); color: var(--or-fonce); }
 .cr-puce--saisie input { border: 0; background: transparent; font: inherit; color: var(--texte); min-width: 160px; width: auto; height: auto; }
 .cr-puce--saisie input:focus { outline: none; }
+/* Le contour passe sur la puce entière (le champ y est sans bordure) : sans
+   lui, au clavier, on ne voyait plus où l'on était (audit du 2026-11-23). */
+.cr-puce--saisie:focus-within { outline: 2px solid var(--focus); outline-offset: 2px; }
 .cr-puce--saisie button { border: 0; background: var(--prune); color: var(--ivoire); border-radius: var(--rayon-pilule); padding: 6px 12px; cursor: pointer; font: inherit; min-height: 32px; }
 
 /* Pied collant */

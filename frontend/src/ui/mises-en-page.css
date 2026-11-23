@@ -175,3 +175,9 @@
    (axe : « partially obscured »). Un élément atteint au clavier doit s'arrêter
    AU-DESSUS de la barre (WCAG 2.4.11) : marge de défilement en bas. */
 html:has(.cv-invite) { scroll-padding-bottom: calc(var(--zone-tactile) + 48px); }
+/* Même principe pour les autres barres collées (audit des parcours, 2026-11-23) :
+   le pied de la création (« Continuer »), les onglets du bas de l'espace de la
+   fête, l'en-tête collé du compte et de l'espace sur téléphone. */
+html:has(.cr-pied) { scroll-padding-bottom: 120px; }
+html:has(.cv-onglets-bas) { scroll-padding-bottom: calc(var(--zone-tactile) + 48px); }
+html:has(.cv-entete-mobile), html:has(.cv-compte) { scroll-padding-top: 96px; }

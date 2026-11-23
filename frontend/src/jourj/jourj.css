@@ -7,7 +7,7 @@
 .jj-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .jj-sur { font-size: 12px; letter-spacing: var(--espacement-capitales); text-transform: uppercase; color: var(--or); font-weight: 600; }
 .jj-sur--logo { display: flex; align-items: center; gap: 10px; }
-.jj-fete { font-weight: 600; }
+.jj-fete { font-weight: 600; font-size: inherit; margin: 0; }   /* h1 depuis le 2026-11-23 (un titre par page) */
 .jj-titre { font-family: var(--police-titres); font-weight: 400; font-size: 38px; line-height: 1.08; margin: 0; }
 .jj-titre em { display: block; font-style: italic; color: var(--or); }
 .jj-pastille { flex: none; padding: 6px 12px; border-radius: var(--rayon-pilule); border: 1px solid var(--succes); color: var(--succes); font-size: 13px; }

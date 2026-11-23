@@ -4,5 +4,6 @@ export { default as Logo } from "./Logo";
 export * from "./composants";
 export { initiales, couleurAvatar } from "./outils";
 export * from "./MisesEnPage";
+export { rendreLeResteInerte, useModale } from "./modale";
 export { chemins, jetonInvite, lireJeton } from "./chemins";
 export { EspaceCompte } from "./EspaceCompte";

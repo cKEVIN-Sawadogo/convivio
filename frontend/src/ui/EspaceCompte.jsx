@@ -49,7 +49,7 @@ export function EspaceCompte({ libelle, etat, children, sousBarre, pied, classNa
       <header className="cv-compte__barre" data-ambiance="nuit">
         <div className="cv-compte__gauche">
           <Link to={chemins.accueil()} className="cv-compte__logo" aria-label={t("nav.accueil")}><Logo trait="or" titre="" tailleNom={22} /></Link>
-          {libelle && <span className="cv-compte__libelle">{libelle}</span>}
+          {libelle && <span className="cv-compte__libelle" title={libelle}>{libelle}</span>}
           {etat && <span className="cv-compte__etat" role="status">{etat}</span>}
         </div>
         <div className="cv-compte__droite">

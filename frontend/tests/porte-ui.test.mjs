@@ -232,3 +232,20 @@ test("un invité ordinaire n'est pas annoncé de marque", async () => {
   assert.doesNotMatch(s.hote.querySelector(".jj-resultat").textContent, /Invité de marque/);
   await s.fin();
 });
+
+// Accessibilité (2026-11-23) : le résultat couvre l'écran — le focus y entre
+// et ce qui est derrière devient inerte, puis est rendu.
+test("le résultat du scan est une boîte de dialogue : focus dedans, le reste inerte", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({ autorise: false, verdict: "refuser", raison: "sans_reponse", forcable: false,
+    invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });
+  await s.chercherPuisToucher();
+  const r = s.hote.querySelector(".jj-resultat");
+  assert.equal(r.getAttribute("role"), "alertdialog");
+  assert.equal(r.getAttribute("aria-modal"), "true");
+  assert.ok(r.contains(document.activeElement) && document.activeElement.tagName === "BUTTON", "le focus est sur un geste du résultat");
+  assert.ok(s.hote.querySelector(".jj-bas").closest("[inert]"), "les commandes cachées derrière sont inertes");
+  await cliquer(bouton(s.hote, /Suivant|Ne pas|Réessayer|Rescanner|Scanner/));
+  assert.ok(!s.hote.querySelector("[inert]"), "rendues en partant");
+  await s.fin();
+});

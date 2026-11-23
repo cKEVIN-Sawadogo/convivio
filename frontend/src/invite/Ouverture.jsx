@@ -8,6 +8,7 @@
 // L'hommage ne demande AUCUN geste : une lumière, le nom, puis la carte.
 import { useEffect, useRef, useState } from "react";
 import { useT } from "../i18n";
+import { rendreLeResteInerte } from "../ui/modale";
 import "./page.css";
 
 export const DUREES = { enveloppe: 1600, bougie: 1300, voile: 1300, rideau: 1250, pagne: 1600, parchemin: 1500, lumiere: 1900 };
@@ -39,6 +40,21 @@ export default function Ouverture({ type, prenom, sceau, nom, onOuverte }) {
   const { t } = useT();
   const [ouvre, setOuvre] = useState(false);
   const bouton = useRef(null);
+  const seuil = useRef(null);
+  // Accessibilité (2026-11-23, outils/audit-acces.mjs) : l'enveloppe couvre
+  // l'écran ; derrière, les onglets restaient atteignables au clavier. Sur la
+  // VRAIE page invité seulement (son espace a un <main>) : dans l'aperçu de
+  // la création (incrusté), la page autour doit rester utilisable.
+  // Dans l'aperçu, ce n'est PAS une boîte de dialogue : se déclarer modale
+  // y ferait ignorer toute la page de création par un lecteur d'écran
+  // (défaut de la première version de ce correctif, même audit).
+  const [modale, setModale] = useState(false);
+  useEffect(() => {
+    const espace = seuil.current?.closest(".cv-invite");
+    if (!espace || !espace.querySelector(":scope > .cv-invite__colonne > main")) return undefined;
+    setModale(true);
+    return rendreLeResteInerte(seuil.current);
+  }, []);
   const fini = useRef(false);
   const terminer = () => { if (!fini.current) { fini.current = true; onOuverte(); } };
   const duree = (d) => (mouvementReduit() ? 60 : d);
@@ -62,7 +78,11 @@ export default function Ouverture({ type, prenom, sceau, nom, onOuverte }) {
 
   const pour = prenom ? t("pg.pour", { prenom }) : t("pg.pourVous");
   return (
-    <div className={`pg-seuil pg-seuil--${type}${ouvre ? " pg-ouvre" : ""}`} data-testid="ouverture">
+    <div ref={seuil} className={`pg-seuil pg-seuil--${type}${ouvre ? " pg-ouvre" : ""}`} data-testid="ouverture"
+      {...(modale ? { role: "dialog", "aria-modal": "true", "aria-labelledby": "pg-seuil-titre" } : {})}>
+      {/* Le titre de l'écran (un seul h1 par page) : l'enveloppe en est un —
+          sur la vraie page seulement ; l'aperçu vit sous le h1 de la création. */}
+      {modale && <h1 id="pg-seuil-titre" className="cv-invisible">{nom}</h1>}
       {type === "voile" && <div className="pg-voile" aria-hidden="true" />}
       {type === "rideau" && <><div className="pg-rideau pg-rideau--g" aria-hidden="true" /><div className="pg-rideau pg-rideau--d" aria-hidden="true" /></>}
       {type === "lumiere" ? (

@@ -170,3 +170,8 @@
   .cv-compte__libelle { font-size: 14px; padding-left: 10px; }
   .cv-compte__contenu { padding-top: 24px; }
 }
+/* Audit visuel du 2026-11-23 : la barre d'onglets, collée en bas de l'espace
+   invité, recouvrait le lien « Covoiturage » placé en fin de Programme
+   (axe : « partially obscured »). Un élément atteint au clavier doit s'arrêter
+   AU-DESSUS de la barre (WCAG 2.4.11) : marge de défilement en bas. */
+html:has(.cv-invite) { scroll-padding-bottom: calc(var(--zone-tactile) + 48px); }

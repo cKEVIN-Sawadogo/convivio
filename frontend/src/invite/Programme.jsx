@@ -59,7 +59,7 @@ export default function Programme() {
         </section>
       )}
       {ev.covoiturage && (
-        <p><Link to={`${vers("salons")}?s=covoiturage`}>{t("pr.loin.covoiturage")}</Link></p>
+        <p><Link className="iv-lien-tactile" to={`${vers("salons")}?s=covoiturage`}>{t("pr.loin.covoiturage")}</Link></p>
       )}
 
       {/* L'ordre de passage (dot, délégations — lot V2) : sa délégation, son

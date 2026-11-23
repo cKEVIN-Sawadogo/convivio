@@ -178,3 +178,14 @@ legend.iv-sur + * { clear: left; }
 
 /* Venir de loin (lot V2). */
 .iv-loin { margin: 20px 0; }
+/* Audit visuel du 2026-11-23 : la liste des hébergements reprenait la ligne
+   flexible de .cv-liste (nom, adresse, code côte à côte) et débordait de
+   28 à 36 px à 320-375 px ; le lien « Réserver » faisait 20 px de haut
+   (< 24 px, WCAG 2.5.8) et l'or sur papier tombait à 1,9:1. En bloc, à
+   l'encre, à 44 px. */
+.iv-loin .cv-liste > li { display: block; }
+.iv-loin .cv-liste > li a { color: var(--pg-encre, currentColor); text-decoration: underline; min-height: var(--zone-tactile); display: inline-flex; align-items: center; }
+/* Même audit : le lien « Covoiturage » faisait 20 px de haut (axe target-size). */
+/* En BLOC (flex) : en ligne, son paragraphe gardait 20 px de haut et le bloc
+   suivant le recouvrait (« partially obscured », 3e passage de l audit). */
+.iv-lien-tactile { min-height: var(--zone-tactile); display: flex; width: fit-content; align-items: center; }

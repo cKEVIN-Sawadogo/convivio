@@ -277,3 +277,9 @@
 
 /* Venir de loin (lot V2) : une fiche par hebergement. */
 .vl-fiche { border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 12px; margin: 0 0 12px; }
+/* Audit visuel du 2026-11-23 : les flèches de l'ordre de passage faisaient
+   13 px de large (< 24 px, WCAG 2.5.8). */
+.op-fleches .cv-bouton { min-width: var(--zone-tactile); }
+/* Même audit : à 320 px, un bouton au libellé long (« Exporter… ») dépassait
+   d'1 px — nowrap. Dans une rangée d'actions, un bouton peut aller à la ligne. */
+.fe-boutons > .cv-bouton { max-width: 100%; white-space: normal; text-align: center; }

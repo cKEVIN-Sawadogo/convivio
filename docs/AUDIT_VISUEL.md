@@ -107,3 +107,37 @@ Christian, sur un iPhone et un Android d'entrée de gamme :
 3. la création d'une fête jusqu'à l'étape 2, l'aperçu « Voir comme » ;
 4. le scanner : ouvrir, scanner un QR, chercher un nom ;
 5. agrandir le texte du téléphone au maximum : rien ne doit se couvrir.
+
+
+## Les écrans des lots V1 et V2 (2026-11-23)
+
+Question de Christian : « les critères de responsivité ont-ils été respectés
+pour ces écrans ? » — Réponse honnête : **pas avant cette mesure**. Seul le
+test statique des points de rupture avait tourné.
+
+- L'outil a été mis à jour : la page invité s'ouvre par son lien SIGNÉ (un
+  lien nu mène désormais à « lien à renouveler », audit de sécurité H1) ;
+  la fête d'audit est REMPLIE (ordre de passage, hébergement aux noms longs,
+  covoiturage, surprise, co-organisateur) ; + les pages Compte et Rejoindre.
+  28 pages × 10 largeurs + axe : 350 mesures.
+- **Premier passage** : défilement horizontal du Programme à 320-375 px
+  (hébergements en ligne flexible, +28 à +36 px), lien « Réserver » 20 px de
+  haut et contraste 1,9:1 (or sur papier), flèches de l'ordre de passage
+  13 px de large, un bouton de la page Compte dépassant d'1 px à 320 px,
+  lien « Covoiturage » 20 px de haut. Tous corrigés (styles commentés).
+- **Passages suivants** : 0 défilement horizontal, 0 débordement, 0 cible
+  < 24 px. axe signalait encore le lien « Covoiturage » « partiellement
+  recouvert » : la barre d'onglets collée en bas de l'espace invité.
+  Corrigé par `scroll-padding-bottom` ; prouvé par
+  `outils/verif-barre-onglets.mjs` (amené en vue, le lien s'arrête au-dessus
+  de la barre ; sans la marge, il reste dessous — le contrôle tombe).
+  axe peut encore le signaler sur la capture au chargement (le lien est
+  alors réellement sous la barre, comme tout ce qui est en bas d'une page
+  plus haute que l'écran) : limite de la capture, pas du parcours.
+- Un essai de contrôle « une page » a été **retiré** : cassé exprès, il ne
+  tombait pas — il ne prouvait rien.
+- **Hors de ces écrans, ouvert** : `/demo` à 1440 px, axe « region » sur le
+  lien d'évitement (moderate). Le code de la démo n'a pas changé depuis le
+  dernier commit ; à corriger à part.
+- **Non vérifié** : un vrai téléphone ; le mode sombre et l'arabe pour ces
+  écrans (l'outil a des variantes, pas relancées ici).

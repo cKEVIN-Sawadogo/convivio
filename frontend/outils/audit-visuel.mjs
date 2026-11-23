@@ -54,12 +54,27 @@ async function preparer() {
   await appel("PUT", `/api/evenements/${ev.id}/moments`, { moments: [
     { nom: "Cérémonie civile", heure: "10:00", lieu: "Mairie de Ouaga 2000" },
     { nom: "Dîner", heure: "19:30", lieu: "Salle des fêtes Laïco" }] }, j);
-  await appel("POST", `/api/evenements/${ev.id}/invites`, { nom: "Ouédraogo-Kaboré", prenom: "Marie-Christine", code: "AUDIT1" }, j);
-  return { jeton: j, compte: ins.compte, ev: ev.id };
+  await appel("POST", `/api/evenements/${ev.id}/invites`, { nom: "Ouédraogo-Kaboré", prenom: "Marie-Christine", code: "AUDIT1",
+    cote: "Famille de la mariée" }, j);
+  await appel("POST", `/api/evenements/${ev.id}/invites`, { nom: "Sawadogo", prenom: "Issa", code: "AUDIT2", cote: "Famille du marié" }, j);
+  // Les écrans des lots V1 et V2, REMPLIS (2026-11-23) : ordre de passage,
+  // hébergements, covoiturage, surprise, co-organisateur. Un écran vide ne
+  // dit rien de sa responsivité.
+  await appel("PATCH", `/api/evenements/${ev.id}`, {
+    ordre_passage: ["Famille du marié", "Famille de la mariée"], covoiturage: true, surprise: true,
+    hebergements: [{ nom: "Hôtel Laïco Ouaga 2000 — aile des congrès", adresse: "Avenue Pascal Zagré, Ouaga 2000, Ouagadougou",
+      lien: "https://hotel.exemple/reserver?code=AWAMOUSSA2031", code: "AWAMOUSSA2031", note: "Tarif garanti jusqu'au 1er mai 2031" }],
+  }, j);
+  await appel("POST", `/api/evenements/${ev.id}/coorganisateurs`, { courriel: "famille-du-marie-tres-longue-adresse@exemple.test" }, j);
+  // Le lien SIGNÉ de l'invité (audit de sécurité H1) : un lien nu mène
+  // aujourd'hui à « lien à renouveler », pas à la page à mesurer.
+  const invs = await appel("GET", `/api/evenements/${ev.id}/invites`, null, j);
+  const lien = invs.find((i) => i.code === "AUDIT1").jeton;
+  return { jeton: j, compte: ins.compte, ev: ev.id, lien };
 }
 
 function pages(p) {
-  const invite = `/i/${p.ev}-AUDIT1`;
+  const invite = `/i/${p.lien}`;
   return [
     ["accueil", "/"], ["mariage", "/fetes/mariage"], ["bapteme", "/fetes/bapteme"],
     ["anniversaire", "/fetes/anniversaire"], ["gala", "/fetes/gala"], ["autres", "/fetes/autres"],
@@ -72,6 +87,7 @@ function pages(p) {
     ["fete-tableau", `/f/${p.ev}`, { connecte: true }], ["fete-invites", `/f/${p.ev}/invites`, { connecte: true }],
     ["fete-reglages", `/f/${p.ev}/reglages`, { connecte: true }], ["mes-fetes", "/mes-fetes", { connecte: true }],
     ["scanner", `/f/${p.ev}/scan`, { connecte: true }],
+    ["compte", "/compte", { connecte: true }], ["rejoindre", "/rejoindre/lien-invalide", { connecte: true }],
   ];
 }
 

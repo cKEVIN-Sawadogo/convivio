@@ -172,3 +172,6 @@ legend.iv-sur + * { clear: left; }
 }
 .iv-vers-fil > span { flex: 1; display: flex; flex-direction: column; }
 .iv-vers-fil svg { color: var(--or); }
+
+/* L'ordre de passage (lot V2) : un encadré sobre sous le programme. */
+.iv-passage { margin: 20px 0; padding: 14px 16px; border-radius: var(--rayon-carte); border: 1px solid var(--filet); }

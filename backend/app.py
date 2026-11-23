@@ -875,6 +875,12 @@ def create_app():
             maxi = droits.langues_max(g.evenement, g.compte)
             if maxi is not None and len(dict.fromkeys(langues)) > maxi:
                 return droits.refus("langues", droits.requis_langues(len(dict.fromkeys(langues))), n=maxi)
+        if "ordre_passage" in data:
+            import ordre_passage as _ordre
+            try:
+                data["ordre_passage"] = json.dumps(_ordre.normaliser(data["ordre_passage"]), ensure_ascii=False)
+            except _ordre.OrdreInvalide as e:
+                return jsonify({"erreur": str(e), "champ": "ordre_passage"}), 400
         if "rappels" in data:
             data["rappels"] = ",".join(r for r in dict.fromkeys(data["rappels"] or []) if r in ("relance", "veille", "lendemain", "etapes"))
         if "invites_prevus" in data:
@@ -899,7 +905,7 @@ def create_app():
                      "cagnotte_objectif", "cagnotte_frais_donateur",
                      "galerie_active", "conservation_etendue", "date_limite_reponse",
                      "invites_prevus", "ville", "creation_etape", "langues", "rappels",
-                     "fil_validation", "porte_sans_oui"):
+                     "fil_validation", "porte_sans_oui", "ordre_passage"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # La carte (ADR-010, D4) : ambiance, tête, formule, ouverture. Validées
@@ -3883,8 +3889,19 @@ def create_app():
                 # réponse réseau n'est pas un dévoilement, c'est une animation.
                 "table": (tbl.nom if tbl else None) if devoilee else None,
                 "table_scellee": bool(tbl) and not devoilee,
+                # L'ordre de passage (dot, délégations ; ordre_passage.py) :
+                # sa délégation, son rang, qui passe avant. Rien d'autre.
+                "passage": _passage_de(s, ev, inv),
             },
         }
+
+    def _passage_de(s, ev, inv):
+        import ordre_passage as _ordre
+        ordre = _ordre.lire(ev.ordre_passage)
+        if not ordre:
+            return None
+        existants = {c for (c,) in s.execute(select(Invite.cote).where(Invite.evenement_id == ev.id).distinct()).all() if c}
+        return _ordre.place(ordre, existants, inv.cote)
 
     @app.get("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_SCAN)

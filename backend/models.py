@@ -224,6 +224,9 @@ class Evenement(Base):
     # JSON {cote: {couleur, pagne, limite}}. Aucune donnée personnelle —
     # une couleur de tissu n'en est pas une. Voir cotes.py.
     cotes_config: Mapped[str] = mapped_column(Text, default="")
+    # L'ordre de passage des groupes (dot, délégations ; migration 0062,
+    # ordre_passage.py) : JSON, liste de noms de groupes.
+    ordre_passage: Mapped[str] = mapped_column(Text, default="")
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     # Décision 21 (droits.py) : vrai pour les fêtes créées AVANT la grille du
@@ -307,6 +310,7 @@ class Evenement(Base):
             "cagnotte_message": self.cagnotte_message,
             "cagnotte_objectif": float(self.cagnotte_objectif or 0),
             "cotes": _charger_json(self.cotes_config, {}),
+            "ordre_passage": _charger_json(self.ordre_passage, []),
             "plan": self.plan,
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,

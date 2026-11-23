@@ -134,3 +134,31 @@ ouvrant la page, avant la bascule.
   navigateur (seule la logique est testée) ; un rappel d'étape reçu en réel.
 - Note : `vitrine/textes.js` n'est plus affiché par aucune page (ses tests
   restent) — à retirer dans un lot de ménage, pas ici.
+
+### Lot V2 (2026-11-23) — en cours, non commité, non déployé
+
+Décision de Christian : construire la dot, le mode surprise, l'hébergement
+et le covoiturage, le co-organisateur ; RETIRER les quatre autres.
+
+- **Retirés de la vitrine** (français et anglais) : les sondages (le fil, et
+  « Sondage sur la musique », trouvé par le garde lui-même), les vidéos des
+  absents (« un mot », plus « un mot ou une vidéo » ; « Espace pour les
+  photos »), les parrains qui invitent (« à l'honneur sur la carte »), les
+  avis d'artisans (« vérifiés par l'équipe Convivio avant de paraître » ; la
+  question de l'aide retirée). Le registre les a perdus ;
+  `vitrine.test.mjs` tombe si l'une revient.
+- **Dot : l'ordre de passage** — `ordre_passage.py`, migration 0062
+  (`evenements.ordre_passage`, JSON de noms de groupes). Sous la liste des
+  invités, l'organisateur range les groupes (↑ ↓) et choisit de montrer
+  l'ordre ; l'invité lit dans son Programme « Vous passez avec « … » : 2 sur
+  3. Juste après « … ». ». Un groupe vidé ne compte plus dans le rang ; un
+  seul groupe = rien à montrer. Utile aussi à tout mariage coutumier.
+- **Invité de marque à l'écran** : le banc jsdom vérifie désormais l'écran
+  du scanner (en ligne, sur un refus, hors ligne, et rien pour un invité
+  ordinaire) — le « non vérifié » du lot V1 est levé.
+- Vérifié en cassant : 10 mutations, 10 tombées. Suites : backend 772
+  passés, 1 ignoré ; frontend 202 (+4 au banc du scanner) ; build.
+- **Non vérifié** : l'écran de l'ordre de passage vu dans un vrai
+  navigateur ; un vrai organisateur qui range ses délégations.
+- **Restent** : le mode surprise, l'hébergement et le covoiturage, le
+  co-organisateur.

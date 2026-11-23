@@ -70,6 +70,12 @@ test("les promesses retirées ou reformulées ne reviennent pas (lot V1)", async
     assert.ok(!/un modèle de votre univers|essayer les modèles|les modèles changent/i.test(v), `${k} : « modèle »`);
     // Le SMS ne part pas seul (il part du téléphone de l'organisateur).
     assert.ok(!/(SMS|WhatsApp)[^.]*\. Les relances partent seules/.test(v), `${k} : relances SMS automatiques`);
+    // Retirées au lot V2 (2026-11-23) : elles ne reviennent qu'en repassant
+    // par le registre (vitrine/promesses.js) et par Christian.
+    assert.ok(!/sondage/i.test(v), `${k} : sondages`);
+    assert.ok(!/une vidéo|et vidéos|les vidéos|photos et vidéos/i.test(v), `${k} : vidéos des absents`);
+    assert.ok(!/accès pour inviter|invite \d+ proches/i.test(v), `${k} : parrains qui invitent`);
+    assert.ok(!/leurs avis|laisser un avis/i.test(v), `${k} : avis d'artisans`);
     // Les emplacements de valeurs non décidées ne se montrent jamais.
     assert.ok(!/À DÉFINIR|\[DÉLAI\]/.test(v), `${k} : emplacement visible`);
   }

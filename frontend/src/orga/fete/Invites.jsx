@@ -21,6 +21,7 @@ import {
 } from "../../organisateur/invites";
 import { ilYa } from "../../organisateur/temps";
 import { useFete } from "./EspaceFete";
+import OrdrePassage from "./OrdrePassage";
 
 function Groupe({ nom }) {
   if (!nom) return <span className="cv-doux">—</span>;
@@ -205,7 +206,7 @@ function FeuilleInvite({ id, invite: i, onFermer, onChange }) {
 
 export default function Invites() {
   const { t, langue } = useT();
-  const { id, recharger: rechargerFete } = useFete();
+  const { id, ev, recharger: rechargerFete } = useFete();
   const [tous, setTous] = useState(null);
   const [filtre, setFiltre] = useState("tous");
   const [q, setQ] = useState("");
@@ -223,6 +224,7 @@ export default function Invites() {
 
   const n = useMemo(() => (tous ? compter(tous) : {}), [tous]);
   const visibles = useMemo(() => (tous ? filtrer(tous, filtre, q) : []), [tous, filtre, q]);
+  const lesGroupes = useMemo(() => (tous ? groupes(tous) : []), [tous]);
   if (erreur) return <p role="alert">{t("gi.erreur")}</p>;
   if (!tous) return <Chargement quoi="" blocs={3} />;
 
@@ -312,6 +314,9 @@ export default function Invites() {
       ) : <p className="cv-doux">{tous.length ? t("gi.vide") : t("gi.videTout")}{!tous.length && <> <Link to={chemins.creation(id, "invites")}>{t("gi.ajouter")}</Link></>}</p>}
 
       <p className="cv-doux cv-petit">{t("gi.notePapier")}</p>
+
+      {/* L'ordre de passage des groupes (dot, délégations — lot V2). */}
+      <OrdrePassage id={id} ev={ev} groupes={lesGroupes} onChange={() => rechargerFete().catch(() => {})} />
 
       <FeuilleRelance id={id} cibles={relance} onFermer={fermer} onChange={apres} />
       <FeuilleGroupe id={id} cibles={groupe} tous={tous} onFermer={fermer} onChange={apres} />

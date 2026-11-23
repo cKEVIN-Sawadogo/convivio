@@ -194,3 +194,41 @@ test("un « oui » que le serveur ne reconnaît plus (403) efface le QR gardé",
   assert.equal(localStorage.getItem("convivio.qr.demo"), null);
   await c.fin();
 });
+
+// L'invité de marque (lot V1 de la vitrine) : l'agent le LIT à l'écran.
+test("invité de marque : annoncé à l'entrée, en ligne", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({ autorise: true, verdict: "admettre", raison: "ok", marque: true,
+    invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });
+  await s.chercherPuisToucher();
+  assert.match(s.hote.querySelector(".jj-resultat").textContent, /Invité de marque : conduisez-le à sa place/);
+  await s.fin();
+});
+
+test("invité de marque : annoncé même sur un refus, pour appeler vite l'hôte", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({ autorise: false, verdict: "refuser", raison: "sans_reponse", forcable: false, marque: true,
+    invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });
+  await s.chercherPuisToucher();
+  assert.match(s.hote.querySelector(".jj-resultat").textContent, /Invité de marque/);
+  await s.fin();
+});
+
+test("invité de marque : annoncé hors ligne, depuis la liste gardée", async () => {
+  enLigne = false;
+  const s = await scanner({ regle: "admettre", verifier: () => { throw new Error("pas de réseau"); },
+    codes: [{ code: "A1", prenom: "Awa", nom: "Traoré", rsvp_reponse: "present", rsvp_nb: 0, moments: ["diner"], marque: true }] });
+  await s.chercherPuisToucher();
+  assert.match(s.hote.querySelector(".jj-resultat").textContent, /Invité de marque/);
+  await s.fin();
+  enLigne = true;
+});
+
+test("un invité ordinaire n'est pas annoncé de marque", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({ autorise: true, verdict: "admettre", raison: "ok",
+    invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });
+  await s.chercherPuisToucher();
+  assert.doesNotMatch(s.hote.querySelector(".jj-resultat").textContent, /Invité de marque/);
+  await s.fin();
+});

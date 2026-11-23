@@ -40,6 +40,16 @@ export default function Programme() {
         </ol>
       )}
 
+      {/* L'ordre de passage (dot, délégations — lot V2) : sa délégation, son
+          rang, qui passe avant. Absent tant que les hôtes ne l'ont pas rangé. */}
+      {inv.passage && (
+        <section className="iv-passage" aria-labelledby="iv-passage-t">
+          <h2 id="iv-passage-t" className="iv-frise__nom">{t("pr.passage.titre")}</h2>
+          <p>{t("pr.passage.rang", { groupe: inv.passage.groupe, rang: inv.passage.rang, total: inv.passage.total })}</p>
+          {inv.passage.avant && <p className="cv-doux cv-petit">{t("pr.passage.avant", { groupe: inv.passage.avant })}</p>}
+        </section>
+      )}
+
       {ev.cagnotte_active && <Bouton vers={vers("cagnotte")} variante="contour" large>{t("pr.cagnotte")}</Bouton>}
     </div>
   );

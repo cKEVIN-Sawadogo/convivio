@@ -33,7 +33,7 @@ export const QUESTIONS = {
     ["qui", "compte"], ["supprimer", "compte"],
   ],
   invite: [["compteInvite", "compte"], ["changerReponse", "inviter"], ["carteEntree", "jourj"], ["photos", "compte"], ["papier", "inviter"]],
-  artisan: [["artisanInscrire", "compte"], ["artisanPaiement", "paiement"], ["artisanAvis", "compte"], ["artisanContact", "inviter"]],
+  artisan: [["artisanInscrire", "compte"], ["artisanPaiement", "paiement"], ["artisanContact", "inviter"]],
 };
 const THEMES = [["carte", "carte"], ["inviter", "groupe"], ["jourj", "qr"], ["plan", "tables"], ["paiement", "carte-bancaire"], ["compte", "cadenas"]];
 

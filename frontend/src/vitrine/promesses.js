@@ -19,6 +19,12 @@
 //   · chaque promesse est encore annoncée (sinon on la retire d'ici) ;
 // et il LISTE les phrases qui annoncent une fonction pas encore livrée : la
 // liste de contrôle de la bascule, qui doit être vide avant de lever le rideau.
+//
+// RETIRÉES de la vitrine (décision de Christian, 2026-11-23, lot V2) : les
+// sondages, les vidéos des absents (coût de stockage ; à revoir en option
+// Prestige), les parrains qui invitent leurs proches, les avis d'artisans
+// (rien à noter tant que l'annuaire n'a pas servi à de vraies fêtes).
+// tests/vitrine.test.mjs empêche qu'elles reviennent sans repasser ici.
 export const PROMESSES = {
   // --- Livrées -----------------------------------------------------------
   reponses_menus_allergies: { statut: "livree", preuve: "backend/reponse_invite.py", cherche: /allergie/i },
@@ -54,6 +60,7 @@ export const PROMESSES = {
   vos_donnees: { statut: "livree", preuve: "backend/purge_rgpd.py", cherche: /tout télécharger ou de tout effacer/i },
   invitation_demo: { statut: "livree", preuve: "backend/demo.py", cherche: /invitation de démonstration/i },
   artisans_annuaire: { statut: "livree", preuve: "backend/artisans.py", cherche: /annuaire/i },
+  dot_ordre_passage: { statut: "livree", preuve: "backend/ordre_passage.py", cherche: /ordre de passage/i },
   // Aucune taxe : vendeur non inscrit à la TPS et à la TVQ (2026-11-23).
   facture_entreprise: { statut: "livree", preuve: "backend/facture.py", cherche: /une facture|raison sociale|votre fondation/i },
 
@@ -61,12 +68,7 @@ export const PROMESSES = {
 
   mode_surprise: { statut: "a_construire", lot: "V2", cherche: /ne voit rien passer|Surprise ou pas/i },
   hebergement_covoiturage: { statut: "a_construire", lot: "V2", cherche: /covoiturage|hébergement/i },
-  parrains_invitent: { statut: "a_construire", lot: "V2", cherche: /accès pour inviter|invite \d+ proches/i },
   roles_equipe: { statut: "a_construire", lot: "V2", cherche: /voit et modifie seulement/i },
-  sondages: { statut: "a_construire", lot: "V2", cherche: /sondages/i },
-  videos_absents: { statut: "a_construire", lot: "V2", cherche: /une vidéo|et vidéos|les vidéos/i },
-  artisans_avis_verifies: { statut: "a_construire", lot: "V2", cherche: /leurs avis|laisser un avis/i },
-  dot_ordre_passage: { statut: "a_construire", lot: "V2", cherche: /ordre de passage/i },
   direct_a_distance: { statut: "a_construire", lot: "V3", cherche: /direct vidéo|un direct|le direct|cérémonie en direct|suivre à distance/i },
   traduction_messages: { statut: "a_construire", lot: "V3", cherche: /se traduisent/i },
   envoi_papier_poste: { statut: "a_construire", lot: "V3", cherche: /imprimées et postées|impression livrée/i },

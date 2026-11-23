@@ -87,6 +87,9 @@ export default function Invitation() {
         {ev.date && <p className="pg-date">{dateLongue(ev.date, langue, { weekday: "long", day: "numeric", month: "long", year: "numeric" })}</p>}
         {ev.ville && <p className="pg-lieu">{ev.ville}</p>}
       </div>
+      {/* Le mode surprise (lot V2, backend/surprise.py) : la consigne de
+          discrétion, dans la langue de l'invité, venue du serveur. */}
+      {ev.chut && <p className="pg-chut" role="note">{ev.chut}</p>}
       {/* D5 : un bandeau SEULEMENT si une information a changé après que
           l'invitation est partie (backend/mises_a_jour.py). */}
       {(donnees.changements || []).length > 0 && (

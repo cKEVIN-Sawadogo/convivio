@@ -122,3 +122,6 @@
   .pg-seuil *, .pg-seuil { animation: none !important; transition: opacity .2s ease !important; }
   .pg { animation: none; }
 }
+
+/* Le mode surprise (lot V2) : la consigne de discretion, lisible, sans alarmer. */
+.pg-chut { margin: 18px 0 0; padding: 12px 14px; border-radius: 10px; background: var(--pg-papier); color: var(--pg-encre); border: 1px dashed currentColor; text-align: start; font: 14px/1.45 var(--police-texte); }

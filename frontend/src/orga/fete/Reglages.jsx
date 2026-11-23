@@ -174,6 +174,12 @@ function Confidentialite({ id, ev, recharger }) {
   return (
     <Carte titre={t("rg.confidentialite")}>
       <Interrupteur libelle={t("rg.photos")} precision={t("rg.photosAide")} actif={actif} onChange={(v) => enregistrer({ galerie_active: v })} />
+      {/* Le mode surprise (lot V2, backend/surprise.py). Passer en surprise
+          cache aussi « Qui vient » ; on peut la rouvrir juste en dessous. */}
+      <Interrupteur libelle={t("rg.surprise")} precision={t("rg.surpriseAide")} actif={!!ev.surprise}
+        onChange={(v) => enregistrer({ surprise: v })} />
+      <Interrupteur libelle={t("rg.quiVient")} precision={t("rg.quiVientAide")} actif={ev.qui_vient_visible !== false}
+        onChange={(v) => enregistrer({ qui_vient_visible: v })} />
       <Etat texte={etat} />
     </Carte>
   );

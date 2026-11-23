@@ -210,3 +210,18 @@ test("carte importée : la carte en tête, rien de répété à l'œil, tout lis
   assert.match(p.hote.querySelector(".pg-importee img").getAttribute("src"), /verso\?v=def$/);
   await p.fin();
 });
+
+test("fête surprise : la consigne de discrétion paraît, et seulement pour une surprise (lot V2)", async () => {
+  localStorage.clear();
+  const sans = await page_(donnees("directe"), { jeton: "e20-S1" });
+  assert.ok(!sans.hote.querySelector(".pg-chut"), "rien pour une fête ordinaire");
+  await sans.fin();
+  const d = donnees("directe");
+  d.evenement.surprise = true;
+  d.evenement.chut = "Chut, c'est une surprise : n'en parlez pas à la personne fêtée et ne transférez pas ce lien.";
+  const avec = await page_(d, { jeton: "e21-S2" });
+  const n = avec.hote.querySelector(".pg-chut");
+  assert.ok(n && n.getAttribute("role") === "note");
+  assert.match(n.textContent, /ne transférez pas ce lien/);
+  await avec.fin();
+});

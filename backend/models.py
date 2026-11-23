@@ -227,6 +227,9 @@ class Evenement(Base):
     # L'ordre de passage des groupes (dot, délégations ; migration 0062,
     # ordre_passage.py) : JSON, liste de noms de groupes.
     ordre_passage: Mapped[str] = mapped_column(Text, default="")
+    # Le mode surprise et la liste « Qui vient » (migration 0063, surprise.py).
+    surprise: Mapped[bool] = mapped_column(Boolean, default=False)
+    qui_vient_visible: Mapped[bool] = mapped_column(Boolean, default=True)
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     # Décision 21 (droits.py) : vrai pour les fêtes créées AVANT la grille du
@@ -311,6 +314,8 @@ class Evenement(Base):
             "cagnotte_objectif": float(self.cagnotte_objectif or 0),
             "cotes": _charger_json(self.cotes_config, {}),
             "ordre_passage": _charger_json(self.ordre_passage, []),
+            "surprise": bool(self.surprise),
+            "qui_vient_visible": self.qui_vient_visible is not False,
             "plan": self.plan,
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,

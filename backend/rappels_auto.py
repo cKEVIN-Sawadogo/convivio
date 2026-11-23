@@ -169,6 +169,9 @@ def message(ev, inv, type_, compte=None):
     lien = liens_invite.url(ev, inv.code, t["section"] or "")
     sujet = t["sujet"].format(titre=titre)
     paragraphes = [BONJOUR[langue].format(prenom=(inv.prenom or inv.nom or "").strip()), t["corps"].format(titre=titre)]
+    import surprise
+    if surprise.mot(ev, langue):
+        paragraphes.append(surprise.mot(ev, langue))
     pied = PIED[langue].format(titre=titre)
     corps = "\n\n".join(paragraphes + [lien, pied])
     # Le prénom et le titre viennent de l'organisateur : échappés.
@@ -230,6 +233,9 @@ def message_etape(ev, inv, moment):
         corps = f"{nom} starts at {heure}" + (f", {lieu}" if lieu else "") + ". Directions are in your invitation."
         bouton, pied = "My invitation", PIED["en"].format(titre=titre)
     paragraphes = [BONJOUR[langue].format(prenom=(inv.prenom or inv.nom or "").strip()), corps]
+    import surprise
+    if surprise.mot(ev, langue):
+        paragraphes.append(surprise.mot(ev, langue))
     texte = "\n\n".join(paragraphes + [lien, pied])
     html = mailer.gabarit_html(escape(sujet), [escape(p) for p in paragraphes], bouton=(bouton, lien), pied=escape(pied))
     return sujet, texte, html

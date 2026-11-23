@@ -61,12 +61,13 @@ export const PROMESSES = {
   invitation_demo: { statut: "livree", preuve: "backend/demo.py", cherche: /invitation de démonstration/i },
   artisans_annuaire: { statut: "livree", preuve: "backend/artisans.py", cherche: /annuaire/i },
   dot_ordre_passage: { statut: "livree", preuve: "backend/ordre_passage.py", cherche: /ordre de passage/i },
+  mode_surprise: { statut: "livree", preuve: "backend/surprise.py", cherche: /ne voit rien passer|Surprise ou pas/i },
   // Aucune taxe : vendeur non inscrit à la TPS et à la TVQ (2026-11-23).
   facture_entreprise: { statut: "livree", preuve: "backend/facture.py", cherche: /une facture|raison sociale|votre fondation/i },
 
   // --- À construire (docs/PROMESSES_VITRINE.md §2) ------------------------
 
-  mode_surprise: { statut: "a_construire", lot: "V2", cherche: /ne voit rien passer|Surprise ou pas/i },
+
   hebergement_covoiturage: { statut: "a_construire", lot: "V2", cherche: /covoiturage|hébergement/i },
   roles_equipe: { statut: "a_construire", lot: "V2", cherche: /voit et modifie seulement/i },
   direct_a_distance: { statut: "a_construire", lot: "V3", cherche: /direct vidéo|un direct|le direct|cérémonie en direct|suivre à distance/i },

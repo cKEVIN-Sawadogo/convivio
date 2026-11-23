@@ -34,6 +34,7 @@ import payments
 import qr_signing
 import storage
 import types_evenement
+import surprise   # le mode surprise (lot V2 de la vitrine)
 import mailer
 import notif_i18n
 import pin_porte
@@ -875,6 +876,14 @@ def create_app():
             maxi = droits.langues_max(g.evenement, g.compte)
             if maxi is not None and len(dict.fromkeys(langues)) > maxi:
                 return droits.refus("langues", droits.requis_langues(len(dict.fromkeys(langues))), n=maxi)
+        # Le mode surprise (surprise.py) : seuls de vrais booléens. Passer en
+        # surprise cache d'office la liste « Qui vient » ; l'organisateur peut
+        # la rouvrir ensuite, explicitement.
+        for _b in ("surprise", "qui_vient_visible"):
+            if _b in data:
+                data[_b] = data[_b] is True
+        if data.get("surprise") is True and not g.evenement.surprise and "qui_vient_visible" not in data:
+            data["qui_vient_visible"] = False
         if "ordre_passage" in data:
             import ordre_passage as _ordre
             try:
@@ -905,7 +914,7 @@ def create_app():
                      "cagnotte_objectif", "cagnotte_frais_donateur",
                      "galerie_active", "conservation_etendue", "date_limite_reponse",
                      "invites_prevus", "ville", "creation_etape", "langues", "rappels",
-                     "fil_validation", "porte_sans_oui", "ordre_passage"):
+                     "fil_validation", "porte_sans_oui", "ordre_passage", "surprise", "qui_vient_visible"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # La carte (ADR-010, D4) : ambiance, tête, formule, ouverture. Validées
@@ -3866,6 +3875,9 @@ def create_app():
                 "langues": evd.get("langues") or [ev.langue or "fr"],
                 "cagnotte_active": bool(ev.cagnotte_active),
                 "couleur_primaire": ev.couleur_primaire or "",
+                # Le mode surprise (surprise.py) : la consigne, dans SA langue.
+                "surprise": bool(ev.surprise),
+                "chut": surprise.mot(ev, inv.langue or ev.langue or "fr"),
             },
             "refonte": reponse_invite.infos(s, ev, inv),
             # La page de l'invité (ADR-010, D4/D5) : ambiance, tête, formule
@@ -4731,12 +4743,18 @@ def create_app():
         titre = types_evenement.titre_evenement(evd)
         bouts = [b for b in (ev.date_ceremonie, ev.heure_ceremonie, ev.lieu_ceremonie) if b]
         desc = " · ".join(bouts) or "Vous êtes convié(e). Confirmez votre présence."
+        if ev.surprise:
+            # Un lien transféré, ou vu par-dessus l'épaule, ne trahit rien :
+            # ni titre, ni date, ni lieu, ni image (surprise.py).
+            titre, desc = surprise.APERCU_TITRE, surprise.APERCU_TEXTE
         a = lambda t: _html.escape(str(t or ""), quote=True)
         img = ""
         import carte_importee as _ci
         etat_ci = _ci.lire(ev)
         photo = storage.get_storage().read(f"{evenement_id}/photo.jpg")
-        if (ev.tete or "") == "importee" and etat_ci.get("confirmee_le") and etat_ci.get("recto"):
+        if ev.surprise:
+            pass
+        elif (ev.tete or "") == "importee" and etat_ci.get("confirmee_le") and etat_ci.get("recto"):
             # La carte importée, recadrée au bandeau choisi ; l'adresse change
             # avec la carte ET le cadrage (WhatsApp garde une adresse en cache).
             v = f"{etat_ci['recto']['empreinte']}-{etat_ci.get('cadrage', 30)}"

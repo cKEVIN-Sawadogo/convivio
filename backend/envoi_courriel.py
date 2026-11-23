@@ -57,6 +57,9 @@ def message(ev, inv, relance=False):
     lien = lien_invite(ev, inv)
     sujet = t["sujet"].format(titre=titre)
     paragraphes = [t["bonjour"].format(prenom=prenom), t["corps"].format(titre=titre)]
+    import surprise   # la consigne de discrétion d'une fête surprise
+    if surprise.mot(ev, langue):
+        paragraphes.append(surprise.mot(ev, langue))
     pied = t["pied"].format(titre=titre)
     corps = "\n\n".join(paragraphes + [lien, pied])
     # Le prénom et le titre viennent de l'organisateur : échappés.

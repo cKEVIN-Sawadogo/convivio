@@ -110,6 +110,12 @@ def qui_vient(s, ev, inv):
     """« Qui vient » : ceux qui l'ont accepté (dans_liste) et ne se sont pas
     désistés. Ni contact, ni réponse détaillée, ni table (la table ne se
     dévoile qu'au jour J, pass_vivant.py) ; seulement « à votre table »."""
+    # La liste peut être cachée par les hôtes (mode surprise, surprise.py) :
+    # chacun ne voit alors que lui-même.
+    if getattr(ev, "qui_vient_visible", True) is False:
+        p = s.scalar(select(ProfilFil).where(ProfilFil.evenement_id == ev.id, ProfilFil.invite_id == inv.id))
+        return [{"id": p.id, "nom": p.nom_affiche, "lien_hotes": p.lien_hotes or "", "ville": p.ville or "",
+                 "ma_table": False, "moi": True}] if p and p.dans_liste else []
     # « À votre table » dirait la table avant le jour J : seulement après.
     import pass_vivant
     devoilee = pass_vivant.place_devoilee(ev.date_ceremonie, ev.fuseau)
@@ -133,6 +139,8 @@ def _devoilee(ev):
 def profil_public(s, ev, inv, profil_id):
     p = s.get(ProfilFil, profil_id)
     if not p or p.evenement_id != ev.id or (not p.dans_liste and p.invite_id != inv.id):
+        return None
+    if getattr(ev, "qui_vient_visible", True) is False and p.invite_id != inv.id:
         return None
     i = s.get(Invite, p.invite_id)
     pubs = s.scalars(select(Publication).where(Publication.evenement_id == ev.id, Publication.invite_id == p.invite_id,

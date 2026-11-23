@@ -160,5 +160,18 @@ et le covoiturage, le co-organisateur ; RETIRER les quatre autres.
   passés, 1 ignoré ; frontend 202 (+4 au banc du scanner) ; build.
 - **Non vérifié** : l'écran de l'ordre de passage vu dans un vrai
   navigateur ; un vrai organisateur qui range ses délégations.
-- **Restent** : le mode surprise, l'hébergement et le covoiturage, le
-  co-organisateur.
+- **Mode surprise** — `surprise.py`, migration 0063 (`surprise`,
+  `qui_vient_visible`). Réglages > Confidentialité : « C'est une surprise »
+  et « Les invités voient qui vient ». Une fête surprise : la consigne
+  « Chut… ne transférez pas ce lien » sur la page de l'invité ET dans chaque
+  courriel (invitation, rappels, étapes) ; l'aperçu du lien partagé ne dit ni
+  titre, ni date, ni lieu, et ne montre aucune image ; « Qui vient » cachée
+  d'office (chacun ne voit que lui), rouvrable. La personne fêtée n'étant
+  pas une invitée, Convivio ne lui envoie rien — dit dans les réglages.
+  9 mutations, 9 tombées (deux TENAIENT d'abord : la fête de test n'avait
+  pas de photo, et un test de liste passait à vide par une mauvaise méthode
+  HTTP — tous deux renforcés). Backend 776 passés, 1 ignoré ; frontend 207.
+- **Non vérifié** : l'aperçu réel dans WhatsApp d'une fête surprise ; les
+  messages WhatsApp/SMS que l'organisateur envoie de son téléphone ne portent
+  PAS la consigne (c'est son texte) — à lui de la dire.
+- **Restent** : l'hébergement et le covoiturage, le co-organisateur.

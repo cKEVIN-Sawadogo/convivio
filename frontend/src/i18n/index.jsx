@@ -58,6 +58,17 @@ export function I18nProvider({ children }) {
     // Niveau HTML : pilote la direction du texte (RTL pour l'arabe) et la langue.
     document.documentElement.lang = langue;
     document.documentElement.dir = dir;
+    // L'arabe et le chinois : leur police seulement dans leur langue (la
+    // police chinoise, ~120 Ko, partait sur chaque page française pour un
+    // seul caractère du sélecteur de langue — vitesse, 2026-11-23).
+    const FAMILLES = { ar: "Noto+Naskh+Arabic:wght@400;600", zh: "Noto+Sans+SC:wght@400;500" };
+    if (FAMILLES[langue] && !document.getElementById(`police-${langue}`)) {
+      const l = document.createElement("link");
+      l.id = `police-${langue}`;
+      l.rel = "stylesheet";
+      l.href = `https://fonts.googleapis.com/css2?family=${FAMILLES[langue]}&display=swap`;
+      document.head.appendChild(l);
+    }
   }, [langue, dir]);
 
   const setLangue = useCallback((code) => {

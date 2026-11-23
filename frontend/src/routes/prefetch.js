@@ -126,6 +126,9 @@ function _precharger(cle) {
 }
 
 /** Précharge TOUS les chunks de route dès que le thread principal est libre. */
+const PUBLIQUES_A_PRECHARGER = ["Accueil", "UniversMariage", "UniversBapteme", "UniversAnniversaire", "UniversGala",
+  "AutresFetes", "CommentCaMarche", "Tarifs", "LeFil", "Aide", "Demo", "Connexion"];
+
 export function prechargerToutesLesRoutes() {
   // Vitesse (2026-11-23, outils/mesure-vitesse.mjs) : ce préchargement de
   // TOUS les écrans (le scanner et ses 368 Ko compris) partait pendant le
@@ -135,7 +138,10 @@ export function prechargerToutesLesRoutes() {
   // au focus (plus bas) reste là pour le lien qu'on va réellement suivre.
   const c = navigator.connection;
   if (c && (c.saveData || /(^|-)2g$|^3g$/.test(c.effectiveType || ""))) return;
-  const lancer = () => Object.keys(importeurs).forEach(_precharger);
+  // Seulement les pages PUBLIQUES : un visiteur de la vitrine ne va pas à
+  // la console ni au scanner ; leurs morceaux se chargent au survol, ou à
+  // l'arrivée (même jour : ~50 écrans occupaient le réseau).
+  const lancer = () => PUBLIQUES_A_PRECHARGER.forEach(_precharger);
   const auRepos = () => ("requestIdleCallback" in window ? window.requestIdleCallback(lancer, { timeout: 4000 }) : setTimeout(lancer, 1500));
   if (document.readyState === "complete") auRepos();
   else window.addEventListener("load", auRepos, { once: true });

@@ -24,6 +24,7 @@ import ErrorBoundary from "./components/ErrorBoundary";
 import { I18nProvider } from "./i18n";
 import App from "./App";
 // La refonte (ADR-007) : jetons et composants, chargés une fois pour tout le site.
+import "./ui/polices.css";
 import "./ui/jetons.css";
 import "./ui/convivio.css";
 import "./ui/mises-en-page.css";

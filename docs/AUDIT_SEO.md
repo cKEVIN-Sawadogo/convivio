@@ -119,3 +119,31 @@ propre titre.
   seulement dans ces langues, les autres servies par Convivio), le « saut »
   de certaines pages (CLS 0,13 à 0,24), le préchargement limité aux pages
   publiques.
+
+## 8. Les polices, les sauts, le préchargement (2026-11-23) — fait, non commité
+
+- **Polices servies par Convivio** (`src/ui/polices.css`, `public/polices/`,
+  licence OFL) : Cormorant Garamond (droit, italique) et Outfit, polices
+  VARIABLES en caractères latins — 3 fichiers, 112 Ko —, annoncées dès le
+  début du HTML (`<link rel="preload">`). Plus de feuille Google qui bloque
+  l'affichage, plus de deux connexions supplémentaires.
+- **L'arabe et le chinois** ne se chargent que dans ces langues (la police
+  chinoise, ~120 Ko, partait sur chaque page française pour un caractère du
+  sélecteur de langue).
+- **Préchargement** limité aux pages publiques (était ~50 écrans, console et
+  administration comprises).
+- **Résultat** : 321 Ko téléchargés par page publique (était 606 à 738).
+  Sauts : Tarifs 0,10 → 0,017 ; Aide 0,13 → 0,002 (bon ≤ 0,1).
+- **Mesure, honnêtement** : avec le processeur ralenti 4×, la mesure varie
+  trop sur cet ordinateur (2,4 à 9 s pour une même page) pour comparer deux
+  versions. `mesure-vitesse.mjs` prend désormais la MÉDIANE de 5 passages et
+  permet `CPU=1` (réseau 4G lente seul, stable à ±0,1 s) : **contenu affiché
+  en 2,1 s sur les cinq pages mesurées — « bon »**. Annoncer ou non la
+  police des titres n'y change rien (A/B, médianes égales).
+- **Ouvert — « Comment ça marche » saute encore (CLS 0,229)** : tout le haut
+  remonte de 49 px une fois, vers 3 s. Ce n'est PAS la police (le saut
+  persiste polices chargées, et sans ralentir le processeur) ; une attente
+  des polices avant l'affichage a été essayée, n'a rien changé, et a été
+  RETIRÉE. Cause à trouver.
+- **Non vérifié** : les signaux Web essentiels chez de vrais visiteurs (Search
+  Console, après le rideau) ; un vrai téléphone Android d'entrée de gamme.

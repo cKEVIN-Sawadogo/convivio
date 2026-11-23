@@ -1,0 +1,13 @@
+Polices du site web de Convivio (servies par Convivio depuis le 2026-11-23 ;
+voir frontend/src/ui/polices.css).
+
+- Cormorant Garamond (droit et italique, variable), Christian Thalmann
+- Outfit (variable), Rodrigo Fuenzalida
+
+Sous-ensemble « latin », tel que distribué par Google Fonts.
+Licence : SIL Open Font License, version 1.1 — https://openfontlicense.org
+Ces polices sont libres : utilisation, redistribution et intégration
+permises ; elles ne peuvent pas être vendues seules.
+
+(Les polices du passe imprimable et de la planche du QR vivent ailleurs :
+dossier polices/ à la racine du dépôt.)

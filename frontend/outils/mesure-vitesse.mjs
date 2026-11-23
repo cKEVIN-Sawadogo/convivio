@@ -14,16 +14,19 @@ import { chromium } from "playwright-core";
 const SITE = process.env.SITE || "http://localhost:4173";
 const PAGES = (process.env.PAGES || "/,/tarifs,/fetes/mariage,/comment-ca-marche,/aide").split(",");
 
+// La mesure varie d'un passage à l'autre (charge de la machine, processeur
+// ralenti 4×) : on garde la MÉDIANE de TOURS passages par page (TOURS=5).
+const TOURS = Number(process.env.TOURS || 5);
 const nav = await chromium.launch({ executablePath: process.env.CHROME });
 const res = [];
-for (const chemin of PAGES) {
+for (let tour = 0; tour < TOURS; tour++) for (const chemin of PAGES) {
   const ctx = await nav.newContext({ viewport: { width: 375, height: 800 }, locale: "fr-FR", deviceScaleFactor: 2 });
   const page = await ctx.newPage();
   const cdp = await ctx.newCDPSession(page);
   await cdp.send("Network.enable");
   await cdp.send("Network.setCacheDisabled", { cacheDisabled: true });
   await cdp.send("Network.emulateNetworkConditions", { offline: false, latency: 150, downloadThroughput: (1.6 * 1024 * 1024) / 8, uploadThroughput: (750 * 1024) / 8 });
-  await cdp.send("Emulation.setCPUThrottlingRate", { rate: 4 });
+  await cdp.send("Emulation.setCPUThrottlingRate", { rate: Number(process.env.CPU || 4) });
   let octets = 0;
   cdp.on("Network.loadingFinished", (e) => { octets += e.encodedDataLength || 0; });
   await page.addInitScript(() => {
@@ -44,7 +47,14 @@ for (const chemin of PAGES) {
   await ctx.close();
 }
 await nav.close();
-for (const r of res) {
+const mediane = (l) => { const t = [...l].sort((a, b) => a - b); return t[Math.floor(t.length / 2)]; };
+const parPage = PAGES.map((chemin) => {
+  const l = res.filter((r) => r.chemin === chemin);
+  return { chemin, lcp: mediane(l.map((r) => r.lcp)), fcp: mediane(l.map((r) => r.fcp)), cls: mediane(l.map((r) => r.cls)),
+    ko: mediane(l.map((r) => r.ko)), total: mediane(l.map((r) => r.total)), etendue: `${Math.min(...l.map((r) => r.lcp)).toFixed(1)}–${Math.max(...l.map((r) => r.lcp)).toFixed(1)}` };
+});
+console.log(`médiane de ${TOURS} passages (étendue du contenu affiché entre parenthèses)`);
+for (const r of parPage) {
   const verdict = r.lcp <= 2.5 ? "bon" : r.lcp <= 4 ? "à améliorer" : "MAUVAIS";
-  console.log(`${r.chemin.padEnd(20)} contenu affiché ${r.lcp.toFixed(1)} s (${verdict}) · 1er affichage ${r.fcp.toFixed(1)} s · CLS ${r.cls} · ${r.ko} Ko téléchargés · chargé en ${r.total.toFixed(1)} s`);
+  console.log(`${r.chemin.padEnd(20)} contenu affiché ${r.lcp.toFixed(1)} s [${r.etendue}] (${verdict}) · 1er affichage ${r.fcp.toFixed(1)} s · CLS ${r.cls} · ${r.ko} Ko téléchargés · chargé en ${r.total.toFixed(1)} s`);
 }

@@ -18,12 +18,12 @@
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="Convivio" />
     <meta name="twitter:description" content="Invitations en ligne pour mariages et fêtes : réponses, programme, plan de table, cagnotte et entrée par QR." />
-    <link rel="preconnect" href="https://fonts.googleapis.com" />
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link
-      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,400;0,500;0,600;1,400;1,500&family=Outfit:wght@300;400;500;600&family=Noto+Naskh+Arabic:wght@400;600&family=Noto+Sans+SC:wght@400;500&display=swap"
-      rel="stylesheet"
-    />
+    <!-- Les polices sont servies par Convivio (src/ui/polices.css) et
+         annoncées ici : elles arrivent avant le premier affichage, et la page
+         ne « saute » plus quand elles arrivent (vitesse, 2026-11-23). L'arabe
+         et le chinois ne se chargent que dans ces langues (i18n). -->
+    <link rel="preload" href="/polices/outfit.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/polices/cormorant-garamond.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

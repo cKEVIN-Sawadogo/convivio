@@ -24,6 +24,11 @@
          et le chinois ne se chargent que dans ces langues (i18n). -->
     <link rel="preload" href="/polices/outfit.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/polices/cormorant-garamond.woff2" as="font" type="font/woff2" crossorigin />
+    <!-- L'italique aussi : les grands titres en ont une partie (« de la
+         première carte au dernier souvenir »). Sans cette annonce, son fichier
+         ne partait qu'au premier affichage et le titre se recomposait 500 ms
+         plus tard — « Comment ça marche » sautait de 49 px (CLS 0,229). -->
+    <link rel="preload" href="/polices/cormorant-garamond-italique.woff2" as="font" type="font/woff2" crossorigin />
   </head>
   <body>
     <div id="root"></div>

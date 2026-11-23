@@ -140,10 +140,21 @@ propre titre.
   permet `CPU=1` (réseau 4G lente seul, stable à ±0,1 s) : **contenu affiché
   en 2,1 s sur les cinq pages mesurées — « bon »**. Annoncer ou non la
   police des titres n'y change rien (A/B, médianes égales).
-- **Ouvert — « Comment ça marche » saute encore (CLS 0,229)** : tout le haut
-  remonte de 49 px une fois, vers 3 s. Ce n'est PAS la police (le saut
-  persiste polices chargées, et sans ralentir le processeur) ; une attente
-  des polices avant l'affichage a été essayée, n'a rien changé, et a été
-  RETIRÉE. Cause à trouver.
+- **« Comment ça marche » sautait encore (CLS 0,229) — cause trouvée et
+  corrigée.** C'ÉTAIT bien une police, mais pas celle que je croyais :
+  l'ITALIQUE de Cormorant (un fichier à part), utilisé par une partie des
+  grands titres, n'était pas annoncé ; il ne partait qu'au premier affichage
+  et le titre se recomposait ~500 ms plus tard. Mes vérifications
+  précédentes ne regardaient que le Cormorant droit — d'où la conclusion
+  « ce n'est pas la police », FAUSSE, écrite ici plus haut. Pistes écartées
+  en chemin, par la mesure : une fuite de styles des pages préchargées
+  (aucune règle étrangère ne touche la page), la barre de défilement (la
+  largeur ne change pas). L'italique est annoncé : **CLS 0,000** sur
+  Comment ça marche, Tarifs et Aide. `tests/polices.test.mjs` exige que
+  CHAQUE police servie soit annoncée (prouvé en cassant).
+- **Toutes les pages publiques** (réseau 4G lente, médiane de 3) : contenu
+  affiché en **2,2 à 2,3 s — « bon »**, CLS 0 partout ; la démonstration
+  2,7 s (« à améliorer » : elle charge en plus la page invité et ses
+  données).
 - **Non vérifié** : les signaux Web essentiels chez de vrais visiteurs (Search
   Console, après le rideau) ; un vrai téléphone Android d'entrée de gamme.

@@ -81,7 +81,13 @@ test("valeurs : une valeur vide s'affiche comme son emplacement ; la durée du l
   assert.ok(feuilles.length >= 25);
   const REPRISES = ["legal.date_mise_a_jour", "legal.responsable_nom", "legal.responsable_courriel",
     "legal.hebergement_pays_ou_region", "legal.duree_contacts", "legal.duree_allergies", "legal.duree_album"];
-  assert.deepEqual(feuilles.filter(([k, v]) => v !== null && !REPRISES.includes(k)).map(([k]) => k), []);
+  // Les valeurs que Christian a DÉCIDÉES (date et texte dans la conversation
+  // du jour, consignées dans docs/PROMESSES_VITRINE.md) : rien d'autre.
+  const DECIDEES = [
+    "durees.verification_artisan_jours",   // 2026-11-23 : 3 jours
+    "artisans.conditions_et_tarif",        // 2026-11-23 : gratuit un an, aucune commission
+  ];
+  assert.deepEqual(feuilles.filter(([k, v]) => v !== null && !REPRISES.includes(k) && !DECIDEES.includes(k)).map(([k]) => k), []);
   assert.ok(VALEURS.legal._repris, "les valeurs reprises sont annoncées dans le fichier");
 });
 

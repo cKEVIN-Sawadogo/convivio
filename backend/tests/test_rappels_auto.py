@@ -152,3 +152,65 @@ def test_jamais_a_contretemps(c, monkeypatch):
     for jour in (FETE - datetime.timedelta(days=2), FETE):
         faux, _ = _executer(jour, monkeypatch)
         assert _a(faux, ev) == [], jour
+
+
+# --- « Une heure avant chaque étape » (lot V1 de la vitrine, 2026-11-23) ---------
+
+def _etapes(c, fuseau="America/Toronto", rappels=("etapes",)):
+    """La fête de 14 h (cérémonie, ouverte à tous) et 19 h (dîner, famille),
+    avec deux invités qui viennent : Oui (famille) et Ami (amis)."""
+    from db import get_session
+    from models import Evenement, Invite, Moment, MomentGroupe
+    h, ev, ids = _fete(c, rappels=rappels)
+    s = get_session()
+    e = s.get(Evenement, ev["id"])
+    e.fuseau = fuseau
+    s.get(Invite, ids["Oui"]).cote = "famille"
+    ami = Invite(evenement_id=e.id, nom="X", prenom="Ami", code="AMI1", courriel="ami@x.ca", rsvp_reponse="present", cote="amis")
+    s.add(ami)
+    ceremonie = Moment(evenement_id=e.id, nom="Cérémonie", heure="14:00", lieu="Église Saint-Paul", ordre=0)
+    diner = Moment(evenement_id=e.id, nom="Dîner", heure="19:00", lieu="Salle des Chênes", ordre=1)
+    s.add_all([ceremonie, diner])
+    s.flush()
+    s.add(MomentGroupe(moment_id=diner.id, groupe="famille"))
+    s.commit()
+    return ev
+
+
+def _a_l_heure(heure_locale, monkeypatch, fuseau="America/Toronto"):
+    import mailer
+    import rappels_auto
+    from zoneinfo import ZoneInfo
+    from db import get_session
+    faux = _Faux()
+    monkeypatch.setattr(mailer, "get_mailer", lambda: faux)
+    h, m = heure_locale
+    local = datetime.datetime(FETE.year, FETE.month, FETE.day, h, m, tzinfo=ZoneInfo(fuseau))
+    rappels_auto.executer_etapes(get_session(), maintenant=local.astimezone(datetime.timezone.utc))
+    return faux
+
+
+def test_une_heure_avant_chaque_etape_a_ceux_qui_y_sont_convies(c, monkeypatch):
+    ev = _etapes(c)
+    ceremonie = _a_l_heure((13, 0), monkeypatch)
+    assert _a(ceremonie, ev) == ["ami@x.ca", "oui@x.ca"]          # ouverte à tous ceux qui viennent
+    assert "Cérémonie" in ceremonie.envoyes[0][1] and "Église Saint-Paul" in ceremonie.envoyes[0][2]
+    assert _a(_a_l_heure((13, 10), monkeypatch), ev) == []         # une seule fois
+    assert _a(_a_l_heure((18, 0), monkeypatch), ev) == ["oui@x.ca"]   # le dîner : la famille seulement
+
+
+def test_jamais_a_contretemps(c, monkeypatch):
+    ev = _etapes(c)
+    for heure in ((11, 0), (13, 50), (14, 30)):      # trop tôt, trop tard, commencé
+        assert _a(_a_l_heure(heure, monkeypatch), ev) == [], heure
+
+
+def test_sans_fuseau_ou_sans_le_choix_des_hotes_rien_ne_part(c, monkeypatch):
+    ev = _etapes(c, fuseau="")
+    # À 13 h dans TOUTES les lectures possibles d'une heure sans fuseau (UTC
+    # comme heure de l'Est) : rien ne part — sans fuseau, « une heure avant »
+    # ne se sait pas.
+    for zone in ("UTC", "America/Toronto"):
+        assert _a(_a_l_heure((13, 0), monkeypatch, fuseau=zone), ev) == [], zone
+    ev2 = _etapes(c, rappels=("veille",))
+    assert _a(_a_l_heure((13, 0), monkeypatch), ev2) == []

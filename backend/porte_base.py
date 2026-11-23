@@ -86,6 +86,8 @@ def reponse_verifier(v, inv, vue_invite, table, mode, forcer_permis):
         # qui est devant lui pour appeler l'organisateur ou chercher l'erreur.
         "invite": vue_invite,
         "table": table,
+        # L'invité de marque : l'agent le conduit à sa place (lot V1).
+        "marque": bool(getattr(inv, "marque", False)),
         "accompagnants": inv.rsvp_nb or 0,
         "mode": mode,
     }
@@ -168,6 +170,7 @@ def codes(session, ev):
     tables = {t.id: t.nom for t in session.scalars(select(Table).where(Table.evenement_id == ev.id)).all()}
     return [{"code": i.code, "prenom": i.prenom or "", "nom": i.nom or "",
              "table": tables.get(i.table_id), "rsvp_nb": i.rsvp_nb or 0,
+             "marque": bool(i.marque),
              "rsvp_reponse": i.rsvp_reponse or "",
              "moments": porte.moments_de_l_invite(tous, i.cote, i.rsvp_reponse or "",
                                                   choix.get(i.id, []))}

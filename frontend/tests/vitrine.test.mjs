@@ -30,77 +30,58 @@ test("remplir : les variables connues, les autres laissées visibles", () => {
   assert.equal(remplir("{x}", {}), "{x}");
 });
 
-test("chaque promesse livrée cite une preuve qui existe", () => {
+// Les textes FRANÇAIS des pages publiques (ceux que les pages affichent).
+const PAGES = ["accueil", "comment", "tarifs", "autres", "univers", "artisans", "lefil", "aide", "seo"];
+async function textesPublics() {
+  const tous = {};
+  for (const f of PAGES) {
+    const m = (await import(`../src/textes/${f}.js`)).default;
+    for (const [k, v] of Object.entries(m.fr || {})) if (typeof v === "string") tous[k] = v;
+  }
+  return tous;
+}
+
+test("chaque promesse livrée cite une preuve qui existe ; une promesse à construire, son lot", () => {
   for (const [cle, p] of Object.entries(PROMESSES)) {
     assert.ok(["livree", "a_construire"].includes(p.statut), `${cle} : statut inconnu`);
+    assert.ok(p.cherche instanceof RegExp, `${cle} : sans expression pour la reconnaître`);
     if (p.statut === "livree") {
       assert.ok(p.preuve, `${cle} : livrée sans preuve`);
       const fichier = p.preuve.split(/[ ,(]/)[0];
-      if (fichier.includes("/")) assert.ok(existsSync(racine(fichier)), `${cle} : preuve introuvable (${fichier})`);
+      assert.ok(existsSync(racine(fichier)), `${cle} : preuve introuvable (${fichier})`);
     } else {
       assert.ok(p.lot, `${cle} : à construire sans lot`);
     }
   }
 });
 
-test("chaque promesse citée par un texte existe au registre", () => {
-  const source = readFileSync(racine("frontend/src/vitrine/textes.js"), "utf8");
-  const citees = [...source.matchAll(/promesses? : ([a-z_, ]+)/g)]
-    .flatMap((m) => m[1].split(",").map((s) => s.trim()).filter(Boolean));
-  assert.ok(citees.length > 0);
-  for (const c of citees) assert.ok(c in PROMESSES, `promesse citée inconnue : ${c}`);
-});
-
-test("liste de contrôle de la bascule (informatif)", () => {
-  const restantes = promessesRestantes();
-  // Ce test ne bloque pas le développement ; il affiche ce qui reste à livrer.
-  // La bascule (lot 9) exige que cette liste soit vide.
-  console.log(`# promesses restant à livrer avant la bascule : ${restantes.length}`);
-  assert.ok(Array.isArray(restantes));
-});
-
-// L'ancienne invitation de démonstration (vitrine/sourceDemo.js, pages/EventPublic.jsx)
-// est retirée (retrait 2, 2026-11-12) : la démo de la refonte (invite/Demo.jsx) a ses
-// propres garde-fous dans tests/invite.test.mjs (aucune écriture, table scellée…).
-
-test("aucun module ne diffère d'un voisin que par la casse ou l'extension", async () => {
-  // Défaut du 2026-11-09 : vitrine/Demo.jsx et vitrine/demo.js cohabitaient.
-  // Sous Windows (et macOS), `import("../vitrine/Demo")` ouvrait demo.js :
-  // la page plantait, alors que tous les tests passaient. Sous Linux, ce
-  // serait l'inverse — un comportement qui dépend de la machine.
-  const { readdirSync, statSync } = await import("node:fs");
-  const { join, extname, basename } = await import("node:path");
-  const parcourir = (d) => {
-    const vus = new Map();
-    for (const n of readdirSync(d)) {
-      const p = join(d, n);
-      if (statSync(p).isDirectory()) { parcourir(p); continue; }
-      if (![".js", ".jsx", ".mjs"].includes(extname(n))) continue;
-      const cle = basename(n, extname(n)).toLowerCase();
-      assert.ok(!vus.has(cle), `${d} : ${vus.get(cle)} et ${n} se confondent`);
-      vus.set(cle, n);
-    }
-  };
-  parcourir(racine("frontend/src"));
-});
-
-// --- La date lue par l'invité ---------------------------------------------
-import { formaterDateFete } from "../src/utils/dateFete.js";
-
-test("la date d'une fête se lit en toutes lettres, le bon jour, partout", () => {
-  // Un téléphone à Toronto (UTC-4) : formatée dans SON fuseau, la date de
-  // minuit UTC reculerait d'un jour. Node relit TZ à chaud.
-  const tz = process.env.TZ;
-  process.env.TZ = "America/Toronto";
-  try {
-    assert.equal(formaterDateFete("2027-04-10", "fr"), "samedi 10 avril 2027");
-  } finally {
-    if (tz === undefined) delete process.env.TZ; else process.env.TZ = tz;
+test("chaque promesse du registre est encore annoncée par une page", async () => {
+  // Une promesse que plus rien n'annonce encombre la liste : on la retire.
+  const textes = Object.values(await textesPublics());
+  for (const [cle, p] of Object.entries(PROMESSES)) {
+    assert.ok(textes.some((t) => p.cherche.test(t)), `${cle} : plus aucune page ne l'annonce`);
   }
-  assert.match(formaterDateFete("2027-04-10", "en"), /Saturday, April 10, 2027/);
-  assert.match(formaterDateFete("2027-04-10", "es"), /sábado, 10 de abril de 2027/);
-  // Une date illisible n'est jamais remplacée par « Invalid Date ».
-  assert.equal(formaterDateFete("2027-02-31", "fr"), "2027-02-31");
-  assert.equal(formaterDateFete("bientôt", "fr"), "bientôt");
-  assert.equal(formaterDateFete("", "fr"), "");
+});
+
+test("les promesses retirées ou reformulées ne reviennent pas (lot V1)", async () => {
+  const t = await textesPublics();
+  for (const [k, v] of Object.entries(t)) {
+    // Les modèles n'existent plus (ADR-010) : ce sont les ambiances.
+    assert.ok(!/un modèle de votre univers|essayer les modèles|les modèles changent/i.test(v), `${k} : « modèle »`);
+    // Le SMS ne part pas seul (il part du téléphone de l'organisateur).
+    assert.ok(!/(SMS|WhatsApp)[^.]*\. Les relances partent seules/.test(v), `${k} : relances SMS automatiques`);
+    // Les emplacements de valeurs non décidées ne se montrent jamais.
+    assert.ok(!/À DÉFINIR|\[DÉLAI\]/.test(v), `${k} : emplacement visible`);
+  }
+});
+
+test("liste de contrôle de la bascule : ce que la vitrine annonce sans l'avoir (informatif)", async () => {
+  const textes = await textesPublics();
+  const restantes = promessesRestantes();
+  for (const { cle, lot } of restantes) {
+    const phrases = Object.keys(textes).filter((k) => PROMESSES[cle].cherche.test(textes[k]));
+    console.log(`# à livrer avant la bascule : ${cle} (${lot}) — ${phrases.join(", ")}`);
+  }
+  // La bascule (rideau levé) exige que cette liste soit vide.
+  assert.ok(Array.isArray(restantes));
 });

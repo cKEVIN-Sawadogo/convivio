@@ -27,7 +27,7 @@
     "conservation_allergies_jours": null,
     "conservation_contacts_jours": null,
     "conservation_album_jours": null,
-    "verification_artisan_jours": null
+    "verification_artisan_jours": 3
   },
   "legal": {
     "_repris": "Valeurs DÉJÀ DÉCIDÉES, reprises de la politique de confidentialité en vigueur (pages/Confidentialite.jsx, mise à jour du 8 novembre 2026) : date, responsable, courriel, hébergement et durées. Les changer ici change la page.",
@@ -46,7 +46,7 @@
     "duree_album": "13 mois"
   },
   "artisans": {
-    "conditions_et_tarif": null,
+    "conditions_et_tarif": "Décidé le 2026-11-23 : gratuit un an à compter de l'inscription, aucune commission ; la suite annoncée un mois à l'avance. Texte affiché : textes/artisans.js (dv.conditions) et aide.js (aide.r.artisanPaiement).",
     "preuve_entreprise_par_pays": null
   },
   "album_imprime": {

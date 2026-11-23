@@ -75,6 +75,7 @@
 .fe-action { color: var(--lien); text-decoration: underline; font-weight: 600; }
 .fe-rep { font-size: 12px; color: var(--texte-doux); margin-top: -10px; }
 .fe-rep--present { color: var(--succes); }
+.fe-marque { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: 12px; background: var(--surface); border: 1px solid var(--filet-fort); }
 .fe-groupe {
   display: inline-block; padding: 3px 10px; border-radius: var(--rayon-pilule); font-size: 13px; white-space: nowrap;
   background: color-mix(in srgb, var(--avatar-fond) 16%, var(--surface)); color: var(--avatar-fond);

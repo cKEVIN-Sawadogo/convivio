@@ -834,7 +834,7 @@ def create_app():
             if maxi is not None and len(dict.fromkeys(langues)) > maxi:
                 return droits.refus("langues", droits.requis_langues(len(dict.fromkeys(langues))), n=maxi)
         if "rappels" in data:
-            data["rappels"] = ",".join(r for r in dict.fromkeys(data["rappels"] or []) if r in ("relance", "veille", "lendemain"))
+            data["rappels"] = ",".join(r for r in dict.fromkeys(data["rappels"] or []) if r in ("relance", "veille", "lendemain", "etapes"))
         if "invites_prevus" in data:
             try:
                 data["invites_prevus"] = max(0, min(100000, int(data["invites_prevus"] or 0)))

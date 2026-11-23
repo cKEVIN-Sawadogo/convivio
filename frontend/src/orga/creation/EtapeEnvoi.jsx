@@ -18,7 +18,7 @@ import { FORMULES, useFormules } from "../../public/formules";
 import { actionEnvoi, compterCanaux, formuleConseillee, formuleSuffit } from "./logique";
 import { PiedEtape } from "./Creation";
 
-const RAPPELS = ["relance", "veille", "lendemain"];
+const RAPPELS = ["relance", "veille", "lendemain", "etapes"];
 
 export default function EtapeEnvoi({ ev, params, onEnregistrer, onRetour }) {
   const { t, langue } = useT();

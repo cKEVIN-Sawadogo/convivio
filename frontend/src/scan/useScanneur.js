@@ -123,6 +123,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
         nom: `${i.prenom || ""} ${i.nom || ""}`.trim(),
         // Refonte, phase 6 : la recherche par nom de l'accueil (lecture seule).
         table: i.table || null,
+        marque: !!i.marque,
         reponse: i.rsvp_reponse || "",
         moments: i.moments || [],
       }));
@@ -179,7 +180,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
   // code nu si l'agent l'a tapé. On la transmet au serveur, qui en DÉDUIT le
   // mode d'admission (SCAN-01).
   const finaliser = useCallback(async (e) => {
-    const { code, heure, presents, offline, nom, table = null, forcer, moment: m } = e;
+    const { code, heure, presents, offline, nom, table = null, marque = false, forcer, moment: m } = e;
     let async = !!offline;
     if (!offline) {
       try {
@@ -204,7 +205,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
       }
     }
     if (async) noterHorsLigne({ code, heure, presents, qr: e.qr, forcer, moment: m });
-    setResultat({ etat: "ok", code, nom: nom || code, presents, async, table, force: !!forcer });
+    setResultat({ etat: "ok", code, nom: nom || code, presents, async, table, marque, force: !!forcer });
     recompter(porte);
     feedback(true);
     track("pointage_arrivee", { mode: async ? "hors_ligne" : "en_ligne" }); // N2 : usage jour J
@@ -213,7 +214,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
   // Faire entrer selon une issue : par le nombre de présents s'il y a des
   // accompagnants, directement sinon. `forcer` : passage forcé.
   const admettre = useCallback(async (issue, ctx, forcer = false) => {
-    const e = { code: issue.code, heure: ctx.heure, nom: issue.nom, table: issue.table, qr: ctx.qr,
+    const e = { code: issue.code, heure: ctx.heure, nom: issue.nom, table: issue.table, marque: !!issue.marque, qr: ctx.qr,
       offline: ctx.offline, forcer, moment: ctx.offline ? ctx.moment : (issue.moment || ctx.moment) };
     if ((issue.max || 1) > 1) {
       enAttenteRef.current = true;

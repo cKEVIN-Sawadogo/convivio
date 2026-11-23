@@ -78,6 +78,9 @@ function Resultat({ r, onSuivant, onChercher, onLaisser }) {
           <div><dt>{t((r.presents || 1) === 1 ? "jj.personnes.un" : "jj.personnes")}</dt><dd>{r.presents || 1}</dd></div>
         </dl>
       )}
+      {/* L'invité de marque (lot V1) : dit à l'agent, sur toute issue où la
+          personne est nommée — même un refus, pour qu'on appelle vite l'hôte. */}
+      {r.marque && r.etat !== "invalide" && <p className="jj-marque" role="status">{t("jj.marque")}</p>}
       {r.etat === "ok" && r.force && <p className="jj-note">{t("po.force")}</p>}
       {r.etat === "ok" && r.async && <p className="jj-note">{t("jj.horsLigneNote")}</p>}
       {r.etat === "deja" && <p className="jj-note">{r.dejaHeure ? `${t("po.dejaA", { heure: r.dejaHeure })}. ` : ""}{t("jj.dejaAide")}</p>}

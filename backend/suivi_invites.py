@@ -95,6 +95,8 @@ CHAMPS_MODIFIABLES = {
     # Refonte, phase 3 : le courriel (relances par courriel) et la langue.
     "courriel": lambda v: str(v or "").strip().lower()[:255],
     "langue": lambda v: str(v or "").strip().lower()[:5],
+    # L'invité de marque (lot V1) : seul un vrai booléen allume la case.
+    "marque": lambda v: v is True,
 }
 
 

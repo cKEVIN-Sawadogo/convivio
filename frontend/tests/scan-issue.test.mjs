@@ -59,3 +59,11 @@ test("un serveur d'avant l'ADR-009 (sans verdict) continue de faire entrer", () 
 test("la porte gardée absente : la règle par défaut (avertir) s'applique", () => {
   assert.equal(issueHorsLigne({ reponse: "", moments: [], nom: "X" }, "X", null, "", false).etat, "alerte");
 });
+
+test("l'invité de marque est annoncé, en ligne comme hors ligne (lot V1)", () => {
+  const enLigne = issueEnLigne({ autorise: true, verdict: "admettre", invite: { code: "VIP1", nom: "Ministre" }, marque: true }, "VIP1");
+  assert.equal(enLigne.marque, true);
+  assert.equal(issueEnLigne({ autorise: true, verdict: "admettre", invite: { code: "S1", nom: "S" } }, "S1").marque, false);
+  const horsLigne = issueHorsLigne({ reponse: "present", moments: [], nom: "Ministre", marque: true }, "VIP1", { regle: {}, moments: [] }, "", false);
+  assert.equal(horsLigne.marque, true);
+});

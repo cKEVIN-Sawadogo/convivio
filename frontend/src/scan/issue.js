@@ -22,7 +22,7 @@ const nomDe = (inv, repli) => (inv ? `${inv.prenom || ""} ${inv.nom || ""}`.trim
 export function issueEnLigne(r, codeLu) {
   const code = (r.invite && r.invite.code) || codeLu;
   const base = {
-    code, nom: nomDe(r.invite, code), table: r.table || null, max: (r.accompagnants || 0) + 1,
+    code, nom: nomDe(r.invite, code), table: r.table || null, marque: !!r.marque, max: (r.accompagnants || 0) + 1,
     raison: r.raison, forcable: !!r.forcable, momentsInvite: r.moments_invite || [],
     dejaHeure: r.deja_heure || "", moment: r.moment || "",
   };
@@ -43,7 +43,7 @@ export function issueHorsLigne(info, code, porte, moment, deja) {
   const d = decider(info.reponse || "", info.moments || [], moment || "", porte?.regle, !!deja);
   const noms = Object.fromEntries((porte?.moments || []).map((m) => [m.id, m.nom]));
   const base = {
-    code, nom: info.nom || code, table: info.table || null, max: (info.nb || 0) + 1,
+    code, nom: info.nom || code, table: info.table || null, marque: !!info.marque, max: (info.nb || 0) + 1,
     raison: d.raison, forcable: d.forcable && !!porte?.peut_forcer,
     momentsInvite: (info.moments || []).map((id) => noms[id]).filter(Boolean),
     dejaHeure: typeof deja === "string" ? deja : "", moment: moment || "",

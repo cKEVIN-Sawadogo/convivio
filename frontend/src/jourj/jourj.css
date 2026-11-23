@@ -55,6 +55,8 @@
 .jj-resultat p { margin: 0; max-width: 420px; }
 .jj-resultat__etat { font-size: 18px; font-weight: 600; }
 .jj-resultat__nom { font-family: var(--police-titres); font-size: 40px; line-height: 1.1; }
+/* L'invité de marque (lot V1) : lisible d'un coup d'œil, sans couleur seule. */
+.jj-marque { padding: 10px 14px; border-radius: var(--rayon-carte); border: 2px solid currentColor; font-weight: 600; font-size: 16px; }
 .jj-note { padding: 12px 14px; border-radius: var(--rayon-carte); background: var(--surface); font-size: 14px; }
 .jj-chiffres { display: flex; gap: 10px; margin: 0; width: 100%; max-width: 420px; }
 .jj-chiffres div { flex: 1; display: flex; flex-direction: column-reverse; align-items: center; padding: 12px; border: 1px solid var(--filet-fort); border-radius: var(--rayon-carte); }

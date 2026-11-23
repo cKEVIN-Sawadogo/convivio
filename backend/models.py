@@ -366,6 +366,9 @@ class Invite(Base):
     nom: Mapped[str] = mapped_column(String(120), nullable=False)
     prenom: Mapped[str] = mapped_column(String(120), default="")
     cote: Mapped[str] = mapped_column(String(20), default="")
+    # L'invité de marque (lot V1 de la vitrine, migration 0060) : le scanner
+    # l'annonce, l'accueil le conduit à sa place.
+    marque: Mapped[bool] = mapped_column(Boolean, default=False)
     # Refonte, phase 3 : le courriel (relances automatiques par courriel,
     # décision 5) et la langue de l'invité (vide = celle de la fête).
     courriel: Mapped[str] = mapped_column(String(255), default="")
@@ -424,6 +427,7 @@ class Invite(Base):
             "nom": self.nom,
             "prenom": self.prenom,
             "cote": self.cote,
+            "marque": bool(self.marque),
             "accompagnants": json.loads(self.accompagnants or "[]"),
             # Allocation effective : valeur explicite, sinon longueur de la liste de noms.
             "accompagnants_max": self.accompagnants_max or len(json.loads(self.accompagnants or "[]")),

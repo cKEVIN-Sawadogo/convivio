@@ -13,6 +13,7 @@ import { Bouton, Carte, Case, Champ, EspaceArtisan } from "../ui";
 import { Chargement, Erreur500 } from "../etats/Etats";
 import { METIERS } from "../public/artisans/Artisans";
 import { dateLongue } from "../orga/dates";
+import { valeur } from "../valeurs";
 import Demande from "./Demande";
 import "../fil/fil.css";
 
@@ -23,7 +24,11 @@ function Etat({ a }) {
   const { t } = useT();
   const titre = { brouillon: t("ar.pasVisible"), a_verifier: t("ar.enVerif"), verifie: t("ar.verifiee"),
     precisions: t("ar.precisions"), refuse: t("ar.refusee") }[a.etat];
-  const aide = a.etat === "brouillon" ? t("ar.pasVisibleAide") : a.etat === "a_verifier" ? t("ar.enVerifAide") : a.motif;
+  const aide = a.etat === "brouillon" ? t("ar.pasVisibleAide") : a.etat === "a_verifier"
+    // Le délai vient de valeurs/ (ADR-007) ; tant qu'il n'est pas décidé, on
+    // montre l'emplacement plutôt que d'inventer un chiffre.
+    ? t("ar.enVerifAide", { delai: valeur("durees.verification_artisan_jours") == null ? "[DÉLAI]" : t("aide.jours", { n: valeur("durees.verification_artisan_jours") }) })
+    : a.motif;
   return (
     <div className={`ar-etat ar-etat--${a.etat}`} role="status">
       <b>{titre}</b>

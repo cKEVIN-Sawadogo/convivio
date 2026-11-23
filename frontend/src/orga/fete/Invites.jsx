@@ -14,7 +14,7 @@ import { useT } from "../../i18n";
 import {
   api, changerGroupe, listerRelances, modifierInvite, noterEnvoi, noterReponse, supprimerInvite, telechargerFichier,
 } from "../../api/client";
-import { AlerteFormulaire, Bouton, Champ, FeuilleBas, chemins, couleurAvatar } from "../../ui";
+import { AlerteFormulaire, Bouton, Case, Champ, FeuilleBas, chemins, couleurAvatar } from "../../ui";
 import { Chargement } from "../../etats/Etats";
 import {
   FILTRES, compter, etatCarte, filtrer, groupes, lienSms, lienWhatsApp, nomComplet, peutRelancer, places,
@@ -153,7 +153,7 @@ function FeuilleInvite({ id, invite: i, onFermer, onChange }) {
   const [confirmer, setConfirmer] = useState(false);
   useEffect(() => {
     if (!i) return;
-    setF({ prenom: i.prenom || "", nom: i.nom || "", cote: i.cote || "", telephone: i.telephone || "", courriel: i.courriel || "", accompagnants_max: i.accompagnants_max || 0 });
+    setF({ prenom: i.prenom || "", nom: i.nom || "", cote: i.cote || "", telephone: i.telephone || "", courriel: i.courriel || "", accompagnants_max: i.accompagnants_max || 0, marque: !!i.marque });
     setErreurs({}); setConfirmer(false);
   }, [i]);
   const champ = (cle) => ({ value: f[cle] ?? "", onChange: (e) => setF((x) => ({ ...x, [cle]: e.target.value })) });
@@ -178,6 +178,9 @@ function FeuilleInvite({ id, invite: i, onFermer, onChange }) {
         <Champ label={t("gi.ed.telephone")} type="tel" maxLength={40} {...champ("telephone")} />
         <Champ id="ed-courriel" label={t("gi.ed.courriel")} type="email" maxLength={255} {...champ("courriel")} erreur={erreurs["ed-courriel"]?.libelle} />
         <Champ label={t("gi.ed.accompagnants")} type="number" min={0} max={20} inputMode="numeric" {...champ("accompagnants_max")} />
+        {/* L'invité de marque (lot V1) : annoncé à l'accueil par le scanner. */}
+        <Case libelle={t("gi.ed.marque")} precision={t("gi.ed.marqueAide")} checked={!!f.marque}
+          onChange={(e) => setF((x) => ({ ...x, marque: e.target.checked }))} />
       </div>
       <Bouton large onClick={enregistrer}>{t("gi.enregistrer")}</Bouton>
       {/* ADR-009 : pour qui vient sans téléphone, le passe papier — seulement
@@ -293,6 +296,7 @@ export default function Invites() {
                     <td className="fe-tableau__nom">
                       <button type="button" className="fe-nom" onClick={() => setEdition(i)}>{nomComplet(i)}</button>
                       <span className={`fe-rep fe-rep--${i.rsvp_reponse || "attente"}`}>{reponseTexte(i, t)}</span>
+                      {i.marque && <span className="fe-marque">{t("gi.marque")}</span>}
                     </td>
                     <td><Groupe nom={i.cote} /></td>
                     <td className="cv-doux">{etatTexte(i, t, langue)}</td>

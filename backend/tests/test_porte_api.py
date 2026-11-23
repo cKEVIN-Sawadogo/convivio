@@ -449,3 +449,24 @@ def test_le_passe_se_fabrique_quel_que_soit_l_alphabet(prenom):
     ev = SimpleNamespace(date_ceremonie="2026-12-12", cle_hmac="k")
     inv = SimpleNamespace(rsvp_reponse="present", prenom=prenom, nom="", code="c1", langue="zh")
     assert passe_entree.fabriquer(ev, inv, "Fête", [], "zh")[:5] == b"%PDF-"
+
+
+def test_l_invite_de_marque_est_annonce_au_scan(client):
+    """Lot V1 de la vitrine (gala) : « signalés au scan, l'accueil les conduit
+    à leur place ». En ligne (vérifier) comme hors ligne (la liste /codes)."""
+    import re as _re
+    j = client.post("/api/auth/inscription", json={"email": "marque-porte@test.com", "mot_de_passe": "motdepasse123"}).get_json()["jeton"]
+    h = {"Authorization": f"Bearer {j}"}
+    ev = client.post("/api/evenements", headers=h, json={"type": "gala", "date_ceremonie": "2031-06-14"}).get_json()
+    e = ev["id"]
+    vip = client.post(f"/api/evenements/{e}/invites", headers=h, json={"nom": "Ministre", "code": "VIP1"}).get_json()
+    client.post(f"/api/evenements/{e}/invites", headers=h, json={"nom": "Simple", "code": "SIM1"})
+    # Seul un vrai booléen allume la case.
+    assert client.patch(f"/api/evenements/{e}/invites/{vip['id']}", headers=h, json={"marque": "oui"}).get_json()["marque"] is False
+    assert client.patch(f"/api/evenements/{e}/invites/{vip['id']}", headers=h, json={"marque": True}).get_json()["marque"] is True
+    codes = {c["code"]: c for c in client.get(f"/api/evenements/{e}/porte/codes", headers=h).get_json()}
+    assert codes["VIP1"]["marque"] is True and codes["SIM1"]["marque"] is False
+    for code, attendu in (("VIP1", True), ("SIM1", False)):
+        client.post(f"/api/rsvp/{e}/{_signe(e, code)}", json={"reponse": "present"})
+        r = client.post(f"/api/evenements/{e}/verifier-qr", headers=h, json={"qr": code})
+        assert r.status_code == 200 and r.get_json()["marque"] is attendu, (code, r.get_json())

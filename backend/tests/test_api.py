@@ -1498,7 +1498,9 @@ def test_la_liste_de_la_porte_donne_le_nom_et_la_table_mais_aucun_contact(client
     assert d[0]["code"] == "PN1" and d[0]["prenom"] == "Mariam" and d[0]["nom"] == "Koné"
     # ADR-009 : + `moments` (identifiants des moments où il peut entrer), pour
     # que la règle de la porte s'applique hors ligne. Rien d'autre.
-    assert set(d[0]) == {"code", "prenom", "nom", "table", "rsvp_nb", "rsvp_reponse", "moments"}
+    # `marque` (lot V1, 2026-11-23) : l'accueil conduit l'invité de marque à
+    # sa place. Une case, pas un contact : la liste reste sans coordonnées.
+    assert set(d[0]) == {"code", "prenom", "nom", "table", "rsvp_nb", "rsvp_reponse", "moments", "marque"}
 
 
 def test_trousseau_reprise_immediate_et_silencieuse(client):

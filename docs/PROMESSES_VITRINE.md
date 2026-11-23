@@ -1,0 +1,129 @@
+# Les promesses de la vitrine, confrontées au code (recensement du 2026-11-23)
+
+Demande de Christian : « le site annonce des fonctionnalités qui ne sont pas
+implémentées ; il faut les recenser et les rendre fonctionnelles, après on
+établira le SEO ». Méthode : toutes les phrases françaises des pages
+publiques (`textes/accueil, comment, tarifs, autres, univers, artisans,
+lefil, aide, seo`) lues une à une, puis cherchées dans le code (backend et
+frontend, hors textes et tests).
+
+Le registre `frontend/src/vitrine/promesses.js` (ADR-006 §8) existait, mais
+il est **figé au 2026-11-09** : il marque « à construire » des fonctions
+livrées depuis (courriel, relances, programme par invité, carte au nom,
+langues), et il ignore une quinzaine de phrases de la vitrine. Il sera remis
+à jour avec ce recensement.
+
+Bon à savoir : le **rideau** est baissé, les pages de la vitrine répondent
+503. Aucune de ces promesses n'est vue du public aujourd'hui : la règle de
+l'ADR-006 (la vitrine ne s'ouvre que quand chaque promesse est livrée) tient
+encore.
+
+## 1. Livrées (trace vérifiée dans le code)
+
+Réponses, menus et allergies · plan de table · QR signé, scan hors ligne,
+plusieurs portes, table affichée au scan (`porte_base.py`) · import Excel
+avec doublons (`imports.py`) · envoi par courriel (`envoi_courriel.py`) ·
+relances, veille et lendemain automatiques (`rappels_auto.py`) · programme
+par invité, plusieurs cérémonies (`moments.py`) · carte au nom de l'invité
+et six langues (lot 3) · mur de souvenirs, photographe qui livre, rappel un
+an après · album en un fichier (`souvenirs.zip`) · cagnotte multidevise et
+paiement mobile · salons du fil, publications validées avant de paraître ·
+mur affiché dans la salle (`orga/MurSalle.jsx`) · liste pour le traiteur ·
+exports CSV · « Vos données » (export) · demande de démo gala
+(`/api/contact`) · annuaire et demandes aux artisans · QR au dos de la carte
+papier (passe imprimable) · invitation de démonstration · carte blanche.
+
+## 2. Annoncées, NON construites
+
+| # | Promesse (où) | Taille | Remarque |
+|---|---|---|---|
+| 1 | **Rappel une heure avant chaque étape** (baptême) | S | `rappels_auto` ne connaît que relance / veille / lendemain |
+| 2 | **Invités de marque signalés au scan** (gala) | S | aucun champ « marque » ; le scan sait déjà afficher la table |
+| 3 | **Facture au nom de l'entreprise, taxes détaillées** (gala, aide) | S–M | aucun champ raison sociale ; registre A (paiement) |
+| 4 | **Mode surprise** : la personne fêtée ne voit rien, on choisit qui voit la liste (anniversaire) | M | absent |
+| 5 | **Hébergement et covoiturage** (mariage, réunion de famille, le fil) | M | absent |
+| 6 | **Parrain et marraine invitent leurs proches** (baptême) | M | absent ; touche les quotas et les liens signés |
+| 7 | **Rôles d'équipe** : organisateurs, hôtesses, partenaires, chacun son périmètre (gala) | M–L | seule existe l'équipe de scan (PIN) |
+| 8 | **Sondages** dans le fil | M | absent |
+| 9 | **Direct vidéo pour les absents** (tarifs, le fil, baptême, hommage) | M si lien | construire une diffusion = L et coûteux ; proposer : coller un lien YouTube / Facebook Live, montré au bon moment |
+| 10 | **Mot ou VIDÉO des absents** ; « espace pour les photos et vidéos » (anniversaire, tarifs) | M | les mots existent (`benedictions.py`) ; aucune vidéo acceptée nulle part |
+| 11 | **Avis d'artisans issus de vraies fêtes** (accueil, aide) | M | absent ; n'a de sens qu'avec de vraies fêtes terminées |
+| 12 | **Dot : délégations, ordre de passage** (autres fêtes) | M | absent |
+| 13 | **Messages traduits** (le fil) | L | exige un service de traduction extérieur : question de confidentialité |
+| 14 | **Cartes imprimées et postées**, « impression livrée » (tarifs, Prestige) | L | partenaire d'impression ; le carton d'honneur a été retiré (ADR-010) |
+
+## 3. À reformuler (le produit fait autre chose, ou mieux)
+
+- « Choisissez un **modèle** de votre univers » (accueil, comment ça marche) :
+  les modèles n'existent plus (ADR-010), ce sont les **ambiances**.
+- « Par courriel **ou SMS**. Les relances partent **seules** » (gala) :
+  seules les relances par courriel partent seules ; le SMS part du
+  téléphone de l'organisateur (`messages_fete.py`, choix délibéré).
+- « Envoyer la liste au traiteur » (aide) : vérifier le libellé exact du
+  bouton.
+
+## 4. Trous visibles dans les textes (à corriger quoi qu'il arrive)
+
+- `[CONDITIONS ET TARIF ARTISAN À DÉFINIR]` (devenir artisan, aide)
+- `[DÉLAI]` (fiche artisan en vérification)
+- « Cette partie arrive bientôt » (espace artisan, console)
+
+Ce sont des décisions de Christian (le tarif artisan, le délai de
+vérification), pas du code.
+
+**Décidé le 2026-11-23** (le but : la rentabilité sans faire fuir) :
+l'artisan est un prescripteur avant d'être un client — la recette vient du
+paiement par fête de l'organisateur. Donc : **gratuit pendant un an à
+compter de l'inscription**, **aucune commission** sur les contrats, la
+suite annoncée au moins un mois à l'avance avec la liberté de partir.
+Écartés : la mise en avant payante dans l'annuaire (contraire à « aucune
+offre mise en avant » et à la confiance dans les avis), la commission
+(invérifiable, pousse à contourner), le paiement par demande reçue.
+Délai de vérification : **3 jours** (`valeurs.json`,
+`durees.verification_artisan_jours`) — proposé, non contesté ; à confirmer.
+Les deux emplacements `[CONDITIONS ET TARIF ARTISAN À DÉFINIR]` et
+`[DÉLAI]` ont disparu des textes (français et anglais).
+
+## 5. Non vérifié dans ce recensement
+
+« Être identifié ou non, apparaître dans la liste ou non, quitter le fil »,
+« vous décidez qui peut télécharger les photos », « plusieurs jours de fête
+sur une carte » (Prestige), « l'album lui est offert quand il sera grand »,
+le bouton « Renvoyer » et le changement de canal : chacun sera vérifié en
+ouvrant la page, avant la bascule.
+
+
+## 6. Journal
+
+### Lot V1 (2026-11-23) — fait, non commité, non déployé
+
+- **Rappel une heure avant chaque étape** : `rappels_auto.executer_etapes`
+  (`--etapes`, cron toutes les 10 min, RUNBOOK_OPS). Aux invités qui viennent
+  et sont conviés au moment (groupe) ; fenêtre de 75 à 30 min avant ; une
+  seule fois ; rien sans heure ni fuseau. Choix « Prévenir une heure avant
+  chaque moment » à l'envoi (coché pour les nouvelles fêtes ; les fêtes
+  existantes doivent le cocher). Par courriel seulement — la vitrine le dit.
+- **Invité de marque** : migration 0060 (`invites.marque`), case dans la
+  fiche de l'invité, pastille dans la liste, annoncé par le scanner en ligne
+  ET hors ligne (« Invité de marque : conduisez-le à sa place »), même sur
+  un refus (pour appeler vite l'hôte).
+- **Reformulé** : « modèle » → « ambiance » (accueil, comment ça marche,
+  tarifs, autres fêtes, aide) ; gala : « les relances PAR COURRIEL partent
+  seules ». Français et anglais.
+- **Registre refait** (`vitrine/promesses.js`) sur les vrais textes
+  (`textes/*.js`) : 30 promesses livrées avec leur preuve, 13 à construire
+  avec leur lot. `tests/vitrine.test.mjs` tombe si une preuve disparaît, si
+  une promesse n'est plus annoncée, si « modèle », le SMS automatique ou un
+  emplacement `[…]` reviennent ; il liste la contrôle de la bascule.
+- Vérifié en cassant : 13 mutations, 13 tombées (une, « sans fuseau »,
+  TENAIT au premier passage : le test passait par hasard d'heure ; renforcé).
+- Suites : backend 764 passés, 1 ignoré ; frontend 200 ; build.
+- **Non fait — bloqué** : la facture au nom de l'entreprise. Une facture
+  exige la raison sociale et l'adresse de Convivio, et ses numéros de taxes
+  (ou la mention de petit fournisseur) — `valeurs.json` : `legal.raison_sociale`,
+  `legal.adresse_postale`, `legal.numeros_de_taxes`, `tarifs.taxes`, tous
+  vides. Rien ne sera inventé : à décider par Christian.
+- **Non vérifié** : l'écran du scanner avec la pastille, vu dans un vrai
+  navigateur (seule la logique est testée) ; un rappel d'étape reçu en réel.
+- Note : `vitrine/textes.js` n'est plus affiché par aucune page (ses tests
+  restent) — à retirer dans un lot de ménage, pas ici.

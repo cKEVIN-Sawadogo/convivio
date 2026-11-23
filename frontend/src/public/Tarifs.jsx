@@ -17,7 +17,9 @@ import { useAuth } from "../auth/AuthContext";
 import { Bouton, Icone, PagePublique, chemins } from "../ui";
 import { FORMULES, useFormules } from "./formules";
 
-const POINTS = { essentiel: 3, signature: 4, prestige: 4 };
+// Prestige : 3 points depuis le retrait de l'accompagnement personnel
+// (lot V3 retiré de la vitrine, décision de Christian du 2026-11-23).
+const POINTS = { essentiel: 3, signature: 4, prestige: 3 };
 
 export default function Tarifs() {
   const { t, langue } = useT();
@@ -37,7 +39,6 @@ export default function Tarifs() {
     ["plan", non, inclus, inclus],
     ["mur", non, inclus, inclus],
     ["fil", inclus, inclus, inclus],
-    ["accompagnement", non, non, inclus],
   ];
   return (
     <PagePublique ambiance="ivoire" actif="tarifs" connecte={estConnecte}>

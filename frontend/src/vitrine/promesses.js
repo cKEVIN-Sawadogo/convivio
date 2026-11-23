@@ -25,6 +25,8 @@
 // Prestige), les parrains qui invitent leurs proches, les avis d'artisans
 // (rien à noter tant que l'annuaire n'a pas servi à de vraies fêtes).
 // tests/vitrine.test.mjs empêche qu'elles reviennent sans repasser ici.
+// RETIRÉES aussi, le lot V3 (même jour) : le direct vidéo, les messages
+// traduits, l'impression postée, l'accompagnement personnel.
 export const PROMESSES = {
   // --- Livrées -----------------------------------------------------------
   reponses_menus_allergies: { statut: "livree", preuve: "backend/reponse_invite.py", cherche: /allergie/i },
@@ -72,11 +74,6 @@ export const PROMESSES = {
   // --- À construire (docs/PROMESSES_VITRINE.md §2) ------------------------
 
 
-  direct_a_distance: { statut: "a_construire", lot: "V3", cherche: /direct vidéo|un direct|le direct|cérémonie en direct|suivre à distance/i },
-  traduction_messages: { statut: "a_construire", lot: "V3", cherche: /se traduisent/i },
-  envoi_papier_poste: { statut: "a_construire", lot: "V3", cherche: /imprimées et postées|impression livrée/i },
-  // Un service, pas du code : à confirmer par Christian.
-  accompagnement_personnel: { statut: "a_construire", lot: "décision de Christian (service humain)", cherche: /accompagnement/i },
 };
 
 export function promessesRestantes() {

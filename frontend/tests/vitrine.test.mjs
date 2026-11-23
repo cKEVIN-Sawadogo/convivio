@@ -76,6 +76,12 @@ test("les promesses retirées ou reformulées ne reviennent pas (lot V1)", async
     assert.ok(!/une vidéo|et vidéos|les vidéos|photos et vidéos/i.test(v), `${k} : vidéos des absents`);
     assert.ok(!/accès pour inviter|invite \d+ proches/i.test(v), `${k} : parrains qui invitent`);
     assert.ok(!/leurs avis|laisser un avis/i.test(v), `${k} : avis d'artisans`);
+    // Lot V3 retiré (2026-11-23) : ni direct, ni traduction, ni impression
+    // postée, ni accompagnement personnel.
+    assert.ok(!/direct vidéo|un direct|le direct|(cérémonie|fête) en direct|suivre à distance/i.test(v), `${k} : direct vidéo`);
+    assert.ok(!/se traduisent|traduction des messages/i.test(v), `${k} : messages traduits`);
+    assert.ok(!/imprimées et postées|impression livrée|cartes postées/i.test(v), `${k} : impression postée`);
+    assert.ok(!/accompagnement/i.test(v), `${k} : accompagnement personnel`);
     // Paiement (2026-11-23) : la cagnotte accepte PLUSIEURS devises (cinq),
     // et il n'existe pas de liste de cadeaux — seulement la cagnotte.
     assert.ok(!/chaque devise|every currency/i.test(v), `${k} : « chaque devise »`);

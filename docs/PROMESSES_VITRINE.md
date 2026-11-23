@@ -239,3 +239,27 @@ les messages traduits, l'impression postée, et l'accompagnement personnel
   audit M5) ; un vrai paiement Stripe d'une fête en EUR débitée en CAD.
 - **Lot V3 mis de côté** (décision de Christian) : ses promesses restent sur
   la vitrine ; le rideau ne se lève pas tant qu'elles y sont.
+
+### Lot V3 retiré de la vitrine (2026-11-23, décision de Christian)
+
+Le direct vidéo, les messages traduits, l'impression postée et
+l'accompagnement personnel ne sont plus annoncés — « sans rien casser » : la
+mise en page ne bouge pas, les phrases disent ce qui existe.
+- Le fil : « photos, salons et mots pour ceux qui sont loin » ; « les mots
+  de ceux qui sont loin » au lieu du direct ; la famille au pays suit par les
+  photos du fil et la cagnotte ; l'illustration garde ses villes mais dit
+  « LE FIL » au lieu de « DIRECT ».
+- Baptême : l'illustration montre les photos, plus « en direct » ;
+  « l'album de la journée, que la famille télécharge et garde » (au lieu de
+  « offert quand il sera grand » — l'album n'est gardé que 13 mois).
+- Hommage : plus de « lien pour suivre à distance ».
+- Tarifs : la ligne « Accompagnement personnel » et le 4e point de Prestige
+  partent ; Prestige = « plusieurs jours de fête, toutes les langues, sans
+  limite d'invités ». Aide : « Formules, facture d'entreprise ».
+- Registre : les quatre promesses retirées ; `vitrine.test.mjs` refuse leur
+  retour (vérifié en cassant : 2 essais, 2 tombés).
+- **La liste de contrôle de la bascule est VIDE** : plus aucune phrase de
+  la vitrine n'annonce une fonction absente (pour celles que le registre
+  sait reconnaître).
+- Frontend 209 ; build. **Non revérifié** à l'audit visuel (textes et une
+  ligne de tableau en moins ; la mise en page est inchangée).

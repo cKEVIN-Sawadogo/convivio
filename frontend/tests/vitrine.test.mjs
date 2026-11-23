@@ -76,6 +76,10 @@ test("les promesses retirées ou reformulées ne reviennent pas (lot V1)", async
     assert.ok(!/une vidéo|et vidéos|les vidéos|photos et vidéos/i.test(v), `${k} : vidéos des absents`);
     assert.ok(!/accès pour inviter|invite \d+ proches/i.test(v), `${k} : parrains qui invitent`);
     assert.ok(!/leurs avis|laisser un avis/i.test(v), `${k} : avis d'artisans`);
+    // Paiement (2026-11-23) : la cagnotte accepte PLUSIEURS devises (cinq),
+    // et il n'existe pas de liste de cadeaux — seulement la cagnotte.
+    assert.ok(!/chaque devise|every currency/i.test(v), `${k} : « chaque devise »`);
+    assert.ok(!/liste de (mariage|cadeaux)/i.test(v), `${k} : liste de cadeaux`);
     // Les rôles fins ne sont pas construits (seul le co-organisateur l'est).
     assert.ok(!/hôtesses, partenaires|voit et modifie seulement/i.test(v), `${k} : rôles fins d'équipe`);
     // Les emplacements de valeurs non décidées ne se montrent jamais.

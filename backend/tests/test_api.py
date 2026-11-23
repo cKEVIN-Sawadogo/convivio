@@ -881,8 +881,12 @@ def test_tarif_par_devise():
     assert config.tarif("essentiel", "XOF") == int(__import__("os").environ.get("PRIX_ESSENTIEL", "20000"))
     assert config.tarif("essentiel", "CAD") == int(__import__("os").environ.get("PRIX_ESSENTIEL_CAD", "49"))
     assert config.tarif("signature", "CAD") == int(__import__("os").environ.get("PRIX_SIGNATURE_CAD", "89"))
-    # Devise inconnue -> repli sur la devise par défaut
-    assert config.tarif("prestige", "ZZZ") == config.tarif("prestige", config.DEVISE)
+    # Devise inconnue : REFUSÉE (2026-11-23). Le repli sur la devise par
+    # défaut débitait les chiffres d'une grille dans une autre devise
+    # (49 F CFA en XAF ; 20 000 $ en USD là où la défaut est XOF).
+    import pytest as _pytest
+    with _pytest.raises(ValueError):
+        config.tarif("prestige", "ZZZ")
 
 
 def test_signature_stripe():

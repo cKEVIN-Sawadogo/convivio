@@ -292,6 +292,13 @@ TARIFS_PAR_DEVISE = {
         "prestige": int(os.environ.get("PRIX_PRESTIGE_CAD", "149")),
     },
 }
+# Le franc CFA d'Afrique centrale (XAF) vaut EXACTEMENT le franc CFA
+# d'Afrique de l'Ouest (XOF) : même parité fixe avec l'euro. Mêmes prix.
+# Défaut trouvé le 2026-11-23 : sans cette ligne, une fête en XAF payait les
+# CHIFFRES de la grille canadienne dans sa devise — l'Essentiel à 49 F CFA
+# (environ 0,10 $). Voir devise_de_paiement().
+TARIFS_PAR_DEVISE["XAF"] = dict(TARIFS_PAR_DEVISE["XOF"])
+
 # Compatibilité : TARIFS = tarifs de la devise par défaut.
 TARIFS = {
     plan: {"prix": TARIFS_PAR_DEVISE.get(DEVISE, TARIFS_PAR_DEVISE["XOF"])[plan],
@@ -300,11 +307,35 @@ TARIFS = {
 }
 
 
+def devise_de_paiement(devise: str = None):
+    """La devise dans laquelle une FORMULE se paie, ou None.
+
+    Registre A. Le prix et la devise débitée vont ENSEMBLE : jamais les
+    chiffres d'une grille débités dans une autre devise (défaut du
+    2026-11-23, voir XAF plus haut).
+      · une devise qui a sa grille (CAD, XOF, XAF) se paie dans sa devise ;
+      · une autre devise de carte (USD, EUR — DEVISES_STRIPE) se paie en
+        dollars canadiens : décision de Christian du 2026-11-23, Stripe
+        convertit sur la carte du client ;
+      · toute autre devise : None — on refuse plutôt que d'inventer un prix.
+    La cagnotte, elle, reste dans la devise de la fête (ce sont les invités
+    qui paient)."""
+    d = (devise or DEVISE).upper()
+    if d in TARIFS_PAR_DEVISE:
+        return d
+    if d in DEVISES_STRIPE:
+        return "CAD"
+    return None
+
+
 def tarif(plan: str, devise: str = None) -> int:
-    """Prix d'un plan dans la devise demandée (repli sur la devise par défaut)."""
-    devise = (devise or DEVISE).upper()
-    table = TARIFS_PAR_DEVISE.get(devise) or TARIFS_PAR_DEVISE.get(DEVISE) or TARIFS_PAR_DEVISE["XOF"]
-    return int(table.get(plan, 0))
+    """Prix d'un plan dans la devise où il se PAIE (devise_de_paiement).
+    Plus de repli silencieux sur une autre grille : une devise sans prix
+    décidé lève ValueError."""
+    d = devise_de_paiement(devise)
+    if d is None:
+        raise ValueError(f"Aucun prix décidé en {devise}")
+    return int(TARIFS_PAR_DEVISE[d].get(plan, 0))
 
 
 def cle_hmac_nouvelle() -> str:

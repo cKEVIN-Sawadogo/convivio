@@ -30,11 +30,11 @@ import { lireTarifs as _lireTarifs } from "./api/client";
  */
 export const REPLI = {
   devise_defaut: "CAD",
-  devises: ["CAD", "XOF"],
+  devises: ["CAD", "XAF", "XOF"],
   plans: [
-    { id: "essentiel", quota: 150, prix: { CAD: 49, XOF: 20000 } },
-    { id: "signature", quota: 350, prix: { CAD: 89, XOF: 35000 } },
-    { id: "prestige", quota: 100000, prix: { CAD: 149, XOF: 55000 } },
+    { id: "essentiel", quota: 150, prix: { CAD: 49, XAF: 20000, XOF: 20000 } },
+    { id: "signature", quota: 350, prix: { CAD: 89, XAF: 35000, XOF: 35000 } },
+    { id: "prestige", quota: 100000, prix: { CAD: 149, XAF: 55000, XOF: 55000 } },
   ],
 };
 

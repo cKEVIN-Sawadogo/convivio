@@ -7,7 +7,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { useParams } from "react-router-dom";
 import { useT } from "../i18n";
-import { Bouton, Logo, chemins } from "../ui";
+import { Bouton, Evitement, Logo, chemins } from "../ui";
 import { Chargement, Erreur500 } from "../etats/Etats";
 import { demoPaquet, demoDecompte, demoQrUrl } from "../api/client";
 import { track } from "../analytics";
@@ -38,6 +38,10 @@ export default function Demo() {
 
   return (
     <>
+      {/* Le lien d'évitement AVANT le bandeau (audit visuel du 2026-11-23 :
+          après lui, il n'était plus le premier élément atteint au clavier et
+          axe le signalait hors de toute zone). L'espace invité n'en ajoute pas. */}
+      <Evitement />
       <aside className="iv-demo" data-ambiance="nuit" aria-label={t("dm.bandeau")}>
         <a href={chemins.accueil()} className="iv-demo__logo" aria-label={t("dm.retour")}><Logo trait="or" nom={false} taille={30} titre="" /></a>
         <div className="iv-demo__texte">

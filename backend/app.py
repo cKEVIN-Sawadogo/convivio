@@ -3458,7 +3458,12 @@ def create_app():
             return None, (jsonify({
                 "erreur": f"Votre carte demande la formule {droits.NOMS[requis]} (langues ou plusieurs jours).",
                 "code": "formule_trop_petite", "requis": requis}), 409)
-        devise = (ev.devise or config.DEVISE).upper()
+        # La devise où la formule se PAIE (config.devise_de_paiement) : une
+        # fête en USD ou en EUR paie en CAD ; une devise sans prix, refusée.
+        devise = config.devise_de_paiement(ev.devise)
+        if devise is None:
+            return None, (jsonify({"erreur": "La formule ne se paie pas encore dans cette devise.",
+                                   "code": "devise_non_prise_en_charge"}), 409)
         deja = 0
         if ev.statut_paiement == "paye":
             couvert = (jsonify({"erreur": "Votre fête est déjà couverte par cette formule ou une formule plus grande.",
@@ -5084,10 +5089,15 @@ def _appliquer_paiement_reussi(s, p):
             N = notif_i18n.strings(ev.langue if ev else "fr")
             montant = f"{float(p.montant):.0f}"
             corps = N["pay_text"].format(plan=ev.plan, montant=montant, devise=p.devise)
+            # « Facture envoyée par courriel » (écrans de l'envoi et du
+            # paiement) : le courriel est un reçu ; il donne le chemin de la
+            # facture (facture.py), qui se télécharge dans Compte et factures.
+            lien_facture = f"{config.PUBLIC_BASE_URL}/compte"
+            corps += "\n\n" + N["pay_facture"].format(lien=lien_facture)
             html = mailer.gabarit_html(
                 N["pay_title"],
                 [N["pay_p1"].format(plan=ev.plan, montant=montant, devise=p.devise),
-                 N["pay_p2"]],
+                 N["pay_p2"], N["pay_facture"].format(lien=lien_facture)],
                 bouton=(N["pay_open"], f"{config.PUBLIC_BASE_URL}/evenements/{ev.id}"))
             mailer.get_mailer().envoyer(
                 proprietaire.email, N["pay_subject"], corps, html=html)

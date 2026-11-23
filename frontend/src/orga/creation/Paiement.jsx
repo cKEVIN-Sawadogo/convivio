@@ -4,8 +4,12 @@
 // déjà en place côté serveur : /api/evenements/:id/payer) : les numéros de
 // carte ne passent jamais par Convivio. La maquette dessinait des champs de
 // carte dans la page ; les reproduire exigerait Stripe Elements, une nouvelle
-// dépendance, pour la même sécurité. Portefeuilles mobiles et Interac :
-// « bientôt », tant qu'aucun fournisseur n'est branché.
+// dépendance, pour la même sécurité.
+// 2026-11-23 : plus de boutons grisés « bientôt ». En franc CFA (XOF, XAF),
+// la page du prestataire (CinetPay) propose DÉJÀ Orange Money, Wave, MTN et
+// la carte : on le dit. Ailleurs, la carte (Stripe) ; une fête en USD ou en
+// EUR paie en dollars canadiens (décision de Christian) : on le dit aussi.
+// Interac n'est branché nulle part : il n'est plus annoncé.
 //
 // Le montant affiché vient du serveur (GET devis), calculé comme le débit :
 // la page ne peut pas annoncer un prix et la carte en payer un autre. Une
@@ -36,6 +40,9 @@ export default function Paiement({ ev, params }) {
   useEffect(() => { api.listerInvites(ev.id).then((l) => setNb(l.length)); }, [ev.id]);
   useEffect(() => { api.devis(ev.id, formule).then(setDevis).catch((e) => setErreur(e.message)); }, [ev.id, formule]);
   const somme = (n) => (devis ? formaterPrix(n, devis.devise, langue) : "…");
+  // La devise où la formule se PAIE vient du serveur (config.devise_de_paiement).
+  const cfa = ["XOF", "XAF"].includes(devis?.devise);
+  const enCad = devis?.devise === "CAD" && ev.devise && ev.devise.toUpperCase() !== "CAD";
 
   const payer = async () => {
     setEncours(true); setErreur("");
@@ -54,13 +61,12 @@ export default function Paiement({ ev, params }) {
     <div className="pa">
       <section aria-labelledby="t-pay" className="pa-form">
         <h1 id="t-pay" className="cv-titre cr-h1">{t("pa.titre")} <em>{t("pa.titreEm")}</em></h1>
-        <div className="pa-autres">
-          <Bouton variante="contour" disabled>{t("pa.mobile")} · {t("c4.bientot")}</Bouton>
-          <Bouton variante="contour" disabled>{t("pa.interac")} · {t("c4.bientot")}</Bouton>
-        </div>
-        <div className="cv-separateur" aria-hidden="true">{t("pa.ouCarte")}</div>
         {erreur && <p role="alert" className="cv-alerte"><span className="cv-alerte__titre">{erreur}</span></p>}
-        <Bouton variante="prune" large onClick={payer} disabled={encours || !devis}>{t("pa.carte", { total: somme(devis?.montant) })}</Bouton>
+        <Bouton variante="prune" large onClick={payer} disabled={encours || !devis}>
+          {t(cfa ? "pa.payer" : "pa.carte", { total: somme(devis?.montant) })}
+        </Bouton>
+        {cfa && <p className="cv-petit">{t("pa.mobileInclus")}</p>}
+        {enCad && <p className="cv-petit">{t("pa.enCad", { devise: ev.devise })}</p>}
         <p className="cv-doux cv-petit">{t("pa.redirection")}</p>
         <p className="cv-doux cv-petit">{t("pa.donnees")}</p>
       </section>

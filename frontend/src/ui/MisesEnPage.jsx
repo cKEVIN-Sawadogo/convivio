@@ -20,7 +20,10 @@ import { chemins } from "./chemins";
 
 const cls = (...l) => l.filter(Boolean).join(" ");
 
-function Evitement() {
+// Exporté pour la démo (2026-11-23) : son bandeau précède l'espace invité,
+// le lien d'évitement doit passer AVANT lui (premier élément atteint au
+// clavier ; axe « region » sinon).
+export function Evitement() {
   const { t } = useT();
   return <a href="#contenu" className="cv-evitement">{t("lien.evitement")}</a>;
 }
@@ -233,14 +236,14 @@ const ONGLETS_INVITE = [
 // invite/ambiance.js). Par défaut, la nuit de Convivio.
 // `incruste` : la page est montrée DANS une autre (l'aperçu de l'étape 2) ; elle
 // n'y est pas la zone principale — un second <main> brouillerait la lecture.
-export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, filActif = true, sections, children, langue, suffixe = "", ambiance = "nuit", style, incruste = false }) {
+export function EspaceInvite({ jeton, actif, notifications = 0, onglets = true, filActif = true, sections, children, langue, suffixe = "", ambiance = "nuit", style, incruste = false, evitement = true }) {
   const { t } = useT();
   // `sections` : les onglets dont l'écran existe déjà (refonte, phase 7, par étapes).
   const items = (filActif ? ONGLETS_INVITE : ONGLETS_INVITE.filter((o) => o.cle === "carte"))
     .filter((o) => !sections || sections.includes(o.cle));
   return (
     <div className="cv-page cv-invite" data-ambiance={ambiance} lang={langue} style={style}>
-      {!incruste && <Evitement />}
+      {!incruste && evitement && <Evitement />}
       <div className="cv-invite__colonne">
         {incruste ? <div className="cv-invite__contenu">{children}</div>
           : <main id="contenu" tabIndex={-1} className="cv-invite__contenu">{children}</main>}

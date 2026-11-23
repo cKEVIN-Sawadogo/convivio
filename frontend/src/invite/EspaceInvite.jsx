@@ -81,7 +81,7 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo, incruste =
   return (
     <Ctx.Provider value={valeur}>
       <Mise jeton={valeur.jeton} actif={ACTIF[section] || "carte"} onglets={!demo && !source.apercu} sections={ONGLETS_FAITS} langue={langue}
-        ambiance={sombre ? "nuit" : "ivoire"} style={style} incruste={incruste}>
+        ambiance={sombre ? "nuit" : "ivoire"} style={style} incruste={incruste} evitement={!demo}>
         {source.apercu && <p className="iv-apercu" role="status">{t("tb.apercu")}</p>}
         {donnees ? <Ecran /> : <Chargement quoi="" blocs={2} />}
       </Mise>

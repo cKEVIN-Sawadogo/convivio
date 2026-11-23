@@ -215,3 +215,27 @@ et le covoiturage, le co-organisateur ; RETIRER les quatre autres.
 **Lot V2 terminé.** Restent à la bascule (lot V3) : le direct à distance,
 les messages traduits, l'impression postée, et l'accompagnement personnel
 (un service, à confirmer par Christian).
+
+### Paiement (2026-11-23) — fait, non commité, non déployé
+
+- **Défaut grave du montant débité selon la devise** : voir
+  `docs/AUDIT_SECURITE.md` (XAF à 49 F CFA ; USD/EUR à 20 000 en production).
+  Corrigé : `config.devise_de_paiement()`.
+- **Écran du paiement** : plus de boutons grisés « bientôt ». En franc CFA,
+  « Payer · {total} » et « Orange Money, Wave, MTN Mobile Money (selon votre
+  pays) ou carte : vous choisissez sur la page de paiement » (c'est la page
+  CinetPay) ; une fête en USD/EUR lit qu'elle paie en dollars canadiens ;
+  Interac n'est plus annoncé (aucun fournisseur).
+- **« Facture envoyée par courriel »** : le courriel est un reçu ; il donne
+  désormais le chemin de la facture (Compte et factures), dans les six
+  langues. Les écrans disent « reçu par courriel, facture dans Compte et
+  factures ».
+- **Vitrine** : « chaque devise » → « plusieurs devises » ; « liste de
+  mariage », « liste de cadeaux » → la cagnotte (rien d'autre n'existe). FR et
+  EN ; le garde de `vitrine.test.mjs` refuse leur retour (français).
+- 7 mutations, 7 tombées. Backend 796 passés, 1 ignoré ; frontend 209 ; build.
+- **Non vérifié** : l'écran du paiement dans un vrai navigateur pour une fête
+  en XAF et en EUR ; un vrai paiement CinetPay (montant et devise relus,
+  audit M5) ; un vrai paiement Stripe d'une fête en EUR débitée en CAD.
+- **Lot V3 mis de côté** (décision de Christian) : ses promesses restent sur
+  la vitrine ; le rideau ne se lève pas tant qu'elles y sont.

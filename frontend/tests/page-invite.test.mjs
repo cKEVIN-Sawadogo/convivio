@@ -247,3 +247,19 @@ test("venir de loin : le programme montre les hébergements recommandés et le c
   assert.ok(covoit && /salons\?s=covoiturage$/.test(covoit.getAttribute("href")));
   await avec.fin();
 });
+
+test("un seul lien d'évitement : l'espace invité en porte un, la démo le laisse à sa page (audit 2026-11-23)", async () => {
+  localStorage.clear();
+  const p = await page_(donnees("directe"), { jeton: "e40-V1" });
+  assert.equal(p.hote.querySelectorAll(".cv-evitement").length, 1);
+  await p.fin();
+  const h = B.React.createElement;
+  const hote = document.createElement("div");
+  document.body.appendChild(hote);
+  const racine = B.ReactDOM.createRoot(hote);
+  const source = { info: async () => donnees("directe"), apercu: false };
+  await B.act(async () => { racine.render(h(B.MemoryRouter, null, h(B.EspaceInviteAvec, { section: "", source, demo: { id: "e41", code: "D1" } }))); });
+  await attendre(); await attendre();
+  assert.equal(hote.querySelectorAll(".cv-evitement").length, 0, "la démo place le sien avant son bandeau");
+  await B.act(async () => racine.unmount()); hote.remove();
+});

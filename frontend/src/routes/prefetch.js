@@ -127,9 +127,18 @@ function _precharger(cle) {
 
 /** Précharge TOUS les chunks de route dès que le thread principal est libre. */
 export function prechargerToutesLesRoutes() {
+  // Vitesse (2026-11-23, outils/mesure-vitesse.mjs) : ce préchargement de
+  // TOUS les écrans (le scanner et ses 368 Ko compris) partait pendant le
+  // chargement de la première page, et lui disputait la 4G lente. On attend
+  // que la page soit ENTIÈREMENT chargée, et on s'abstient sur une connexion
+  // lente ou en mode « économie de données » : le préchargement au survol et
+  // au focus (plus bas) reste là pour le lien qu'on va réellement suivre.
+  const c = navigator.connection;
+  if (c && (c.saveData || /(^|-)2g$|^3g$/.test(c.effectiveType || ""))) return;
   const lancer = () => Object.keys(importeurs).forEach(_precharger);
-  if ("requestIdleCallback" in window) window.requestIdleCallback(lancer, { timeout: 2500 });
-  else setTimeout(lancer, 1200);
+  const auRepos = () => ("requestIdleCallback" in window ? window.requestIdleCallback(lancer, { timeout: 4000 }) : setTimeout(lancer, 1500));
+  if (document.readyState === "complete") auRepos();
+  else window.addEventListener("load", auRepos, { once: true });
 }
 
 /** Précharge le chunk correspondant à un chemin (ex. au survol d'un lien). */

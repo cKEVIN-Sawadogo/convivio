@@ -3,12 +3,10 @@ import { Routes, Route, Navigate, useLocation, useParams } from "react-router-do
 import { useT } from "./i18n";
 import { appliquerSeo, seoDe } from "./routes/seo";
 import { VersNouvelleInvite, VersNouvelEspace } from "./orga/Passerelles";
-import { Box, CircularProgress } from "@mui/material";
 import { useAuth } from "./auth/AuthContext";
 // Les écrans d'état sont déjà dans le paquet principal (ErrorBoundary) : la
 // 404 n'a pas besoin de son propre morceau.
-import { Introuvable } from "./etats/Etats";
-import Layout from "./components/Layout";
+import { Introuvable, Chargement as ChargementEtat } from "./etats/Etats";
 import {
   importeurs, importeursALaDemande, prechargerToutesLesRoutes, installerPrefetchAuSurvol,
 } from "./routes/prefetch";
@@ -84,12 +82,9 @@ function Protected({ children }) {
 // Refonte : « / » est l'accueil public pour tout le monde ; la navigation
 // propose « Mes fêtes » (/mes-fetes, phase 3) à qui est connecté.
 
+// L'attente d'un écran : celle des écrans de la refonte (plus de MUI ici).
 function Chargement() {
-  return (
-    <Box sx={{ minHeight: "60vh", display: "flex", alignItems: "center", justifyContent: "center" }}>
-      <CircularProgress />
-    </Box>
-  );
+  return <ChargementEtat quoi="" blocs={3} />;
 }
 
 // Le titre de l'onglet, la description et la consigne aux robots, à chaque

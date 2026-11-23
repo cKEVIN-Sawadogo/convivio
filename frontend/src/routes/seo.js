@@ -48,4 +48,14 @@ export function appliquerSeo(doc, { titre, description, indexer }) {
   if (description && description.trim()) meta("description").setAttribute("content", description);
   else doc.head.querySelector('meta[name="description"]')?.remove();
   meta("robots").setAttribute("content", indexer ? "index, follow" : "noindex, nofollow");
+  // L'adresse canonique suit la page AFFICHÉE (2026-11-23) : la page
+  // d'arrivée l'apporte dans son HTML (outils/pages-seo.mjs) ; après une
+  // navigation interne, elle désignerait sinon la page d'avant. Une page
+  // privée n'en a pas.
+  let canon = doc.head.querySelector('link[rel="canonical"]');
+  const loc = doc.defaultView?.location;
+  if (indexer && loc) {
+    if (!canon) { canon = doc.createElement("link"); canon.setAttribute("rel", "canonical"); doc.head.appendChild(canon); }
+    canon.setAttribute("href", `${loc.origin}${loc.pathname.replace(/\/+$/, "") || "/"}`);
+  } else canon?.remove();
 }

@@ -175,3 +175,6 @@ legend.iv-sur + * { clear: left; }
 
 /* L'ordre de passage (lot V2) : un encadré sobre sous le programme. */
 .iv-passage { margin: 20px 0; padding: 14px 16px; border-radius: var(--rayon-carte); border: 1px solid var(--filet); }
+
+/* Venir de loin (lot V2). */
+.iv-loin { margin: 20px 0; }

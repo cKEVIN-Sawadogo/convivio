@@ -3,7 +3,9 @@
 Trois salons, qui découlent de la fête et du plan de table :
 - « annonces » : tout le monde lit, seuls les hôtes écrivent ;
 - « tous » : tous les invités ;
-- « table:<id> » : ceux qui sont assis à cette table (et les hôtes).
+- « table:<id> » : ceux qui sont assis à cette table (et les hôtes) ;
+- « covoiturage » : tous les invités, quand les hôtes l'ont ouvert (lot V2
+  de la vitrine, hebergement.py) — on s'y propose une place, en public.
 Personne n'écrit dans un salon dont il n'est pas membre. Aucun message
 privé entre invités (REFONTE.md). Les hôtes peuvent retirer un message.
 """
@@ -40,6 +42,8 @@ def salons_de(s, ev, inv=None, hotes=False):
     toutes les tables pour les hôtes)."""
     l = [{"cle": "annonces", "type": "annonces", "nom": "", "ecrire": hotes},
          {"cle": "tous", "type": "tous", "nom": "", "ecrire": True}]
+    if getattr(ev, "covoiturage", False):
+        l.append({"cle": "covoiturage", "type": "covoiturage", "nom": "", "ecrire": True})
     if hotes:
         for t in s.scalars(select(Table).where(Table.evenement_id == ev.id).order_by(Table.ordre, Table.cree_le)).all():
             l.append({"cle": f"table:{t.id}", "type": "table", "nom": t.nom, "ecrire": True})

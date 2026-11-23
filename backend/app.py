@@ -35,6 +35,7 @@ import qr_signing
 import storage
 import types_evenement
 import surprise   # le mode surprise (lot V2 de la vitrine)
+import hebergement as _hebergement   # venir de loin (lot V2)
 import mailer
 import notif_i18n
 import pin_porte
@@ -879,7 +880,13 @@ def create_app():
         # Le mode surprise (surprise.py) : seuls de vrais booléens. Passer en
         # surprise cache d'office la liste « Qui vient » ; l'organisateur peut
         # la rouvrir ensuite, explicitement.
-        for _b in ("surprise", "qui_vient_visible"):
+        if "hebergements" in data:
+            # Module importé en tête (piège des imports locaux, CLAUDE.md).
+            try:
+                data["hebergements"] = json.dumps(_hebergement.normaliser(data["hebergements"]), ensure_ascii=False)
+            except _hebergement.HebergementInvalide as e:
+                return jsonify({"erreur": str(e), "champ": "hebergements"}), 400
+        for _b in ("surprise", "qui_vient_visible", "covoiturage"):
             if _b in data:
                 data[_b] = data[_b] is True
         if data.get("surprise") is True and not g.evenement.surprise and "qui_vient_visible" not in data:
@@ -914,7 +921,8 @@ def create_app():
                      "cagnotte_objectif", "cagnotte_frais_donateur",
                      "galerie_active", "conservation_etendue", "date_limite_reponse",
                      "invites_prevus", "ville", "creation_etape", "langues", "rappels",
-                     "fil_validation", "porte_sans_oui", "ordre_passage", "surprise", "qui_vient_visible"):
+                     "fil_validation", "porte_sans_oui", "ordre_passage", "surprise", "qui_vient_visible",
+                     "hebergements", "covoiturage"):
             if champ in data:
                 setattr(g.evenement, champ, data[champ])
         # La carte (ADR-010, D4) : ambiance, tête, formule, ouverture. Validées
@@ -3878,6 +3886,10 @@ def create_app():
                 # Le mode surprise (surprise.py) : la consigne, dans SA langue.
                 "surprise": bool(ev.surprise),
                 "chut": surprise.mot(ev, inv.langue or ev.langue or "fr"),
+                # Venir de loin (hebergement.py) : les adresses recommandées
+                # par les hôtes, et le salon de covoiturage s'il est ouvert.
+                "hebergements": _hebergement.lire(ev.hebergements),
+                "covoiturage": bool(ev.covoiturage),
             },
             "refonte": reponse_invite.infos(s, ev, inv),
             # La page de l'invité (ADR-010, D4/D5) : ambiance, tête, formule

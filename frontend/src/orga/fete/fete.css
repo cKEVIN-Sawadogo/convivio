@@ -274,3 +274,6 @@
 /* L'ordre de passage (lot V2). */
 .op-ligne { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
 .op-fleches { display: inline-flex; gap: 4px; }
+
+/* Venir de loin (lot V2) : une fiche par hebergement. */
+.vl-fiche { border: 1px solid var(--filet); border-radius: var(--rayon-carte); padding: 12px; margin: 0 0 12px; }

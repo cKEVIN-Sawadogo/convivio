@@ -15,6 +15,7 @@ import { argent } from "../../invite/outils";
 import { Bouton, Carte, Champ, Interrupteur, chemins } from "../../ui";
 import { titreFete } from "../../organisateur/sections";
 import { useFete } from "./EspaceFete";
+import VenirDeLoin from "./VenirDeLoin";
 
 const DEVISES = ["CAD", "USD", "EUR", "XOF", "XAF"];
 const PAR_CARTE = ["CAD", "USD", "EUR"];
@@ -223,6 +224,7 @@ export default function Reglages() {
           <LaFete {...props} />
           <Langues {...props} />
           <Questions {...props} />
+          <VenirDeLoin {...props} />
           <Cagnotte {...props} />
         </div>
         <div className="fe-colonne">

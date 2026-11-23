@@ -102,13 +102,13 @@ function donnees(ouverture, ambiance = "minuit_champagne", { formule = "Mariam, 
   };
 }
 
-async function page_(d, { jeton = "e1-A1" } = {}) {
+async function page_(d, { jeton = "e1-A1", section = "" } = {}) {
   const h = B.React.createElement;
   const hote = document.createElement("div");
   document.body.appendChild(hote);
   const racine = B.ReactDOM.createRoot(hote);
   const source = { info: async () => d, apercu: false };
-  await B.act(async () => { racine.render(h(B.MemoryRouter, null, h(B.EspaceInviteAvec, { jeton, section: "", source }))); });
+  await B.act(async () => { racine.render(h(B.MemoryRouter, null, h(B.EspaceInviteAvec, { jeton, section, source }))); });
   await attendre(); await attendre();
   let demonte = false;
   const fin = async () => { if (demonte) return; demonte = true; await B.act(async () => racine.unmount()); hote.remove(); };
@@ -223,5 +223,27 @@ test("fête surprise : la consigne de discrétion paraît, et seulement pour une
   const n = avec.hote.querySelector(".pg-chut");
   assert.ok(n && n.getAttribute("role") === "note");
   assert.match(n.textContent, /ne transférez pas ce lien/);
+  await avec.fin();
+});
+
+test("venir de loin : le programme montre les hébergements recommandés et le covoiturage (lot V2)", async () => {
+  localStorage.clear();
+  const sans = await page_(donnees("directe"), { jeton: "e30-L1", section: "programme" });
+  assert.ok(!sans.hote.querySelector(".iv-loin"), "rien quand les hôtes n'ont rien recommandé");
+  assert.doesNotMatch(sans.hote.textContent, /Covoiturage/);
+  await sans.fin();
+  const d = donnees("directe");
+  d.evenement.hebergements = [{ nom: "Hôtel du Port", adresse: "1 quai Est", lien: "https://hotel.example/r", code: "AWAKOFI", note: "" }];
+  d.evenement.covoiturage = true;
+  const avec = await page_(d, { jeton: "e31-L2", section: "programme" });
+  const bloc = avec.hote.querySelector(".iv-loin");
+  assert.ok(bloc);
+  assert.match(bloc.textContent, /Hôtel du Port/);
+  assert.match(bloc.textContent, /AWAKOFI/);
+  const a = bloc.querySelector("a");
+  assert.equal(a.getAttribute("href"), "https://hotel.example/r");
+  assert.match(a.getAttribute("rel"), /noopener/);
+  const covoit = [...avec.hote.querySelectorAll("a")].find((x) => /Covoiturage/.test(x.textContent));
+  assert.ok(covoit && /salons\?s=covoiturage$/.test(covoit.getAttribute("href")));
   await avec.fin();
 });

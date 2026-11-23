@@ -174,4 +174,14 @@ et le covoiturage, le co-organisateur ; RETIRER les quatre autres.
 - **Non vérifié** : l'aperçu réel dans WhatsApp d'une fête surprise ; les
   messages WhatsApp/SMS que l'organisateur envoie de son téléphone ne portent
   PAS la consigne (c'est son texte) — à lui de la dire.
-- **Restent** : l'hébergement et le covoiturage, le co-organisateur.
+- **Venir de loin** — `hebergement.py`, migration 0064 (`hebergements`
+  JSON, `covoiturage`). Réglages > « Venir de loin » : jusqu'à 8
+  hébergements recommandés (nom, adresse, lien de réservation — http(s)
+  seulement, jamais « javascript: » —, code de réduction, un mot), et
+  l'ouverture d'un salon « Covoiturage » dans le fil (public, comme les
+  autres salons ; pas de message privé). L'invité voit « Où dormir » et le
+  lien vers le salon dans son Programme. Convivio ne réserve rien.
+  8 mutations, 8 tombées. Backend 779 passés, 1 ignoré ; frontend 208.
+- **Non vérifié** : la carte « Venir de loin » des réglages vue dans un vrai
+  navigateur (sa logique n'a pas de test d'écran — seulement l'API).
+- **Reste** : le co-organisateur.

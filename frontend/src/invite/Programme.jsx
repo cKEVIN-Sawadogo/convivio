@@ -40,6 +40,28 @@ export default function Programme() {
         </ol>
       )}
 
+      {/* Venir de loin (lot V2, backend/hebergement.py) : les adresses que
+          recommandent les hôtes, et le salon de covoiturage s'il est ouvert. */}
+      {(ev.hebergements || []).length > 0 && (
+        <section className="iv-loin" aria-labelledby="iv-loin-t">
+          <h2 id="iv-loin-t" className="iv-frise__nom">{t("pr.loin.titre")}</h2>
+          <ul className="cv-liste">
+            {ev.hebergements.map((h, i) => (
+              <li key={i}>
+                <b>{h.nom}</b>
+                {h.adresse && <span className="cv-doux cv-petit"> · {h.adresse}</span>}
+                {h.code && <p className="cv-petit">{t("pr.loin.code", { code: h.code })}</p>}
+                {h.note && <p className="cv-doux cv-petit">{h.note}</p>}
+                {h.lien && <a className="cv-petit" href={h.lien} target="_blank" rel="noopener noreferrer nofollow">{t("pr.loin.reserver")}</a>}
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      {ev.covoiturage && (
+        <p><Link to={`${vers("salons")}?s=covoiturage`}>{t("pr.loin.covoiturage")}</Link></p>
+      )}
+
       {/* L'ordre de passage (dot, délégations — lot V2) : sa délégation, son
           rang, qui passe avant. Absent tant que les hôtes ne l'ont pas rangé. */}
       {inv.passage && (

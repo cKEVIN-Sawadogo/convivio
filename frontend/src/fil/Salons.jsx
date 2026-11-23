@@ -13,6 +13,7 @@ import "./fil.css";
 export function nomSalon(x, t) {
   if (x.type === "annonces") return t("sl.annonces");
   if (x.type === "tous") return t("sl.tous");
+  if (x.type === "covoiturage") return t("sl.covoiturage");
   return t("sl.table", { nom: x.nom });
 }
 
@@ -94,7 +95,8 @@ export default function Salons() {
       </div>
     );
   }
-  const aide = (x) => (x.type === "annonces" ? t("sl.annoncesAide") : x.type === "tous" ? t("sl.tousAide") : t("sl.tableAide"));
+  const aide = (x) => (x.type === "annonces" ? t("sl.annoncesAide") : x.type === "tous" ? t("sl.tousAide")
+    : x.type === "covoiturage" ? t("sl.covoiturageAide") : t("sl.tableAide"));
   return (
     <div className="iv fl sl">
       <h1 className="fl-titre">{t("sl.titre")}</h1>
@@ -103,7 +105,8 @@ export default function Salons() {
           <li key={x.cle}>
             <Link to={`${vers("salons")}?s=${encodeURIComponent(x.cle)}`}>
               <span className={`sl-pastille sl-pastille--${x.type}`} aria-hidden="true">
-                {x.type === "annonces" ? <Icone nom="cloche" taille={20} /> : x.type === "tous" ? <Icone nom="groupe" taille={20} /> : (/(\d+)\s*$/.exec(x.nom) || [])[1] || x.nom.slice(0, 2)}
+                {x.type === "annonces" ? <Icone nom="cloche" taille={20} /> : x.type === "tous" ? <Icone nom="groupe" taille={20} />
+                  : x.type === "covoiturage" ? <Icone nom="voiture" taille={20} /> : (/(\d+)\s*$/.exec(x.nom) || [])[1] || x.nom.slice(0, 2)}
               </span>
               <span className="sl-ligne">
                 <b>{nomSalon(x, t)}</b>

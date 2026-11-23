@@ -230,6 +230,10 @@ class Evenement(Base):
     # Le mode surprise et la liste « Qui vient » (migration 0063, surprise.py).
     surprise: Mapped[bool] = mapped_column(Boolean, default=False)
     qui_vient_visible: Mapped[bool] = mapped_column(Boolean, default=True)
+    # Venir de loin : hébergement recommandé et salon de covoiturage
+    # (migration 0064, hebergement.py).
+    hebergements: Mapped[str] = mapped_column(Text, default="")
+    covoiturage: Mapped[bool] = mapped_column(Boolean, default=False)
     statut_paiement: Mapped[str] = mapped_column(String(20), default="impaye")
     quota_invites: Mapped[int] = mapped_column(Integer, default=25)
     # Décision 21 (droits.py) : vrai pour les fêtes créées AVANT la grille du
@@ -316,6 +320,8 @@ class Evenement(Base):
             "ordre_passage": _charger_json(self.ordre_passage, []),
             "surprise": bool(self.surprise),
             "qui_vient_visible": self.qui_vient_visible is not False,
+            "hebergements": _charger_json(self.hebergements, []),
+            "covoiturage": bool(self.covoiturage),
             "plan": self.plan,
             "devise": self.devise or "XOF",
             "statut_paiement": self.statut_paiement,

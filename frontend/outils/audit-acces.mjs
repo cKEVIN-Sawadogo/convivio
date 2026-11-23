@@ -11,7 +11,10 @@
 //      plus aucune animation ne tourne (2.3.3) ;
 //   K4 espacement — interlignes, lettres et mots élargis comme le permet
 //      WCAG 1.4.12 : aucun texte coupé, aucun défilement de côté ;
-//   K5 titre — chaque page a un <title> qui dit où l'on est (2.4.2).
+//   K5 titre — chaque page a un <title> qui dit où l'on est (2.4.2) ;
+//   K6 contraste du focus — le contour se voit sur son fond : 3:1 au moins
+//      (1.4.11 ; un contour présent mais invisible en sombre ne sert à rien).
+// En CLAIR et en SOMBRE (prefers-color-scheme), depuis le 2026-11-23.
 //
 //   CHROME=… SITE=http://localhost:4173 API=http://127.0.0.1:5000 \
 //     node outils/audit-acces.mjs [sortie.json]
@@ -23,6 +26,7 @@ import { preparer, pages } from "./audit-visuel.mjs";
 const SITE = process.env.SITE || "http://localhost:4173";
 const CHROME = process.env.CHROME;
 const LARGEURS = [375, 1280];
+const THEMES = ["light", "dark"];
 const MAX_TAB = 60;
 
 // Exécuté DANS la page : l'élément qui a le focus est-il visible et dégagé ?
@@ -55,7 +59,21 @@ function etatFocus() {
     if (cache && el.closest("label") && el.closest("label").contains(sous)) cache = false;
     if (cache) cache = decrire(sous);
   }
-  return { id: decrire(el), evitement: el.classList.contains("cv-evitement"), visible: !!porteur, horsEcran: !dans, cache,
+  // K6 : le contraste du contour sur le fond derrière lui (1.4.11).
+  const rgb = (c) => { const m = String(c).match(/rgba?\(([^)]+)\)/); if (!m) return null; const v = m[1].split(",").map((x) => parseFloat(x)); return v.length > 3 && v[3] === 0 ? null : v.slice(0, 3); };
+  const lum = (v) => { const f = (x) => { x /= 255; return x <= 0.03928 ? x / 12.92 : ((x + 0.055) / 1.055) ** 2.4; }; return 0.2126 * f(v[0]) + 0.7152 * f(v[1]) + 0.0722 * f(v[2]); };
+  let contraste = null;
+  if (porteur) {
+    const sp = getComputedStyle(porteur);
+    const trait = sp.outlineStyle !== "none" && parseFloat(sp.outlineWidth) > 0 ? rgb(sp.outlineColor) : null;
+    let fond = null;
+    // Le fond derrière le contour : celui du PARENT du porteur (le contour
+    // est dessiné à l'extérieur, outline-offset), en remontant.
+    for (let e = porteur.parentElement; e && !fond; e = e.parentElement) fond = rgb(getComputedStyle(e).backgroundColor);
+    fond = fond || [255, 255, 255];
+    if (trait) { const a = lum(trait), b = lum(fond); contraste = Math.round(((Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)) * 10) / 10; }
+  }
+  return { id: decrire(el), evitement: el.classList.contains("cv-evitement"), visible: !!porteur, horsEcran: !dans, cache, contraste,
     dansModale: !!el.closest('[aria-modal="true"]'), dansMain: !!el.closest("main") };
 }
 
@@ -96,8 +114,8 @@ async function main() {
   // une correction, ou preuve par mutation).
   const filtre = (process.env.PAGES || "").split(",").map((x) => x.trim()).filter(Boolean);
   for (const [nom, chemin, opt = {}] of pages(p).filter(([n]) => !filtre.length || filtre.includes(n))) {
-    for (const largeur of LARGEURS) {
-      const ctx = await nav.newContext({ viewport: { width: largeur, height: 900 }, locale: "fr-FR", reducedMotion: "reduce" });
+    for (const theme of THEMES) for (const largeur of LARGEURS) {
+      const ctx = await nav.newContext({ viewport: { width: largeur, height: 900 }, locale: "fr-FR", reducedMotion: "reduce", colorScheme: theme });
       const page = await ctx.newPage();
       await page.addInitScript(({ jeton, compte, ouvrir, cle }) => {
         try {
@@ -106,7 +124,7 @@ async function main() {
           if (!ouvrir) localStorage.setItem(cle, "1");
         } catch { /* rien */ }
       }, { jeton: opt.connecte ? p.jeton : null, compte: p.compte, ouvrir: !!opt.ouverture, cle: `convivio.ouverte.${p.lien}` });
-      const r = { page: nom, largeur, chemin };
+      const r = { page: nom, largeur, theme, chemin };
       try {
         await page.goto(SITE + chemin, { waitUntil: "networkidle", timeout: 30000 });
         await page.waitForTimeout(400);
@@ -115,7 +133,7 @@ async function main() {
           && (a.effect?.getComputedTiming?.().duration || 0) > 0).map((a) => (a.effect?.target?.className || a.animationName || "?").toString().slice(0, 40)));
         Object.assign(r, await page.evaluate(titres));
         // K1 : le parcours au clavier.
-        const vus = [], fautes = { invisible: [], cache: [], horsEcran: [] };
+        const vus = [], fautes = { invisible: [], cache: [], horsEcran: [], contraste: [] };
         let premier = null, piege = false;
         // Le point de départ de Tab : `blur()` ne le remet PAS en haut (Chrome
         // repart de l'élément quitté). Un repère non tabulable en tête de page,
@@ -141,13 +159,14 @@ async function main() {
           if (!f.visible) fautes.invisible.push(f.id);
           if (f.cache) fautes.cache.push(`${f.id} sous ${f.cache}`);
           if (f.horsEcran) fautes.horsEcran.push(f.id);
+          if (f.contraste !== null && f.contraste < 3) fautes.contraste.push(`${f.id} (${f.contraste}:1)`);
         }
         // Le premier élément atteint : dans la boîte de dialogue s'il y en a une ;
         // sinon le lien d'évitement s'il existe ; sinon (pas de blocs répétés
         // avant le contenu), un élément du contenu principal.
         const premierOk = modale ? !!premier?.dansModale : evitementExiste ? !!premier?.evitement : !!premier?.dansMain;
         r.clavier = { atteints: vus.length, premierOk, modale, premier: premier?.id || "", piege, fuite: [...new Set(fautes.fuite || [])],
-          invisible: [...new Set(fautes.invisible)], cache: [...new Set(fautes.cache)], horsEcran: [...new Set(fautes.horsEcran)] };
+          contrasteFocus: [...new Set(fautes.contraste)], invisible: [...new Set(fautes.invisible)], cache: [...new Set(fautes.cache)], horsEcran: [...new Set(fautes.horsEcran)] };
         // K4 : l'espacement du texte (en dernier : il modifie la page).
         r.espacement = await page.evaluate(espacement);
       } catch (e) {

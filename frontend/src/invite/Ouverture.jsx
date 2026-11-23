@@ -36,6 +36,13 @@ function Dessin({ type, sceau }) {
   }
 }
 
+// La vraie page invité (son espace a un <main>) — et non l'aperçu incrusté
+// dans la création, où la page autour doit rester maîtresse du focus.
+function surLaPageInvite(el) {
+  const espace = el?.closest(".cv-invite");
+  return !!espace && !!espace.querySelector(":scope > .cv-invite__colonne > main");
+}
+
 export default function Ouverture({ type, prenom, sceau, nom, onOuverte }) {
   const { t } = useT();
   const [ouvre, setOuvre] = useState(false);
@@ -50,8 +57,7 @@ export default function Ouverture({ type, prenom, sceau, nom, onOuverte }) {
   // (défaut de la première version de ce correctif, même audit).
   const [modale, setModale] = useState(false);
   useEffect(() => {
-    const espace = seuil.current?.closest(".cv-invite");
-    if (!espace || !espace.querySelector(":scope > .cv-invite__colonne > main")) return undefined;
+    if (!surLaPageInvite(seuil.current)) return undefined;
     setModale(true);
     return rendreLeResteInerte(seuil.current);
   }, []);
@@ -66,7 +72,10 @@ export default function Ouverture({ type, prenom, sceau, nom, onOuverte }) {
       const m = setTimeout(terminer, duree(DUREES.lumiere));
       return () => clearTimeout(m);
     }
-    bouton.current?.focus();
+    // Le focus sur « Ouvrir » : sur la VRAIE page invité seulement. Dans
+    // l'aperçu de la création, il volait le focus de la page autour (le titre
+    // de l'étape) — vu par outils/audit-usage.mjs, 2026-11-23.
+    if (surLaPageInvite(seuil.current)) bouton.current?.focus();
     return undefined;
   }, [type]); // eslint-disable-line react-hooks/exhaustive-deps
 

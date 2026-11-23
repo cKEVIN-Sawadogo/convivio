@@ -136,8 +136,21 @@ test statique des points de rupture avait tourné.
   plus haute que l'écran) : limite de la capture, pas du parcours.
 - Un essai de contrôle « une page » a été **retiré** : cassé exprès, il ne
   tombait pas — il ne prouvait rien.
-- **Hors de ces écrans, ouvert** : `/demo` à 1440 px, axe « region » sur le
-  lien d'évitement (moderate). Le code de la démo n'a pas changé depuis le
-  dernier commit ; à corriger à part.
+- **`/demo`, axe « region » sur le lien d'évitement — corrigé.** Cause : le
+  bandeau « Démonstration » (et ses liens) précédait le lien « Aller au
+  contenu », rendu par l'espace invité ; il n'était plus le premier élément
+  atteint au clavier, et axe ne le reconnaissait plus comme lien
+  d'évitement. La démo place désormais son lien AVANT le bandeau, l'espace
+  invité n'en ajoute pas (`evitement={!demo}`). Vérifié dans Chromium : un
+  seul lien, premier élément atteignable, axe sans violation à 375 et
+  1440 px ; remis dans l'ancien ordre, axe « region » revient. Banc jsdom :
+  un seul lien d'évitement dans l'espace invité, aucun dans celui de la
+  démo.
 - **Non vérifié** : un vrai téléphone ; le mode sombre et l'arabe pour ces
   écrans (l'outil a des variantes, pas relancées ici).
+
+
+> **Correction du 2026-11-23** (voir `AUDIT_ACCES.md` §8) : les variantes
+> « sombre » de cet outil émulent `prefers-color-scheme: dark`, que les pages
+> de la refonte ne suivent pas (ambiances fixes, nuit ou ivoire). Elles ont
+> mesuré la même apparence qu'en clair.

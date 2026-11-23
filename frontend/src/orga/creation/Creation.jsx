@@ -8,7 +8,7 @@
 // de l'eau (l'en-tête dit « Brouillon enregistré »). La dernière étape franchie
 // est notée (`creation_etape`) : « Reprendre » dans Mes fêtes y ramène.
 import "./creation.css";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { useT } from "../../i18n";
 import { api } from "../../api/client";
@@ -58,6 +58,21 @@ export default function Creation() {
   const [ev, setEv] = useState(null);
   const [introuvable, setIntrouvable] = useState(false);
   const [enregistre, setEnregistre] = useState("");
+
+  // Accessibilité et utilisabilité (2026-11-23, outils/audit-usage.mjs) : à
+  // chaque nouvelle étape, le focus va sur SON titre. Sans cela, il repartait
+  // du haut de page : au clavier, on retraversait l'en-tête et les étapes
+  // (58 Tab pour créer une fête), et un lecteur d'écran n'annonçait pas
+  // qu'on avait changé d'étape. Pas au premier affichage (arrivée normale).
+  const etapeAnnoncee = useRef(etape);
+  useEffect(() => {
+    if (etapeAnnoncee.current === etape) return;
+    const titre = document.querySelector("main h1");
+    if (!titre) return;
+    titre.setAttribute("tabindex", "-1");
+    titre.focus();
+    etapeAnnoncee.current = etape;
+  }, [etape, ev]);
 
   useEffect(() => {
     if (!id) { setEv(null); return; }

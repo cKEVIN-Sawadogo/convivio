@@ -248,9 +248,29 @@ def tenant_required(fn):
         evenement_id = kwargs.get("evenement_id")
         session = get_session()
         evenement = session.get(Evenement, evenement_id)
-        if not evenement or evenement.compte_id != g.compte.id:
+        # Le créateur, ou un co-organisateur qui a ACCEPTÉ (coorganisation.py,
+        # lot V2 de la vitrine, 2026-11-23).
+        import coorganisation
+        role = coorganisation.role(session, evenement, g.compte)
+        if not role:
             # Meme reponse pour "inexistant" et "pas a moi" : pas de fuite d'info.
             return jsonify({"erreur": "Événement introuvable"}), 404
         g.evenement = evenement
+        g.role_fete = role
+        # Les droits de la FORMULE sont ceux du créateur (droits.py) : une
+        # agence abonnée co-organisatrice ne débloque rien sans paiement.
+        g.proprietaire = g.compte if role == "proprietaire" else session.get(Compte, evenement.compte_id)
+        return fn(*args, **kwargs)
+    return wrapper
+
+
+def proprietaire_required(fn):
+    """Après tenant_required : réservé au CRÉATEUR de la fête (supprimer,
+    payer, gérer les co-organisateurs). Un co-organisateur reçoit 403 — il
+    voit la fête, il sait donc qu'elle existe : 404 ne cacherait rien."""
+    @wraps(fn)
+    def wrapper(*args, **kwargs):
+        if getattr(g, "role_fete", None) != "proprietaire":
+            return jsonify({"erreur": "Réservé à la personne qui a créé la fête", "code": "proprietaire"}), 403
         return fn(*args, **kwargs)
     return wrapper

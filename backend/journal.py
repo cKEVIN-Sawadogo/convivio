@@ -66,6 +66,9 @@ ACTIONS = {
     "signalement_suspendu": "Signalement : auteur suspendu du fil",
     "support_lien_renvoye": "Support : lien de connexion renvoyé",
     "support_deconnexion": "Support : appareils déconnectés",
+    "coorganisateur_invite": "Co-organisateur invité",
+    "coorganisateur_accepte": "Co-organisateur : invitation acceptée",
+    "coorganisateur_retire": "Co-organisateur retiré",
     "inconnue": "Action inconnue",
 }
 

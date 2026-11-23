@@ -121,7 +121,7 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 	# nom des mariés, la date et le lieu y finissent avec lui. robots.txt
 	# demande poliment ; cet en-tête, lui, est respecté même quand un moteur
 	# arrive par un lien. Vérifié par fumee.sh.
-	@prive path /api/* /i/* /e/* /rsvp/* /f/* /creer/* /evenements/* /scan/* /cle/* /compte /mes-fetes /console /admin/* /artisan /artisan/* /galerie/* /a-ton-tour/* /livraison/* /paiement/* /coulisses/* /connexion /connexion/* /inscription /mot-de-passe-oublie /reinitialiser
+	@prive path /api/* /i/* /e/* /rsvp/* /f/* /creer/* /evenements/* /scan/* /cle/* /compte /mes-fetes /console /admin/* /artisan /artisan/* /galerie/* /a-ton-tour/* /livraison/* /paiement/* /coulisses/* /connexion /connexion/* /inscription /mot-de-passe-oublie /reinitialiser /rejoindre/*
 	header @prive X-Robots-Tag "noindex, nofollow"
 
 	@coulisses_entree path /coulisses/{$MAINTENANCE_CLE}

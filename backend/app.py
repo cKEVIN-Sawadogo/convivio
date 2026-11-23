@@ -786,7 +786,78 @@ def create_app():
     @app.get("/api/evenements/<evenement_id>")
     @sec.tenant_required
     def voir_evenement(evenement_id):
-        return jsonify(g.evenement.to_dict(avec_secrets=True))
+        # `mon_role` : l'écran cache ce que le serveur refuserait (supprimer,
+        # payer, la cagnotte) à un co-organisateur.
+        return jsonify({**g.evenement.to_dict(avec_secrets=True), "mon_role": g.role_fete})
+
+    # --- Les co-organisateurs (lot V2 de la vitrine ; coorganisation.py) ---
+    @app.get("/api/evenements/<evenement_id>/coorganisateurs")
+    @sec.tenant_required
+    def coorganisateurs_lister(evenement_id):
+        import coorganisation
+        return jsonify({"mon_role": g.role_fete, "coorganisateurs": coorganisation.lister(db(), g.evenement)})
+
+    @app.post("/api/evenements/<evenement_id>/coorganisateurs")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    @sec.tenant_required
+    @sec.proprietaire_required
+    def coorganisateurs_inviter(evenement_id):
+        import coorganisation
+        from html import escape
+        from mes_fetes import titre_affiche
+        s = db()
+        try:
+            c = coorganisation.inviter(s, g.evenement, g.compte, (request.get_json(silent=True) or {}).get("courriel"))
+        except coorganisation.CoorgErreur as e:
+            return jsonify({"erreur": str(e), "champ": "courriel"}), e.statut
+        lien = f"{config.PUBLIC_BASE_URL}/rejoindre/{coorganisation.jeton(c)}"
+        titre = titre_affiche(g.evenement) or "Convivio"
+        qui = f"{g.compte.prenom or ''} {g.compte.nom or ''}".strip() or g.compte.email
+        sujet = f"{qui} vous invite à organiser {titre}"
+        para = [f"{qui} vous invite à organiser {titre} avec lui ou elle sur Convivio.",
+                f"Ouvrez ce lien, connecté avec cette adresse ({c.courriel}). Il est valable 14 jours."]
+        try:
+            mailer.get_mailer().envoyer(c.courriel, sujet, "\n\n".join(para + [lien]),
+                                        html=mailer.gabarit_html(escape(sujet), [escape(p) for p in para], bouton=("Rejoindre la fête", lien)))
+        except Exception:
+            app.logger.exception("Échec de l'envoi de l'invitation de co-organisateur")
+        journal.noter(s, "coorganisateur_invite", g.compte, commit=False, details={"evenement": g.evenement.id})
+        s.commit()
+        return jsonify({"coorganisateurs": coorganisation.lister(s, g.evenement)}), 201
+
+    @app.delete("/api/evenements/<evenement_id>/coorganisateurs/<cid>")
+    @sec.tenant_required
+    def coorganisateurs_retirer(evenement_id, cid):
+        """Le créateur retire qui il veut ; un co-organisateur peut se retirer
+        lui-même, jamais un autre."""
+        import coorganisation
+        from models import CoOrganisateur
+        s = db()
+        c = s.get(CoOrganisateur, cid)
+        lui_meme = c is not None and c.compte_id == g.compte.id
+        if g.role_fete != "proprietaire" and not lui_meme:
+            return jsonify({"erreur": "Réservé à la personne qui a créé la fête", "code": "proprietaire"}), 403
+        try:
+            coorganisation.retirer(s, g.evenement, cid)
+        except coorganisation.CoorgErreur as e:
+            return jsonify({"erreur": str(e)}), e.statut
+        journal.noter(s, "coorganisateur_retire", g.compte, commit=False, details={"evenement": g.evenement.id})
+        s.commit()
+        return jsonify({"coorganisateurs": coorganisation.lister(s, g.evenement)})
+
+    @app.post("/api/coorganisation/accepter")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    @sec.auth_required
+    def coorganisation_accepter():
+        import coorganisation
+        s = db()
+        try:
+            c = coorganisation.accepter(s, (request.get_json(silent=True) or {}).get("jeton"), g.compte)
+        except coorganisation.CoorgErreur as e:
+            return jsonify({"erreur": str(e)}), e.statut
+        journal.noter(s, "coorganisateur_accepte", g.compte, commit=False, details={"evenement": c.evenement_id})
+        s.commit()
+        return jsonify({"evenement_id": c.evenement_id})
 
     # --- Refonte, phase 3 : moments, qui est convié à quoi, Mes fêtes ---
     @app.get("/api/evenements/<evenement_id>/moments")
@@ -841,6 +912,9 @@ def create_app():
     @sec.tenant_required
     def modifier_evenement(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
+        if g.role_fete != "proprietaire" and any(str(k).startswith("cagnotte") for k in data):
+            # Co-organisateur (coorganisation.py) : la cagnotte reste au créateur.
+            return jsonify({"erreur": "La cagnotte se règle par la personne qui a créé la fête", "code": "proprietaire"}), 403
         import mises_a_jour as _maj
         import moments as _moments_maj
         infos_avant = _maj.instantane(g.evenement, _moments_maj.lister(db(), g.evenement.id))
@@ -874,7 +948,7 @@ def create_app():
             data["langues"] = ",".join(dict.fromkeys(langues))
             data["langue"] = langues[0]
             import droits
-            maxi = droits.langues_max(g.evenement, g.compte)
+            maxi = droits.langues_max(g.evenement, g.proprietaire)
             if maxi is not None and len(dict.fromkeys(langues)) > maxi:
                 return droits.refus("langues", droits.requis_langues(len(dict.fromkeys(langues))), n=maxi)
         # Le mode surprise (surprise.py) : seuls de vrais booléens. Passer en
@@ -956,7 +1030,7 @@ def create_app():
         # demande est notée et l'admin prévenu. On ne prévient qu'au passage
         # éteinte → allumée, pas à chaque enregistrement du formulaire.
         demande_cagnotte = (bool(data.get("cagnotte_active")) and not cagnotte_avant
-                            and not g.compte.cagnotte_confiance)
+                            and not g.proprietaire.cagnotte_confiance)
         # Le mode « mon visuel » (`gabarit_config`) est SUPPRIMÉ — ADR-004 §11,
         # étape 4 franchie le 2026-08-11 : le studio l'a remplacé, et la mesure
         # (`python -m mesure_gabarit`) n'a trouvé aucun organisateur à prévenir.
@@ -983,6 +1057,7 @@ def create_app():
 
     @app.delete("/api/evenements/<evenement_id>")
     @sec.tenant_required
+    @sec.proprietaire_required
     def supprimer_evenement(evenement_id):
         s = db()
         s.delete(g.evenement)
@@ -1960,7 +2035,9 @@ def create_app():
         commun (droits.py, décision 21)."""
         import droits
         ev = ev if ev is not None else g.evenement
-        compte = getattr(g, "compte", None) if ev is getattr(g, "evenement", None) else _compte_de(ev)
+        # Les droits de la formule sont ceux du CRÉATEUR, jamais ceux d'un
+        # co-organisateur (coorganisation.py).
+        compte = (getattr(g, "proprietaire", None) or getattr(g, "compte", None)) if ev is getattr(g, "evenement", None) else _compte_de(ev)
         return None if droits.permis(ev, fonction, compte) else droits.refus(fonction)
 
     def _ev_via_scanner(evenement_id):
@@ -3413,6 +3490,7 @@ def create_app():
 
     @app.post("/api/evenements/<evenement_id>/payer")
     @sec.tenant_required
+    @sec.proprietaire_required
     def payer(evenement_id):
         data = request.get_json(force=True, silent=True) or {}
         plan = data.get("plan", "essentiel")
@@ -3681,6 +3759,7 @@ def create_app():
 
     @app.post("/api/evenements/<evenement_id>/livre/checkout")
     @sec.tenant_required
+    @sec.proprietaire_required
     def livre_checkout(evenement_id):
         """Checkout en un clic. Montant fixé CÔTÉ SERVEUR à la création du
         brouillon (config.LIVRE_PRIX) — jamais depuis le client. La

@@ -365,6 +365,14 @@ export async function imageAuthentifiee(chemin) {
   if (!res.ok) throw new Error("Image indisponible");
   return URL.createObjectURL(await res.blob());
 }
+// Les co-organisateurs (lot V2 de la vitrine ; backend/coorganisation.py).
+export const apiCoorganisation = {
+  lister: (id) => req("GET", `/api/evenements/${id}/coorganisateurs`),
+  inviter: (id, courriel) => req("POST", `/api/evenements/${id}/coorganisateurs`, { courriel }),
+  retirer: (id, cid) => req("DELETE", `/api/evenements/${id}/coorganisateurs/${cid}`),
+  accepter: (jeton) => req("POST", "/api/coorganisation/accepter", { jeton }),
+};
+
 export const apiCompte = {
   modifier: (champs) => req("PATCH", "/api/compte", champs),
   demanderSuppression: () => req("POST", "/api/compte/suppression"),

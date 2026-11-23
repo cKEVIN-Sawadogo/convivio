@@ -63,13 +63,15 @@ export const PROMESSES = {
   dot_ordre_passage: { statut: "livree", preuve: "backend/ordre_passage.py", cherche: /ordre de passage/i },
   mode_surprise: { statut: "livree", preuve: "backend/surprise.py", cherche: /ne voit rien passer|Surprise ou pas/i },
   hebergement_covoiturage: { statut: "livree", preuve: "backend/hebergement.py", cherche: /covoiturage|hébergement/i },
+  // Les rôles fins (hôtesses, partenaires) ne sont plus promis : le
+  // co-organisateur et l'équipe d'accueil (PIN) le sont (lot V2).
+  roles_equipe: { statut: "livree", preuve: "backend/coorganisation.py", cherche: /co-organisateurs/i },
   // Aucune taxe : vendeur non inscrit à la TPS et à la TVQ (2026-11-23).
   facture_entreprise: { statut: "livree", preuve: "backend/facture.py", cherche: /une facture|raison sociale|votre fondation/i },
 
   // --- À construire (docs/PROMESSES_VITRINE.md §2) ------------------------
 
 
-  roles_equipe: { statut: "a_construire", lot: "V2", cherche: /voit et modifie seulement/i },
   direct_a_distance: { statut: "a_construire", lot: "V3", cherche: /direct vidéo|un direct|le direct|cérémonie en direct|suivre à distance/i },
   traduction_messages: { statut: "a_construire", lot: "V3", cherche: /se traduisent/i },
   envoi_papier_poste: { statut: "a_construire", lot: "V3", cherche: /imprimées et postées|impression livrée/i },

@@ -29,6 +29,8 @@ export const importeurs = {
   Rejoindre: () => import("../jourj/Rejoindre"),
   ScanOrganisateur: () => import("../jourj/ScanOrganisateur"),
   MurSalle: () => import("../orga/MurSalle"),
+  // Rejoindre une fête en co-organisateur (lot V2 de la vitrine).
+  RejoindreFete: () => import("../orga/RejoindreFete"),
   // Les artisans de la refonte (ADR-007 phase 9).
   ArtisansPublic: () => import("../public/artisans/Artisans"),
   EspaceArtisan: () => import("../artisan/Espace"),
@@ -90,6 +92,7 @@ const ROUTES = [
   [/^\/f\/[^/]+\/mur/, "MurSalle"],
   [/^\/f\//, "FeteRefonte"],
   [/^\/cle\//, "Rejoindre"],
+  [/^\/rejoindre\//, "RejoindreFete"],
   [/^\/(artisans|devenir-artisan)/, "ArtisansPublic"],
   [/^\/artisan\//, "EspaceArtisan"],
   [/^\/admin\//, "AdminRefonte"],

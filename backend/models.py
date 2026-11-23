@@ -1212,6 +1212,20 @@ class LienConnexion(Base):
     ip: Mapped[str] = mapped_column(String(64), default="")
 
 
+class CoOrganisateur(Base):
+    """Un co-organisateur d'une fête (migration 0065, coorganisation.py) :
+    invité par courriel, lié à son compte quand il accepte."""
+    __tablename__ = "coorganisateurs"
+    __table_args__ = (UniqueConstraint("evenement_id", "courriel", name="uq_coorganisateur_evenement_courriel"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    courriel: Mapped[str] = mapped_column(String(255), nullable=False)
+    compte_id: Mapped[str] = mapped_column(ForeignKey("comptes.id", ondelete="CASCADE"), nullable=True, index=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    accepte_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
 class Moment(Base):
     """Un moment de la journée (cérémonie civile, vin d'honneur…) ; moments.py."""
     __tablename__ = "moments"

@@ -76,6 +76,8 @@ test("les promesses retirées ou reformulées ne reviennent pas (lot V1)", async
     assert.ok(!/une vidéo|et vidéos|les vidéos|photos et vidéos/i.test(v), `${k} : vidéos des absents`);
     assert.ok(!/accès pour inviter|invite \d+ proches/i.test(v), `${k} : parrains qui invitent`);
     assert.ok(!/leurs avis|laisser un avis/i.test(v), `${k} : avis d'artisans`);
+    // Les rôles fins ne sont pas construits (seul le co-organisateur l'est).
+    assert.ok(!/hôtesses, partenaires|voit et modifie seulement/i.test(v), `${k} : rôles fins d'équipe`);
     // Les emplacements de valeurs non décidées ne se montrent jamais.
     assert.ok(!/À DÉFINIR|\[DÉLAI\]/.test(v), `${k} : emplacement visible`);
   }

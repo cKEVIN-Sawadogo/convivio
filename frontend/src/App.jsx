@@ -25,6 +25,7 @@ const FeteRefonte = lazy(importeurs.FeteRefonte);
 const Rejoindre = lazy(importeurs.Rejoindre);
 const ScanOrganisateur = lazy(importeurs.ScanOrganisateur);
 const MurSalle = lazy(importeurs.MurSalle);
+const RejoindreFete = lazy(importeurs.RejoindreFete);
 const EspaceArtisanPage = lazy(importeurs.EspaceArtisan);
 const AdminArtisans = lazy(importeurs.AdminRefonte);
 const AdminSignalements = lazy(importeurs.AdminSignalements);
@@ -163,6 +164,8 @@ export default function App() {
         {/* Passerelles temporaires vers les écrans du lot 6 (orga/Passerelles.jsx). */}
         <Route path="/f/:id/scan" element={<Protected><ScanOrganisateur /></Protected>} />
         <Route path="/f/:id/mur" element={<Protected><MurSalle /></Protected>} />
+        {/* Co-organisateur (lot V2) : derrière la connexion, la « suite » y ramène. */}
+        <Route path="/rejoindre/:jeton" element={<Protected><RejoindreFete /></Protected>} />
         <Route path="/devenir-artisan" element={<Devenir />} />
         <Route path="/artisans" element={<Annuaire />} />
         <Route path="/artisans/:slug" element={<FicheArtisan />} />

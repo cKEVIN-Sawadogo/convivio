@@ -62,7 +62,10 @@ def resumer(ev, invites, nb_souvenirs=0, aujourdhui=None):
 
 
 def pour_compte(s, compte):
-    evs = s.scalars(select(Evenement).where(Evenement.compte_id == compte.id)).all()
+    # Ses fêtes, et celles qu'il co-organise (coorganisation.py).
+    import coorganisation
+    co = coorganisation.fetes_de(s, compte)
+    evs = s.scalars(select(Evenement).where((Evenement.compte_id == compte.id) | (Evenement.id.in_(co or [""])))).all()
     ids = [e.id for e in evs]
     invites = {}
     souvenirs = {}

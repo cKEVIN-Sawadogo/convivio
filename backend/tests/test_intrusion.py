@@ -125,3 +125,33 @@ def test_l_api_ne_se_garde_pas_en_cache(banc):
     for url, h in ((f"/api/evenements/{ev_id}/invites", proprio), ("/api/compte", proprio),
                    (f"/api/rsvp/{ev_id}/INT1", {})):
         assert c.get(url, headers=h).headers.get("Cache-Control") == "no-store", url
+
+
+def test_le_co_organisateur_lit_tout_comme_le_createur_et_rien_de_plus(banc):
+    """Co-organisateurs (lot V2, coorganisation.py) : sur CHAQUE route de
+    lecture de la fête, il obtient la même réponse que le créateur ; sur les
+    gestes réservés au créateur, un refus ; jamais une erreur 5xx."""
+    import coorganisation
+    from db import get_session
+    from models import CoOrganisateur
+    app, c, proprio, intrus, ev_id, inv_id = banc
+    email = "intrusion-coorg@test.com"
+    j = c.post("/api/auth/inscription", json={"email": email, "mot_de_passe": "Intrusion-2031!"}).get_json()["jeton"]
+    co = {"Authorization": f"Bearer {j}"}
+    assert c.post(f"/api/evenements/{ev_id}/coorganisateurs", headers=proprio, json={"courriel": email}).status_code == 201
+    row = get_session().query(CoOrganisateur).filter_by(courriel=email).one()
+    assert c.post("/api/coorganisation/accepter", headers=co, json={"jeton": coorganisation.jeton(row)}).status_code == 200
+    fautes, vues = [], 0
+    for regle, m in _routes(app, "/api/evenements/<"):
+        if m != "GET":
+            continue
+        url = _remplir(regle, ev_id, inv_id)
+        a, b = c.get(url, headers=proprio).status_code, c.get(url, headers=co).status_code
+        vues += 1
+        if b >= 500 or a != b:
+            fautes.append(f"GET {regle.rule} → créateur {a}, co-organisateur {b}")
+    assert vues > 40
+    assert not fautes, "le co-organisateur ne voit pas la même fête :\n" + "\n".join(fautes)
+    for m, url in (("delete", f"/api/evenements/{ev_id}"), ("post", f"/api/evenements/{ev_id}/payer"),
+                   ("post", f"/api/evenements/{ev_id}/livre/checkout"), ("post", f"/api/evenements/{ev_id}/coorganisateurs")):
+        assert getattr(c, m)(url, headers=co, json={"courriel": "z@z.ca"}).status_code == 403, url

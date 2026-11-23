@@ -184,4 +184,34 @@ et le covoiturage, le co-organisateur ; RETIRER les quatre autres.
   8 mutations, 8 tombées. Backend 779 passés, 1 ignoré ; frontend 208.
 - **Non vérifié** : la carte « Venir de loin » des réglages vue dans un vrai
   navigateur (sa logique n'a pas de test d'écran — seulement l'API).
-- **Reste** : le co-organisateur.
+- **Co-organisateur** (décision de Christian : ni supprimer ni payer) —
+  `coorganisation.py`, migration 0065 (table `coorganisateurs`),
+  `security.tenant_required` (créateur OU co-organisateur ACCEPTÉ) et
+  `security.proprietaire_required` (supprimer, payer, livre photo, inviter
+  ou retirer). La cagnotte reste au créateur (403 sur tout champ
+  `cagnotte*`). Les droits de la FORMULE restent ceux du créateur : une
+  agence abonnée co-organisatrice ne débloque rien. Invitation par courriel,
+  lien signé 14 jours, à accepter connecté AVEC le courriel invité (un lien
+  transféré n'ouvre rien) ; retiré, il perd l'accès tout de suite ; il peut
+  se retirer lui-même. Réglages : carte « Co-organisateurs » ; la cagnotte et
+  la suppression ne s'affichent pas pour lui. Page `/rejoindre/:jeton`
+  (noindex dans le Caddyfile). Journal : invité, accepté, retiré.
+  **Vitrine du gala reformulée** : les rôles fins (« hôtesses,
+  partenaires ») ne sont PAS construits ; elle dit désormais ce qui existe
+  (co-organisateurs, équipe d'accueil qui ne voit que le nom et la table).
+- **Test d'intrusion étendu** : sur CHAQUE route de lecture d'une fête, le
+  co-organisateur obtient la même réponse que le créateur ; les gestes
+  réservés lui sont refusés. 11 mutations, 11 tombées (une, « invitation non
+  acceptée », TENAIT : le garde est redondant — défense en profondeur —, un
+  test le rend désormais nécessaire). Backend 788 passés, 1 ignoré ;
+  frontend 208.
+- **À savoir** : tant que le RIDEAU est baissé, un co-organisateur, comme
+  tout organisateur, n'atteint l'espace de la fête que par le lien des
+  coulisses. Le Caddyfile a changé (`/rejoindre/*` en noindex) : Caddy doit
+  être rechargé au déploiement.
+- **Non vérifié** : la carte « Co-organisateurs » et la page « Rejoindre »
+  dans un vrai navigateur ; le courriel d'invitation reçu en réel.
+
+**Lot V2 terminé.** Restent à la bascule (lot V3) : le direct à distance,
+les messages traduits, l'impression postée, et l'accompagnement personnel
+(un service, à confirmer par Christian).

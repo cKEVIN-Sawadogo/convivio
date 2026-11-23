@@ -16,6 +16,7 @@ import { Bouton, Carte, Champ, Interrupteur, chemins } from "../../ui";
 import { titreFete } from "../../organisateur/sections";
 import { useFete } from "./EspaceFete";
 import VenirDeLoin from "./VenirDeLoin";
+import CoOrganisateurs from "./CoOrganisateurs";
 
 const DEVISES = ["CAD", "USD", "EUR", "XOF", "XAF"];
 const PAR_CARTE = ["CAD", "USD", "EUR"];
@@ -214,6 +215,9 @@ export default function Reglages() {
   const { t } = useT();
   const { id, ev, recharger } = useFete();
   const props = { id, ev, recharger };
+  // Co-organisateur (lot V2) : ni la cagnotte ni la suppression (refusées par
+  // le serveur, backend/coorganisation.py) ne sont montrées.
+  const createur = ev.mon_role !== "coorganisateur";
   return (
     <div className="fe fe--large">
       <div className="fe-tete">
@@ -225,9 +229,10 @@ export default function Reglages() {
           <Langues {...props} />
           <Questions {...props} />
           <VenirDeLoin {...props} />
-          <Cagnotte {...props} />
+          {createur && <Cagnotte {...props} />}
         </div>
         <div className="fe-colonne">
+          <CoOrganisateurs id={id} />
           <Recus id={id} />
           <Confidentialite {...props} />
           <Carte titre={t("rg.telecharger")}>
@@ -238,7 +243,7 @@ export default function Reglages() {
             <p className="cv-doux cv-petit">{t("rg.formuleAide")}</p>
             <Bouton variante="contour" vers={chemins.tarifs()}>{t("rg.changerFormule")}</Bouton>
           </Carte>
-          <Sensible {...props} />
+          {createur && <Sensible {...props} />}
         </div>
       </div>
     </div>

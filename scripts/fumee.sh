@@ -121,7 +121,8 @@ titre "Page d'attente : les mariages en cours passent-ils ? (ADR-006 §3)"
 est_rideau() { contient 'convivio-maintenance' "$@"; }
 for p in /e/fumee /e/fumee/code /rsvp/fumee/code /i/fumee-code /i/fumee-code/entree /galerie/fumee /a-ton-tour/fumee \
          /livraison/fumee /scan/fumee /cle/fumee /paiement/retour \
-         /confidentialite /conditions /api/sante /.well-known/security.txt; do
+         /confidentialite /conditions /api/sante /.well-known/security.txt \
+         /sw.js /manifest.webmanifest /icone-192.png; do
   est_rideau "$BASE$p" && rouge "$p est FERMÉ — un invité serait bloqué" || vert "$p ouvert"
 done
 for p in /connexion /inscription /compte /evenements/1; do

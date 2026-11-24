@@ -136,12 +136,17 @@ Canonical: https://{$DOMAIN}/.well-known/security.txt
 		redir * / 302
 	}
 
+	# Les fichiers des notifications (ADR-011) passent le rideau : le service
+	# worker, le manifeste et les icônes. Derrière, le navigateur recevait la
+	# page d'attente à la place de /sw.js — la fumée l'a vu le 2026-11-24
+	# (« /sw.js introuvable »). L'application installée sur iPhone n'a pas le
+	# cookie des coulisses : elle doit pouvoir se mettre à jour quand même.
 	@maintenance {
 		file {
 			root /etc/caddy/maintenance
 			try_files /ACTIVE
 		}
-		not path /api/* /assets/* /robots.txt /sitemap.xml /e/* /rsvp/* /i/* /galerie/* /a-ton-tour/* /livraison/* /scan/* /cle/* /paiement/retour /confidentialite /conditions /.well-known/*
+		not path /api/* /assets/* /robots.txt /sitemap.xml /sw.js /manifest.webmanifest /icone-192.png /icone-512.png /apple-touch-icon.png /badge-96.png /e/* /rsvp/* /i/* /galerie/* /a-ton-tour/* /livraison/* /scan/* /cle/* /paiement/retour /confidentialite /conditions /.well-known/*
 		not expression `{http.request.cookie.convivio_coulisses} == "{$MAINTENANCE_CLE}" && size("{$MAINTENANCE_CLE}") >= 32`
 	}
 	# L'API reste ouverte, mais personne ne crée de compte sur un site fermé.

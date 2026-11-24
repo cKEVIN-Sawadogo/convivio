@@ -1,7 +1,5 @@
 // 中文（简体）
 export const zh = {
-  "nav.language": "语言",
-
 
 // 礼金池手续费 —— 谁付、付多少。绝无意外。
 
@@ -77,20 +75,10 @@ export const zh = {
   "auth.resetTooShort": "密码太短（8 位及以上）。",
   "auth.passwordsMismatch": "两次输入的密码不一致。",
 
-"dash.myEvents": "我的活动",
-
-  "create.errFirstName": "必填名字",
+"create.errFirstName": "必填名字",
   "create.errTitle": "必填名称",
   "create.errDateInvalid": "日期无效",
   "create.errDateFuture": "日期必须在未来",
-
-  "nav.tagline": "邀请与入场管理",
-  "nav.lightMode": "浅色模式",
-  "nav.darkMode": "深色模式",
-  "nav.toggleTheme": "切换浅色/深色主题",
-  "nav.myAccount": "我的账户",
-  "nav.organizer": "主办方",
-  "nav.logout": "退出登录",
 
 // 往来名册 —— “到场的人”。重新邀请的不是一份名单，而是一段记忆。
   // 语气：把事实摆在桌上，绝不评判任何人。

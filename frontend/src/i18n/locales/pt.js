@@ -1,7 +1,5 @@
 // Português
 export const pt = {
-  "nav.language": "Idioma",
-
 
 // Comissoes do fundo — quem as paga e quanto. Sem surpresas.
 
@@ -77,20 +75,10 @@ export const pt = {
   "auth.resetTooShort": "Palavra-passe demasiado curta (8+ caracteres).",
   "auth.passwordsMismatch": "As duas palavras-passe não coincidem.",
 
-"dash.myEvents": "Os meus eventos",
-
-  "create.errFirstName": "Nome obrigatório",
+"create.errFirstName": "Nome obrigatório",
   "create.errTitle": "Título obrigatório",
   "create.errDateInvalid": "Data inválida",
   "create.errDateFuture": "A data deve ser futura",
-
-  "nav.tagline": "Convites e controlo de acesso",
-  "nav.lightMode": "Modo claro",
-  "nav.darkMode": "Modo escuro",
-  "nav.toggleTheme": "Alternar tema claro/escuro",
-  "nav.myAccount": "A minha conta",
-  "nav.organizer": "Organizador",
-  "nav.logout": "Terminar sessão",
 
 // Caderneta de retomada — «Os que vieram». Não se reconvida uma lista,
   // reconvida-se uma memória. Tom: um facto posto na mesa, nunca um juízo.

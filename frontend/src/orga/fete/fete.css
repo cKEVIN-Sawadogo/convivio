@@ -283,3 +283,6 @@
 /* Même audit : à 320 px, un bouton au libellé long (« Exporter… ») dépassait
    d'1 px — nowrap. Dans une rangée d'actions, un bouton peut aller à la ligne. */
 .fe-boutons > .cv-bouton { max-width: 100%; white-space: normal; text-align: center; }
+
+/* « Être prévenu sur ce téléphone » : les étapes iPhone (ADR-011). */
+.nt-etapes { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }

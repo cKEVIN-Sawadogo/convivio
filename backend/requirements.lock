@@ -56,3 +56,8 @@ SQLAlchemy==2.0.50
 
 # arabic-reshaper et python-bidi (rendu de la carte en arabe) sont partis le
 # 2026-11-19 avec le moteur historique (ADR-010) : plus rien ne les importe.
+# Notifications du téléphone (ADR-011, 2026-11-24) : chiffrement Web Push et
+# signature VAPID écrits sur `cryptography` seule (push_web.py).
+cryptography==50.0.2
+cffi==2.1.1
+pycparser==3.0

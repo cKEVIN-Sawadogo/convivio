@@ -52,6 +52,12 @@ TOKEN_SCANNER_TTL = int(os.environ.get("APP_TOKEN_SCANNER_TTL", "57600"))  # 16 
 # "console" (dev : affiche dans les logs) ou "smtp" (production).
 MAIL_BACKEND = os.environ.get("MAIL_BACKEND", "console")
 MAIL_FROM = os.environ.get("MAIL_FROM", "no-reply@convivio.app")
+
+# Les notifications du téléphone de l'organisateur (ADR-011). La clé VAPID
+# PRIVÉE vit dans le .env du serveur (`python -m push_web --generer-cle`) ;
+# sans elle, les notifications sont simplement éteintes (l'e-mail reste).
+VAPID_CLE_PRIVEE = os.environ.get("VAPID_CLE_PRIVEE", "").strip()
+VAPID_SUJET = f"mailto:{os.environ.get('MAIL_FROM', 'contact@conviviotech.com')}"
 SMTP_HOST = os.environ.get("SMTP_HOST", "")
 SMTP_PORT = int(os.environ.get("SMTP_PORT", "587"))
 SMTP_USER = os.environ.get("SMTP_USER", "")

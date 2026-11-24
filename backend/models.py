@@ -1429,3 +1429,19 @@ class RappelEnvoye(Base):
     invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=False)
     type: Mapped[str] = mapped_column(String(20), nullable=False)
     envoye_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AbonnementPush(Base):
+    """Un appareil de l'organisateur abonné aux notifications (ADR-011,
+    migration 0066 ; push_web.py, notifications.py). Un compte peut en avoir
+    plusieurs (téléphone, ordinateur) ; l'adresse identifie l'appareil."""
+    __tablename__ = "abonnements_push"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    compte_id: Mapped[str] = mapped_column(ForeignKey("comptes.id", ondelete="CASCADE"), nullable=False, index=True)
+    # L'adresse du service de push (FCM, Mozilla, Apple, WNS) — vérifiée par
+    # push_web.adresse_valide avant d'être gardée, et avant chaque envoi.
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False, unique=True)
+    p256dh: Mapped[str] = mapped_column(String(120), nullable=False)
+    auth: Mapped[str] = mapped_column(String(40), nullable=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

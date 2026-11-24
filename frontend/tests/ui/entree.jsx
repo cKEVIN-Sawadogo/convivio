@@ -18,4 +18,8 @@ import { viderCacheApi } from "../../src/api/client";
 import VueScan from "../../src/jourj/Scan";
 import { EspaceInviteAvec } from "../../src/invite/EspaceInvite";
 
-export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec };
+// Les notifications du téléphone (ADR-011, 2026-11-24) : la carte « Être
+// prévenu sur ce téléphone », selon ce que le navigateur sait faire.
+import Notifications from "../../src/orga/fete/Notifications";
+
+export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec, Notifications };

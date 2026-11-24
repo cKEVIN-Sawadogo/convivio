@@ -373,6 +373,14 @@ export const apiCoorganisation = {
   accepter: (jeton) => req("POST", "/api/coorganisation/accepter", { jeton }),
 };
 
+// Les notifications du téléphone (ADR-011 ; orga/notifications).
+export const apiPush = {
+  cle: () => reqPublic("GET", "/api/push/cle"),
+  abonner: (abonnement) => req("POST", "/api/push/abonnements", abonnement),
+  desabonner: (endpoint) => req("DELETE", "/api/push/abonnements", { endpoint }),
+  essai: () => req("POST", "/api/push/essai"),
+};
+
 export const apiCompte = {
   modifier: (champs) => req("PATCH", "/api/compte", champs),
   demanderSuppression: () => req("POST", "/api/compte/suppression"),

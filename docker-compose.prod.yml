@@ -85,6 +85,10 @@ services:
       # messages en quarantaine. Voir docs/RUNBOOK_OPS.md §4.b.
       MAIL_FROM: ${MAIL_FROM:-contact@${DOMAIN}}
       BREVO_API_KEY: ${BREVO_API_KEY:-}
+      # Les notifications du téléphone de l'organisateur (ADR-011). Vide =
+      # éteintes (l'e-mail reste). Se crée sur le serveur :
+      #   docker compose -f docker-compose.prod.yml exec backend python -m push_web --generer-cle
+      VAPID_CLE_PRIVEE: ${VAPID_CLE_PRIVEE:-}
       # Se connecter avec Google (backend/connexion_google.py). Vides = pas de
       # bouton. URI de redirection à déclarer chez Google :
       # https://<domaine>/api/auth/google/retour

@@ -273,6 +273,21 @@ else
 fi
 
 # --------------------------------------------------------------------------
+titre "Notifications du téléphone (ADR-011)"
+# --------------------------------------------------------------------------
+# Sans clé VAPID, les notifications sont éteintes : rien ne casse, mais
+# l'organisateur n'est prévenu que par courriel. Le service worker doit être
+# servi SANS cache : sinon un téléphone garde des jours une vieille version.
+contient '"actif": true' "$BASE/api/push/cle" || contient '"actif":true' "$BASE/api/push/cle" \
+  && vert "clé VAPID chargée : les notifications sont actives" \
+  || jaune "notifications éteintes (VAPID_CLE_PRIVEE absente du .env)"
+contient 'notificationclick' "$BASE/sw.js" && vert "service worker servi" || rouge "/sw.js introuvable"
+$C -D - -o /dev/null "$BASE/sw.js" | grep -qi '^cache-control:.*no-cache' \
+  && vert "service worker jamais mis en cache" || rouge "/sw.js sans Cache-Control: no-cache"
+contient '"display": "standalone"' "$BASE/manifest.webmanifest" \
+  && vert "manifeste servi (l'iPhone peut installer Convivio)" || rouge "manifeste introuvable"
+
+# --------------------------------------------------------------------------
 titre "Console de contrôle (ADR-006 §2.4)"
 # --------------------------------------------------------------------------
 # La console doit exister ET être fermée : sans jeton, 401 ; jamais 200.

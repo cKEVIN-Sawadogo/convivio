@@ -1,7 +1,5 @@
 // العربية — اتجاه الكتابة من اليمين إلى اليسار (RTL)
 export const ar = {
-  "nav.language": "اللغة",
-
 
 // رسوم صندوق الهدايا — من يدفعها وكم. لا مفاجآت.
 
@@ -77,20 +75,10 @@ export const ar = {
   "auth.resetTooShort": "كلمة المرور قصيرة جدًا (8 أحرف فأكثر).",
   "auth.passwordsMismatch": "كلمتا المرور غير متطابقتين.",
 
-"dash.myEvents": "مناسباتي",
-
-  "create.errFirstName": "الاسم مطلوب",
+"create.errFirstName": "الاسم مطلوب",
   "create.errTitle": "العنوان مطلوب",
   "create.errDateInvalid": "تاريخ غير صالح",
   "create.errDateFuture": "يجب أن يكون التاريخ في المستقبل",
-
-  "nav.tagline": "الدعوات والتحكم في الدخول",
-  "nav.lightMode": "الوضع الفاتح",
-  "nav.darkMode": "الوضع الداكن",
-  "nav.toggleTheme": "تبديل السمة الفاتحة/الداكنة",
-  "nav.myAccount": "حسابي",
-  "nav.organizer": "المنظّم",
-  "nav.logout": "تسجيل الخروج",
 
 // دفتر الاستئناف — «الذين حضروا». لا نعيد دعوة قائمة، بل نعيد دعوة ذاكرة.
 

@@ -1,7 +1,5 @@
 // English
 export const en = {
-  "nav.language": "Language",
-
 
 // Gift-fund fees — who pays them, and how much. No surprises possible.
 
@@ -77,20 +75,10 @@ export const en = {
   "auth.resetTooShort": "Password too short (8+ characters).",
   "auth.passwordsMismatch": "The two passwords do not match.",
 
-"dash.myEvents": "My events",
-
-  "create.errFirstName": "First name required",
+"create.errFirstName": "First name required",
   "create.errTitle": "Title required",
   "create.errDateInvalid": "Invalid date",
   "create.errDateFuture": "The date must be in the future",
-
-  "nav.tagline": "Invitations & access control",
-  "nav.lightMode": "Light mode",
-  "nav.darkMode": "Dark mode",
-  "nav.toggleTheme": "Toggle light/dark theme",
-  "nav.myAccount": "My account",
-  "nav.organizer": "Organizer",
-  "nav.logout": "Log out",
 
 // Guest book — "Those who came". You don't re-invite a list, you
   // re-invite a memory. Tone: a fact placed on the table, never a judgement.

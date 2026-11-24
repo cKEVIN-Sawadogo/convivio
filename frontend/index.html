@@ -10,6 +10,11 @@
     <meta name="theme-color" content="#0d0a12" />
     <!-- Favicon : le monogramme Convivio sur fond nuit (ADR-006 §6). -->
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230d0a12'/%3E%3Cpath d='M45.5 18.5A19 19 0 1 0 45.5 45.5' fill='none' stroke='%23e9c77b' stroke-width='4.6' stroke-linecap='round'/%3E%3Cellipse cx='48.5' cy='32' rx='5' ry='6.2' fill='%23f5e2b0'/%3E%3C/svg%3E" />
+    <!-- L'application sur l'écran d'accueil (ADR-011) : sur iPhone, les
+         notifications n'existent que pour un site AJOUTÉ à l'écran d'accueil,
+         ce qui exige ce manifeste et une icône PNG. -->
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <!-- Aperçu de partage (Open Graph / Twitter) -->
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Convivio" />

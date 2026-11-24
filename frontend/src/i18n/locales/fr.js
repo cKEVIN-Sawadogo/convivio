@@ -1,7 +1,5 @@
 // Français — langue source. Toute clé absente d'une autre langue retombe ici.
 export const fr = {
-  "nav.language": "Langue",
-
 
 // Frais de cagnotte — qui les paie, et combien. Aucune surprise possible.
 
@@ -77,20 +75,10 @@ export const fr = {
   "auth.resetTooShort": "Mot de passe trop court (8+ caractères).",
   "auth.passwordsMismatch": "Les deux mots de passe ne correspondent pas.",
 
-"dash.myEvents": "Mes événements",
-
-  "create.errFirstName": "Prénom requis",
+"create.errFirstName": "Prénom requis",
   "create.errTitle": "Intitulé requis",
   "create.errDateInvalid": "Date invalide",
   "create.errDateFuture": "La date doit être à venir",
-
-  "nav.tagline": "Invitations & contrôle d'accès",
-  "nav.lightMode": "Mode clair",
-  "nav.darkMode": "Mode sombre",
-  "nav.toggleTheme": "Basculer le thème clair/sombre",
-  "nav.myAccount": "Mon compte",
-  "nav.organizer": "Organisateur",
-  "nav.logout": "Déconnexion",
 
 // Carnet de reprise — « Ceux qui sont venus ». On ne réinvite pas une
   // liste, on réinvite une mémoire. Ton : un fait posé sur la table, jamais

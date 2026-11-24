@@ -15,6 +15,7 @@ import { aujourdhui, ilYa } from "../../organisateur/temps";
 import { premierDuMois } from "../../invite/outils";
 import { dateLongue } from "../dates";
 import { useFete } from "./EspaceFete";
+import Notifications from "./Notifications";
 
 /** Une tâche du serveur -> son libellé, sa précision et l'écran qui la règle. */
 export function tache(x, id, t) {
@@ -105,6 +106,8 @@ export default function TableauDeBord() {
           ]} />
         )}
       </Carte>
+
+      <Notifications compacte />
 
       <div className="fe-deux">
         <Carte titre={t("tb.afaire")}>

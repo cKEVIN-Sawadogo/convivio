@@ -902,6 +902,56 @@ def create_app():
                             "code": "quota", "quota": g.evenement.quota_invites}), 402
         return jsonify(envoi_courriel.envoyer_lot(s, g.evenement))
 
+    # --- Les notifications du téléphone (ADR-011 ; notifications.py) ------
+    @app.get("/api/push/cle")
+    def push_cle():
+        import notifications as _notif
+        return jsonify({"actif": _notif.actif(), "cle": _notif.cle_publique()})
+
+    @app.post("/api/push/abonnements")
+    @sec.auth_required
+    @limiter.limit("30 per hour")
+    def push_abonner():
+        import notifications as _notif
+        if not _notif.actif():
+            return jsonify({"erreur": "Les notifications ne sont pas encore disponibles."}), 503
+        d = request.get_json(force=True, silent=True) or {}
+        cles = d.get("keys") if isinstance(d.get("keys"), dict) else {}
+        s = db()
+        try:
+            _notif.abonner(s, g.compte, d.get("endpoint"), cles.get("p256dh"), cles.get("auth"))
+        except ValueError as e:
+            s.rollback()
+            return jsonify({"erreur": str(e) if "navigateur" in str(e) else "Abonnement invalide."}), 400
+        s.commit()
+        return jsonify({"ok": True}), 201
+
+    @app.delete("/api/push/abonnements")
+    @sec.auth_required
+    def push_desabonner():
+        import notifications as _notif
+        s = db()
+        retire = _notif.desabonner(s, g.compte, (request.get_json(force=True, silent=True) or {}).get("endpoint"))
+        s.commit()
+        return jsonify({"retire": retire})
+
+    @app.post("/api/push/essai")
+    @sec.auth_required
+    @limiter.limit("10 per hour")
+    def push_essai():
+        import notifications as _notif
+        return jsonify({"appareils": _notif.essai(db(), g.compte)})
+
+    @app.post("/api/push/action")
+    @limiter.limit("60 per minute")
+    def push_action():
+        """Les boutons de la notification (service worker, sans session) :
+        le jeton signé fait foi, et l'accès à la fête est revérifié."""
+        import notifications as _notif
+        d = request.get_json(force=True, silent=True) or {}
+        code, message = _notif.agir(db(), d.get("jeton"), d.get("decision"))
+        return jsonify({"resultat": message} if code == 200 else {"erreur": message}), code
+
     @app.get("/api/mes-fetes")
     @sec.auth_required
     def mes_fetes_route():
@@ -2568,6 +2618,12 @@ def create_app():
             s.rollback()
             return _fil_erreur(e)
         s.commit()
+        if pub.etat == "attente":
+            # L'organisateur doit valider : il est prévenu sur son téléphone,
+            # avec les boutons Publier / Retirer (ADR-011).
+            import notifications as _notif
+            _notif.prevenir(s, ev, "publication_attente", ids=[pub.id], nom=_fil.profil(s, ev, inv).nom_affiche,
+                            extrait=pub.texte, n=len([f for f in request.files.getlist("photos") if f]))
         return jsonify(_fil.vue(s, ev, pub, inv.id)), 201
 
     @app.delete("/api/fil/<jeton>/publications/<pid>")
@@ -2633,11 +2689,15 @@ def create_app():
         if not pub or pub.etat != "publiee":
             return jsonify({"erreur": "Publication introuvable"}), 404
         try:
-            _fil.signaler(s, pub, inv, (request.get_json(force=True, silent=True) or {}).get("motif"))
+            nouveau = _fil.signaler(s, pub, inv, (request.get_json(force=True, silent=True) or {}).get("motif"))
         except _fil.FilErreur as e:
             s.rollback()
             return _fil_erreur(e)
         s.commit()
+        if nouveau:
+            # Sans jamais dire QUI a signalé (comme l'écran de modération).
+            import notifications as _notif
+            _notif.prevenir(s, ev, "publication_signalee", ids=[pub.id], cle=inv.id)
         return jsonify({"ok": True})
 
     @app.get("/api/fil/<jeton>/photo/<media_id>")
@@ -2862,7 +2922,13 @@ def create_app():
             s.rollback()
             return _fil_erreur(e)
         s.commit()
-        return jsonify({"deposees": len(ms), "attente": any(m.statut == "attente" for m in ms)}), 201
+        attente = [m.id for m in ms if m.statut == "attente"]
+        if attente:
+            # Le besoin d'origine (ADR-011) : la photo attend l'organisateur,
+            # qui n'est pas sur son portail pendant la fête.
+            import notifications as _notif
+            _notif.prevenir(s, ev, "photo_attente", ids=attente, nom=p.nom_affiche, n=len(attente))
+        return jsonify({"deposees": len(ms), "attente": bool(attente)}), 201
 
     @app.get("/api/fil/<jeton>/souvenirs/photo/<media_id>")
     @limiter.limit(config.RATE_LIMIT_SCAN)
@@ -4155,6 +4221,11 @@ def create_app():
                     f"{nom_inv} {etat}.{extra}", html=html)
         except Exception:
             app.logger.exception("Echec notification RSVP")
+        # Et sur son téléphone (ADR-011) : chaque réponse, oui ou non.
+        import notifications as _notif
+        _notif.prevenir(s, ev, "rsvp_oui" if reponse == "present" else "rsvp_non", ids=[inv.id],
+                        nom=f"{inv.prenom} {inv.nom}".strip(), n=inv.rsvp_nb if reponse == "present" else 0,
+                        cle=inv.rsvp_le.isoformat())
         # « La Place » (E8) : la table n'est révélée qu'à partir du jour J.
         # Avant, l'invité apprend qu'une place l'attend — pas laquelle. Le
         # scellement est appliqué ici aussi, sinon il suffirait de renvoyer le
@@ -5139,6 +5210,11 @@ def _webhook_contribution(s, c, ref):
                     corps, html=html)
         except Exception:
             logging.getLogger(__name__).exception("Echec notification contribution")
+        import notifications as _notif
+        # Ce qui REVIENT aux mariés (net de frais), pas ce que le donateur a
+        # payé frais compris : c'est le chiffre que l'organisateur attend.
+        _notif.prevenir(s, s.get(Evenement, c.evenement_id), "contribution", ids=[c.id], nom=c.donateur,
+                        montant=f"{float(c.net):.0f}", devise=c.devise)
     return jsonify({"recu": True, "statut": c.statut})
 
 

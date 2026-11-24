@@ -17,6 +17,7 @@ import { titreFete } from "../../organisateur/sections";
 import { useFete } from "./EspaceFete";
 import VenirDeLoin from "./VenirDeLoin";
 import CoOrganisateurs from "./CoOrganisateurs";
+import Notifications from "./Notifications";
 
 const DEVISES = ["CAD", "USD", "EUR", "XOF", "XAF"];
 const PAR_CARTE = ["CAD", "USD", "EUR"];
@@ -232,6 +233,7 @@ export default function Reglages() {
           {createur && <Cagnotte {...props} />}
         </div>
         <div className="fe-colonne">
+          <Notifications />
           <CoOrganisateurs id={id} />
           <Recus id={id} />
           <Confidentialite {...props} />

@@ -27,6 +27,8 @@ pypdfium2>=5.0
 zxing-cpp>=3.0
 fpdf2>=2.8.8   # 2.8.7 : deux avis (SVG <use>, déréférencement d'images)
 requests>=2.33.0
+# Notifications du téléphone (ADR-011) : Web Push chiffré, signature VAPID.
+cryptography>=50.0
 boto3>=1.34
 sentry-sdk[flask]>=2.0
 redis>=5.0

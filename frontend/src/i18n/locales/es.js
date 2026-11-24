@@ -1,7 +1,5 @@
 // Español
 export const es = {
-  "nav.language": "Idioma",
-
 
 // Comisiones del fondo — quién las paga y cuánto. Sin sorpresas.
 
@@ -77,20 +75,10 @@ export const es = {
   "auth.resetTooShort": "Contraseña demasiado corta (8+ caracteres).",
   "auth.passwordsMismatch": "Las dos contraseñas no coinciden.",
 
-"dash.myEvents": "Mis eventos",
-
-  "create.errFirstName": "Nombre obligatorio",
+"create.errFirstName": "Nombre obligatorio",
   "create.errTitle": "Título obligatorio",
   "create.errDateInvalid": "Fecha no válida",
   "create.errDateFuture": "La fecha debe ser futura",
-
-  "nav.tagline": "Invitaciones y control de acceso",
-  "nav.lightMode": "Modo claro",
-  "nav.darkMode": "Modo oscuro",
-  "nav.toggleTheme": "Cambiar tema claro/oscuro",
-  "nav.myAccount": "Mi cuenta",
-  "nav.organizer": "Organizador",
-  "nav.logout": "Cerrar sesión",
 
 // Libreta de reutilización — «Los que vinieron». No se reinvita una lista,
   // se reinvita una memoria. Tono: un hecho puesto sobre la mesa, nunca un juicio.

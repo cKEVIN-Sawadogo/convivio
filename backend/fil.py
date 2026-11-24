@@ -329,6 +329,9 @@ def signaler(s, pub, inv, motif):
     deja = s.scalar(select(SignalementFil).where(SignalementFil.publication_id == pub.id, SignalementFil.invite_id == inv.id))
     if not deja:
         s.add(SignalementFil(publication_id=pub.id, invite_id=inv.id, motif=motif))
+    # True si c'est un NOUVEAU signalement : l'organisateur en est prévenu
+    # (ADR-011) ; un invité qui insiste ne le fait pas vibrer deux fois.
+    return not deja
 
 
 def moderation(s, ev):

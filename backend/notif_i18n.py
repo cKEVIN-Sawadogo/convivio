@@ -340,3 +340,99 @@ NOTIF = {
 def strings(langue):
     """Dictionnaire de chaînes pour la langue donnée (repli français)."""
     return NOTIF.get(langue or "fr", NOTIF["fr"])
+
+
+# Les notifications du téléphone (ADR-011, 2026-11-24). Courtes : un écran
+# verrouillé n'en montre que deux lignes. {fete} = le nom de la fête (un
+# organisateur peut en suivre plusieurs).
+PUSH = {
+    "fr": {
+        "photo_titre": "Photo à valider · {fete}", "photos_titre": "{n} photos à valider · {fete}",
+        "photo_corps": "{nom} vient d'en ajouter.",
+        "pub_titre": "Message à valider · {fete}", "pub_photos": "{nom} a publié {n} photo(s).",
+        "accepter": "Accepter", "retirer": "Retirer", "publier": "Publier",
+        "oui_titre": "{nom} sera là · {fete}", "oui_corps": "Avec {n} accompagnant(s).", "oui_seul": "A confirmé sa venue.",
+        "non_titre": "{nom} ne pourra pas venir · {fete}", "non_corps": "Réponse reçue.",
+        "contrib_titre": "Nouvelle contribution · {fete}", "contrib_corps": "{don} : {montant} {devise}.",
+        "signale_titre": "Une publication a été signalée · {fete}",
+        "signale_corps": "Un invité l'a signalée. À vous de décider.",
+        "essai_titre": "Les notifications sont activées",
+        "essai_corps": "Vous serez prévenu ici de chaque réponse et de chaque photo à valider.",
+        "anonyme": "Un invité",
+    },
+    "en": {
+        "photo_titre": "Photo to review · {fete}", "photos_titre": "{n} photos to review · {fete}",
+        "photo_corps": "{nom} just added some.",
+        "pub_titre": "Post to review · {fete}", "pub_photos": "{nom} posted {n} photo(s).",
+        "accepter": "Accept", "retirer": "Remove", "publier": "Publish",
+        "oui_titre": "{nom} is coming · {fete}", "oui_corps": "With {n} guest(s).", "oui_seul": "Confirmed attendance.",
+        "non_titre": "{nom} can't come · {fete}", "non_corps": "Reply received.",
+        "contrib_titre": "New gift · {fete}", "contrib_corps": "{don}: {montant} {devise}.",
+        "signale_titre": "A post was reported · {fete}",
+        "signale_corps": "A guest reported it. It's your call.",
+        "essai_titre": "Notifications are on",
+        "essai_corps": "You'll be told here about every reply and every photo to review.",
+        "anonyme": "A guest",
+    },
+    "es": {
+        "photo_titre": "Foto por validar · {fete}", "photos_titre": "{n} fotos por validar · {fete}",
+        "photo_corps": "{nom} acaba de añadir.",
+        "pub_titre": "Mensaje por validar · {fete}", "pub_photos": "{nom} publicó {n} foto(s).",
+        "accepter": "Aceptar", "retirer": "Retirar", "publier": "Publicar",
+        "oui_titre": "{nom} vendrá · {fete}", "oui_corps": "Con {n} acompañante(s).", "oui_seul": "Confirmó su asistencia.",
+        "non_titre": "{nom} no podrá venir · {fete}", "non_corps": "Respuesta recibida.",
+        "contrib_titre": "Nueva contribución · {fete}", "contrib_corps": "{don}: {montant} {devise}.",
+        "signale_titre": "Se reportó una publicación · {fete}",
+        "signale_corps": "Un invitado la reportó. Usted decide.",
+        "essai_titre": "Notificaciones activadas",
+        "essai_corps": "Aquí se le avisará de cada respuesta y de cada foto por validar.",
+        "anonyme": "Un invitado",
+    },
+    "pt": {
+        "photo_titre": "Foto para validar · {fete}", "photos_titre": "{n} fotos para validar · {fete}",
+        "photo_corps": "{nom} acabou de adicionar.",
+        "pub_titre": "Mensagem para validar · {fete}", "pub_photos": "{nom} publicou {n} foto(s).",
+        "accepter": "Aceitar", "retirer": "Retirar", "publier": "Publicar",
+        "oui_titre": "{nom} vai estar presente · {fete}", "oui_corps": "Com {n} acompanhante(s).", "oui_seul": "Confirmou presença.",
+        "non_titre": "{nom} não poderá ir · {fete}", "non_corps": "Resposta recebida.",
+        "contrib_titre": "Nova contribuição · {fete}", "contrib_corps": "{don}: {montant} {devise}.",
+        "signale_titre": "Uma publicação foi denunciada · {fete}",
+        "signale_corps": "Um convidado a denunciou. Cabe a você decidir.",
+        "essai_titre": "Notificações ativadas",
+        "essai_corps": "Será avisado aqui de cada resposta e de cada foto para validar.",
+        "anonyme": "Um convidado",
+    },
+    "ar": {
+        "photo_titre": "صورة بانتظار الموافقة · {fete}", "photos_titre": "{n} صور بانتظار الموافقة · {fete}",
+        "photo_corps": "أضاف {nom} صورًا للتو.",
+        "pub_titre": "منشور بانتظار الموافقة · {fete}", "pub_photos": "نشر {nom} عدد {n} من الصور.",
+        "accepter": "قبول", "retirer": "إزالة", "publier": "نشر",
+        "oui_titre": "{nom} سيحضر · {fete}", "oui_corps": "مع {n} مرافق.", "oui_seul": "أكّد حضوره.",
+        "non_titre": "{nom} لن يتمكن من الحضور · {fete}", "non_corps": "تم استلام الرد.",
+        "contrib_titre": "مساهمة جديدة · {fete}", "contrib_corps": "{don}: {montant} {devise}.",
+        "signale_titre": "تم الإبلاغ عن منشور · {fete}",
+        "signale_corps": "أبلغ عنه أحد الضيوف. القرار لك.",
+        "essai_titre": "تم تفعيل الإشعارات",
+        "essai_corps": "سيصلك هنا كل رد وكل صورة بانتظار الموافقة.",
+        "anonyme": "ضيف",
+    },
+    "zh": {
+        "photo_titre": "待审核照片 · {fete}", "photos_titre": "{n} 张待审核照片 · {fete}",
+        "photo_corps": "{nom} 刚刚上传了照片。",
+        "pub_titre": "待审核动态 · {fete}", "pub_photos": "{nom} 发布了 {n} 张照片。",
+        "accepter": "通过", "retirer": "移除", "publier": "发布",
+        "oui_titre": "{nom} 将会出席 · {fete}", "oui_corps": "携 {n} 位同伴。", "oui_seul": "已确认出席。",
+        "non_titre": "{nom} 无法出席 · {fete}", "non_corps": "已收到回复。",
+        "contrib_titre": "新的礼金 · {fete}", "contrib_corps": "{don}：{montant} {devise}。",
+        "signale_titre": "一条动态被举报 · {fete}",
+        "signale_corps": "一位宾客举报了它，请您决定。",
+        "essai_titre": "通知已开启",
+        "essai_corps": "每条回复、每张待审核照片都会在这里提醒您。",
+        "anonyme": "一位宾客",
+    },
+}
+
+
+def push(langue):
+    """Les textes des notifications du téléphone (repli français)."""
+    return PUSH.get(langue or "fr", PUSH["fr"])

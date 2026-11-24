@@ -32,7 +32,12 @@ export const apiFil = {
   signaler: (jeton, pid, motif) => appel("POST", `/api/fil/${enc(jeton)}/publications/${enc(pid)}/signaler`, { motif }),
   salons: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/salons`),
   salon: (jeton, cle) => appel("GET", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`),
-  ecrire: (jeton, cle, texte) => appel("POST", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`, { texte }),
+  ecrire: (jeton, cle, texte, repondA) => appel("POST", `/api/fil/${enc(jeton)}/salons/${enc(cle)}`, { texte, ...(repondA ? { repond_a: repondA } : {}) }),
+  // Le menu des messages (ADR-013).
+  reagir: (jeton, pid, reaction) => appel("POST", `/api/fil/${enc(jeton)}/publications/${enc(pid)}/reaction`, { reaction }),
+  salonReagir: (jeton, cle, mid, reaction) => appel("POST", `/api/fil/${enc(jeton)}/salons/${enc(cle)}/messages/${enc(mid)}/reaction`, { reaction }),
+  salonSupprimer: (jeton, cle, mid) => appel("DELETE", `/api/fil/${enc(jeton)}/salons/${enc(cle)}/messages/${enc(mid)}`),
+  salonSignaler: (jeton, cle, mid, motif) => appel("POST", `/api/fil/${enc(jeton)}/salons/${enc(cle)}/messages/${enc(mid)}/signaler`, { motif }),
   invites: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/invites`),
   invite: (jeton, pid) => appel("GET", `/api/fil/${enc(jeton)}/invites/${enc(pid)}`),
   quitter: (jeton) => appel("POST", `/api/fil/${enc(jeton)}/quitter`),

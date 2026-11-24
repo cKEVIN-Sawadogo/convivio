@@ -18,6 +18,7 @@ import { apiFil } from "./api";
 import { Bienvenue } from "./Profil";
 import "./fil.css";
 import NotificationsInvite from "./NotificationsInvite";
+import MenuMessage, { Reactions, copier, emoji, useAppuiLong } from "./MenuMessage";
 
 const MOTIFS = ["inapproprie", "moi_sans_accord", "indesirable", "autre"];
 
@@ -34,34 +35,41 @@ function Photos({ jeton, p }) {
   );
 }
 
-function Carte({ jeton, p, onOuvrir, onAimer }) {
+function Carte({ jeton, p, onOuvrir, onAimer, onMenu }) {
   const { t, langue } = useT();
+  // Appui long (doigt) ou clic droit (souris) : le menu du message (ADR-013).
+  const gestes = useAppuiLong((el) => onMenu(p, el));
   if (p.type === "annonce") {
     return (
-      <article className="fl-annonce">
+      <article className="fl-annonce" {...gestes}>
         <p className="fl-annonce__sur"><Icone nom="epingle" taille={16} />{t("fl.epingle")}</p>
         <p>{p.texte}</p>
+        <Reactions reactions={p.reactions} ma={p.ma_reaction} />
       </article>
     );
   }
   return (
-    <article className={`fl-pub ${p.etat === "attente" ? "fl-pub--attente" : ""}`}>
+    <article className={`fl-pub ${p.etat === "attente" ? "fl-pub--attente" : ""}`} {...gestes}>
       <header className="fl-pub__tete">
         <Avatar nom={p.auteur} taille={38} />
         <span className="fl-pub__qui">
           <b>{p.auteur}</b>
           <span className="cv-doux cv-petit">{ilYa(p.cree_le, langue)}{p.etat === "attente" ? ` · ${t("fl.attente")}` : ""}</span>
         </span>
-        <button type="button" className="fl-pub__options" aria-label={t("fl.options")} onClick={() => onOuvrir(p, "options")}>
+        <button type="button" className="fl-pub__options mm-ouvrir" aria-label={t("mm.actions")} aria-haspopup="dialog"
+          onClick={(e) => onMenu(p, e.currentTarget.closest("article"))}>
           <Icone nom="options" taille={20} />
         </button>
       </header>
       {p.texte && <p className="fl-pub__texte">{p.texte}</p>}
       <Photos jeton={jeton} p={p} />
+      <Reactions reactions={p.reactions} ma={p.ma_reaction} />
       {p.etat === "publiee" && (
         <div className="fl-pub__gestes">
           <button type="button" aria-pressed={p.aime_par_moi} onClick={() => onAimer(p)} aria-label={`${t("fl.aime")} · ${t("fl.aimeN", { n: p.aime })}`}>
-            <Icone nom="coeur" taille={20} /><span aria-hidden="true">{p.aime}</span>
+            {/* Ma réaction si j'en ai une (ADR-013), sinon le cœur. */}
+            {p.ma_reaction ? <span className="fl-ma-reaction" aria-hidden="true">{emoji(p.ma_reaction)}</span> : <Icone nom="coeur" taille={20} />}
+            <span aria-hidden="true">{p.aime}</span>
           </button>
           <button type="button" onClick={() => onOuvrir(p, "commentaires")} aria-label={t("fl.commentairesN", { n: p.commentaires })}>
             <Icone nom="commentaire" taille={20} /><span aria-hidden="true">{p.commentaires}</span>
@@ -91,19 +99,11 @@ function FeuillePublication({ jeton, ouverte, onFermer, onChange }) {
   async function signaler(m) {
     try { await apiFil.signaler(jeton, p.id, m); setEtat(t("fl.sig.envoye")); } catch (x) { setEtat(x.message); }
   }
-  async function supprimer() {
-    try { await apiFil.supprimer(jeton, p.id); onFermer(); onChange(); } catch { setEtat(t("fl.pub.erreur")); }
-  }
-  const titre = vue === "signaler" ? t("fl.sig.titre") : vue === "commentaires" ? t("fl.commentaires") : t("fl.options");
+  // Supprimer et signaler partent du menu du message (ADR-013) ; la feuille
+  // garde les commentaires et le choix du motif.
+  const titre = vue === "signaler" ? t("fl.sig.titre") : t("fl.commentaires");
   return (
     <FeuilleBas ouverte={Boolean(p)} onFermer={onFermer} titre={titre}>
-      {vue === "options" && p && (
-        <>
-          {p.de_moi
-            ? <ActionFeuille icone="fermer" danger onClick={supprimer}>{t("fl.supprimer")}</ActionFeuille>
-            : p.etat === "publiee" && <ActionFeuille icone="drapeau" onClick={() => setVue("signaler")}>{t("fl.signaler")}</ActionFeuille>}
-        </>
-      )}
       {vue === "signaler" && (
         <>
           <p className="cv-doux cv-petit">{t("fl.sig.aide")}</p>
@@ -137,12 +137,41 @@ export function FilInvite() {
   const [d, setD] = useState(null);
   const [erreur, setErreur] = useState(false);
   const [ouverte, setOuverte] = useState(null);
+  const [menu, setMenu] = useState(null);       // { p, ancre }
+  const [annonce, setAnnonce] = useState("");   // « Copié », « Supprimé »… (lu par les lecteurs d'écran)
   const charger = useCallback(() => apiFil.lire(jeton).then(setD).catch(() => setErreur(true)), [jeton]);
   useEffect(() => { charger(); }, [charger]);
   const fermer = useCallback(() => setOuverte(null), []);
+  const remplacer = (v) => setD((x) => ({ ...x, publications: x.publications.map((q) => (q.id === v.id ? { ...q, ...v } : q)) }));
   async function aimer(p) {
-    setD((x) => ({ ...x, publications: x.publications.map((q) => (q.id === p.id ? { ...q, aime_par_moi: !q.aime_par_moi, aime: q.aime + (q.aime_par_moi ? -1 : 1) } : q)) }));
+    // Le cœur : une réaction existe → elle part ; sinon ❤️ (comme le serveur).
+    const avait = Boolean(p.ma_reaction || p.aime_par_moi);
+    const reactions = { ...(p.reactions || {}) };
+    if (avait && p.ma_reaction) { reactions[p.ma_reaction] -= 1; if (!reactions[p.ma_reaction]) delete reactions[p.ma_reaction]; }
+    if (!avait) reactions.coeur = (reactions.coeur || 0) + 1;
+    remplacer({ id: p.id, aime_par_moi: !avait, aime: p.aime + (avait ? -1 : 1), ma_reaction: avait ? null : "coeur", reactions });
     apiFil.aimer(jeton, p.id).catch(() => charger());
+  }
+  async function reagir(p, code) {
+    try { remplacer(await apiFil.reagir(jeton, p.id, code)); } catch { charger(); }
+  }
+  function actionsDe(p) {
+    const fermerMenu = () => setMenu(null);
+    const a = [];
+    if (p.etat === "publiee" && p.type !== "annonce") {
+      a.push({ cle: "repondre", icone: "repondre", libelle: t("mm.repondre"), onClick: () => { fermerMenu(); setOuverte({ p, vue: "commentaires" }); } });
+    }
+    if (p.texte) {
+      a.push({ cle: "copier", icone: "copier", libelle: t("mm.copier"), onClick: async () => { fermerMenu(); setAnnonce(t(await copier(p.texte) ? "mm.copie" : "mm.copieEchec")); } });
+    }
+    if (!p.de_moi && p.etat === "publiee" && p.type !== "annonce") {
+      a.push({ cle: "signaler", icone: "drapeau", libelle: t("mm.signaler"), onClick: () => { fermerMenu(); setOuverte({ p, vue: "signaler" }); } });
+    }
+    if (p.de_moi) {
+      a.push({ cle: "supprimer", icone: "fermer", libelle: t("mm.supprimer"), danger: true, confirmer: t("mm.confirmerSupprimer"),
+        onClick: async () => { fermerMenu(); try { await apiFil.supprimer(jeton, p.id); setAnnonce(t("mm.supprime")); charger(); } catch { setAnnonce(t("fl.pub.erreur")); } } });
+    }
+    return a;
   }
   if (erreur) return <p className="iv-centre">{t("fl.introuvable")}</p>;
   if (!d) return <Chargement quoi="" blocs={3} />;
@@ -159,9 +188,16 @@ export function FilInvite() {
         <Bouton vers={vers("publier")} variante="or" className="fl-plus" aria-label={t("fl.publier")}><Icone nom="ajouter" taille={24} /></Bouton>
       </div>
       <NotificationsInvite jeton={jeton} compacte />
-      {d.publications.length ? d.publications.map((p) => <Carte key={p.id} jeton={jeton} p={p} onOuvrir={(x, vue) => setOuverte({ p: x, vue })} onAimer={aimer} />)
+      {d.publications.length ? d.publications.map((p) => <Carte key={p.id} jeton={jeton} p={p} onOuvrir={(x, vue) => setOuverte({ p: x, vue })} onAimer={aimer}
+        onMenu={(x, ancre) => { setAnnonce(""); setMenu({ p: x, ancre }); }} />)
         : <p className="cv-doux fl-vide">{t("fl.vide")}</p>}
       <FeuillePublication jeton={jeton} ouverte={ouverte} onFermer={fermer} onChange={charger} />
+      {menu && (
+        <MenuMessage ancre={menu.ancre} maReaction={menu.p.ma_reaction}
+          onReagir={menu.p.etat === "publiee" ? (code) => reagir(menu.p, code) : undefined}
+          actions={actionsDe(menu.p)} onFermer={() => setMenu(null)} />
+      )}
+      <p role="status" className="cv-invisible">{annonce}</p>
     </div>
   );
 }

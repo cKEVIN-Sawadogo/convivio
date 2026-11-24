@@ -66,6 +66,9 @@ export const ICONES = {
   epingle: [p("M12 21s-6-6.1-6-11a6 6 0 0 1 12 0c0 4.9-6 11-6 11z"), c(12, 10, 2.2)],
   lieu: [p("M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"), c(12, 9.5, 2.5)],
   drapeau: [p("M5 21V4h11l-2 4 2 4H5")],
+  // Le menu des messages (ADR-013) : répondre (la flèche qui revient), copier.
+  repondre: [p("M10 8L5 13l5 5"), p("M5 13h9a5 5 0 0 1 5 5v1")],
+  copier: [r(8, 8, 12, 12, 2), p("M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2")],
   sondage: [p("M5 20V10M12 20V4M19 20v-7")],
   graphique: [p("M4 19V5M4 19h16"), p("M8 15l3-4 3 2 4-6")],
   whatsapp: [p("M4 20l1.4-4A8 8 0 1 1 8 18.6z")],

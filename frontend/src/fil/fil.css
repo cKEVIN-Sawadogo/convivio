@@ -102,3 +102,56 @@
 .ni-boutons { display: flex; gap: 10px; flex-wrap: wrap; }
 .ni-boutons > .cv-bouton { max-width: 100%; white-space: normal; text-align: center; }
 .ni-etapes { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }
+
+/* LE MENU D'UN MESSAGE (ADR-013) : fil/MenuMessage.jsx.
+   La surface est POSÉE sur le fond de la page : la --surface des ambiances
+   sombres est translucide, et le message d'en dessous se voyait à travers
+   la barre de réactions (capture du 2026-11-24, outils/essai-menu.mjs). Le
+   rouge de « Supprimer » est mêlé au texte de l'ambiance : assez sombre sur
+   une ambiance claire (contraste relevé par axe), assez clair sur une sombre. Les couleurs viennent
+   de l'ambiance de la fête (--surface, --texte, --or) : sombre sur une
+   ambiance sombre, clair sur une claire. Coins arrondis, ombre douce,
+   entrée en douceur (aucune sous prefers-reduced-motion). */
+.mm { position: fixed; inset: 0; z-index: 60; }
+.mm-voile { position: absolute; inset: 0; background: color-mix(in srgb, var(--ombre) 28%, transparent); animation: mm-voile .16s ease-out; }
+.mm-menu { position: fixed; width: min(300px, calc(100vw - 32px)); display: grid; gap: 8px; color: var(--texte);
+  transform-origin: top left; animation: mm-entree .2s cubic-bezier(.2, .9, .3, 1.15); }
+.mm-menu--dessus { transform-origin: bottom left; }
+.mm-reactions { display: flex; justify-content: space-between; padding: 4px 6px; border-radius: 999px;
+  background: linear-gradient(var(--surface), var(--surface)), var(--fond); box-shadow: 0 14px 40px color-mix(in srgb, var(--ombre) 28%, transparent), 0 2px 8px color-mix(in srgb, var(--ombre) 14%, transparent); }
+.mm-reaction { inline-size: 44px; block-size: 44px; display: grid; place-items: center; border: 0; border-radius: 50%;
+  background: transparent; font-size: 26px; line-height: 1; cursor: pointer; transition: transform .12s ease-out; }
+.mm-reaction:hover, .mm-reaction:focus-visible { transform: scale(1.18); }
+.mm-reaction[aria-pressed="true"] { background: color-mix(in srgb, var(--or) 26%, transparent); }
+.mm-actions { list-style: none; margin: 0; padding: 4px 0; border-radius: 18px; background: linear-gradient(var(--surface), var(--surface)), var(--fond);
+  box-shadow: 0 14px 40px color-mix(in srgb, var(--ombre) 28%, transparent), 0 2px 8px color-mix(in srgb, var(--ombre) 14%, transparent); overflow: hidden; }
+.mm-actions li + li .mm-action { border-top: 1px solid color-mix(in srgb, var(--texte) 10%, transparent); }
+.mm-action { inline-size: 100%; min-block-size: 48px; display: flex; align-items: center; justify-content: space-between;
+  gap: 16px; padding: 0 18px; border: 0; background: transparent; color: var(--texte); font: inherit; text-align: start; cursor: pointer; }
+.mm-action:hover, .mm-action:focus-visible { background: color-mix(in srgb, var(--texte) 8%, transparent); }
+.mm-action--danger { color: color-mix(in srgb, var(--erreur) 60%, var(--texte)); }
+.mm-statut { margin: 0; padding: 0 8px; }
+@keyframes mm-entree { from { opacity: 0; transform: scale(.9); } }
+@keyframes mm-voile { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .mm-menu, .mm-voile { animation: none; } .mm-reaction { transition: none; } }
+
+/* Sous un message : les réactions comptées. */
+.mm-compte { display: inline-flex; flex-wrap: wrap; gap: 2px; align-self: flex-start; margin: 6px 0 0; padding: 2px 8px;
+  border-radius: 999px; background: color-mix(in srgb, var(--texte) 8%, transparent); font-size: 15px; line-height: 1.5; }
+.mm-compte__r span { font-size: 12px; margin-inline-start: 2px; color: var(--texte-doux); }
+.mm-compte__r--moi { filter: drop-shadow(0 0 2px color-mix(in srgb, var(--or) 70%, transparent)); }
+.fl-ma-reaction { font-size: 19px; line-height: 1; }
+
+/* L'appui long ne doit pas ouvrir le menu du système (sélection, loupe). */
+@media (hover: none) {
+  .fl-pub, .fl-annonce, .sl-bulle { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+}
+
+/* Répondre dans un salon : la citation, dans la bulle et au-dessus de la saisie. */
+.sl-cite { display: flex; flex-direction: column; gap: 1px; margin-bottom: 4px; padding: 4px 8px; border-radius: 8px;
+  border-inline-start: 3px solid var(--or); background: color-mix(in srgb, var(--texte) 6%, transparent);
+  font-size: 13px; color: var(--texte-doux); }
+.sl-cite b { color: var(--texte); font-weight: 600; }
+.sl-cite span { overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.sl-repondre { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.sl-repondre .sl-cite { flex: 1; margin: 0; }

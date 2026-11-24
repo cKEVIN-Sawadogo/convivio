@@ -133,7 +133,7 @@ export const api = {
   souvenirDecider: (id, mid, decision) => req("POST", `/api/evenements/${id}/souvenirs/${mid}/decision`, { decision }),
   salons: (id) => req("GET", `/api/evenements/${id}/salons`),
   salon: (id, cle) => req("GET", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`),
-  salonEcrire: (id, cle, texte) => req("POST", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`, { texte }),
+  salonEcrire: (id, cle, texte, repondA) => req("POST", `/api/evenements/${id}/salons/${encodeURIComponent(cle)}`, { texte, ...(repondA ? { repond_a: repondA } : {}) }),
   salonRetirer: (id, mid) => req("DELETE", `/api/evenements/${id}/salons/messages/${mid}`),
   // Événements
   listerEvenements: () => req("GET", "/api/evenements"),

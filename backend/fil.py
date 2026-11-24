@@ -167,6 +167,12 @@ def quitter(s, ev, inv, stockage):
         s.query(SignalementFil).filter(SignalementFil.publication_id == pub.id).delete(synchronize_session=False)
         s.delete(pub)
     s.query(ReactionFil).filter(ReactionFil.invite_id == inv.id).delete(synchronize_session=False)
+    from models import ReactionSalon, SignalementSalon
+    s.query(ReactionSalon).filter(ReactionSalon.invite_id == inv.id).delete(synchronize_session=False)
+    s.query(SignalementSalon).filter(SignalementSalon.invite_id == inv.id).delete(synchronize_session=False)
+    siens = select(MessageSalon.id).where(MessageSalon.evenement_id == ev.id, MessageSalon.invite_id == inv.id)
+    s.query(ReactionSalon).filter(ReactionSalon.message_id.in_(siens)).delete(synchronize_session=False)
+    s.query(SignalementSalon).filter(SignalementSalon.message_id.in_(siens)).delete(synchronize_session=False)
     s.query(MessageSalon).filter(MessageSalon.evenement_id == ev.id, MessageSalon.invite_id == inv.id).delete(synchronize_session=False)
     s.query(ProfilFil).filter(ProfilFil.invite_id == inv.id).delete(synchronize_session=False)
     return len(pubs)
@@ -187,8 +193,12 @@ def vue(s, ev, pub, moi_id=None, noms=None, hotes_nom=""):
         "par_hotes": bool(pub.par_hotes), "de_moi": bool(moi_id and pub.invite_id == moi_id),
         "cree_le": _iso(pub.cree_le),
         "photos": [{"id": m.id, "largeur": m.largeur or 0, "hauteur": m.hauteur or 0} for m in medias],
+        # Six réactions (ADR-013) ; « aime » reste le TOTAL des réactions et
+        # « aime_par_moi » dit si l'on a réagi, pour les écrans d'avant.
         "aime": sum(1 for r in reacs if r.type == "aime"),
         "aime_par_moi": any(r.type == "aime" and r.invite_id == moi_id for r in reacs) if moi_id else False,
+        "reactions": compter_reactions(r.reaction or "coeur" for r in reacs if r.type == "aime"),
+        "ma_reaction": next(((r.reaction or "coeur") for r in reacs if r.type == "aime" and moi_id and r.invite_id == moi_id), None),
         "commentaires": sum(1 for r in reacs if r.type == "commentaire"),
     }
 
@@ -288,14 +298,47 @@ def publication(s, ev, pid):
     return pub if pub and pub.evenement_id == ev.id else None
 
 
+# Les six réactions (ADR-013, décidé avec Christian le 2026-11-24) : sans
+# « + » — six choix suffisent à une fête, et on évite des réactions déplacées.
+# L'ordre est celui de la barre.
+REACTIONS = ("pouce", "coeur", "rire", "wow", "triste", "priere")
+
+
+def compter_reactions(codes):
+    n = {}
+    for c in codes:
+        n[c] = n.get(c, 0) + 1
+    return {c: n[c] for c in REACTIONS if c in n}
+
+
 def basculer_aime(s, pub, inv):
+    """Le cœur sous la publication : une réaction existe → elle part ; sinon ❤️."""
     r = s.scalar(select(ReactionFil).where(ReactionFil.publication_id == pub.id, ReactionFil.invite_id == inv.id,
                                            ReactionFil.type == "aime"))
     if r:
         s.delete(r)
         return False
-    s.add(ReactionFil(publication_id=pub.id, invite_id=inv.id, type="aime"))
+    s.add(ReactionFil(publication_id=pub.id, invite_id=inv.id, type="aime", reaction="coeur"))
     return True
+
+
+def reagir(s, pub, inv, reaction):
+    """UNE réaction par personne (ADR-013) : la même → elle part ; une autre
+    → elle remplace ; None → elle part."""
+    if reaction is not None and reaction not in REACTIONS:
+        raise FilErreur("Réaction inconnue.")
+    r = s.scalar(select(ReactionFil).where(ReactionFil.publication_id == pub.id, ReactionFil.invite_id == inv.id,
+                                           ReactionFil.type == "aime"))
+    if r and (reaction is None or (r.reaction or "coeur") == reaction):
+        s.delete(r)
+        return None
+    if reaction is None:
+        return None
+    if r is None:
+        r = ReactionFil(publication_id=pub.id, invite_id=inv.id, type="aime")
+        s.add(r)
+    r.reaction = reaction
+    return reaction
 
 
 def commenter(s, pub, inv, texte, par_hotes=False):

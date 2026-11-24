@@ -370,6 +370,7 @@ PUSH = {
         "chg_autre": "Une information a changé.",
         "chg_plus": "(+{n} autre(s))",
         "essai_invite_corps": "Vous serez prévenu ici des annonces et des nouvelles de {fete}.",
+        "msg_signale_titre": "Un message a été signalé · {fete}",
         "anonyme": "Un invité",
     },
     "en": {
@@ -396,6 +397,7 @@ PUSH = {
         "chg_autre": "Some information has changed.",
         "chg_plus": "(+{n} more)",
         "essai_invite_corps": "You'll be told here about announcements and news from {fete}.",
+        "msg_signale_titre": "A message was reported · {fete}",
         "anonyme": "A guest",
     },
     "es": {
@@ -422,6 +424,7 @@ PUSH = {
         "chg_autre": "Una información cambió.",
         "chg_plus": "(+{n} más)",
         "essai_invite_corps": "Aquí se le avisará de los anuncios y novedades de {fete}.",
+        "msg_signale_titre": "Se reportó un mensaje · {fete}",
         "anonyme": "Un invitado",
     },
     "pt": {
@@ -448,6 +451,7 @@ PUSH = {
         "chg_autre": "Uma informação mudou.",
         "chg_plus": "(+{n} outra(s))",
         "essai_invite_corps": "Será avisado aqui dos anúncios e novidades de {fete}.",
+        "msg_signale_titre": "Uma mensagem foi denunciada · {fete}",
         "anonyme": "Um convidado",
     },
     "ar": {
@@ -474,6 +478,7 @@ PUSH = {
         "chg_autre": "تغيّرت معلومة.",
         "chg_plus": "(+{n} أخرى)",
         "essai_invite_corps": "ستصلك هنا إعلانات {fete} وأخبارها.",
+        "msg_signale_titre": "تم الإبلاغ عن رسالة · {fete}",
         "anonyme": "ضيف",
     },
     "zh": {
@@ -500,6 +505,7 @@ PUSH = {
         "chg_autre": "有信息已更改。",
         "chg_plus": "（另有 {n} 项）",
         "essai_invite_corps": "{fete} 的公告和动态会在这里通知您。",
+        "msg_signale_titre": "一条消息被举报 · {fete}",
         "anonyme": "一位宾客",
     },
 }

@@ -2650,6 +2650,24 @@ def create_app():
         s.commit()
         return jsonify({"ok": True})
 
+    @app.post("/api/fil/<jeton>/publications/<pid>/reaction")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def fil_reagir(jeton, pid):
+        """Une des six réactions (ADR-013) ; la même une seconde fois l'enlève."""
+        import fil as _fil
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        pub = _fil.publication(s, ev, pid) if inv else None
+        if not pub or pub.etat != "publiee":
+            return jsonify({"erreur": "Publication introuvable"}), 404
+        try:
+            _fil.reagir(s, pub, inv, (request.get_json(force=True, silent=True) or {}).get("reaction"))
+        except _fil.FilErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_fil.vue(s, ev, pub, inv.id))
+
     @app.post("/api/fil/<jeton>/publications/<pid>/aime")
     @limiter.limit(config.RATE_LIMIT_SCAN)
     def fil_aime(jeton, pid):
@@ -2918,14 +2936,69 @@ def create_app():
         ev, inv = _fil_invite(jeton)
         if not inv:
             return jsonify({"erreur": "Fil introuvable"}), 404
+        d = request.get_json(force=True, silent=True) or {}
         try:
             _fil.profil(s, ev, inv)
-            _salons.ecrire(s, ev, cle, (request.get_json(force=True, silent=True) or {}).get("texte"), inv=inv)
+            _salons.ecrire(s, ev, cle, d.get("texte"), inv=inv, repond_a=d.get("repond_a"))
         except _salons.SalonErreur as e:
             s.rollback()
             return _fil_erreur(e)
         s.commit()
         return jsonify(_salons.messages(s, ev, cle, inv=inv)), 201
+
+    # Le menu des messages (ADR-013) : réagir, supprimer le sien, signaler.
+    @app.post("/api/fil/<jeton>/salons/<cle>/messages/<mid>/reaction")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def salon_reagir(jeton, cle, mid):
+        import salons as _salons
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            _salons.reagir(s, ev, cle, mid, inv, (request.get_json(force=True, silent=True) or {}).get("reaction"))
+        except _salons.SalonErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_salons.messages(s, ev, cle, inv=inv))
+
+    @app.delete("/api/fil/<jeton>/salons/<cle>/messages/<mid>")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def salon_supprimer_le_mien(jeton, cle, mid):
+        import salons as _salons
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            _salons.supprimer_le_mien(s, ev, cle, mid, inv)
+        except _salons.SalonErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        return jsonify(_salons.messages(s, ev, cle, inv=inv))
+
+    @app.post("/api/fil/<jeton>/salons/<cle>/messages/<mid>/signaler")
+    @limiter.limit(config.RATE_LIMIT_AUTH)
+    def salon_signaler(jeton, cle, mid):
+        import salons as _salons
+        s = db()
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Fil introuvable"}), 404
+        try:
+            nouveau = _salons.signaler(s, ev, cle, mid, inv, (request.get_json(force=True, silent=True) or {}).get("motif"))
+        except _salons.SalonErreur as e:
+            s.rollback()
+            return _fil_erreur(e)
+        s.commit()
+        if nouveau:
+            # Les organisateurs sont prévenus sur leur téléphone, sans le nom
+            # de celui qui signale (ADR-011, ADR-013).
+            import notifications as _notif
+            _notif.prevenir(s, ev, "message_signale", ids=[mid], cle=inv.id, salon=cle)
+        return jsonify({"ok": True})
 
     @app.get("/api/evenements/<evenement_id>/salons")
     @sec.tenant_required
@@ -2947,8 +3020,9 @@ def create_app():
     def salon_ecrire_hotes(evenement_id, cle):
         import salons as _salons
         s = db()
+        d = request.get_json(force=True, silent=True) or {}
         try:
-            _salons.ecrire(s, g.evenement, cle, (request.get_json(force=True, silent=True) or {}).get("texte"), hotes=True)
+            _salons.ecrire(s, g.evenement, cle, d.get("texte"), hotes=True, repond_a=d.get("repond_a"))
         except _salons.SalonErreur as e:
             s.rollback()
             return _fil_erreur(e)

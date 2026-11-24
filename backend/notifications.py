@@ -200,6 +200,8 @@ def _message(ev, type_, v):
                 "", None)
     if type_ == "publication_signalee":
         return T["signale_titre"].format(fete=fete), T["signale_corps"], "fil", None
+    if type_ == "message_signale":
+        return T["msg_signale_titre"].format(fete=fete), T["signale_corps"], "fil", None
     raise ValueError(type_)
 
 

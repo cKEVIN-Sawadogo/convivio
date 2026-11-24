@@ -33,8 +33,9 @@ import porte from "./porte.js";
 import page from "./page.js";
 import seo from "./seo.js";
 import notifications from "./notifications.js";
+import menu from "./menu.js";
 
-export const MODULES = { notifications, porte, page, seo, admin, artisans, souvenirs, fil, jourj, suivi, invite, creation, orga, univers, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
+export const MODULES = { menu, notifications, porte, page, seo, admin, artisans, souvenirs, fil, jourj, suivi, invite, creation, orga, univers, autres, legal, aide, lefil, comment, communs, etats, connexion, accueil, tarifs };
 
 export const LANGUES_TEXTES = ["fr", "en", "es", "pt", "ar", "zh"];
 

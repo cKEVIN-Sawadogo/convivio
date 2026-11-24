@@ -22,5 +22,8 @@ import { EspaceInviteAvec } from "../../src/invite/EspaceInvite";
 // prévenu sur ce téléphone », selon ce que le navigateur sait faire.
 import Notifications from "../../src/orga/fete/Notifications";
 import NotificationsInvite from "../../src/fil/NotificationsInvite";
+// Le menu des messages (ADR-013, 2026-11-24).
+import MenuMessage, { useAppuiLong } from "../../src/fil/MenuMessage";
+import { Conversation } from "../../src/fil/Salons";
 
-export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec, Notifications, NotificationsInvite };
+export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec, Notifications, NotificationsInvite, MenuMessage, useAppuiLong, Conversation };

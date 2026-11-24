@@ -63,7 +63,7 @@ function SalonsHotes({ id }) {
   const [cle, setCle] = useState(null);
   useEffect(() => { api.salons(id).then(setSalons).catch(() => setSalons([])); }, [id]);
   const lire = useCallback(() => api.salon(id, cle), [id, cle]);
-  const ecrire = useCallback((texte) => api.salonEcrire(id, cle, texte), [id, cle]);
+  const ecrire = useCallback((texte, repondA) => api.salonEcrire(id, cle, texte, repondA), [id, cle]);
   const retirer = useCallback((mid) => api.salonRetirer(id, mid), [id]);
   if (!salons) return <Chargement quoi="" blocs={2} />;
   const salon = salons.find((x) => x.cle === cle);

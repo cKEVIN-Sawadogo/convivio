@@ -1323,6 +1323,10 @@ class ReactionFil(Base):
     invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
     par_hotes: Mapped[bool] = mapped_column(Boolean, default=False)
     type: Mapped[str] = mapped_column(String(12), default="aime")  # aime | commentaire
+    # Pour type « aime » : LA réaction de cette personne (ADR-013, migration
+    # 0068) — pouce, coeur, rire, wow, triste, priere. Un « J'aime » d'avant
+    # est devenu « coeur ».
+    reaction: Mapped[str] = mapped_column(String(12), default="")
     texte: Mapped[str] = mapped_column(Text, default="")
     retire: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -1354,6 +1358,8 @@ class MessageSalon(Base):
     invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=True)
     par_hotes: Mapped[bool] = mapped_column(Boolean, default=False)
     texte: Mapped[str] = mapped_column(Text, default="")
+    # « Répondre » (ADR-013) : le message cité, du même salon.
+    repond_a: Mapped[str] = mapped_column(String(32), nullable=True)
     retire: Mapped[bool] = mapped_column(Boolean, default=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
@@ -1464,4 +1470,31 @@ class AbonnementPushInvite(Base):
     annonces: Mapped[bool] = mapped_column(Boolean, default=True)
     changements: Mapped[bool] = mapped_column(Boolean, default=True)
     publications: Mapped[bool] = mapped_column(Boolean, default=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+
+class ReactionSalon(Base):
+    """La réaction d'un invité à un message de salon (ADR-013, migration 0068) :
+    une par personne et par message."""
+    __tablename__ = "reactions_salon"
+    __table_args__ = (UniqueConstraint("message_id", "invite_id", name="uq_reaction_salon_message_invite"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    message_id: Mapped[str] = mapped_column(ForeignKey("messages_salon.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=False)
+    reaction: Mapped[str] = mapped_column(String(12), nullable=False)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class SignalementSalon(Base):
+    """Un invité signale un message de salon (ADR-013). Les hôtes voient un
+    nombre, jamais qui ; un invité ne signale qu'une fois un message."""
+    __tablename__ = "signalements_salon"
+    __table_args__ = (UniqueConstraint("message_id", "invite_id", name="uq_signalement_salon_message_invite"),)
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    message_id: Mapped[str] = mapped_column(ForeignKey("messages_salon.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=False)
+    motif: Mapped[str] = mapped_column(String(20), nullable=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

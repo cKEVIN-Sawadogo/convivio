@@ -17,6 +17,7 @@ import { Retour } from "../invite/commun";
 import { apiFil } from "./api";
 import { Bienvenue } from "./Profil";
 import "./fil.css";
+import NotificationsInvite from "./NotificationsInvite";
 
 const MOTIFS = ["inapproprie", "moi_sans_accord", "indesirable", "autre"];
 
@@ -157,6 +158,7 @@ export function FilInvite() {
         </div>
         <Bouton vers={vers("publier")} variante="or" className="fl-plus" aria-label={t("fl.publier")}><Icone nom="ajouter" taille={24} /></Bouton>
       </div>
+      <NotificationsInvite jeton={jeton} compacte />
       {d.publications.length ? d.publications.map((p) => <Carte key={p.id} jeton={jeton} p={p} onOuvrir={(x, vue) => setOuverte({ p: x, vue })} onAimer={aimer} />)
         : <p className="cv-doux fl-vide">{t("fl.vide")}</p>}
       <FeuillePublication jeton={jeton} ouverte={ouverte} onFermer={fermer} onChange={charger} />

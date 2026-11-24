@@ -15,6 +15,7 @@ import { useT } from "../i18n";
 import { EspaceInvite as Mise, chemins, lireJeton } from "../ui";
 import { Chargement, Introuvable } from "../etats/Etats";
 import { SOURCE_API } from "./source";
+import { API_BASE } from "../api/client";
 import { chargerPolice, stylesAmbiance } from "./ambiance";
 import Invitation from "./Invitation";
 import Reponse from "./Reponse";
@@ -54,6 +55,18 @@ export function EspaceInviteAvec({ jeton, section = "", source, demo, incruste =
       if (voulue && voulue !== langue && !source.apercu && !sessionStorage.getItem("convivio.langue-choisie")) setLangue(voulue);
     }).catch((x) => setErreur(x?.code === "lien_a_renouveler" ? "lien" : true));
   }, [jeton]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Le manifeste de CET invité (ADR-012) : ajoutée à l'écran d'accueil —
+  // condition des notifications sur iPhone —, l'icône doit rouvrir SA page,
+  // pas l'espace des organisateurs (le manifeste du site). Remis en partant.
+  useEffect(() => {
+    if (demo || source.apercu || incruste || !jeton) return undefined;
+    const lien = document.querySelector('link[rel="manifest"]');
+    if (!lien) return undefined;
+    const avant = lien.getAttribute("href");
+    lien.setAttribute("href", `${API_BASE}/api/fil/${encodeURIComponent(jeton)}/manifeste.webmanifest`);
+    return () => lien.setAttribute("href", avant);
+  }, [jeton, demo, source, incruste]);
 
   // L'ambiance de la fête habille tout l'espace de l'invité (ADR-010, D4).
   const amb = donnees?.carte?.ambiance;

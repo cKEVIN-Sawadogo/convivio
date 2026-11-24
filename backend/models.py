@@ -1445,3 +1445,23 @@ class AbonnementPush(Base):
     p256dh: Mapped[str] = mapped_column(String(120), nullable=False)
     auth: Mapped[str] = mapped_column(String(40), nullable=False)
     cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+
+class AbonnementPushInvite(Base):
+    """Un appareil d'INVITÉ abonné aux nouvelles de la fête (ADR-012,
+    migration 0067). Pas de compte : l'invité est connu par son lien signé.
+    Trois choix, cochés par défaut, que l'invité décoche à son gré."""
+    __tablename__ = "abonnements_push_invites"
+
+    id: Mapped[str] = mapped_column(String(32), primary_key=True, default=_uuid)
+    evenement_id: Mapped[str] = mapped_column(ForeignKey("evenements.id", ondelete="CASCADE"), nullable=False, index=True)
+    invite_id: Mapped[str] = mapped_column(ForeignKey("invites.id", ondelete="CASCADE"), nullable=False, index=True)
+    endpoint: Mapped[str] = mapped_column(Text, nullable=False)
+    p256dh: Mapped[str] = mapped_column(String(120), nullable=False)
+    auth: Mapped[str] = mapped_column(String(40), nullable=False)
+    # La langue de la page quand il s'est abonné (vide = la sienne, puis celle de la fête).
+    langue: Mapped[str] = mapped_column(String(5), default="")
+    annonces: Mapped[bool] = mapped_column(Boolean, default=True)
+    changements: Mapped[bool] = mapped_column(Boolean, default=True)
+    publications: Mapped[bool] = mapped_column(Boolean, default=True)
+    cree_le: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)

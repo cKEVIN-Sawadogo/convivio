@@ -83,6 +83,8 @@ export function pages(p) {
     ["aide", "/aide"], ["confidentialite", "/confidentialite"], ["conditions", "/conditions"],
     ["connexion", "/connexion"], ["demo", "/demo"],
     ["invite-ouverture", invite, { ouverture: true }], ["invite-carte", invite], ["invite-programme", `${invite}/programme`],
+    // Le fil et « Moi » de l'invité (2026-11-24) : la carte « Être prévenu » (ADR-012) y vit.
+    ["invite-fil", `${invite}/fil`], ["invite-moi", `${invite}/moi`],
     ["creation-fete", `/creer/${p.ev}/fete`, { connecte: true }], ["creation-carte", `/creer/${p.ev}/carte`, { connecte: true }],
     ["creation-invites", `/creer/${p.ev}/invites`, { connecte: true }],
     ["fete-tableau", `/f/${p.ev}`, { connecte: true }], ["fete-invites", `/f/${p.ev}/invites`, { connecte: true }],

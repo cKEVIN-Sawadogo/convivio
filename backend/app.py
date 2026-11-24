@@ -882,9 +882,13 @@ def create_app():
         import mises_a_jour as _maj
         infos_avant = _maj.instantane(g.evenement, _moments.lister(db(), g.evenement.id))
         sortie = _moments.remplacer(db(), g.evenement, liste)
-        _maj.noter_modification(g.evenement, infos_avant,
-                                _maj.instantane(g.evenement, _moments.lister(db(), g.evenement.id)))
+        change = _maj.noter_modification(g.evenement, infos_avant,
+                                         _maj.instantane(g.evenement, _moments.lister(db(), g.evenement.id)))
         db().commit()
+        if change:
+            # Les invités abonnés l'apprennent sur leur téléphone (ADR-012).
+            import notifications as _notif
+            _notif.prevenir_invites(db(), g.evenement, "changement", cle=g.evenement.infos_changees_le.isoformat())
         return jsonify({"moments": sortie})
 
     @app.post("/api/evenements/<evenement_id>/envoi/courriels")
@@ -1096,9 +1100,13 @@ def create_app():
                 _normaliser_questions(data["questions_rsvp"]), ensure_ascii=False)
         # Une date, une heure, un lieu changés APRÈS l'envoi : la page des
         # invités le dira (bandeau, ADR-010 D5).
-        _maj.noter_modification(g.evenement, infos_avant,
-                                _maj.instantane(g.evenement, _moments_maj.lister(db(), g.evenement.id)))
+        change = _maj.noter_modification(g.evenement, infos_avant,
+                                         _maj.instantane(g.evenement, _moments_maj.lister(db(), g.evenement.id)))
         db().commit()
+        if change:
+            # Les invités abonnés l'apprennent sur leur téléphone (ADR-012).
+            import notifications as _notif_maj
+            _notif_maj.prevenir_invites(db(), g.evenement, "changement", cle=g.evenement.infos_changees_le.isoformat())
         if demande_cagnotte:
             journal.noter(db(), "cagnotte_demandee", g.compte,
                           details={"evenement_id": g.evenement.id})
@@ -2624,6 +2632,10 @@ def create_app():
             import notifications as _notif
             _notif.prevenir(s, ev, "publication_attente", ids=[pub.id], nom=_fil.profil(s, ev, inv).nom_affiche,
                             extrait=pub.texte, n=len([f for f in request.files.getlist("photos") if f]))
+        else:
+            # Parue tout de suite : les autres invités abonnés sont prévenus (ADR-012).
+            import notifications as _notif
+            _notif.publication_parue(s, ev, pub)
         return jsonify(_fil.vue(s, ev, pub, inv.id)), 201
 
     @app.delete("/api/fil/<jeton>/publications/<pid>")
@@ -2738,12 +2750,17 @@ def create_app():
         if not pub:
             return jsonify({"erreur": "Publication introuvable"}), 404
         data = request.get_json(force=True, silent=True) or {}
+        avant = pub.etat
         try:
             _fil.decider(s, g.evenement, pub, data.get("decision"), bool(data.get("confiance")))
         except _fil.FilErreur as e:
             s.rollback()
             return _fil_erreur(e)
         s.commit()
+        if avant == "attente" and pub.etat == "publiee":
+            # Elle PARAÎT : les autres invités abonnés sont prévenus (ADR-012).
+            import notifications as _notif
+            _notif.publication_parue(s, g.evenement, pub)
         return jsonify(_fil.moderation(s, g.evenement))
 
     @app.post("/api/evenements/<evenement_id>/fil/annonces")
@@ -2757,6 +2774,8 @@ def create_app():
             s.rollback()
             return _fil_erreur(e)
         s.commit()
+        import notifications as _notif
+        _notif.prevenir_invites(s, g.evenement, "annonce", texte=pub.texte, cle=pub.id)
         return jsonify(_fil.vue(s, g.evenement, pub)), 201
 
     # « Qui vient », un profil, « quitter le fil » (refonte, phase 7·c).
@@ -2781,6 +2800,79 @@ def create_app():
             return jsonify({"erreur": "Invité introuvable"}), 404
         return jsonify(d)
 
+    # --- Les notifications du téléphone de l'INVITÉ (ADR-012) ---------------
+    @app.post("/api/fil/<jeton>/push")
+    @limiter.limit("30 per hour")
+    def push_invite_abonner(jeton):
+        import notifications as _notif
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        if not _notif.actif():
+            return jsonify({"erreur": "Les notifications ne sont pas encore disponibles."}), 503
+        d = request.get_json(force=True, silent=True) or {}
+        cles = d.get("keys") if isinstance(d.get("keys"), dict) else {}
+        s = db()
+        try:
+            prefs = _notif.abonner_invite(s, ev, inv, d.get("endpoint"), cles.get("p256dh"), cles.get("auth"),
+                                          d.get("langue"), d.get("preferences") if isinstance(d.get("preferences"), dict) else None)
+        except ValueError as e:
+            s.rollback()
+            return jsonify({"erreur": str(e) if "navigateur" in str(e) else "Abonnement invalide."}), 400
+        s.commit()
+        return jsonify({"preferences": prefs}), 201
+
+    @app.post("/api/fil/<jeton>/push/lire")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def push_invite_lire(jeton):
+        """POST et non GET : l'adresse de l'appareil ne va pas dans les journaux."""
+        import notifications as _notif
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        return jsonify({"preferences": _notif.lire_invite(db(), inv, (request.get_json(force=True, silent=True) or {}).get("endpoint"))})
+
+    @app.delete("/api/fil/<jeton>/push")
+    def push_invite_desabonner(jeton):
+        import notifications as _notif
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        s = db()
+        retire = _notif.desabonner_invite(s, inv, (request.get_json(force=True, silent=True) or {}).get("endpoint"))
+        s.commit()
+        return jsonify({"retire": retire})
+
+    @app.post("/api/fil/<jeton>/push/essai")
+    @limiter.limit("10 per hour")
+    def push_invite_essai(jeton):
+        import notifications as _notif
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        return jsonify({"appareils": _notif.essai_invite(db(), ev, inv)})
+
+    @app.get("/api/fil/<jeton>/manifeste.webmanifest")
+    @limiter.limit(config.RATE_LIMIT_SCAN)
+    def push_invite_manifeste(jeton):
+        """Le manifeste de l'invité (ADR-012) : ajoutée à l'écran d'accueil
+        (iPhone : condition des notifications), l'icône rouvre SA page — et
+        non l'espace des organisateurs, comme le manifeste du site."""
+        import notifications as _notif
+        ev, inv = _fil_invite(jeton)
+        if not inv:
+            return jsonify({"erreur": "Invitation introuvable"}), 404
+        lien = _notif._lien_invite(ev, inv)
+        corps = {"name": _notif._nom_fete(ev)[:45], "short_name": _notif._nom_fete(ev)[:12],
+                 "id": lien, "start_url": lien, "scope": "/", "display": "standalone",
+                 "background_color": "#0d0a12", "theme_color": "#0d0a12",
+                 "icons": [{"src": "/icone-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable"},
+                           {"src": "/icone-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable"}]}
+        r = app.response_class(json.dumps(corps, ensure_ascii=False), mimetype="application/manifest+json")
+        r.headers["Cache-Control"] = "private, no-store"
+        r.headers["X-Robots-Tag"] = "noindex"
+        return r
+
     @app.post("/api/fil/<jeton>/quitter")
     @limiter.limit(config.RATE_LIMIT_AUTH)
     def fil_quitter(jeton):
@@ -2790,6 +2882,8 @@ def create_app():
         if not inv:
             return jsonify({"erreur": "Fil introuvable"}), 404
         n = _fil.quitter(s, ev, inv, storage.get_storage())
+        import notifications as _notif
+        _notif.oublier_invite(s, inv)
         s.commit()
         return jsonify({"ok": True, "publications_effacees": n})
 
@@ -2923,6 +3017,10 @@ def create_app():
             return _fil_erreur(e)
         s.commit()
         attente = [m.id for m in ms if m.statut == "attente"]
+        parues = [m for m in ms if m.statut == "publie"]
+        if parues:
+            import notifications as _notif_souv
+            _notif_souv.souvenirs_parus(s, ev, inv.id, len(parues), parues[0].id)
         if attente:
             # Le besoin d'origine (ADR-011) : la photo attend l'organisateur,
             # qui n'est pas sur son portail pendant la fête.
@@ -2960,12 +3058,18 @@ def create_app():
     @sec.tenant_required
     def souvenir_decider(evenement_id, media_id):
         import souvenirs as _souv
+        from models import Media as _Media
         s = db()
+        m = s.get(_Media, media_id)
+        avant = m.statut if m is not None else None
         try:
             _souv.decider(s, g.evenement, media_id, (request.get_json(force=True, silent=True) or {}).get("decision"))
         except _souv.SouvenirErreur as e:
             return _fil_erreur(e)
         s.commit()
+        if avant == "attente" and m.statut == "publie":
+            import notifications as _notif
+            _notif.souvenirs_parus(s, g.evenement, m.invite_id, 1, m.id)
         return jsonify(_souv.lister(s, g.evenement, hotes=True))
 
     @app.get("/api/evenements/<evenement_id>/souvenirs.zip")

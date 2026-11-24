@@ -21,5 +21,6 @@ import { EspaceInviteAvec } from "../../src/invite/EspaceInvite";
 // Les notifications du téléphone (ADR-011, 2026-11-24) : la carte « Être
 // prévenu sur ce téléphone », selon ce que le navigateur sait faire.
 import Notifications from "../../src/orga/fete/Notifications";
+import NotificationsInvite from "../../src/fil/NotificationsInvite";
 
-export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec, Notifications };
+export { React, ReactDOM, renderToStaticMarkup, act, MemoryRouter, UI, Connexion, AuthProvider, viderCacheApi, VueScan, EspaceInviteAvec, Notifications, NotificationsInvite };

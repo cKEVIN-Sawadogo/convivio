@@ -95,3 +95,10 @@
 .sv-mot p { margin: 0; font-family: var(--police-titres); font-style: italic; font-size: 17px; overflow: hidden; }
 .sv-fond { padding: 16px; border-radius: var(--rayon-bloc); background: var(--fond); }
 .fe-pastille-attente { padding: 6px 14px; border-radius: var(--rayon-pilule); background: var(--erreur-fond); color: var(--erreur-texte); font-size: 14px; }
+
+/* « Être prévenu » sur le téléphone de l'invité (ADR-012) : fil/NotificationsInvite.jsx.
+   (Les classes de l'espace organisateur ne sont pas chargées ici.) */
+.ni-choix { display: grid; gap: 10px; margin: 12px 0; }
+.ni-boutons { display: flex; gap: 10px; flex-wrap: wrap; }
+.ni-boutons > .cv-bouton { max-width: 100%; white-space: normal; text-align: center; }
+.ni-etapes { margin: 8px 0 0; padding-inline-start: 20px; display: grid; gap: 4px; }

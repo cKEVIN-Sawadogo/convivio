@@ -13,6 +13,7 @@ import { Chargement } from "../etats/Etats";
 import { useInvite } from "../invite/EspaceInvite";
 import { apiFil } from "./api";
 import "./fil.css";
+import NotificationsInvite from "./NotificationsInvite";
 
 const IDENTS = ["oui", "demander", "jamais"];
 
@@ -149,6 +150,7 @@ export function Moi() {
         {inv.rsvp_reponse === "present" && <Link to={vers("entree")}><Icone nom="qr" taille={20} /><span className="sl-ligne"><b>{t("moi.carte")}</b></span><Icone nom="suivant" taille={18} /></Link>}
         <Link to={vers(inv.rsvp_reponse === "absent" ? "absent" : "reponse")}><Icone nom="crayon" taille={20} /><span className="sl-ligne"><b>{t("moi.reponse")}</b></span><Icone nom="suivant" taille={18} /></Link>
       </nav>
+      <NotificationsInvite jeton={jeton} />
       <h2 className="iv-sur">{t("moi.reglages")}</h2>
       <FormProfil key={JSON.stringify(d.profil)} profil={d.profil} onEnregistrer={enregistrer} bouton={t("moi.enregistrer")} />
       <p role="status" className="cv-petit">{etat}</p>

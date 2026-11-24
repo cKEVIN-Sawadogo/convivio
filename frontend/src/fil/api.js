@@ -36,6 +36,11 @@ export const apiFil = {
   invites: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/invites`),
   invite: (jeton, pid) => appel("GET", `/api/fil/${enc(jeton)}/invites/${enc(pid)}`),
   quitter: (jeton) => appel("POST", `/api/fil/${enc(jeton)}/quitter`),
+  // Les notifications du téléphone de l'invité (ADR-012).
+  pushAbonner: (jeton, abonnement) => appel("POST", `/api/fil/${enc(jeton)}/push`, abonnement),
+  pushLire: (jeton, endpoint) => appel("POST", `/api/fil/${enc(jeton)}/push/lire`, { endpoint }),
+  pushDesabonner: (jeton, endpoint) => appel("DELETE", `/api/fil/${enc(jeton)}/push`, { endpoint }),
+  pushEssai: (jeton) => appel("POST", `/api/fil/${enc(jeton)}/push/essai`),
   souvenirs: (jeton) => appel("GET", `/api/fil/${enc(jeton)}/souvenirs`),
   deposer: (jeton, photos) => {
     const f = new FormData();

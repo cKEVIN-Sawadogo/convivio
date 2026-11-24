@@ -53,9 +53,12 @@ def noter_premier_envoi(ev, moments):
 
 def noter_modification(ev, avant, apres, maintenant=None):
     """Après une modification : si l'état a changé et que l'invitation est
-    déjà partie, on date le changement."""
+    déjà partie, on date le changement. Renvoie True dans ce cas : les invités
+    abonnés en sont prévenus sur leur téléphone (ADR-012)."""
     if _lire(ev) and avant != apres:
         ev.infos_changees_le = maintenant or datetime.now(timezone.utc)
+        return True
+    return False
 
 
 def _utc(d):

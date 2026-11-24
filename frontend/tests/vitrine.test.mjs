@@ -1,34 +1,13 @@
-// La vitrine (ADR-006, lot 4) : des textes complets dans chaque langue
-// prioritaire, et un registre des promesses tenu.
+// La vitrine : un registre des promesses tenu (vitrine/promesses.js). Les
+// tests de l'ancienne vitrine (vitrine/textes.js, que plus aucune page
+// n'affichait) sont partis avec elle le 2026-11-24.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { TEXTES, textesPour, remplir } from "../src/vitrine/textes.js";
 import { PROMESSES, promessesRestantes } from "../src/vitrine/promesses.js";
 
 const racine = (p) => fileURLToPath(new URL(`../../${p}`, import.meta.url));
-
-test("fr, en et es ont exactement les mêmes clés, toutes remplies", () => {
-  const cles = Object.keys(TEXTES.fr).sort();
-  for (const langue of ["en", "es"]) {
-    assert.deepEqual(Object.keys(TEXTES[langue]).sort(), cles, `clés différentes en ${langue}`);
-    for (const [cle, v] of Object.entries(TEXTES[langue])) {
-      const vide = Array.isArray(v) ? v.length === 0 : !String(v).trim();
-      assert.ok(!vide, `${langue}.${cle} est vide`);
-    }
-  }
-});
-
-test("une langue sans traduction relue affiche l'anglais", () => {
-  assert.equal(textesPour("ar"), TEXTES.en);
-  assert.equal(textesPour("fr"), TEXTES.fr);
-});
-
-test("remplir : les variables connues, les autres laissées visibles", () => {
-  assert.equal(remplir("jusqu'à {n} invités", { n: 150 }), "jusqu'à 150 invités");
-  assert.equal(remplir("{x}", {}), "{x}");
-});
 
 // Les textes FRANÇAIS des pages publiques (ceux que les pages affichent).
 const PAGES = ["accueil", "comment", "tarifs", "autres", "univers", "artisans", "lefil", "aide", "seo"];

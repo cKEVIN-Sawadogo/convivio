@@ -110,13 +110,16 @@ test("le temps se dit comme on le dit", () => {
 
 test("le singulier : « 1 a laissé un mot », pas « 1 ont laissé un mot »", async () => {
   const { cleSelonNombre } = await import("../src/i18n/pluriel.js");
-  const { fr } = await import("../src/i18n/locales/fr.js");
-  const { zh } = await import("../src/i18n/locales/zh.js");
-  assert.equal(cleSelonNombre(fr, "fete.motsLaisses", { n: 1 }, "fr"), "fete.motsLaisses.un");
-  assert.equal(cleSelonNombre(fr, "fete.motsLaisses", { n: 2 }, "fr"), "fete.motsLaisses");
-  assert.equal(cleSelonNombre(fr, "fete.motsLaisses", { n: 0 }, "en"), "fete.motsLaisses");
-  assert.equal(cleSelonNombre(zh, "fete.motsLaisses", { n: 1 }, "zh"), "fete.motsLaisses");
-  assert.equal(cleSelonNombre(fr, "fete.reponses", { n: 1 }, "fr"), "fete.reponses");
+  // Un pluriel RÉELLEMENT affiché (le compteur des signalements) : l'ancien
+  // exemple, « fete.motsLaisses », n'était plus utilisé par aucun écran et a
+  // été retiré avec les clés mortes (2026-11-24, outils/cles-mortes.mjs).
+  const { paquet } = await import("../outils/paquets-langues.mjs");
+  const fr = paquet("fr"), zh = paquet("zh");
+  assert.equal(cleSelonNombre(fr, "bo.sig.fois", { n: 1 }, "fr"), "bo.sig.fois.un");
+  assert.equal(cleSelonNombre(fr, "bo.sig.fois", { n: 2 }, "fr"), "bo.sig.fois");
+  assert.equal(cleSelonNombre(fr, "bo.sig.fois", { n: 0 }, "en"), "bo.sig.fois");
+  assert.equal(cleSelonNombre(zh, "bo.sig.fois", { n: 1 }, "zh"), "bo.sig.fois");
+  assert.equal(cleSelonNombre(fr, "pg.programme", { n: 1 }, "fr"), "pg.programme");
   // Un singulier sans sa forme de base serait une clé morte.
   for (const k of Object.keys(fr).filter((k) => k.endsWith(".un"))) {
     assert.ok(k.slice(0, -3) in fr, `${k} sans forme de base`);

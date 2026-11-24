@@ -178,19 +178,24 @@ def test_aucun_quota_n_est_recopie_dans_les_traductions(langue):
     """Les quotas étaient écrits en toutes lettres dans six langues :
     « jusqu'à 25 invités », « up to 150 guests », « 最多 150 位宾客 ».
     Changer `QUOTAS` faisait mentir dix-huit chaînes d'un coup, sans qu'aucun
-    test ne bouge. Le nombre vient maintenant de l'API ; la phrase reste
-    traduite, avec un `{n}` à la place du chiffre.
+    test ne bouge. Le nombre vient de l'API ; la phrase porte un `{n}`.
+
+    2026-11-24 : les clés de forfait d'avant la refonte (`plan.*.detail`,
+    `plan.essential.pts`) ont été retirées avec les clés mortes — plus aucun
+    écran ne les affichait. Le garde porte désormais sur TOUTES les phrases :
+    anciens dictionnaires et textes de la refonte.
     """
-    source = (LOCALES / f"{langue}.js").read_text(encoding="utf-8")
-    for cle in ("plan.free.detail", "plan.essential.detail", "plan.essential.pts"):
-        ligne = next((l for l in source.split("\n") if l.lstrip().startswith(f'"{cle}"')), None)
-        assert ligne, f"{cle} absente de {langue}.js"
-        assert "{n}" in ligne, (
-            f"{langue}.js / {cle} : le quota doit venir de l'API via {{n}}, "
-            f"pas être écrit dans la traduction — {ligne.strip()}")
-        for quota in (25, config.QUOTAS["essentiel"], config.QUOTAS["signature"]):
-            assert not re.search(rf"(?<![\d{{]){quota}(?![\d}}])", ligne), (
-                f"{langue}.js / {cle} contient encore le nombre {quota}")
+    sources = [(LOCALES / f"{langue}.js").read_text(encoding="utf-8")]
+    sources += [f.read_text(encoding="utf-8") for f in (LOCALES.parent.parent / "textes").glob("*.js")]
+    # Un PLAFOND (« jusqu'à 150 invités »), pas un récit (« 150 invités dans
+    # 5 pays », le fil d'exemple) : le garde porte sur les formulations de
+    # limite, dans chaque langue.
+    mots = r"(?:invités?|guests?|invitados?|convidados?|ضيف|ضيوف|宾客|位)"
+    plafond = r"(?:jusqu.à|up to|hasta|até|حتى|最多|max(?:imum)?\.?)\s*"
+    quotas = {25, config.QUOTAS["essentiel"], config.QUOTAS["signature"]}
+    for texte in sources:
+        for m in re.finditer(rf"{plafond}(?<![\d{{])(\d+)\s*{mots}", texte):
+            assert int(m.group(1)) not in quotas, f"quota {m.group(1)} écrit en dur : « {texte[max(0, m.start()-30):m.end()]} »"
 
 
 # --- Les conditions de vente disent les prix que la caisse débite ------------

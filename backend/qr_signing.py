@@ -1,7 +1,7 @@
 """
 Signature et verification des QR codes (HMAC-SHA256), version multi-tenant.
 
-Logique reprise du systeme d'origine (src/generation/qr_generator.py),
+Logique reprise du systeme d'origine (l'ancien prototype, sorti du depot le 2026-11-24),
 isolee de toute configuration : la cle est TOUJOURS passee en argument
 (elle provient de evenement.cle_hmac). C'est ce qui garantit qu'un QR
 d'un evenement ne peut etre valide sur un autre.

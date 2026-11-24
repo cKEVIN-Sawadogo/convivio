@@ -414,7 +414,7 @@ const VUES = [
   ["journal", "Journal", "Qui se connecte, d'où, avec quel résultat"],
   ["comptes", "Comptes", "Suspendre, bannir, réactiver"],
   ["cagnottes", "Cagnottes", "Approuver, verser, bloquer"],
-  ["pilote", "Pilote", "Les fêtes suivies avant l'ouverture (ADR-010)"],
+  ["pilote", "Pilote", "Les fêtes suivies avant l'ouverture"],
 ];
 
 export default function Console() {

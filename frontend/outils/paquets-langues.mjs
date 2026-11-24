@@ -27,9 +27,22 @@ import { TEXTES } from "../src/textes/index.js";
 
 export const ANCIENS = { fr, en, es, pt, ar, zh };
 
+// Les textes de l'ADMINISTRATION (modération, signalements, journal,
+// vérification des artisans) ne partent pas vers le public (2026-11-24) :
+// un paquet à part, chargé par les seuls écrans d'administration.
+export const ADMIN = /^(bo|adm)\./;
+
 /** Le dictionnaire complet d'une langue : ancien dictionnaire + textes de la refonte. */
 export function paquet(langue) {
   return { ...ANCIENS[langue], ...(TEXTES[langue] || {}) };
+}
+/** Ce qui part vers chaque visiteur : tout, sauf l'administration. */
+export function paquetPublic(langue) {
+  return Object.fromEntries(Object.entries(paquet(langue)).filter(([k]) => !ADMIN.test(k)));
+}
+/** L'administration, toutes langues (petit : ~5 Ko par langue). */
+export function paquetAdmin() {
+  return Object.fromEntries(Object.keys(ANCIENS).map((l) => [l, Object.fromEntries(Object.entries(paquet(l)).filter(([k]) => ADMIN.test(k)))]));
 }
 
 const DOSSIER = fileURLToPath(new URL("../src/i18n/paquets/", import.meta.url));
@@ -38,11 +51,12 @@ function main() {
   mkdirSync(DOSSIER, { recursive: true });
   const tailles = [];
   for (const langue of Object.keys(ANCIENS)) {
-    const corps = `// GÉNÉRÉ par outils/paquets-langues.mjs — ne pas modifier, ne pas versionner.\nexport default ${JSON.stringify(paquet(langue))};\n`;
+    const corps = `// GÉNÉRÉ par outils/paquets-langues.mjs — ne pas modifier, ne pas versionner.\nexport default ${JSON.stringify(paquetPublic(langue))};\n`;
     writeFileSync(`${DOSSIER}${langue}.js`, corps);
     tailles.push(`${langue} ${Math.round(corps.length / 1024)} Ko`);
   }
-  console.log(`paquets-langues : ${tailles.join(", ")}`);
+  writeFileSync(`${DOSSIER}admin.js`, `// GÉNÉRÉ par outils/paquets-langues.mjs — l'administration seulement.\nexport default ${JSON.stringify(paquetAdmin())};\n`);
+  console.log(`paquets-langues : ${tailles.join(", ")} (+ admin à part)`);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main();

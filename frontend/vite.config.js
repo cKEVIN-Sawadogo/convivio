@@ -12,8 +12,32 @@ export const VALEURS = fileURLToPath(new URL("../valeurs/valeurs.json", import.m
 // Les ambiances de la page invité (ADR-010, lot 3), lues aussi par le serveur.
 export const AMBIANCES = fileURLToPath(new URL("../ambiances/ambiances.json", import.meta.url));
 
+// Ne laisser partir vers le navigateur que ce qui doit être vu (2026-11-24) :
+// les fichiers de configuration lus par le site (valeurs, ambiances,
+// palettes…) portent des NOTES pour les développeurs — clés qui commencent
+// par « _ » (`_lisez_moi`, `_note`, `_repris`…) : qui remplit quoi, quelle
+// décision, quel document interne. Le site ne les lit pas ; elles partaient
+// pourtant, telles quelles, dans le JavaScript de chaque visiteur. Elles sont
+// retirées à la construction ; les fichiers sources (et les tests, qui les
+// lisent directement) ne changent pas.
+export function sansNotes(valeur) {
+  if (Array.isArray(valeur)) return valeur.map(sansNotes);
+  if (valeur && typeof valeur === "object") {
+    return Object.fromEntries(Object.entries(valeur).filter(([k]) => !k.startsWith("_")).map(([k, v]) => [k, sansNotes(v)]));
+  }
+  return valeur;
+}
+const notesInternes = {
+  name: "convivio-sans-notes-internes",
+  enforce: "pre",
+  transform(code, id) {
+    if (!/\.json$/.test(id.split("?")[0])) return null;
+    try { return { code: JSON.stringify(sansNotes(JSON.parse(code))), map: null }; } catch { return null; }
+  },
+};
+
 export default defineConfig({
-  plugins: [react()],
+  plugins: [notesInternes, react()],
   server: {
     port: 5173,
     // Fixer `allow` remplace la valeur par défaut (la racine du dépôt) :

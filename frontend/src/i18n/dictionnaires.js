@@ -19,11 +19,22 @@ const CHARGEURS = {
 };
 export const CODES = new Set(["fr", ...Object.keys(CHARGEURS)]);
 
+// Les textes de l'administration : un paquet à part (2026-11-24), chargé par
+// les seuls écrans d'administration (App.jsx, <TextesAdmin>), puis versé
+// dans chaque dictionnaire chargé — et dans ceux chargés après.
+let ADMIN = null;
+const verserAdmin = (l) => { if (ADMIN && DICTS[l] && ADMIN[l]) DICTS[l] = { ...DICTS[l], ...ADMIN[l] }; };
+export async function chargerTextesAdmin() {
+  if (ADMIN) return;
+  ADMIN = (await import("./paquets/admin.js")).default;
+  Object.keys(DICTS).forEach(verserAdmin);
+}
+
 /** Charge le paquet d'une langue — et l'anglais, son repli (sauf pour le
  *  français). Sans effet si c'est déjà fait ; une panne réseau laisse le repli. */
 export async function chargerLangue(code) {
   const voulues = [code, ...(code !== "fr" ? ["en"] : [])].filter((l) => !DICTS[l] && CHARGEURS[l]);
-  await Promise.all(voulues.map((l) => CHARGEURS[l]().then((m) => { DICTS[l] = m.default; }).catch(() => {})));
+  await Promise.all(voulues.map((l) => CHARGEURS[l]().then((m) => { DICTS[l] = m.default; verserAdmin(l); }).catch(() => {})));
 }
 
 export const langueChargee = (code) => !!DICTS[code] && (code === "fr" || !!DICTS.en);

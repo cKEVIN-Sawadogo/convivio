@@ -1,4 +1,5 @@
-import { lazy, Suspense, useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
+import { chargerTextesAdmin } from "./i18n/dictionnaires";
 import { Routes, Route, Navigate, useLocation, useParams } from "react-router-dom";
 import { useT } from "./i18n";
 import { appliquerSeo, seoDe } from "./routes/seo";
@@ -81,6 +82,14 @@ function Protected({ children }) {
 
 // Refonte : « / » est l'accueil public pour tout le monde ; la navigation
 // propose « Mes fêtes » (/mes-fetes, phase 3) à qui est connecté.
+
+// Les textes de l'administration ne partent pas vers le public (2026-11-24) :
+// ils se chargent ici, à l'ouverture d'un écran d'administration.
+function TextesAdmin({ children }) {
+  const [pret, setPret] = useState(false);
+  useEffect(() => { chargerTextesAdmin().then(() => setPret(true)); }, []);
+  return pret ? children : <Chargement />;
+}
 
 // L'attente d'un écran : celle des écrans de la refonte (plus de MUI ici).
 function Chargement() {
@@ -166,12 +175,12 @@ export default function App() {
         <Route path="/artisans/:slug" element={<FicheArtisan />} />
         <Route path="/artisan" element={<Protected><EspaceArtisanPage /></Protected>} />
         <Route path="/artisan/:section" element={<Protected><EspaceArtisanPage /></Protected>} />
-        <Route path="/admin/artisans" element={<Protected><AdminArtisans /></Protected>} />
-        <Route path="/admin/signalements" element={<Protected><AdminSignalements /></Protected>} />
-        <Route path="/admin/support" element={<Protected><AdminSupport /></Protected>} />
-        <Route path="/admin/journal" element={<Protected><AdminJournal /></Protected>} />
+        <Route path="/admin/artisans" element={<Protected><TextesAdmin><AdminArtisans /></TextesAdmin></Protected>} />
+        <Route path="/admin/signalements" element={<Protected><TextesAdmin><AdminSignalements /></TextesAdmin></Protected>} />
+        <Route path="/admin/support" element={<Protected><TextesAdmin><AdminSupport /></TextesAdmin></Protected>} />
+        <Route path="/admin/journal" element={<Protected><TextesAdmin><AdminJournal /></TextesAdmin></Protected>} />
         <Route path="/admin/console" element={<Navigate to="/console" replace />} />
-        <Route path="/admin/:section" element={<Protected><AdminBientot /></Protected>} />
+        <Route path="/admin/:section" element={<Protected><TextesAdmin><AdminBientot /></TextesAdmin></Protected>} />
         <Route path="/f/:id" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/f/:id/:section" element={<Protected><FeteRefonte /></Protected>} />
         <Route path="/i/:jeton" element={<EspaceInvite />} />

@@ -48,3 +48,18 @@ video/**
 
 # Interrupteur de la page d attente (ADR-006 §3) : vit sur le serveur seulement.
 maintenance/ACTIVE
+
+# Nettoyage du dépôt (2026-11-24) ---------------------------------------
+# L'état local d'un outil d'assistance, jamais du code.
+.omc/
+# Les documents d'entreprise (plan d'affaires, études, prospects, contacts,
+# présentations) n'ont rien à faire dans le code : ils partaient jusque sur le
+# serveur de production. Ils vivent hors du dépôt (../Convivio_documents/).
+/*.docx
+/*.xlsx
+/*.pptx
+/*.pdf
+/.~lock*
+
+# État local de Visual Studio.
+.vs/

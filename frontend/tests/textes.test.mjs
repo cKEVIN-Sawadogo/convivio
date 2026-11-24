@@ -41,8 +41,8 @@ test("le repli : une langue sans traduction tombe sur l'anglais, le français ga
   // Testé POUR DE VRAI depuis le 2026-11-23 (paquets par langue) : on charge
   // l'espagnol et on demande une clé que seul l'anglais traduit.
   const { chargerLangue, texteDe } = await import("../src/i18n/dictionnaires.js");
-  const { paquet } = await import("../outils/paquets-langues.mjs");
-  const es = paquet("es"), en = paquet("en"), fr = paquet("fr");
+  const { paquet, paquetPublic } = await import("../outils/paquets-langues.mjs");
+  const es = paquetPublic("es"), en = paquetPublic("en"), fr = paquetPublic("fr");
   const cle = Object.keys(en).find((k) => es[k] == null && fr[k] != null && en[k] !== fr[k]);
   assert.ok(cle, "une clé traduite en anglais mais pas en espagnol");
   assert.equal(texteDe("es", cle), fr[cle], "tant que l'anglais n'est pas chargé : le français");
@@ -122,4 +122,13 @@ test("la suite d'une connexion ne peut être qu'une adresse interne", async () =
   for (const m of ["https://pirate.example", "//pirate.example", "/\\pirate.example", "javascript:alert(1)", null]) {
     assert.equal(suiteSure(m), "", String(m));
   }
+});
+
+
+test("les textes de l'administration ne partent pas vers le public (2026-11-24)", async () => {
+  const { paquetPublic, paquetAdmin, ADMIN } = await import("../outils/paquets-langues.mjs");
+  for (const l of ["fr", "en", "es", "pt", "ar", "zh"]) {
+    assert.deepEqual(Object.keys(paquetPublic(l)).filter((k) => ADMIN.test(k)), [], `${l} : administration dans le paquet public`);
+  }
+  assert.ok(Object.keys(paquetAdmin().fr).length > 50, "le paquet admin porte bien les textes d'administration");
 });

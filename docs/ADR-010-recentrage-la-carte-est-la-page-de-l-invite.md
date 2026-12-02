@@ -533,3 +533,32 @@ ces langues) ; les lieux sont repérés par mots-clés (« Mairie », « Église
 **Non vérifié :** une vraie carte Canva ou manuscrite ; le temps de lecture
 sur le VPS (quelques secondes par face attendues) ; le build réel de l'image
 avec Tesseract (commandes de fin de chantier).
+
+### 2026-12-01 — Avant de lever le rideau : les promesses démenties
+
+**Décision de Christian :** retirer la page d'attente (RUNBOOK_OPS §7).
+
+**Trouvé avant :** sept textes (fr + en) promettaient encore ce que le
+recentrage a retiré. Cinq disaient que « le QR code au dos » de la carte
+servait de billet d'entrée ou de moyen de répondre (`ccm.inv.3t`,
+`aide.r.papier`, `gi.notePapier`, `ub.q.1r`), ce que contredit la D1 de
+l'ADR-009. `c2.photoAide` plaçait la photo « au dos de la carte » (elle est
+en tête de la page invité). `lf.chapeau` promettait un fil « gardé pour
+toujours », alors que `purge_rgpd.py` efface les photos 13 mois après la fête.
+
+**Corrigé :** le papier dit maintenant la vraie voie. L'organisateur note la
+réponse, puis, après le « oui », imprime la carte d'entrée depuis la liste
+des invités (`po.passe`). Le fil est « à télécharger pour le garder ».
+**Garde-fou :** `tests/textes.test.mjs`, « aucun texte ne promet un QR au dos
+de l'invitation ni une conservation sans fin ». Il parcourt les six paquets
+publics.
+
+**Vérifié :** `textes.test.mjs` 11 / 11 ; **3 mutations, 3 tombées**
+(`ccm.inv.3t`, `ub.q.1r`, `lf.chapeau` remis à l'ancien texte, puis
+restaurés).
+
+**Non vérifié :** la suite `npm test` complète. Dans le bac Linux, les 7
+fichiers du banc jsdom ne démarrent pas, car `node_modules` est installé pour
+Windows (esbuild win32). Les 170 autres tests passent. À relancer sur le
+poste. Les autres points de `docs/REVUE_TEXTES_SITE.md` §1 n'ont pas été
+revus un par un, sauf le texte provisoire des artisans, qui est déjà corrigé.

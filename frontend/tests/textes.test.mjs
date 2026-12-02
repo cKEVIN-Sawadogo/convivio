@@ -125,6 +125,27 @@ test("la suite d'une connexion ne peut être qu'une adresse interne", async () =
 });
 
 
+// AVANT DE LEVER LE RIDEAU (2026-12-01). Sept textes, dans le site et l'aide,
+// promettaient encore ce que le recentrage a retiré : « le QR code au dos de
+// la carte sert de billet d'entrée » (ADR-009 : l'invitation n'est plus un
+// titre d'accès, le QR n'existe que sur la carte d'entrée, après un « oui ») et
+// un fil « gardé pour toujours » (purge_rgpd.py efface les photos 13 mois
+// après la fête). Une promesse fausse sur la vitrine coûte plus qu'une absence.
+test("aucun texte ne promet un QR au dos de l'invitation ni une conservation sans fin", async () => {
+  const { paquetPublic } = await import("../outils/paquets-langues.mjs");
+  const INTERDITS = [
+    [/QR[^.]{0,80}(au dos|on the back|al dorso|reverso|no verso)/i, "QR au dos de la carte"],
+    [/(au dos|on the back|al dorso|reverso|no verso)[^.]{0,80}QR/i, "QR au dos de la carte"],
+    [/pour toujours|forever|para siempre|para sempre/i, "conservation sans fin"],
+  ];
+  for (const l of ["fr", "en", "es", "pt", "ar", "zh"]) {
+    for (const [k, v] of Object.entries(paquetPublic(l))) {
+      if (typeof v !== "string") continue;
+      for (const [motif, quoi] of INTERDITS) assert.doesNotMatch(v, motif, `${l} « ${k} » : ${quoi}`);
+    }
+  }
+});
+
 test("les textes de l'administration ne partent pas vers le public (2026-11-24)", async () => {
   const { paquetPublic, paquetAdmin, ADMIN } = await import("../outils/paquets-langues.mjs");
   for (const l of ["fr", "en", "es", "pt", "ar", "zh"]) {

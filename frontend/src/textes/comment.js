@@ -44,7 +44,7 @@ export default {
     "ccm.inv.2": "N'importe quel téléphone",
     "ccm.inv.2t": "La carte s'ouvre dans le navigateur, même sur un vieux modèle.",
     "ccm.inv.3": "Ou sur papier",
-    "ccm.inv.3t": "Le QR code au dos de la carte imprimée sert de billet d'entrée.",
+    "ccm.inv.3t": "Vous notez leur réponse ; après leur « oui », vous imprimez leur carte d'entrée : une page, leur nom, leur QR code.",
     "ccm.creer": "Créer ma carte",
   },
   en: {
@@ -91,7 +91,7 @@ export default {
     "ccm.inv.2": "Any phone",
     "ccm.inv.2t": "The card opens in the browser, even on an old model.",
     "ccm.inv.3": "Or on paper",
-    "ccm.inv.3t": "The QR code on the back of the printed card is the entry ticket.",
+    "ccm.inv.3t": "You record their reply; once they say yes, you print their entry card: one page, their name, their QR code.",
     "ccm.creer": "Create my card",
   },
 };

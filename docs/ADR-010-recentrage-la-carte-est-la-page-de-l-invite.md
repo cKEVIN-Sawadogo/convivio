@@ -562,3 +562,67 @@ fichiers du banc jsdom ne démarrent pas, car `node_modules` est installé pour
 Windows (esbuild win32). Les 170 autres tests passent. À relancer sur le
 poste. Les autres points de `docs/REVUE_TEXTES_SITE.md` §1 n'ont pas été
 revus un par un, sauf le texte provisoire des artisans, qui est déjà corrigé.
+
+### 2026-12-02 — Le rideau est levé (par Christian, depuis le VPS)
+
+Fait avant de lever le rideau : les textes corrigés sont en production
+(commit `38ef1f9`). La copie hors-site des sauvegardes a été rétablie : elle
+était absente depuis 100 jours, voir RUNBOOK_OPS §3. Le serveur a été
+redémarré (noyau) et `verifier_serveur.sh` donne 17 bons sur 17.
+
+`rm maintenance/ACTIVE`, puis `fumee.sh` : **41 réussis, 0 échoué**.
+L'accueil répond 200, et le référencement (robots, plan du site, `noindex`
+sur les invitations), la sécurité, les notifications et la démonstration
+sont tous au vert.
+
+**Non vérifié :** le parcours complet sur deux vrais téléphones (création,
+« oui », carte d'entrée, scan, mode avion), encore jamais fait (voir
+ADR-009) et à faire AVANT la première fête réelle. Restent aussi la Search
+Console, `CARTON_ACTIF` et `LIVRAISON_PRO_ACTIF` à confirmer dans `.env`, et
+le courriel aux inscrits de la liste d'attente.
+
+### 2026-12-02 — La phrase des mariés n'était centrée sur aucune invitation (non commité)
+
+**Trouvé** en regardant le site ouvert. Sur la démonstration, la phrase « Nous
+unissons nos vies… » était collée sous les prénoms (0 px d'espace) et décalée
+vers la gauche : de 92 px sur ordinateur, de 33 px sur un téléphone de
+390 px. Elle n'était pas centrée sur la page de l'invité. Le bandeau de la
+démonstration, lui, s'affichait en partie en Times New Roman.
+
+**Cause.** La remise à zéro `.cv-page h1, h2, h3, p { margin: 0 }` pèse
+(0,1,1) et battait toute règle d'une seule classe (0,1,0), dont
+`.pg-phrase { margin: 0 auto 20px }`. Un inventaire du code relève 58 classes
+dans ce cas. La plupart demandaient elles-mêmes `margin: 0`, mais une
+vingtaine portaient une vraie marge, écrite et jamais appliquée : `pg-*`
+(la page invité), `iv-note`, `fe-resume`, `fe-sur`, `fe-annonce`,
+`fe-legende`, `cvc-*` (la console), `mm-compte`, `dm2-titre`, `leg-h3`… Même
+piège pour `.cv-portail h2`. Le bandeau, rendu HORS de `.cv-page`, n'héritait
+d'aucune police.
+
+**Corrigé :** `:where(.cv-page) :where(h1, h2, h3, p)` et
+`:where(.cv-portail) :where(h2)` (`ui/convivio.css`) : la remise à zéro reste
+la valeur par défaut, mais la moindre classe l'emporte. `.iv-demo` porte
+désormais sa police. **Garde-fou :** `tests/cascade.test.mjs` refuse toute
+remise à zéro de marges sur des balises qui pèse plus qu'une classe dans
+`ui/`, et exige que la phrase se centre et que le bandeau ait sa police.
+**5 mutations, 5 tombées** : l'ancienne règle, le portail lourd, une règle à
+moitié enveloppée, la phrase non centrée, le bandeau sans police.
+
+**Vérifié dans un vrai Chromium** (celui de Christian, sur la production, avec
+la règle remplacée dans la page et mesurée avant et après) :
+- démonstration : phrase centrée (écart de 0 px), 12 px sous les prénoms,
+  14 px entre la formule et les prénoms, bandeau en Outfit, sur ordinateur et
+  à 390 px ;
+- réponse et cagnotte de la démonstration : seule la note sous le bouton
+  remonte de 4 px, comme elle l'avait été écrite ; programme : rien ne bouge ;
+- les 15 pages publiques, en 1280 px et en 390 px : **aucune marge ne
+  change**, aucun débordement horizontal.
+- `npm test`, hors banc jsdom : 162 sur 162.
+
+**Non vérifié :** l'espace organisateur, la console et l'administration (il
+faut être connecté). La vingtaine de marges listées plus haut s'y appliquent
+désormais, toutes petites (2 à 18 px, et -12 px pour l'annonce du plan de
+table) : à regarder une fois connecté. Le banc jsdom (7 fichiers) tourne sur
+le poste de Christian, pas ici. Enfin, **le même piège existe pour les
+liens** (`.cv-page a { color }`) ; on n'y a pas touché, aucun défaut n'ayant
+été vu.

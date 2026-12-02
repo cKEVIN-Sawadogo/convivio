@@ -26,7 +26,17 @@ img, video { max-width: 100%; height: auto; }
 .cv-page a { color: var(--lien); }
 .cv-page a:hover { color: var(--lien-survol); }
 .cv-page :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.cv-page h1, .cv-page h2, .cv-page h3, .cv-page p { margin: 0; }
+/* UNE REMISE À ZÉRO SANS POIDS (corrigé le 2026-12-02).
+   Symptôme : sur chaque invitation, la phrase des mariés (« Nous unissons nos
+   vies… ») était collée sous les prénoms et poussée à gauche, au lieu d'être
+   centrée avec son espace ; vu sur la démonstration, en production.
+   Cause : écrite `.cv-page p { margin: 0 }`, cette remise à zéro pèse (0,1,1)
+   et battait toute règle d'une seule classe (0,1,0) : `.pg-phrase { margin:
+   0 auto 20px }`, `.pg-noms`, et une vingtaine d'autres marges écrites dans
+   le site mais jamais appliquées (inventaire au journal de l'ADR-010).
+   `:where()` lui retire tout poids : elle reste la valeur par défaut, et la
+   moindre classe l'emporte. Gardé par tests/cascade.test.mjs. */
+:where(.cv-page) :where(h1, h2, h3, p) { margin: 0; }
 
 /* Lecteurs d'écran seulement. */
 .cv-invisible {
@@ -251,7 +261,9 @@ select.cv-saisie { appearance: auto; }
 .cv-portail { font-family: var(--police-texte); font-weight: 300; line-height: 1.55; color: var(--texte); }
 .cv-portail *, .cv-portail *::before, .cv-portail *::after { box-sizing: border-box; }
 .cv-portail :focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
-.cv-portail h2 { margin: 0 0 6px; }
+/* Sans poids, comme la remise à zéro de .cv-page (2026-12-02) : un titre de
+   feuille qui porte sa propre classe garde sa marge. */
+:where(.cv-portail) :where(h2) { margin: 0 0 6px; }
 .cv-voile { position: fixed; inset: 0; z-index: 1300; background: rgba(13, 10, 18, 0.6); display: flex; align-items: flex-end; justify-content: center; }
 .cv-feuille {
   width: min(100%, 480px); max-height: 88vh; overflow-y: auto;

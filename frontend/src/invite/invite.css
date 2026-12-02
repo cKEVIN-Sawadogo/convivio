@@ -154,9 +154,14 @@ legend.iv-sur + * { clear: left; }
 }
 
 /* ---------- Bandeau de la démonstration ---------- */
+/* Le bandeau vit HORS de .cv-page (au-dessus de l'espace invité) : il n'en
+   hérite pas la police. Sa petite ligne s'affichait dans la police par défaut
+   du navigateur (un Times) — vu en production le 2026-12-02. Il porte donc
+   lui-même la police du texte, comme le fait .cv-portail. */
 .iv-demo {
   display: flex; align-items: center; gap: 14px; padding: 12px 18px; flex-wrap: wrap;
   background: var(--fond); color: var(--texte); border-bottom: 1px solid var(--filet);
+  font-family: var(--police-texte); font-weight: 300; line-height: 1.55;
 }
 .iv-demo__logo { display: inline-flex; min-width: var(--zone-tactile); min-height: var(--zone-tactile); align-items: center; }
 .iv-demo__texte { flex: 1 1 220px; min-width: 0; }

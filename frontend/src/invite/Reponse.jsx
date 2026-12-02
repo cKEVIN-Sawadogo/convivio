@@ -6,7 +6,7 @@
 //   3. pour bien le recevoir — allergies, gardées SEULEMENT avec son accord
 //      (REFONTE.md §6), et un mot pour les hôtes.
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { useT } from "../i18n";
 import { AlerteFormulaire, Bouton, Case, Champ } from "../ui";
 import { useInvite } from "./EspaceInvite";
@@ -127,6 +127,11 @@ export default function Reponse() {
         {ev.date_limite ? t("ir.modifiable", { date: jourMois(ev.date_limite, langue) }) : t("ir.modifiableSans")}
       </p>
       {demo && <p className="iv-note cv-doux cv-petit">{t("cg.demo")}</p>}
+      {/* Celui qui a déjà dit « oui » et ouvre ce formulaire pour le modifier
+          peut aussi annoncer qu'il ne viendra plus (2026-12-02). */}
+      {inv.rsvp_reponse === "present" && (
+        <p className="iv-note"><Link to={vers("absent")} className="cv-petit">{t("iv.plusVenir")}</Link></p>
+      )}
     </form>
   );
 }

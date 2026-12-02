@@ -7,7 +7,7 @@ import { useT } from "../../i18n";
 import { api, importerApercu, importerConfirmer, modifierInvite } from "../../api/client";
 import { Bouton, Champ } from "../../ui";
 import { ListeVide } from "../../etats/Etats";
-import { canal, placesDe } from "./logique";
+import { canal, cleNombre, placesDe } from "./logique";
 import { PiedEtape } from "./Creation";
 import { plier } from "../../public/Aide";
 
@@ -83,7 +83,7 @@ function Import({ evId, onFini, onAnnuler }) {
 }
 
 export default function EtapeInvites({ ev, onRetour, onSuivant }) {
-  const { t } = useT();
+  const { t, langue } = useT();
   const [invites, setInvites] = useState(null);
   const [moments, setMoments] = useState([]);
   const [mode, setMode] = useState("");
@@ -141,7 +141,10 @@ export default function EtapeInvites({ ev, onRetour, onSuivant }) {
       <div className="cr-tete cr-tete--ligne">
         <div>
           <h1 className="cv-titre cr-h1">{t("c3.titre")}</h1>
-          {invites && <p className="cv-doux">{t("c3.resume", { n: invites.length, g: groupes.filter(([g]) => g).length, p: places })}</p>}
+          {invites && (() => {
+            const n = invites.length, g = groupes.filter(([x]) => x).length;
+            return <p className="cv-doux">{t(cleNombre("c3.r.invites", n, langue), { n })} {t(cleNombre("c3.r.groupes", g, langue), { n: g })} · {t(cleNombre("c3.r.places", places, langue), { n: places })}</p>;
+          })()}
         </div>
         <div className="c3-actions">
           <Bouton variante="contour" onClick={() => setMode("import")}>{t("c3.importer")}</Bouton>

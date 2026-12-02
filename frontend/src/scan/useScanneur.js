@@ -23,6 +23,7 @@ import { track } from "../analytics";
 import { codeDepuisQr, codeConnu } from "./charge";
 import { cleEntree, momentCourant } from "./porte";
 import { issueEnLigne, issueHorsLigne } from "./issue";
+import { messageCamera } from "./camera";
 
 // Cle localStorage par evenement
 export const kQueue = (id) => `scanner_queue_${id}`;
@@ -80,6 +81,11 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
   const [moment, setMomentEtat] = useState(() => lire(kMoment(id), null));
   const [enAttente, setEnAttente] = useState(null); // {code, heure, nom, table, max, offline, qr, forcer, moment}
   const [resultat, setResultat] = useState(null); // une issue (scan/issue.js) + {etat:"ok"|"erreur", …}
+  // RÉESSAYER LA CAMÉRA, POUR DE VRAI (2026-12-02). L'effet de la caméra ne
+  // dépendait que de [pret, idLecteur] : « Réessayer » fermait l'écran
+  // d'erreur sans rien relancer. Ce compteur, dans ses dépendances, le relance.
+  const [essaiCamera, setEssaiCamera] = useState(0);
+  const relancerCamera = useCallback(() => { setResultat(null); setEssaiCamera((n) => n + 1); }, []);
   const [enLigne, setEnLigne] = useState(navigator.onLine);
   const [aSync, setASync] = useState(lire(kQueue(id), []).length);
   const [compteur, setCompteur] = useState(0);
@@ -313,8 +319,10 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     // La caméra exige un contexte sécurisé (HTTPS), sauf sur localhost.
     const hote = window.location.hostname;
     const sesur = window.isSecureContext || hote === "localhost" || hote === "127.0.0.1";
+    // `camera: true` : une panne de CAMÉRA, pas une réponse sur un invité.
+    // L'écran propose alors de chercher par le nom (2026-12-02).
     if (!sesur) {
-      setResultat({ etat: "erreur", titre: t("scan.httpsRequired"), detail: t("scan.httpsDetail") });
+      setResultat({ etat: "erreur", camera: true, titre: t("scan.httpsRequired"), detail: t("scan.httpsDetail") });
       return;
     }
     // Aucun accès caméra possible (navigateur intégré d'une messagerie,
@@ -322,7 +330,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     // pour rien laissait l'écran attendre une caméra qui ne viendrait pas ;
     // la recherche par nom reste là.
     if (!navigator.mediaDevices?.getUserMedia) {
-      setResultat({ etat: "erreur", titre: t("scan.cameraUnavailable"), detail: t("scan.noCamera") });
+      setResultat({ etat: "erreur", camera: true, titre: t("scan.cameraUnavailable"), detail: t("jj.camera.absente") });
       return;
     }
     import("html5-qrcode").then(async ({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
@@ -356,10 +364,12 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
         // 2) repli : première caméra disponible (utile sur PC / webcam frontale)
         try {
           const cams = await Html5Qrcode.getCameras();
-          if (!cams || !cams.length) throw new Error(t("scan.noCamera"));
+          if (!cams || !cams.length) throw Object.assign(new Error("no camera"), { name: "NotFoundError" });
           await sc.start(cams[cams.length - 1].id, cfg, lu, () => {});
         } catch (e2) {
-          setResultat({ etat: "erreur", titre: t("scan.cameraUnavailable"), detail: String(e2.message || e2) });
+          // Le message du navigateur (« Permission denied »…) ne s'affiche
+          // plus tel quel : il est classé, puis dit en mots de l'accueil.
+          setResultat({ etat: "erreur", camera: true, titre: t("scan.cameraUnavailable"), detail: t(messageCamera(e2)) });
         }
       }
     });
@@ -379,7 +389,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     // cet effet pose un état (caméra indisponible) — boucle de rendu sans
     // fin, trouvée par le banc jsdom le 2026-11-17. Le `t` du rendu où la
     // caméra démarre suffit : la langue ne change pas pendant le pointage.
-  }, [pret, idLecteur]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [pret, idLecteur, essaiCamera]); // eslint-disable-line react-hooks/exhaustive-deps
   const synchroniser = async () => {
     const q = lire(kQueue(id), []);
     const restants = [];
@@ -401,5 +411,6 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
   };
 
   return { pret, invMap, porte, moment: momentEffectif, setMoment, enAttente, resultat, setResultat, enLigne,
-    aSync, compteur, total, seq, manuel, setManuel, traiter, choisirPresents, laisserEntrer, estEntre, synchroniser };
+    aSync, compteur, total, seq, manuel, setManuel, traiter, choisirPresents, laisserEntrer, estEntre, synchroniser,
+    relancerCamera };
 }

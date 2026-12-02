@@ -66,6 +66,57 @@ async function scanner({ regle = "refuser", peut_forcer = false, verifier, confi
   return { hote, appels, chercherPuisToucher, fin };
 }
 
+// CAMÉRA EN PANNE (2026-12-02). jsdom n'a pas de caméra (ni mediaDevices) :
+// c'est exactement la situation d'un téléphone où la caméra est refusée.
+// Défaut trouvé en production : l'écran d'erreur recouvrait tout et n'offrait
+// que « Réessayer », qui ne relançait rien.
+test("caméra en panne : l'écran propose d'abord « Chercher un nom », en mots clairs, et la recherche fait entrer", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({ autorise: true, verdict: "admettre", raison: "ok", invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });
+  const r = s.hote.querySelector(".jj-resultat");
+  assert.ok(r, "l'écran de panne est affiché");
+  assert.match(r.textContent, /Caméra indisponible|HTTPS/);
+  assert.doesNotMatch(r.textContent, /Permission denied|NotAllowed|Error/, "jamais le message brut du navigateur");
+  const gestes = [...r.querySelectorAll(".jj-resultat__gestes button")];
+  assert.match(gestes[0].textContent, /Chercher un nom/, "le recours par le nom est le PREMIER geste de l'écran de panne");
+  assert.ok(gestes.some((b) => /Réessayer la caméra/.test(b.textContent)));
+  await cliquer(gestes[0]);
+  assert.ok(!s.hote.querySelector(".jj-resultat"), "l'écran de panne se ferme");
+  const li = [...document.querySelectorAll(".jj-liste button")].find((b) => /Awa/.test(b.textContent));
+  assert.ok(li, "la recherche est ouverte et liste Awa");
+  await cliquer(li);
+  assert.equal(s.appels[0][0], "verifier", "faire entrer par le nom suit le chemin du QR");
+  await s.fin();
+});
+
+test("caméra REFUSÉE (NotAllowedError) : le message dit quoi faire, jamais « Permission denied »", async () => {
+  enLigne = true;
+  const nav = B.dom.window.navigator;
+  const refus = () => Promise.reject(Object.assign(new Error("Permission denied"), { name: "NotAllowedError" }));
+  Object.defineProperty(nav, "mediaDevices", { configurable: true, value: { getUserMedia: refus, enumerateDevices: refus } });
+  try {
+    const s = await scanner({ verifier: () => ({}) });
+    let r = null;
+    for (let i = 0; i < 40 && !(r = s.hote.querySelector(".jj-resultat")); i++) await attendre();
+    assert.ok(r, "l'écran de panne est affiché");
+    assert.doesNotMatch(r.textContent, /Permission denied|NotAllowed/);
+    assert.match(r.textContent, /L'accès à la caméra est refusé|HTTPS/);
+    await s.fin();
+  } finally {
+    delete nav.mediaDevices;
+  }
+});
+
+test("caméra en panne : « Réessayer la caméra » relance vraiment la caméra (ici, la panne revient)", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({}) });
+  await cliquer(bouton(s.hote.querySelector(".jj-resultat"), /Réessayer la caméra/));
+  await attendre(); await attendre();
+  // Sans relance, l'écran restait fermé : la caméra n'était jamais redemandée.
+  assert.ok(s.hote.querySelector(".jj-resultat"), "la caméra a été redemandée, et sa panne est de nouveau dite");
+  await s.fin();
+});
+
 test("l'agent choisit son entrée parmi les moments, et le moment part avec la vérification", async () => {
   enLigne = true;
   const s = await scanner({ verifier: () => ({ autorise: true, verdict: "admettre", raison: "ok", invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });

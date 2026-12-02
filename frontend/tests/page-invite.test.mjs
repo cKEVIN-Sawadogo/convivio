@@ -177,6 +177,43 @@ test("un invité qui a déjà dit oui voit sa carte d'entrée, pas les deux bout
   await p.fin();
 });
 
+// CHANGER D'AVIS DANS LES DEUX SENS (2026-12-02). Défaut trouvé à l'essai en
+// production : après un « oui », aucun lien ne menait à la page d'absence.
+const lien = (hote, re) => [...hote.querySelectorAll("a")].find((a) => re.test(a.textContent));
+
+test("après un « oui », la carte offre « Je ne pourrai plus venir », qui mène à la page d'absence", async () => {
+  localStorage.clear();
+  const p = await page_(donnees("directe", "minuit_champagne", { reponse: "present" }), { jeton: "e8-H1" });
+  const a = lien(p.hote, /Je ne pourrai plus venir/);
+  assert.ok(a, "le lien existe");
+  assert.match(a.getAttribute("href"), /\/i\/e8-H1\/absent$/);
+  assert.match(lien(p.hote, /Modifier ma réponse/).getAttribute("href"), /\/reponse$/, "modifier reste le formulaire du oui");
+  await p.fin();
+});
+
+test("après un « non », la carte offre « Finalement, je serai là », qui mène au formulaire du oui", async () => {
+  localStorage.clear();
+  const p = await page_(donnees("directe", "minuit_champagne", { reponse: "absent" }), { jeton: "e9-I1" });
+  const a = lien(p.hote, /Finalement, je serai là/);
+  assert.ok(a, "le lien existe");
+  assert.match(a.getAttribute("href"), /\/i\/e9-I1\/reponse$/);
+  assert.ok(!lien(p.hote, /Je ne pourrai plus venir/), "pas de « plus venir » pour qui a déjà dit non");
+  await p.fin();
+});
+
+test("le formulaire du « oui », rouvert par qui a déjà dit oui, offre aussi « Je ne pourrai plus venir »", async () => {
+  localStorage.clear();
+  const p = await page_(donnees("directe", "minuit_champagne", { reponse: "present" }), { jeton: "e10-J1", section: "reponse" });
+  assert.match(p.hote.textContent, /Confirmer ma réponse/, "c'est bien le formulaire");
+  const a = lien(p.hote, /Je ne pourrai plus venir/);
+  assert.ok(a, "le lien est dans le formulaire");
+  assert.match(a.getAttribute("href"), /\/absent$/);
+  await p.fin();
+  const q = await page_(donnees("directe", "minuit_champagne", { reponse: "" }), { jeton: "e11-K1", section: "reponse" });
+  assert.ok(!lien(q.hote, /Je ne pourrai plus venir/), "pas pour une première réponse : la carte offre déjà « Je ne pourrai pas venir »");
+  await q.fin();
+});
+
 test("le bandeau « mis à jour » ne paraît que si le serveur signale un changement", async () => {
   localStorage.clear();
   const sans = await page_(donnees("directe"), { jeton: "e6-F1" });

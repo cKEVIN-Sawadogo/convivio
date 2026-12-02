@@ -24,6 +24,16 @@
 .cr-section { display: flex; flex-direction: column; gap: 14px; }
 .cr-section__tete { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
 .cv-page .cr-lien { font-size: 14px; font-weight: 500; min-height: var(--zone-tactile); display: inline-flex; align-items: center; }
+/* UN BOUTON QUI SE LIT COMME UN LIEN (2026-12-02). « .cr-lien » était pensé
+   pour des <a> ; posé sur un <button> (« Rejouer l'ouverture », et dans « Ma
+   propre carte » : Retirer, Lire ma carte, Reprendre la date), il gardait
+   l'habit du navigateur, gris et carré — vu à l'essai en production. */
+.cv-page button.cr-lien {
+  appearance: none; background: none; border: 0; padding: 0; font-family: inherit;
+  color: var(--lien); text-decoration: underline; text-underline-offset: 3px; cursor: pointer;
+}
+.cv-page button.cr-lien:hover { color: var(--lien-survol); }
+.cv-page button.cr-lien:disabled { opacity: .5; cursor: default; }
 .cr-grille-3 { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); }
 .cr-champ-court { max-width: 340px; }
 

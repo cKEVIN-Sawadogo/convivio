@@ -51,7 +51,7 @@ function Recherche({ ouverte, onFermer, invMap, traiter, estEntre }) {
 
 const RAISONS = { sans_reponse: "po.sansReponse", a_decline: "po.aDecline", hors_moment: "po.horsMoment" };
 
-function Resultat({ r, onSuivant, onChercher, onLaisser }) {
+function Resultat({ r, onSuivant, onChercher, onLaisser, onReessayerCamera }) {
   const { t } = useT();
   // Accessibilité (2026-11-23) : le résultat couvre l'écran. Le focus y
   // entre (sur son premier geste) et les commandes cachées derrière sont
@@ -103,7 +103,18 @@ function Resultat({ r, onSuivant, onChercher, onLaisser }) {
         {r.etat === "alerte" && <Bouton large className="jj-bouton--ok" onClick={onLaisser}>{t("po.laisser")}</Bouton>}
         {r.etat === "regle" && r.forcable && <Bouton large variante="contour" onClick={onLaisser}>{t("po.forcer")}</Bouton>}
         {(r.etat === "invalide" || r.etat === "deja") && <Bouton variante="contour" large onClick={onChercher}>{t("jj.chercherNom")}</Bouton>}
-        {decision
+        {/* CAMÉRA EN PANNE : LE NOM D'ABORD (2026-12-02). Défaut trouvé à
+            l'essai en production : caméra refusée, cet écran recouvrait tout
+            et n'offrait que « Réessayer », qui ne relançait même pas la
+            caméra. Le recours de l'accueil — chercher par le nom — est
+            désormais le PREMIER geste (le focus y va), puis un vrai
+            « Réessayer la caméra ». */}
+        {r.etat === "erreur" && r.camera ? (
+          <>
+            <Bouton large className="jj-bouton--ok" icone="chercher" onClick={onChercher}>{t("jj.chercher")}</Bouton>
+            <Bouton large variante="contour" onClick={onReessayerCamera}>{t("jj.reessayerCamera")}</Bouton>
+          </>
+        ) : decision
           ? <Bouton large variante="contour" onClick={onSuivant}>{t("po.nePas")}</Bouton>
           : <Bouton large className={`jj-bouton--${etat}`} onClick={onSuivant}>{etat === "refus" ? t("jj.reessayer") : t("jj.suivant")}</Bouton>}
       </div>
@@ -183,7 +194,7 @@ export default function VueScan({ id, porte, titre, fnCodes, fnPorte, fnVerifier
       )}
       {s.resultat && !s.enAttente && (
         <Resultat r={s.resultat} onSuivant={() => s.setResultat(null)} onLaisser={s.laisserEntrer}
-          onChercher={() => { s.setResultat(null); setCherche(true); }} />
+          onChercher={() => { s.setResultat(null); setCherche(true); }} onReessayerCamera={s.relancerCamera} />
       )}
       <Recherche ouverte={cherche} onFermer={fermer} invMap={s.invMap} traiter={s.traiter} estEntre={s.estEntre} />
     </div>

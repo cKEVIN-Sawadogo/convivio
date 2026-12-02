@@ -52,6 +52,12 @@ export default {
     "jj.r.entre": "déjà entré ou entrée",
     "jj.r.admettre": "Faire entrer {nom}",
     "jj.r.aide": "Faire entrer par le nom se note comme une saisie, pas comme un scan.",
+    // Caméra en panne (2026-12-02) : ce qui se passe, et quoi faire.
+    "jj.reessayerCamera": "Réessayer la caméra",
+    "jj.camera.refusee": "L'accès à la caméra est refusé. Autorisez-le pour ce site (le cadenas, à gauche de l'adresse), puis touchez « Réessayer la caméra ». En attendant, cherchez les invités par leur nom.",
+    "jj.camera.absente": "Aucune caméra sur cet appareil. Cherchez les invités par leur nom.",
+    "jj.camera.occupee": "La caméra est prise par une autre application. Fermez-la, puis touchez « Réessayer la caméra ».",
+    "jj.camera.autre": "La caméra n'a pas pu démarrer. Touchez « Réessayer la caméra », ou cherchez les invités par leur nom.",
   },
   en: {
     "jj.equipe": "Check-in team",
@@ -103,5 +109,10 @@ export default {
     "jj.r.entre": "already in",
     "jj.r.admettre": "Let {nom} in",
     "jj.r.aide": "Letting someone in by name is recorded as manual entry, not as a scan.",
+    "jj.reessayerCamera": "Try the camera again",
+    "jj.camera.refusee": "Camera access is blocked. Allow it for this site (the padlock, left of the address), then tap \"Try the camera again\". Meanwhile, search guests by name.",
+    "jj.camera.absente": "No camera on this device. Search guests by name.",
+    "jj.camera.occupee": "Another app is using the camera. Close it, then tap \"Try the camera again\".",
+    "jj.camera.autre": "The camera couldn't start. Tap \"Try the camera again\", or search guests by name.",
   },
 };

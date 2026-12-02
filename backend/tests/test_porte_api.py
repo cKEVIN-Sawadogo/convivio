@@ -105,7 +105,11 @@ def test_le_qr_n_est_servi_qu_apres_un_oui(client):
     assert r.status_code == 403 and r.get_json()["raison"] == "sans_reponse"
     assert r.headers["Cache-Control"] == "no-store"
     assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'NON')}/qr.png").get_json()["raison"] == "a_decline"
-    assert client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'OUI')}/qr.png").status_code == 200
+    oui = client.get(f"/api/rsvp/{ev['id']}/{_signe(ev['id'], 'OUI')}/qr.png")
+    assert oui.status_code == 200
+    # Le QR servi ne se garde pas non plus dans le cache du navigateur : sinon,
+    # après un « non », l'ancienne image revenait pendant 5 minutes (2026-12-02).
+    assert oui.headers["Cache-Control"] == "no-store"
 
 
 def test_oui_puis_non_apres_avoir_garde_le_qr_c_est_la_porte_qui_tranche(client):

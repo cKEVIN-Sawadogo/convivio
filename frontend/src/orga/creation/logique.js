@@ -89,6 +89,16 @@ export function compterCanaux(invites) {
 /** Places : l'invité et ses accompagnants autorisés. */
 export const placesDe = (i) => 1 + (i.accompagnants_max || 0);
 
+/** La clé au bon nombre : `base` ou `base.un`, selon la règle de LA langue
+ *  (2026-12-02 : « 1 invités dans 1 groupes », vu à l'essai en production).
+ *  En français, 0 et 1 prennent le singulier (« 0 invité ») ; en anglais,
+ *  seul 1 (« 0 guests »). Intl.PluralRules connaît la règle de chaque langue. */
+export function cleNombre(base, n, langue) {
+  let un = n === 1;
+  try { un = new Intl.PluralRules(langue || "fr").select(n) === "one"; } catch { /* langue inconnue : 1 seul */ }
+  return un ? `${base}.un` : base;
+}
+
 const ORDRE = ["essentiel", "signature", "prestige"];
 
 /** La formule la plus petite qui couvre la liste ET ce que la carte exige

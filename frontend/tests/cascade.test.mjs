@@ -42,6 +42,17 @@ test("le bandeau de la démonstration, rendu hors de .cv-page, porte lui-même l
   assert.match(css, /\.iv-demo\s*\{[^}]*font-family:\s*var\(--police-texte\)/);
 });
 
+test("un <button> qui porte « cr-lien » quitte l'habit du navigateur (2026-12-02)", () => {
+  // « Rejouer l'ouverture » s'affichait gris et carré : la classe, pensée pour
+  // des <a>, ne retirait ni le fond ni le cadre d'un bouton.
+  const css = readFileSync(new URL("../src/orga/creation/creation.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
+  const regle = css.match(/\.cv-page button\.cr-lien\s*\{([^}]*)\}/);
+  assert.ok(regle, "une règle pour button.cr-lien");
+  for (const d of [/background:\s*none/, /border:\s*0/, /color:\s*var\(--lien\)/, /cursor:\s*pointer/]) assert.match(regle[1], d);
+  const jsx = readFileSync(new URL("../src/orga/creation/EtapeCarte.jsx", import.meta.url), "utf8");
+  assert.match(jsx, /<button type="button" className="cr-lien"[^\n]*\{t\("pc\.rejouer"\)\}<\/button>/, "« Rejouer l'ouverture » porte bien la classe");
+});
+
 test("la phrase des mariés garde son centrage, et la remise à zéro existe encore", () => {
   const page = readFileSync(new URL("../src/invite/page.css", import.meta.url), "utf8");
   assert.match(page, /\.pg-phrase\s*\{[^}]*margin:\s*0 auto/, "la phrase se centre par margin auto");

@@ -2,8 +2,24 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionEnvoi, canal, compterCanaux, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, formuleConseillee, formuleSuffit, momentsProposes, typeEtGenre, PALETTES,
+  actionEnvoi, canal, cleNombre, compterCanaux, corpsFete, deuxNoms, depuisAdresse, erreursEtape1, formuleConseillee, formuleSuffit, momentsProposes, typeEtGenre, PALETTES,
 } from "../src/orga/creation/logique.js";
+import { TEXTES } from "../src/textes/index.js";
+
+// « 1 invités dans 1 groupes » (2026-12-02, vu à l'essai en production).
+test("le résumé des invités s'accorde au nombre, selon la règle de chaque langue", () => {
+  assert.equal(cleNombre("c3.r.invites", 1, "fr"), "c3.r.invites.un");
+  assert.equal(cleNombre("c3.r.invites", 0, "fr"), "c3.r.invites.un", "en français, 0 invité");
+  assert.equal(cleNombre("c3.r.invites", 2, "fr"), "c3.r.invites");
+  assert.equal(cleNombre("c3.r.invites", 0, "en"), "c3.r.invites", "in English, 0 guests");
+  assert.equal(cleNombre("c3.r.invites", 1, "en"), "c3.r.invites.un");
+  assert.equal(cleNombre("x", 1, "langue-inconnue-!!"), "x.un", "une langue inconnue garde la règle « 1 seul »");
+  const phrase = (l, n, g, p) => [["c3.r.invites", n], ["c3.r.groupes", g], ["c3.r.places", p]]
+    .map(([b, x]) => TEXTES[l][cleNombre(b, x, l)].replace("{n}", x)).join(" ");
+  assert.equal(phrase("fr", 1, 1, 1), "1 invité dans 1 groupe 1 place au total avec les accompagnants");
+  assert.equal(phrase("fr", 2, 1, 3), "2 invités dans 1 groupe 3 places au total avec les accompagnants");
+  assert.equal(phrase("en", 1, 0, 2), "1 guest in 0 groups 2 seats in total with plus-ones");
+});
 
 const f = (x = {}) => ({ univers: "mariage", autre: "", noms: "Awa & Kofi", date: "2027-06-12", ville: "Montréal", combien: "200_500",
   moments: [{ cle: "civile", nom: "Cérémonie civile", coche: true }], ...x });

@@ -82,6 +82,28 @@ les pages privées, titres et descriptions par page dans six langues
   « organiser une dot », « invitation de baptême ») — ce que les gens
   cherchent vraiment.
 
+### 5·b Fait le 2026-12-01 (avec Christian, dans son Chrome)
+
+- **Search Console** : propriété **Domaine** `conviviotech.com`, compte
+  `contact@conviviotech.com`. Validée par un enregistrement TXT
+  `google-site-verification=…` chez Namecheap (BasicDNS). Les enregistrements
+  TXT existants (SPF, Brevo, Zoho) n'ont pas été touchés. **Ne jamais
+  supprimer cet enregistrement** : Google retirerait l'accès.
+- **Sitemap** envoyé : « Opération réussie », 15 pages découvertes.
+- **Indexation demandée** pour `/`, `/fetes/mariage`, `/tarifs`,
+  `/comment-ca-marche` et `/fetes/bapteme`. L'accueil passe le test en direct
+  (« Google a accès à cette URL », indexable). L'« erreur serveur 5xx »
+  affichée dans l'index datait du rideau (503 voulu).
+- **Confidentialité** : une adresse `/i/…` répond « bloquée par robots.txt »
+  au test en direct ; Googlebot n'y entre pas.
+- **Bing Webmaster Tools** : site importé depuis la Search Console (accès en
+  lecture seule autorisé par Christian) et sitemap soumis (« en traitement »).
+- **Résultats enrichis** (accueil) : « Organisation », 1 élément valide.
+- **PageSpeed Insights, mobile** (accueil) : 100 / 100 / 100 / 100.
+
+Reste : la fiche Google Business (facultative) ; les adresses par langue
+(`/en/…`, `hreflang`) ; les liens entrants et le contenu (§5).
+
 ## 6. Non vérifié
 
 Le rendu réel par Googlebot (outil d'inspection d'URL de la Search Console,

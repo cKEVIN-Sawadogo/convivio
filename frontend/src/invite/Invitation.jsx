@@ -111,6 +111,15 @@ export default function Invitation() {
             <p>{repondu === "present" ? t("iv.dejaOui") : t("iv.dejaNon")}</p>
             {repondu === "present" && <Bouton vers={vers("entree")} large>{t("iv.voirCarte")}</Bouton>}
             <Link className="pg-non" to={vers(repondu === "present" ? "reponse" : "absent")}>{t("iv.modifier")}</Link>
+            {/* CHANGER D'AVIS DANS LES DEUX SENS (2026-12-02). Défaut trouvé à
+                l'essai en production : après un « oui », aucun geste ne menait
+                à la page d'absence ; « Modifier ma réponse » rouvrait le
+                formulaire du « oui ». L'invité empêché ne pouvait pas prévenir
+                (et sa carte d'entrée restait valable). Après un « non », le
+                retour au « oui » n'avait pas de lien non plus. */}
+            <Link className="pg-non" to={vers(repondu === "present" ? "absent" : "reponse")}>
+              {repondu === "present" ? t("iv.plusVenir") : t("iv.finalementOui")}
+            </Link>
           </>
         ) : (
           <>

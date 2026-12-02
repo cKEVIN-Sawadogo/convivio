@@ -4339,9 +4339,14 @@ def create_app():
         buf = _io.BytesIO()
         img.save(buf, format="PNG")
         buf.seek(0)
-        # Pas de cache public : le QR est nominatif.
+        # AUCUN CACHE (2026-12-02). C'était « private, max-age=300 » : après un
+        # « non », le navigateur ressortait l'ancienne image pendant 5 minutes
+        # (vu à l'essai de bout en bout en production), alors que l'ADR-009
+        # veut le QR effacé dès que la réponse n'est plus « oui ». Le hors
+        # ligne n'en dépendait pas : la carte d'entrée garde SA copie
+        # (CarteEntree.jsx, localStorage) et l'efface elle-même.
         reponse = send_file(buf, mimetype="image/png")
-        reponse.headers["Cache-Control"] = "private, max-age=300"
+        reponse.headers["Cache-Control"] = "no-store"
         return reponse
     @app.post("/api/rsvp/<evenement_id>/<code>")
     @limiter.limit(config.RATE_LIMIT_AUTH)

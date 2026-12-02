@@ -656,3 +656,85 @@ regardée dans Chrome, simulée sur la page de production : discrète, lisible.
 
 **Non vérifié :** le banc jsdom (sur le poste de Christian). Le rendu réel
 après déploiement.
+
+### 2026-12-02 — Essai de bout en bout en production (compte de Christian)
+
+Fête d'essai « Test Claude & Awa » (brouillon, non payée, rien d'envoyé),
+avec deux invités fictifs SANS contact : Camille (accompagnant autorisé) et
+Jules (sans réponse). Les liens d'invité ont été lus par l'API de
+l'organisateur. Le lot 1 est bien en production : la phrase est centrée et
+il y a 12 px sous les prénoms.
+
+**Ce qui tient :** la création en 4 étapes, avec la politique de la porte
+dès l'étape 1 ; l'aperçu, qui est la vraie page ; l'ambiance appliquée en
+direct ; l'enveloppe à la première visite seulement ; le consentement
+exigé pour une allergie, avec un résumé d'erreur relié au champ ;
+`qr.png` à 403 (`sans_reponse`) avant le « oui » et à 200 après ; le
+retour à 403 après « Ni moi, ni Lina », puis à 200 après un nouveau « oui » ;
+le tableau de bord à jour (1 acceptée, 2 places ; 1 sans réponse) ; le passe
+imprimable à 200 (PDF) pour Camille et à 409 pour Jules ; le paiement exigé
+avant tout envoi (49 $CA, non payé).
+
+**Défauts trouvés, du plus grave au plus léger :**
+1. **Registre A.** Caméra refusée ou absente au scanner : l'écran d'erreur
+   (`jj-resultat--refus`, état `erreur`) recouvre la page et n'offre que
+   « Réessayer ». « Chercher un nom » n'est proposé que pour les états
+   `invalide` et `deja` (`jourj/Scan.jsx`, l. 105). L'accueil reste bloqué
+   alors que la recherche par nom est précisément le recours. Le détail du
+   navigateur, « Permission denied », s'affiche en anglais, sans dire
+   comment autoriser la caméra.
+2. **Changer d'avis après un « oui ».** Aucun bouton ne mène à la page
+   d'absence (`/i/…/absent`) : « Modifier ma réponse » rouvre le formulaire
+   du « oui ». La page existe et fonctionne, mais on n'y arrive qu'en
+   tapant l'adresse.
+3. `qr.png` part avec `Cache-Control: private, max-age=300`. Après un
+   « non », le navigateur ressert l'ancienne image pendant 5 minutes. Ce
+   n'est pas une brèche (la porte juge la réponse, pas l'image), mais c'est
+   contraire à l'ADR-009 (« le QR gardé est effacé »). `no-store`
+   suffirait.
+4. Le bouton « Rejouer l'ouverture » de l'étape « La carte » s'affiche
+   avec le style par défaut du navigateur (gris, carré).
+5. « 1 invités dans 1 groupes » : le pluriel est faux pour 1.
+
+**Non vérifié :** le scan avec une vraie caméra ; le paiement réel et
+l'envoi ; le hors-ligne de la porte ; l'arrivée pointée (aucune arrivée n'a
+été enregistrée). La fête d'essai reste dans le compte : à supprimer par
+Christian.
+
+### 2026-12-02 — Les cinq défauts de l'essai, corrigés (non commité)
+
+1. **Scanner, caméra en panne** (`jourj/Scan.jsx`, `scan/useScanneur.js`,
+   `scan/camera.js`). L'écran de panne propose d'abord **« Chercher un
+   nom »** (le focus y va), puis **« Réessayer la caméra »**, qui relance
+   vraiment la caméra grâce à un compteur `essaiCamera` dans les
+   dépendances de l'effet. Avant, « Réessayer » fermait l'écran sans rien
+   relancer. L'erreur du navigateur est classée (`refusee`, `absente`,
+   `occupee`, `autre`) puis dite en mots de l'accueil
+   (`jj.camera.*`) : plus jamais « Permission denied ».
+2. **Changer d'avis** (`invite/Invitation.jsx`, `invite/Reponse.jsx`).
+   Après un « oui », la carte offre « Je ne pourrai plus venir », qui
+   mène à `/absent`. Après un « non », elle offre « Finalement, je serai
+   là », qui mène à `/reponse`. Le formulaire du « oui », rouvert par
+   quelqu'un qui a déjà dit oui, offre aussi « Je ne pourrai plus venir ».
+3. **`qr.png` en `no-store`** (`app.py`). Le hors-ligne n'en dépendait pas :
+   la carte d'entrée garde sa propre copie (localStorage) et l'efface
+   elle-même.
+4. **`button.cr-lien`** (`creation.css`) : fond, cadre et habit du
+   navigateur retirés. La règle corrige cinq boutons : « Rejouer
+   l'ouverture », et dans « Ma propre carte » Retirer, Lire ma carte et
+   Reprendre la date.
+5. **Le nombre s'accorde** (`logique.js`, `cleNombre`, avec
+   `Intl.PluralRules`) : « 1 invité dans 1 groupe », et en français
+   « 0 invité ».
+
+**Vérifié :** **15 mutations, 15 tombées** (scanner 5, changer d'avis 4,
+`no-store` 1, bouton 2, pluriel 3). `npm test` **254 sur 254, banc jsdom compris** : il tourne
+désormais aussi dans le bac Linux (esbuild Linux hors du dépôt, voir
+CLAUDE.md). Backend **838 réussis**.
+
+**Non vérifié :** `npm run build` dans le bac (Rollup n'y a que son binaire
+Windows ; le build Docker de `deployer.sh` le fera) ; les écrans en vrai sur
+téléphone après le déploiement. **Trouvé en passant, non corrigé :**
+`tests/test_fil.py` (l. 181) emploie une f-string imbriquée avec les mêmes
+guillemets, qui n'existe qu'à partir de Python 3.12. Sous Python 3.11 (la CI
+et l'image Docker), ce fichier ne se charge pas du tout.

@@ -36,7 +36,7 @@ Object.defineProperty(globalThis.navigator ?? {}, "onLine", { get: () => enLigne
 const MOMENTS = [{ id: "cere", nom: "Cérémonie", date: "", heure: "14:00", ordre: 1 },
   { id: "diner", nom: "Dîner", date: "", heure: "19:00", ordre: 2 }];
 
-async function scanner({ regle = "refuser", peut_forcer = false, verifier, confirmer, codes }) {
+async function scanner({ regle = "refuser", peut_forcer = false, verifier, confirmer, codes, codesErreur }) {
   localStorage.clear();
   Object.defineProperty(B.dom.window.navigator, "onLine", { get: () => enLigne, configurable: true });
   const appels = [];
@@ -46,7 +46,7 @@ async function scanner({ regle = "refuser", peut_forcer = false, verifier, confi
   const racine = B.ReactDOM.createRoot(hote);
   const props = {
     id: "ev1", titre: "Awa & Moussa",
-    fnCodes: async () => codes || [{ code: "A1", prenom: "Awa", nom: "Traoré", rsvp_reponse: "", rsvp_nb: 0, moments: ["diner"] }],
+    fnCodes: async () => { if (codesErreur) codesErreur(); return codes || [{ code: "A1", prenom: "Awa", nom: "Traoré", rsvp_reponse: "", rsvp_nb: 0, moments: ["diner"] }]; },
     fnPorte: async () => ({ regle, moments: MOMENTS, date: "2026-12-12", moment_courant: "diner", peut_forcer, entres: [] }),
     fnVerifier: async (qr, moment) => { appels.push(["verifier", qr, moment]); return verifier(qr, moment); },
     fnConfirmer: async (...a) => { appels.push(["confirmer", ...a]); return confirmer ? confirmer(...a) : { confirme: true }; },
@@ -114,6 +114,74 @@ test("caméra en panne : « Réessayer la caméra » relance vraiment la caméra
   await attendre(); await attendre();
   // Sans relance, l'écran restait fermé : la caméra n'était jamais redemandée.
   assert.ok(s.hote.querySelector(".jj-resultat"), "la caméra a été redemandée, et sa panne est de nouveau dite");
+  await s.fin();
+});
+
+// Essai de la délégation en production (2026-12-02) : trois défauts.
+test("une entrée confirmée EN LIGNE compte tout de suite, et la recherche la marque « déjà entré »", async () => {
+  enLigne = true;
+  // Le serveur répond pour l'entrée où se tient l'agent (le moment envoyé).
+  const s = await scanner({ verifier: (qr, moment) => ({ autorise: true, verdict: "admettre", raison: "ok", invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment }) });
+  assert.equal(s.hote.querySelector(".jj-compteur b").textContent, "0");
+  await s.chercherPuisToucher();
+  assert.ok(s.appels.some((a) => a[0] === "confirmer"), "l'arrivée est confirmée au serveur");
+  // La porte du serveur (fnPorte) ne sait encore rien de cette entrée : seul
+  // l'appareil peut la compter avant le rafraîchissement suivant.
+  assert.equal(s.hote.querySelector(".jj-compteur b").textContent, "1", "le compteur suit l'entrée sans attendre 2 minutes");
+  await cliquer(bouton(s.hote, /Scanner le suivant/));
+  await cliquer(bouton(s.hote, /Chercher un nom/));
+  const li = [...document.querySelectorAll(".jj-liste button")].find((b) => /Awa/.test(b.textContent));
+  assert.match(li.textContent, /déjà entré/);
+  await s.fin();
+});
+
+const repriseCle = () => { throw Object.assign(new Error("Accès scanner invalide"), { statut: 403, donnees: { erreur: "Accès scanner invalide", raison: "cle_reprise" } }); };
+
+test("clé reprise : l'écran dit que l'ACCÈS est fermé, jamais « invitation non valide »", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: repriseCle });
+  await s.chercherPuisToucher();
+  const r = s.hote.querySelector(".jj-resultat");
+  assert.match(r.textContent, /Votre accès à l'accueil est fermé/);
+  assert.match(r.textContent, /repris cette clé/);
+  assert.match(r.textContent, /L'invité n'est pas en cause/);
+  assert.doesNotMatch(r.textContent, /Invitation non valide|Awa/, "ni l'invité accusé, ni son nom");
+  assert.ok(bouton(r, /^Compris$/), "un seul geste : compris");
+  assert.ok(!bouton(r, /Chercher le nom|Réessayer/), "rien qui fasse tourner l'agent en rond");
+  assert.ok(!s.appels.some((a) => a[0] === "confirmer"), "aucune arrivée inscrite");
+  await s.fin();
+});
+
+test("clé reprise apprise au chargement de la liste : l'accès fermé n'est pas recouvert par la panne de caméra", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({}), codes: null, codesErreur: repriseCle });
+  const r = s.hote.querySelector(".jj-resultat");
+  assert.ok(r, "un écran plein");
+  assert.match(r.textContent, /Votre accès à l'accueil est fermé/);
+  assert.doesNotMatch(r.textContent, /Caméra indisponible/);
+  await s.fin();
+});
+
+test("la recherche par nom repart vide à chaque ouverture", async () => {
+  enLigne = true;
+  const s = await scanner({ verifier: () => ({ autorise: false, verdict: "refuser", raison: "sans_reponse", forcable: false, invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, moment: "diner" }) });
+  await cliquer(bouton(s.hote, /Chercher un nom/));
+  const champ = document.querySelector('.cv-feuille input[type="search"], input[type="search"]');
+  await B.act(async () => {
+    const set = Object.getOwnPropertyDescriptor(B.dom.window.HTMLInputElement.prototype, "value").set;
+    set.call(champ, "Jules");
+    champ.dispatchEvent(new B.dom.window.Event("input", { bubbles: true }));
+  });
+  assert.equal(champ.value, "Jules");
+  const li = [...document.querySelectorAll(".jj-liste button")];
+  assert.equal(li.length, 0, "Jules n'est pas dans cette liste");
+  // On referme (Échap), puis on rouvre : le champ est vide, Awa est là.
+  await B.act(async () => { document.dispatchEvent(new B.dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true })); });
+  await attendre();
+  await cliquer(bouton(s.hote, /Chercher un nom/));
+  const champ2 = document.querySelector('input[type="search"]');
+  assert.equal(champ2.value, "", "le texte d'avant est effacé");
+  assert.ok([...document.querySelectorAll(".jj-liste button")].some((b) => /Awa/.test(b.textContent)));
   await s.fin();
 });
 

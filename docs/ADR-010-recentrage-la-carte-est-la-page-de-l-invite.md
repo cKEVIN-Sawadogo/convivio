@@ -738,3 +738,64 @@ téléphone après le déploiement. **Trouvé en passant, non corrigé :**
 `tests/test_fil.py` (l. 181) emploie une f-string imbriquée avec les mêmes
 guillemets, qui n'existe qu'à partir de Python 3.12. Sous Python 3.11 (la CI
 et l'image Docker), ce fichier ne se charge pas du tout.
+
+### 2026-12-02 — Essai de la délégation du scan, en production
+
+Sur la fête d'essai, avec deux clés créées puis reprises. **Ce qui tient :**
+la clé s'ouvre par son lien (« On vous confie l'accueil des invités »),
+avec la liste téléchargée pour le hors-ligne ; l'écran de panne caméra
+corrigé est bien en production ; Jules (sans réponse, règle « avertir »)
+donne l'écran ambre « À vérifier », avec son nom, la raison, « Laisser
+entrer » et « Ne pas faire entrer » ; Camille donne « Combien de
+personnes ? » (2), puis « Bienvenue, 2 personnes », et le serveur compte
+1 arrivée ; présentée une seconde fois, elle donne « Déjà entré ou entrée,
+à 07:24 » ; côté organisateur, la clé est « liée à un téléphone, vue il y
+a 3 minutes » ; une clé reprise ne laisse plus rien passer.
+
+**Défauts trouvés :**
+1. **Compteur en retard** (`scan/useScanneur.js`, `finaliser`). Une entrée
+   confirmée EN LIGNE n'est pas notée sur l'appareil (seul le hors-ligne
+   écrit `kDone`), et `recompter(porte)` relit une liste d'avant l'entrée.
+   Le compteur reste à « 0 sur 2 » et la recherche n'affiche pas « déjà
+   entré » jusqu'au rafraîchissement suivant (2 minutes). Le serveur, lui,
+   refuse bien le doublon.
+2. **Clé reprise, mauvais message.** L'agent voit « Invitation non valide —
+   Accès scanner invalide », avec le conseil de chercher le nom : il croit
+   que l'invité est en cause. Il faudrait dire « Votre clé a été reprise
+   par l'organisateur » et arrêter le scan.
+3. La recherche par nom garde le texte de la recherche précédente
+   (« JulesCamille », aucun résultat).
+
+**Constats sans défaut :** le code PIN est l'ancien chemin (`/scan/:id`) ;
+il n'est plus montré à l'organisateur, et seules les clés sont proposées.
+Après paiement, le scan exige la formule Signature (`droits.py`) : une fête
+payée en Essentiel ne scanne pas, même par l'organisateur (avant paiement,
+tout est ouvert pour l'essai). Les liens d'invité sans signature sont
+acceptés jusqu'au 2027-03-31 (`LIENS_NON_SIGNES_JUSQU_AU`), pour les codes
+forts seulement. Aucune invitation réelle n'ayant été envoyée, cette
+fenêtre peut être fermée dès maintenant.
+
+### 2026-12-02 — Les trois défauts de la délégation, corrigés (non commité)
+
+1. **Le compteur suit l'entrée** (`scan/useScanneur.js`). Une entrée
+   confirmée en ligne est notée sur l'appareil (`noterEntree`), comme une
+   entrée hors ligne. Le compteur passe à 1 tout de suite, et la recherche
+   marque « déjà entré ». Un « déjà entré » répondu par le serveur est noté
+   lui aussi.
+2. **L'accès de l'agent, dit comme tel.** Le serveur joint une `raison` à
+   ses 403 du scanner (`app.py`, `_refus_scanner` : `cle_reprise`, `jeton`,
+   `formule`) ; `scan/acces.js` les reconnaît. L'écran dit « Votre accès à
+   l'accueil est fermé », puis la cause et « L'invité n'est pas en cause »,
+   avec un seul geste, « Compris ». Le rafraîchissement de la liste l'apprend
+   aussi, et une panne de caméra ne recouvre jamais cet écran.
+3. **La recherche par nom repart vide** à chaque ouverture (`jourj/Scan.jsx`).
+
+**Vérifié :** **8 mutations, 8 tombées** (6 dans l'écran, 2 dans le
+serveur). `npm test` **258 sur 258**, banc jsdom compris ; backend **838
+réussis** (sans `test_fil.py`, voir plus haut).
+
+**Non vérifié :** la raison `formule` n'a pas de test propre : il faudrait
+une fête payée en Essentiel. Le passage par un vrai téléphone après le
+déploiement reste à faire. Une mutation du lot a d'abord été lancée puis
+interrompue, ce qui a laissé une mutation dans le code ; elle a été repérée,
+retirée, et le lot entier relancé jusqu'au bout.

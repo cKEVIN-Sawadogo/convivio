@@ -24,6 +24,7 @@ import { codeDepuisQr, codeConnu } from "./charge";
 import { cleEntree, momentCourant } from "./porte";
 import { issueEnLigne, issueHorsLigne } from "./issue";
 import { messageCamera } from "./camera";
+import { accesRetire, resultatAcces } from "./acces";
 
 // Cle localStorage par evenement
 export const kQueue = (id) => `scanner_queue_${id}`;
@@ -118,9 +119,13 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
 
   // Charge (puis rafraîchit) la liste et la règle pour le mode hors-ligne.
   const charger = useCallback(async () => {
+    // Le rafraîchissement aussi apprend qu'une clé a été reprise : l'agent le
+    // sait sans attendre l'invité suivant (2026-12-02). Une panne de réseau,
+    // elle, garde la liste déjà là.
+    const signaler = (err) => { const a = accesRetire(err); if (a) setResultat(resultatAcces(a, t)); return null; };
     const [invs, p] = await Promise.all([
-      fnsRef.current.fnCodes().catch(() => null),
-      fnsRef.current.fnPorte ? fnsRef.current.fnPorte().catch(() => null) : Promise.resolve(null),
+      fnsRef.current.fnCodes().catch(signaler),
+      fnsRef.current.fnPorte ? fnsRef.current.fnPorte().catch(signaler) : Promise.resolve(null),
     ]);
     if (invs) {
       const m = new Map();
@@ -138,7 +143,10 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     }
     if (p) { setPorte(p); ecrire(kPorte(id), p); }
     recompter(p || lire(kPorte(id), null));
-  }, [id, recompter]);
+    // `t` n'est PAS une dépendance : son identité change à chaque rendu, et
+    // l'effet qui appelle `charger` se relancerait sans fin (même piège que
+    // la caméra, plus bas). Le `t` du premier rendu suffit.
+  }, [id, recompter]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     charger().finally(() => setPret(true));
@@ -170,16 +178,22 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     return () => { window.removeEventListener("online", on); window.removeEventListener("offline", off); };
   }, []);
 
-  const noterHorsLigne = useCallback(({ code, heure, presents, qr, forcer, moment: m }) => {
+  // L'entrée notée SUR L'APPAREIL. Le compteur et la marque « déjà entré »
+  // de la recherche lisent cette liste.
+  const noterEntree = useCallback((code, m, heure) => {
     const done = lire(kDone(id), {});
     done[cleEntree(code, m)] = heure; ecrire(kDone(id), done);
+  }, [id]);
+
+  const noterHorsLigne = useCallback(({ code, heure, presents, qr, forcer, moment: m }) => {
+    noterEntree(code, m, heure);
     // La file d'attente garde le QR : au retour du réseau, le serveur peut
     // encore vérifier la signature. Sans lui, une soirée entière pointée
     // hors-ligne serait consignée comme « saisie » alors qu'elle a bien été
     // scannée.
     const q = lire(kQueue(id), []); q.push({ code, heure, presents, qr, forcer: !!forcer, moment: m }); ecrire(kQueue(id), q);
     setASync(q.length);
-  }, [id]);
+  }, [id, noterEntree]);
 
   // Enregistre l'arrivée pour de bon (en ligne ou hors-ligne), avec le nombre réel de présents.
   // `qr` est la chaîne d'origine : payload signé si la caméra a lu un QR,
@@ -192,11 +206,22 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
       try {
         const r = await fnsRef.current.fnConfirmer(code, heure, presents, e.qr, { moment: m, forcer: !!forcer });
         if (r && r.deja) {
+          noterEntree(code, m, r.heure || heure);
+          recompter(porte);
           setResultat({ etat: "deja", code, nom: nom || code, dejaHeure: r.heure || "" });
           feedback(false);
           return;
         }
+        // LE COMPTEUR SUIT L'ENTRÉE (2026-12-02). Confirmée en ligne, une
+        // entrée n'était notée nulle part sur l'appareil (seul le hors-ligne
+        // écrivait la liste), et `recompter(porte)` relisait la liste d'AVANT :
+        // à l'essai en production, « 0 sur 2 arrivés » après l'entrée de
+        // Camille, et pas de « déjà entré » dans la recherche, pendant les deux
+        // minutes du rafraîchissement suivant. Le serveur a dit oui : on note.
+        noterEntree(code, m, heure);
       } catch (err) {
+        const acces = accesRetire(err);
+        if (acces) { setResultat(resultatAcces(acces, t)); feedback(false); return; }
         if (err && err.statut) {
           // Le serveur a RÉPONDU non (règle changée entre « vérifier » et
           // « confirmer », droit de forcer retiré) : jamais d'entrée en douce.
@@ -215,7 +240,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     recompter(porte);
     feedback(true);
     track("pointage_arrivee", { mode: async ? "hors_ligne" : "en_ligne" }); // N2 : usage jour J
-  }, [noterHorsLigne, recompter, porte]);
+  }, [noterHorsLigne, noterEntree, recompter, porte]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Faire entrer selon une issue : par le nombre de présents s'il y a des
   // accompagnants, directement sinon. `forcer` : passage forcé.
@@ -252,9 +277,14 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
       try {
         r = await fnsRef.current.fnVerifier(qr, momentEffectif);
       } catch (err) {
+        // L'ACCÈS DE L'AGENT, PAS L'INVITÉ (2026-12-02) : clé reprise, accès
+        // expiré, formule sans scan. Avant, l'écran disait « Invitation non
+        // valide » et conseillait de chercher le nom.
+        const acces = accesRetire(err);
+        if (acces) { setResultat(resultatAcces(acces, t)); feedback(false); return; }
         if (err && err.statut) {
-          // Réponse du serveur (accès scanner révoqué, fête fermée…) : on
-          // le dit, on ne bascule pas hors ligne.
+          // Réponse du serveur (fête fermée…) : on le dit, on ne bascule pas
+          // hors ligne.
           setResultat({ etat: "invalide", code: codeLu, nom: codeLu, detail: err.message });
           feedback(false);
           return;
@@ -312,6 +342,10 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     return !!lire(kDone(id), {})[cle] || entresServeur.has(cle);
   };
 
+  // Une panne de caméra ne recouvre jamais un accès fermé (2026-12-02) : sans
+  // accès, la caméra n'importe plus, et l'agent doit lire POURQUOI.
+  const panneCamera = (r) => setResultat((avant) => (avant && avant.acces ? avant : r));
+
   // Demarre la camera
   useEffect(() => {
     if (!pret) return;
@@ -322,7 +356,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     // `camera: true` : une panne de CAMÉRA, pas une réponse sur un invité.
     // L'écran propose alors de chercher par le nom (2026-12-02).
     if (!sesur) {
-      setResultat({ etat: "erreur", camera: true, titre: t("scan.httpsRequired"), detail: t("scan.httpsDetail") });
+      panneCamera({ etat: "erreur", camera: true, titre: t("scan.httpsRequired"), detail: t("scan.httpsDetail") });
       return;
     }
     // Aucun accès caméra possible (navigateur intégré d'une messagerie,
@@ -330,7 +364,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
     // pour rien laissait l'écran attendre une caméra qui ne viendrait pas ;
     // la recherche par nom reste là.
     if (!navigator.mediaDevices?.getUserMedia) {
-      setResultat({ etat: "erreur", camera: true, titre: t("scan.cameraUnavailable"), detail: t("jj.camera.absente") });
+      panneCamera({ etat: "erreur", camera: true, titre: t("scan.cameraUnavailable"), detail: t("jj.camera.absente") });
       return;
     }
     import("html5-qrcode").then(async ({ Html5Qrcode, Html5QrcodeSupportedFormats }) => {
@@ -369,7 +403,7 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
         } catch (e2) {
           // Le message du navigateur (« Permission denied »…) ne s'affiche
           // plus tel quel : il est classé, puis dit en mots de l'accueil.
-          setResultat({ etat: "erreur", camera: true, titre: t("scan.cameraUnavailable"), detail: t(messageCamera(e2)) });
+          panneCamera({ etat: "erreur", camera: true, titre: t("scan.cameraUnavailable"), detail: t(messageCamera(e2)) });
         }
       }
     });

@@ -2107,6 +2107,14 @@ def create_app():
         il ne doit jamais cesser de fonctionner. Une clé qui tombe ne ferme
         pas la porte.
         """
+        # LA RAISON DU REFUS (2026-12-02). Toutes les causes répondaient
+        # « Accès scanner invalide », et l'écran de l'agent l'affichait comme
+        # une INVITATION non valide : vu à l'essai en production, une clé
+        # reprise par l'organisateur faisait croire à l'agent que l'invité
+        # devant lui était en cause. La raison part désormais avec le refus
+        # (`_refus_scanner`) : `cle_reprise`, `jeton` (absent ou expiré),
+        # `formule` (le scan n'est pas compris dans la formule payée).
+        g.refus_scanner = "jeton"
         token = _jeton_scanner_recu()
         ev_id = sec.lire_jeton_scanner(token) if token else None
         if ev_id != evenement_id:
@@ -2115,11 +2123,17 @@ def create_app():
         if cle_id:
             import trousseau
             if not trousseau.valider_porteur(db(), cle_id, cle_version):
+                g.refus_scanner = "cle_reprise"
                 return None
         ev = db().get(Evenement, evenement_id)
         if ev is not None and _exiger("scan", ev):
+            g.refus_scanner = "formule"
             return None
         return ev
+
+    def _refus_scanner():
+        return jsonify({"erreur": "Accès scanner invalide",
+                        "raison": getattr(g, "refus_scanner", "jeton")}), 403
 
     def _cle_du_scanner():
         """Identifiant de la clé qui pointe, ou "" si c'est le PIN historique."""
@@ -2274,7 +2288,7 @@ def create_app():
     def scan_codes(evenement_id):
         ev = _ev_via_scanner(evenement_id)
         if not ev:
-            return jsonify({"erreur": "Accès scanner invalide"}), 403
+            return _refus_scanner()
         # Refonte, phase 6 : l'accueil accueille par le NOM, même hors ligne, et
         # cherche un invité dont le QR ne passe pas. Il reçoit donc le nom, la
         # table et les places — rien d'autre : ni contact, ni réponse
@@ -2291,7 +2305,7 @@ def create_app():
         le scanner rafraîchit pendant la soirée pour décider hors ligne."""
         ev = _ev_via_scanner(evenement_id)
         if not ev:
-            return jsonify({"erreur": "Accès scanner invalide"}), 403
+            return _refus_scanner()
         import porte_base
         s = db()
         return jsonify(porte_base.infos(s, ev, porte_base.peut_forcer(s, _cle_du_scanner())))
@@ -2301,7 +2315,7 @@ def create_app():
     def scan_verifier(evenement_id):
         ev = _ev_via_scanner(evenement_id)
         if not ev:
-            return jsonify({"erreur": "Accès scanner invalide"}), 403
+            return _refus_scanner()
         data = request.get_json(force=True, silent=True) or {}
         # SCAN-01 : accepte un QR signé OU un code tapé à la main. La saisie
         # manuelle est le repli quand le QR est illisible — écran fissuré,
@@ -2336,7 +2350,7 @@ def create_app():
     def scan_confirmer(evenement_id):
         ev = _ev_via_scanner(evenement_id)
         if not ev:
-            return jsonify({"erreur": "Accès scanner invalide"}), 403
+            return _refus_scanner()
         data = request.get_json(force=True, silent=True) or {}
         s = db()
         inv, raison = _invite_a_la_porte(s, evenement_id, data.get("code", ""))

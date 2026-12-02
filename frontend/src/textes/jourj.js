@@ -58,6 +58,12 @@ export default {
     "jj.camera.absente": "Aucune caméra sur cet appareil. Cherchez les invités par leur nom.",
     "jj.camera.occupee": "La caméra est prise par une autre application. Fermez-la, puis touchez « Réessayer la caméra ».",
     "jj.camera.autre": "La caméra n'a pas pu démarrer. Touchez « Réessayer la caméra », ou cherchez les invités par leur nom.",
+    // L'accès de l'agent retiré (2026-12-02) : ce n'est pas l'invité.
+    "jj.acces.titre": "Votre accès à l'accueil est fermé",
+    "jj.acces.cle_reprise": "L'organisateur a repris cette clé, ou l'a confiée à un autre téléphone. L'invité n'est pas en cause : demandez une nouvelle clé à l'organisateur.",
+    "jj.acces.jeton": "Votre accès a expiré ou n'est plus valable. L'invité n'est pas en cause : demandez à l'organisateur de vous montrer un nouveau code.",
+    "jj.acces.formule": "Le scan à l'entrée n'est pas compris dans la formule de cette fête. L'invité n'est pas en cause : prévenez l'organisateur.",
+    "jj.compris": "Compris",
   },
   en: {
     "jj.equipe": "Check-in team",
@@ -114,5 +120,10 @@ export default {
     "jj.camera.absente": "No camera on this device. Search guests by name.",
     "jj.camera.occupee": "Another app is using the camera. Close it, then tap \"Try the camera again\".",
     "jj.camera.autre": "The camera couldn't start. Tap \"Try the camera again\", or search guests by name.",
+    "jj.acces.titre": "Your check-in access is closed",
+    "jj.acces.cle_reprise": "The host took this key back, or gave it to another phone. The guest is not the problem: ask the host for a new key.",
+    "jj.acces.jeton": "Your access has expired or is no longer valid. The guest is not the problem: ask the host to show you a new code.",
+    "jj.acces.formule": "Entrance scanning is not included in this event's plan. The guest is not the problem: let the host know.",
+    "jj.compris": "Got it",
   },
 };

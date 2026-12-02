@@ -21,6 +21,10 @@ const plat = (s) => String(s || "").normalize("NFD").replace(/\p{M}/gu, "").toLo
 function Recherche({ ouverte, onFermer, invMap, traiter, estEntre }) {
   const { t } = useT();
   const [q, setQ] = useState("");
+  // CHAQUE RECHERCHE REPART VIDE (2026-12-02). Le texte restait d'une
+  // ouverture à l'autre : à l'essai en production, « Camille » tapé après
+  // « Jules » donnait « JulesCamille », et « aucun invité ne correspond ».
+  useEffect(() => { if (ouverte) setQ(""); }, [ouverte]);
   const liste = useMemo(() => [...invMap.entries()]
     .map(([code, x]) => ({ code, ...x }))
     .filter((x) => !q.trim() || plat(`${x.nom} ${x.code}`).includes(plat(q.trim())))
@@ -114,7 +118,11 @@ function Resultat({ r, onSuivant, onChercher, onLaisser, onReessayerCamera }) {
             <Bouton large className="jj-bouton--ok" icone="chercher" onClick={onChercher}>{t("jj.chercher")}</Bouton>
             <Bouton large variante="contour" onClick={onReessayerCamera}>{t("jj.reessayerCamera")}</Bouton>
           </>
-        ) : decision
+        ) : r.etat === "erreur" && r.acces
+          // L'accès de l'agent est retiré (clé reprise…) : rien à « réessayer »,
+          // l'agent a lu, il va voir l'organisateur (2026-12-02).
+          ? <Bouton large className="jj-bouton--refus" onClick={onSuivant}>{t("jj.compris")}</Bouton>
+          : decision
           ? <Bouton large variante="contour" onClick={onSuivant}>{t("po.nePas")}</Bouton>
           : <Bouton large className={`jj-bouton--${etat}`} onClick={onSuivant}>{etat === "refus" ? t("jj.reessayer") : t("jj.suivant")}</Bouton>}
       </div>

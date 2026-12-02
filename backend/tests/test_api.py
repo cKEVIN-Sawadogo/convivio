@@ -1528,8 +1528,17 @@ def test_trousseau_reprise_immediate_et_silencieuse(client):
     client.post(f"/api/evenements/{ev['id']}/cles/{cle['id']}/reprendre",
                 headers=_auth(j))
     # Effet immédiat en ligne.
-    assert client.get(f"/api/scan/{ev['id']}/codes",
-                      headers={"X-Scanner-Token": token}).status_code == 403
+    r = client.get(f"/api/scan/{ev['id']}/codes", headers={"X-Scanner-Token": token})
+    assert r.status_code == 403
+    # ... et l'agent sait POURQUOI (2026-12-02) : sa clé, pas l'invité. Les
+    # quatre routes du scanner disent la même raison.
+    assert r.get_json()["raison"] == "cle_reprise"
+    for meth, route in (("get", "porte"), ("post", "verifier"), ("post", "confirmer")):
+        r = getattr(client, meth)(f"/api/scan/{ev['id']}/{route}", headers={"X-Scanner-Token": token}, json={})
+        assert (r.status_code, r.get_json()["raison"]) == (403, "cle_reprise"), route
+    # Un jeton illisible n'est pas une clé reprise.
+    r = client.get(f"/api/scan/{ev['id']}/codes", headers={"X-Scanner-Token": "n-importe-quoi"})
+    assert (r.status_code, r.get_json()["raison"]) == (403, "jeton")
     # ... et le PIN des AUTRES n'a pas bougé d'un chiffre : personne n'est vexé.
     assert client.post(f"/api/scan/{ev['id']}/ouvrir",
                        json={"pin": "8305"}).status_code == 200

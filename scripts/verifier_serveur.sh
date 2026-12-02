@@ -66,6 +66,20 @@ if [ -n "$DERNIERE" ]; then
 else
   rouge "aucune sauvegarde trouvée dans $RACINE/backups" "scripts/backup.sh"
 fi
+# La copie HORS-SITE (2026-12-01) : une sauvegarde locale récente ne dit rien
+# de Backblaze. Le bucket plein a refusé les envois sans que ce contrôle le
+# voie. backup.sh écrit la date de la dernière copie réussie dans
+# backups/.hors-site-ok ; on la lit ici.
+# Le témoin est exigé quelle que soit la façon dont RCLONE_DEST est fourni au
+# cron : en production, une sauvegarde qui ne quitte pas le VPS n'en est pas une.
+TEMOIN="$RACINE/backups/.hors-site-ok"
+if [ -s "$TEMOIN" ]; then
+  AGE_HS=$(( ( $(date +%s) - $(cat "$TEMOIN") ) / 3600 ))
+  [ "$AGE_HS" -le 26 ] && vert "dernière copie hors-site réussie il y a ${AGE_HS} h" \
+    || rouge "dernière copie hors-site réussie il y a ${AGE_HS} h" "grep ERREUR /var/log/convivio-backup.log ; quota et cycle de vie Backblaze (RUNBOOK_OPS §3)"
+else
+  rouge "aucune copie hors-site réussie enregistrée" "RCLONE_DEST est-il donné au cron ? lancer scripts/backup.sh et lire sa sortie (RUNBOOK_OPS §3)"
+fi
 echo "      la restauration se vérifie avec : ./scripts/test_restauration.sh (à faire une fois par mois)"
 
 titre "Secrets et disque"

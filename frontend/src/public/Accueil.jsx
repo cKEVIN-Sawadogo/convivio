@@ -257,7 +257,12 @@ function Artisans() {
                 <span className="acc-artisan__metier">{t(`acc.art.${a.n}.metier`)}</span>
                 <span className="acc-artisan__nom">{a.nom}</span>
                 <span className="cv-doux acc-ordi">{/* Sans prix : des fiches d'exemple n'annoncent pas de tarif (« dès [PRIX] » retiré le 2026-11-12). */}{t(`acc.art.${a.n}.langues`)}</span>
-                <span className="acc-artisan__verifie"><Icone nom="bouclier" taille={16} />{t("acc.art.verifie")}</span>
+                {/* « Exemple », jamais « Artisan vérifié » (2026-12-02) : ces fiches sont
+                    inventées. Le badge vert et le bouclier, sous un titre qui promet
+                    des artisans « vérifiés par l'équipe Convivio », faisaient passer
+                    une invention pour un engagement. Le badge « vérifié » appartient
+                    à l'annuaire réel (public/artisans/Artisans.jsx), seul juge. */}
+                <span className="acc-artisan__exemple">{t("acc.art.badgeExemple")}</span>
               </div>
             </article>
           ))}

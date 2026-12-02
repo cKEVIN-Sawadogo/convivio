@@ -131,12 +131,16 @@ test("la suite d'une connexion ne peut être qu'une adresse interne", async () =
 // titre d'accès, le QR n'existe que sur la carte d'entrée, après un « oui ») et
 // un fil « gardé pour toujours » (purge_rgpd.py efface les photos 13 mois
 // après la fête). Une promesse fausse sur la vitrine coûte plus qu'une absence.
-test("aucun texte ne promet un QR au dos de l'invitation ni une conservation sans fin", async () => {
+test("aucun texte ne promet un QR au dos de l'invitation, une conservation sans fin, ni un plancher de 200 invités", async () => {
   const { paquetPublic } = await import("../outils/paquets-langues.mjs");
   const INTERDITS = [
     [/QR[^.]{0,80}(au dos|on the back|al dorso|reverso|no verso)/i, "QR au dos de la carte"],
     [/(au dos|on the back|al dorso|reverso|no verso)[^.]{0,80}QR/i, "QR au dos de la carte"],
     [/pour toujours|forever|para siempre|para sempre/i, "conservation sans fin"],
+    // 2026-12-02 : « Pensé pour les fêtes de 200 à 1 000 invités » écartait
+    // la plupart des mariages (80 à 150 invités), alors que la formule
+    // Essentiel vise « une fête intime ». Aucun plancher annoncé.
+    [/\b200\s*(à|to|a|y|e|-|–)\s*1[\s.,]?000\b/i, "un plancher de 200 invités"],
   ];
   for (const l of ["fr", "en", "es", "pt", "ar", "zh"]) {
     for (const [k, v] of Object.entries(paquetPublic(l))) {

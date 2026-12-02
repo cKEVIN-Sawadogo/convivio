@@ -626,3 +626,33 @@ table) : à regarder une fois connecté. Le banc jsdom (7 fichiers) tourne sur
 le poste de Christian, pas ici. Enfin, **le même piège existe pour les
 liens** (`.cv-page a { color }`) ; on n'y a pas touché, aucun défaut n'ayant
 été vu.
+
+### 2026-12-02 — La vitrine : aucun plancher d'invités, aucune fausse vérification (non commité)
+
+**Décisions de Christian**, prises après une revue du site ouvert :
+
+1. « Pensé pour les fêtes de 200 à 1 000 invités » (`acc.jourj.taille`)
+   devient **« De la fête intime à 1 000 invités. »** (en : « From intimate
+   gatherings to 1,000 guests. »). L'ancienne phrase écartait la plupart des
+   mariages (80 à 150 invités) et contredisait la formule Essentiel, « pour
+   une fête intime ».
+2. Les trois fiches d'artisans **inventées** de l'accueil ne portent plus le
+   badge vert « Artisan vérifié » ni le bouclier. À la place, une étiquette
+   neutre : **« Exemple »** (`acc.art.badgeExemple`, `.acc-artisan__exemple`).
+   Elles apparaissaient sous un titre qui promet des artisans « vérifiés par
+   l'équipe Convivio ». Le badge « vérifié » reste à l'annuaire réel, qui ne
+   montre que les fiches vérifiées par le serveur. Les pages des fêtes, elles,
+   disaient déjà « Fiches d'exemple. » et n'avaient pas de badge.
+
+**Garde-fous :** `tests/textes.test.mjs` refuse désormais un plancher de 200
+invités dans les six paquets publics. `tests/exemples.test.mjs` refuse le
+bouclier et tout texte « vérifié » ou « verified » sur une fiche d'exemple de
+l'accueil. **5 mutations, 5 tombées** : le bouclier revenu, « vérifié » en
+français, « verified » en anglais, et l'ancienne phrase en français puis en
+anglais.
+
+**Vérifié :** `npm test` hors banc jsdom, 163 sur 163. L'étiquette a été
+regardée dans Chrome, simulée sur la page de production : discrète, lisible.
+
+**Non vérifié :** le banc jsdom (sur le poste de Christian). Le rendu réel
+après déploiement.

@@ -178,7 +178,11 @@ def test_avant_le_jour_j_pas_de_salon_de_table_ni_a_votre_table(c):
     """« La Place » : la table ne se dévoile qu'au jour J, salons compris."""
     h, ev, ja, jb = _fete(c)  # la fête est dans 30 jours
     t1, _ = _assis(c, h, ev)
-    c.post(f"/api/evenements/{ev['id']}/invites/{c.get(f'/api/evenements/{ev['id']}/invites', headers=h).get_json()[1]['id']}/table", headers=h, json={"table_id": t1})
+    # En deux temps (2026-12-02) : écrite en une seule f-string imbriquée avec
+    # les mêmes guillemets, cette ligne n'existait que pour Python 3.12+. Sous
+    # Python 3.11 (CI, image Docker), tout le fichier refusait de se charger.
+    second = c.get(f"/api/evenements/{ev['id']}/invites", headers=h).get_json()[1]["id"]
+    c.post(f"/api/evenements/{ev['id']}/invites/{second}/table", headers=h, json={"table_id": t1})
     assert [x["cle"] for x in c.get(f"/api/fil/{ja}/salons").get_json()] == ["annonces", "tous"]
     assert c.get(f"/api/fil/{ja}/salons/table:{t1}").status_code == 404
     c.put(f"/api/fil/{jb}/profil", json={"dans_liste": True})

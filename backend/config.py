@@ -147,7 +147,13 @@ RATE_LIMIT_CODES = os.environ.get("RATE_LIMIT_CODES", "10 per minute")
 # Les liens d'invités SIGNÉS (audit de sécurité du 2026-11-22, H1 ;
 # liens_invite.py). Jusqu'à cette date, un ancien lien sans signature ouvre
 # encore — seulement pour un code automatique (fort). Vide = plus jamais.
-LIENS_NON_SIGNES_JUSQU_AU = os.environ.get("LIENS_NON_SIGNES_JUSQU_AU", "2027-03-31")
+#
+# FERMÉE PAR DÉFAUT (2026-12-02). La fenêtre (jusqu'au 2027-03-31) protégeait
+# des liens déjà envoyés à de vrais invités. Il n'y en a aucun : en production,
+# 0 commande, et les seules fêtes sont des essais de Christian. Garder la
+# fenêtre ouverte ne protégeait personne et laissait ouvrir un lien par son
+# seul code de 32 bits. Un `.env` peut encore la rouvrir, en le disant.
+LIENS_NON_SIGNES_JUSQU_AU = os.environ.get("LIENS_NON_SIGNES_JUSQU_AU", "")
 # Taper son code sur la page publique d'une fête : par adresse, et par fête
 # (un essai distribué sur beaucoup d'adresses bute sur la seconde).
 RATE_LIMIT_ENTRER = os.environ.get("RATE_LIMIT_ENTRER", "10 per hour")

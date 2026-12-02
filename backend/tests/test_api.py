@@ -1507,6 +1507,27 @@ def test_la_liste_de_la_porte_donne_le_nom_et_la_table_mais_aucun_contact(client
     assert set(d[0]) == {"code", "prenom", "nom", "table", "rsvp_nb", "rsvp_reponse", "moments", "marque"}
 
 
+def test_scanner_d_une_fete_payee_en_essentiel_raison_formule(client):
+    """Clé ouverte pendant l'essai, puis fête payée en Essentiel (sans scan) :
+    l'agent est refusé, et apprend que c'est la FORMULE (2026-12-02), pas
+    l'invité ni sa clé."""
+    from db import get_session
+    from models import Evenement
+    j = _inscrire(client, "scan-formule@test.com")
+    ev = client.post("/api/evenements", headers=_auth(j), json={"date_ceremonie": _dans_j(0)}).get_json()
+    client.post(f"/api/evenements/{ev['id']}/invites", headers=_auth(j), json={"nom": "X", "code": "FO1"})
+    cle = _cle_tendue(client, j, ev["id"])
+    token = client.post(f"/api/cle/{ev['id']}/reclamer",
+                        json={"invitation": cle["invitation"], "empreinte": "tel-formule"}).get_json()["token"]
+    assert client.get(f"/api/scan/{ev['id']}/codes", headers={"X-Scanner-Token": token}).status_code == 200
+    s = get_session()
+    e = s.get(Evenement, ev["id"])
+    e.statut_paiement, e.plan = "paye", "essentiel"
+    s.commit()
+    r = client.get(f"/api/scan/{ev['id']}/codes", headers={"X-Scanner-Token": token})
+    assert (r.status_code, r.get_json()["raison"]) == (403, "formule")
+
+
 def test_trousseau_reprise_immediate_et_silencieuse(client):
     """Reprendre UNE clé n'oblige personne à changer de code."""
     j = _inscrire(client, "trousseau-reprise@test.com")

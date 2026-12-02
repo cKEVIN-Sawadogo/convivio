@@ -799,3 +799,40 @@ une fête payée en Essentiel. Le passage par un vrai téléphone après le
 déploiement reste à faire. Une mutation du lot a d'abord été lancée puis
 interrompue, ce qui a laissé une mutation dans le code ; elle a été repérée,
 retirée, et le lot entier relancé jusqu'au bout.
+
+### 2026-12-02 — Les trois restes (non commité)
+
+1. **`tests/test_fil.py` se charge de nouveau sous Python 3.11.** Une
+   f-string imbriquée avec les mêmes guillemets (Python 3.12+) a été écrite en
+   deux temps : ses **22 tests** ne tournaient plus en CI. **Garde-fou :**
+   `tests/test_syntaxe_311.py` vérifie chaque fichier Python du backend
+   (racine, tests, migrations). Avant Python 3.12, il les compile ; à partir de
+   3.12, il relit les jetons des f-strings. Il ne parcourt plus `storage/`, qui
+   lui coûtait près de deux minutes. Mutation : la ligne fautive remise, le
+   test tombe.
+2. **Les liens d'invité sans signature ne s'ouvrent plus** (`config.py` :
+   `LIENS_NON_SIGNES_JUSQU_AU` vide par défaut, au lieu du 2027-03-31). Aucun
+   vrai invité n'a reçu de lien non signé. `docker-compose.prod.yml` ne passe
+   pas cette variable : le défaut s'applique au déploiement, sans rien changer
+   dans `.env`. Test : `test_par_defaut_aucun_lien_non_signe_n_ouvre`.
+   Mutation : l'ancienne date remise, le test tombe.
+3. **La raison `formule` a son test** : une clé ouverte pendant l'essai, puis
+   la fête payée en Essentiel, donne 403 avec la raison `formule`. Mutation :
+   `jeton` à la place de `formule`, le test tombe.
+
+**Vérifié :** backend **1 081 réussis**, les 61 fichiers de tests compris
+(dont les 219 vérifications de syntaxe). **3 mutations, 3 tombées.**
+
+**Non vérifié :** la branche Python 3.12+ du garde-fou de syntaxe (le bac est
+en 3.10 ; c'est le poste de Christian qui la fera tourner).
+
+**Trouvé par Christian sur son poste (Python 3.13), le même jour :** sur les
+1 078 tests, la branche 3.12+ du garde-fou en fait échouer un seul, celui de
+son propre exemple. L'exemple « correct » réemployait lui-même le guillemet
+extérieur : c'était un second piège, invisible en 3.10. Corrigé avec trois
+vrais exemples valides en 3.11. Les tests du garde-fou sur les vrais fichiers
+passaient déjà en 3.13. Les trois échecs de `test_carte_importee.py`
+viennent du poste, pas du code : `pillow_heif` et `zxing-cpp` y manquent,
+alors qu'ils sont dans `requirements.txt` et dans l'image. L'ancienne
+redirection `/rsvp/<fête>/<code>` (`Passerelles.jsx`) mène désormais à
+« lien à renouveler » ; aucun lien de ce genre n'a été envoyé.

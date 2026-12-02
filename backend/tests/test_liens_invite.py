@@ -75,6 +75,20 @@ def test_les_anciens_liens_aux_codes_automatiques(monkeypatch):
     assert li.verifier(_ev(), "a3f91c0d", date(2026, 1, 1)) == (None, "lien_a_renouveler")
 
 
+def test_par_defaut_aucun_lien_non_signe_n_ouvre(monkeypatch):
+    """La fenêtre des anciens liens est FERMÉE par défaut (2026-12-02) : aucun
+    vrai invité n'a reçu de lien sans signature. Seul un `.env` la rouvre."""
+    import importlib
+    import config
+    monkeypatch.delenv("LIENS_NON_SIGNES_JUSQU_AU", raising=False)
+    try:
+        importlib.reload(config)
+        assert config.LIENS_NON_SIGNES_JUSQU_AU == ""
+        assert li.verifier(_ev(), "a3f91c0d") == (None, "lien_a_renouveler")
+    finally:
+        importlib.reload(config)
+
+
 def test_un_code_avec_tilde_reste_lisible():
     assert li.verifier(_ev(), li.code_signe("Ba~Diop", CLE)) == ("Ba~Diop", None)
 

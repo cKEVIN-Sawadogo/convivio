@@ -25,6 +25,7 @@ import { cleEntree, momentCourant } from "./porte";
 import { issueEnLigne, issueHorsLigne } from "./issue";
 import { messageCamera } from "./camera";
 import { accesRetire, resultatAcces } from "./acces";
+import { lecteurCamera } from "./relecture";
 
 // Cle localStorage par evenement
 export const kQueue = (id) => `scanner_queue_${id}`;
@@ -328,12 +329,25 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
   }, [resultat, admettre]);
 
   // L'agent choisit le nombre réel de personnes entrées sous ce QR.
+  // La question RESTE affichée, et la caméra bloquée, jusqu'à la réponse du
+  // serveur (2026-12-03). Fermée avant l'appel, elle laissait revenir l'écran
+  // de la caméra le temps de l'aller-retour : la caméra relisait le QR encore
+  // tendu et « Bienvenue » virait à « Déjà entré » (voir relecture.js).
+  // La question restant à l'écran, une seconde touche (« 2 » tapé deux fois)
+  // ne doit pas inscrire l'entrée deux fois : `envoiRef` la bloque.
+  const envoiRef = useRef(false);
   const choisirPresents = async (n) => {
     const e = enAttente;
-    setEnAttente(null);
-    enAttenteRef.current = false;
-    if (!e) return;
-    await finaliser({ ...e, presents: n });
+    if (!e) { enAttenteRef.current = false; return; }
+    if (envoiRef.current) return;
+    envoiRef.current = true;
+    try {
+      await finaliser({ ...e, presents: n });
+    } finally {
+      envoiRef.current = false;
+      setEnAttente(null);
+      enAttenteRef.current = false;
+    }
   };
 
   /** Cet invité est-il déjà entré à l'entrée où se tient l'agent ? */
@@ -390,7 +404,8 @@ export function useScanneur({ id, fnCodes, fnPorte, fnVerifier, fnConfirmer, idL
       };
       // `traiter` change avec la liste et le moment : la caméra appelle la
       // DERNIÈRE version, sans redémarrer à chaque rafraîchissement.
-      const lu = (txt) => traiterRef.current(txt);
+      // Un QR qui reste dans le champ n'est lu qu'une fois (relecture.js).
+      const lu = lecteurCamera((txt) => traiterRef.current(txt));
       try {
         // 1) caméra arrière de préférence
         await sc.start({ facingMode: "environment" }, cfg, lu, () => {});

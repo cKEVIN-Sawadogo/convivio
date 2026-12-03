@@ -883,3 +883,33 @@ touche le bord.
 **Non vérifié :** en production (après déploiement : `fumee.sh`, puis un
 coup d'œil à `/demo` sur un téléphone). Le second défaut (le scanner qui
 relit le QR) reste ouvert.
+
+### 2026-12-03 — Le scanner ne relit plus le QR après « Bienvenue » (non commité)
+
+Deux causes, deux corrections (registre A) :
+
+1. **La question se fermait avant la réponse du serveur.** `choisirPresents`
+   effaçait « Combien de personnes ? » puis attendait `finaliser` : le temps
+   de l'aller-retour, l'écran de la caméra revenait, et la caméra acceptait
+   de nouveau des lectures. La question reste désormais jusqu'à la réponse ;
+   `envoiRef` empêche qu'un « 2 » tapé deux fois inscrive deux entrées.
+2. **Un QR resté dans le champ était relu.** La caméra lit 24 images par
+   seconde ; le seul garde était un anti-rebond de 1,2 s compté depuis la
+   première lecture. Nouveau module `scan/relecture.js` (`lecteurCamera`) :
+   le même texte de QR est ignoré tant qu'il reste dans le champ et 2,5 s
+   après sa dernière apparition ; un autre QR passe aussitôt. La recherche
+   par nom n'est pas filtrée (geste volontaire de l'agent).
+
+Garde-fous : `tests/scan-relecture.test.mjs` (6 tests, dont le branchement
+de la caméra sur le filtre) et `tests/porte-ui.test.mjs` (la question reste
+pendant l'appel ; une seconde touche n'inscrit rien). **6 mutations, 6
+tombées.**
+
+**Vérifié :** frontend **266 réussis** sur le poste de Christian. Dans un
+vrai Chrome, sur le code du dépôt en local, avec une caméra simulée qui
+filme le vrai QR **sans jamais le baisser** (la condition du défaut) : QR
+lu → « Combien de personnes ? » → « 2 » → « Bienvenue », qui tient 5 s,
+sans retour de la caméra entre les deux.
+
+**Non vérifié :** sur un vrai téléphone, à la porte (à faire au prochain
+essai à deux téléphones).

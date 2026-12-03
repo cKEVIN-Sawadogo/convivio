@@ -236,6 +236,30 @@ test("avertir : ambre, la raison, puis « Laisser entrer » inscrit l'arrivée s
   await s.fin();
 });
 
+test("après « 2 », la question reste jusqu'à « Bienvenue » : la caméra ne revient pas entre les deux", async () => {
+  // 2026-12-03 : `choisirPresents` fermait la question AVANT la réponse du
+  // serveur. Le temps de l'appel, l'écran de la caméra revenait et la caméra
+  // relisait le QR encore tendu : « Bienvenue » virait à « Déjà entré ».
+  enLigne = true;
+  let repondre;
+  const s = await scanner({
+    verifier: () => ({ autorise: true, verdict: "admettre", raison: "ok", invite: { code: "A1", prenom: "Awa", nom: "Traoré" }, accompagnants: 1, moment: "diner" }),
+    confirmer: () => new Promise((r) => { repondre = r; }),
+  });
+  await s.chercherPuisToucher();
+  assert.match(document.body.textContent, /Combien de personnes/);
+  await cliquer(bouton(document.body, /^2$/));
+  assert.ok(s.appels.some((a) => a[0] === "confirmer"), "l'entrée part au serveur");
+  assert.match(document.body.textContent, /Combien de personnes/, "la question reste affichée pendant l'appel");
+  await cliquer(bouton(document.body, /^2$/));
+  assert.equal(s.appels.filter((x) => x[0] === "confirmer").length, 1, "une seconde touche n'inscrit pas l'entrée deux fois");
+  await B.act(async () => { repondre({ confirme: true }); });
+  await attendre();
+  assert.doesNotMatch(document.body.textContent, /Combien de personnes/);
+  assert.match(s.hote.querySelector(".jj-resultat--ok").textContent, /Bienvenue/);
+  await s.fin();
+});
+
 test("un REFUS du serveur à la confirmation ne bascule jamais hors ligne", async () => {
   // Avant l'ADR-009, toute exception basculait hors ligne : un refus
   // serait devenu une entrée gardée sur le téléphone.

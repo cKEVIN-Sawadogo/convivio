@@ -7,6 +7,16 @@
  * les anciennes vues, qui cohabitent avec celles-ci jusqu'à leur retrait.
  */
 
+/* LA PAGE TOUCHE LES BORDS (corrigé le 2026-12-03).
+   Symptôme : un cadre blanc de 8 px autour de toutes les pages sombres (page
+   invité, accueil, connexion), en production, sur téléphone comme sur
+   ordinateur ; vu en filmant la vidéo de présentation.
+   Cause : la marge par défaut de <body> (8 px, donnée par le navigateur)
+   était remise à zéro par le CssBaseline de MUI, monté dans main.jsx ; il est
+   parti avec les textes publics du 2026-11-24 (711c697) et rien ne l'a
+   remplacé. Gardé par tests/cascade.test.mjs. */
+html, body { margin: 0; }
+
 .cv-page {
   font-family: var(--police-texte);
   font-weight: 300;

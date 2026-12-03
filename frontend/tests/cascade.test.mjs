@@ -33,6 +33,18 @@ test("aucune remise à zéro des marges sur des balises ne pèse plus qu'une cla
   assert.deepEqual(fautes, [], "envelopper la remise à zéro dans :where()");
 });
 
+test("une feuille chargée par main.jsx remet à zéro la marge de <body> (sinon : cadre blanc de 8 px)", () => {
+  // Le navigateur donne 8 px de marge à <body>. Le CssBaseline de MUI la
+  // retirait ; parti le 2026-11-24, un cadre blanc entourait toutes les pages
+  // (2026-12-03). La règle doit vivre dans une feuille que main.jsx importe.
+  const main = readFileSync(new URL("../src/main.jsx", import.meta.url), "utf8");
+  const feuilles = [...main.matchAll(/import\s+"\.\/(ui\/[^"]+\.css)"/g)].map((m) => m[1]);
+  assert.ok(feuilles.length > 0, "main.jsx n'importe plus de feuille de ui/");
+  const trouve = feuilles.some((f) => regles(readFileSync(new URL(`../src/${f}`, import.meta.url), "utf8"))
+    .some(({ selecteurs, decl }) => selecteurs.includes("body") && /(^|;)\s*margin\s*:\s*0(px)?\s*(;|$)/.test(decl.trim())));
+  assert.ok(trouve, `aucune de ${feuilles.join(", ")} ne pose « body { margin: 0 } »`);
+});
+
 test("le bandeau de la démonstration, rendu hors de .cv-page, porte lui-même la police du texte", () => {
   // Sans elle, sa petite ligne tombait dans la police par défaut du navigateur
   // (2026-12-02). Le bandeau est un frère de l'espace invité, pas un enfant.

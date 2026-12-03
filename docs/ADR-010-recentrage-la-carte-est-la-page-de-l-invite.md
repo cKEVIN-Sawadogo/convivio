@@ -836,3 +836,50 @@ viennent du poste, pas du code : `pillow_heif` et `zxing-cpp` y manquent,
 alors qu'ils sont dans `requirements.txt` et dans l'image. L'ancienne
 redirection `/rsvp/<fête>/<code>` (`Passerelles.jsx`) mène désormais à
 « lien à renouveler » ; aucun lien de ce genre n'a été envoyé.
+
+### 2026-12-02 — Deux défauts vus en filmant la vidéo de présentation (non corrigés)
+
+Les captures de la vidéo (OpenMontage, projet `convivio-la-lanterne`) ont
+été faites dans un vrai Chrome, sur `/demo` et l'accueil en production, puis
+sur le code du dépôt en local (base jetable). Deux défauts sont apparus :
+
+1. **Un cadre blanc de 8 px autour de toutes les pages** (registre B).
+   Symptôme : à 390 px comme à 1440, une bordure blanche entoure la page
+   invité, l'accueil, la connexion. Cause : aucune règle ne remet à zéro la
+   marge par défaut de `<body>` (le navigateur met 8 px) ; `grep` ne trouve
+   aucun `body` dans les feuilles de style du site. Les captures de la vidéo
+   l'effacent ; le site doit être corrigé **avant** la diffusion.
+2. **Le scanner relit le QR juste après « Bienvenue »** (registre A).
+   Symptôme : QR lu, « Combien de personnes ? », l'agent touche « 2 » :
+   « Bienvenue » s'affiche puis devient aussitôt « Déjà entré ou entrée »
+   (en orange) si l'invité tient encore son téléphone devant la caméra.
+   Cause probable (`scan/useScanneur.js`, `traiter`) : l'anti-rebond de
+   1,2 s part de la PREMIÈRE lecture, pas de la fin de l'entrée ; et entre
+   le « 2 » et « Bienvenue », l'écran de la caméra revient un instant. À la
+   porte, l'agent croirait à un doublon. Vu avec une caméra simulée qui
+   filme le vrai QR ; pas encore reproduit sur un téléphone.
+
+**Non vérifié :** ni l'un ni l'autre n'est corrigé ; le second n'a pas de
+test qui le montre.
+
+### 2026-12-03 — Le cadre blanc, corrigé (non commité)
+
+Cause trouvée : la marge de `<body>` était remise à zéro par le `CssBaseline`
+de MUI monté dans `main.jsx` ; il est parti avec les textes publics du
+2026-11-24 (`711c697`) et rien ne l'a remplacé. Le cadre blanc était donc là
+depuis neuf jours. Correctif : `html, body { margin: 0; }` en tête de
+`ui/convivio.css`, avec le pourquoi.
+
+Garde-fou : `tests/cascade.test.mjs` exige qu'une feuille importée par
+`main.jsx` pose `body { margin: 0 }`. **2 mutations, 2 tombées** (règle
+réduite à `html`, puis marge remise à 8 px).
+
+**Vérifié :** frontend **259 réussis** sur le poste de Christian (Node 22,
+banc jsdom compris) ; dans le bac, l'import de jsdom prenait 108 s ce jour-là,
+d'où la suite lancée sur le poste. Dans un vrai Chrome (Vite, code du dépôt) :
+accueil et connexion à 390 et 1440 px, marge de `body` à 0, le contenu
+touche le bord.
+
+**Non vérifié :** en production (après déploiement : `fumee.sh`, puis un
+coup d'œil à `/demo` sur un téléphone). Le second défaut (le scanner qui
+relit le QR) reste ouvert.
